@@ -1,0 +1,1978 @@
+[
+  {
+    "id": 1,
+    "countryName": "Andorra",
+    "countryCode": "ad",
+    "language": "ca-AD",
+    "timeZone": "Europe/Andorra",
+    "callingCode": "376"
+  },
+  {
+    "id": 2,
+    "countryName": "United Arab Emirates",
+    "countryCode": "ae",
+    "language": "ar-AE",
+    "timeZone": "Asia/Dubai",
+    "callingCode": "971"
+  },
+  {
+    "id": 3,
+    "countryName": "Afghanistan",
+    "countryCode": "af",
+    "language": "fa-AF",
+    "timeZone": "Asia/Kabul",
+    "callingCode": "93"
+  },
+  {
+    "id": 4,
+    "countryName": "Antigua and Barbuda",
+    "countryCode": "ag",
+    "language": "en-AG",
+    "timeZone": "America/Antigua",
+    "callingCode": "1"
+  },
+  {
+    "id": 5,
+    "countryName": "Anguilla",
+    "countryCode": "ai",
+    "language": "en-AI",
+    "timeZone": "America/Anguilla",
+    "callingCode": "1"
+  },
+  {
+    "id": 6,
+    "countryName": "Albania",
+    "countryCode": "al",
+    "language": "sq-AL",
+    "timeZone": "Europe/Tirane",
+    "callingCode": "355"
+  },
+  {
+    "id": 7,
+    "countryName": "Armenia",
+    "countryCode": "am",
+    "language": "hy-AM",
+    "timeZone": "Asia/Yerevan",
+    "callingCode": "374"
+  },
+  {
+    "id": 8,
+    "countryName": "Angola",
+    "countryCode": "ao",
+    "language": "pt-AO",
+    "timeZone": "Africa/Luanda",
+    "callingCode": "244"
+  },
+  {
+    "id": 9,
+    "countryName": "Antarctica",
+    "countryCode": "aq",
+    "language": "en-AQ",
+    "timeZone": "Antarctica/McMurdo",
+    "callingCode": "672"
+  },
+  {
+    "id": 10,
+    "countryName": "Argentina",
+    "countryCode": "ar",
+    "language": "es-AR",
+    "timeZone": "America/Argentina/Buenos_Aires",
+    "callingCode": "54"
+  },
+  {
+    "id": 11,
+    "countryName": "American Samoa",
+    "countryCode": "as",
+    "language": "en-AS",
+    "timeZone": "Pacific/Pago_Pago",
+    "callingCode": "1"
+  },
+  {
+    "id": 12,
+    "countryName": "Austria",
+    "countryCode": "at",
+    "language": "de-AT",
+    "timeZone": "Europe/Vienna",
+    "callingCode": "43"
+  },
+  {
+    "id": 13,
+    "countryName": "Australia",
+    "countryCode": "au",
+    "language": "en-AU",
+    "timeZone": "Australia/Sydney",
+    "callingCode": "61"
+  },
+  {
+    "id": 14,
+    "countryName": "Aruba",
+    "countryCode": "aw",
+    "language": "nl-AW",
+    "timeZone": "America/Aruba",
+    "callingCode": "297"
+  },
+  {
+    "id": 15,
+    "countryName": "Åland Islands",
+    "countryCode": "ax",
+    "language": "sv-AX",
+    "timeZone": "Europe/Mariehamn",
+    "callingCode": "358"
+  },
+  {
+    "id": 16,
+    "countryName": "Azerbaijan",
+    "countryCode": "az",
+    "language": "az-AZ",
+    "timeZone": "Asia/Baku",
+    "callingCode": "994"
+  },
+  {
+    "id": 17,
+    "countryName": "Bosnia and Herzegovina",
+    "countryCode": "ba",
+    "language": "bs-BA",
+    "timeZone": "Europe/Sarajevo",
+    "callingCode": "387"
+  },
+  {
+    "id": 18,
+    "countryName": "Barbados",
+    "countryCode": "bb",
+    "language": "en-BB",
+    "timeZone": "America/Barbados",
+    "callingCode": "1"
+  },
+  {
+    "id": 19,
+    "countryName": "Bangladesh",
+    "countryCode": "bd",
+    "language": "bn-BD",
+    "timeZone": "Asia/Dhaka",
+    "callingCode": "880"
+  },
+  {
+    "id": 20,
+    "countryName": "Belgium",
+    "countryCode": "be",
+    "language": "nl-BE",
+    "timeZone": "Europe/Brussels",
+    "callingCode": "32"
+  },
+  {
+    "id": 21,
+    "countryName": "Burkina Faso",
+    "countryCode": "bf",
+    "language": "fr-BF",
+    "timeZone": "Africa/Ouagadougou",
+    "callingCode": "226"
+  },
+  {
+    "id": 22,
+    "countryName": "Bulgaria",
+    "countryCode": "bg",
+    "language": "bg-BG",
+    "timeZone": "Europe/Sofia",
+    "callingCode": "359"
+  },
+  {
+    "id": 23,
+    "countryName": "Bahrain",
+    "countryCode": "bh",
+    "language": "ar-BH",
+    "timeZone": "Asia/Bahrain",
+    "callingCode": "973"
+  },
+  {
+    "id": 24,
+    "countryName": "Burundi",
+    "countryCode": "bi",
+    "language": "fr-BI",
+    "timeZone": "Africa/Bujumbura",
+    "callingCode": "257"
+  },
+  {
+    "id": 25,
+    "countryName": "Benin",
+    "countryCode": "bj",
+    "language": "fr-BJ",
+    "timeZone": "Africa/Porto-Novo",
+    "callingCode": "229"
+  },
+  {
+    "id": 26,
+    "countryName": "Saint Barthélemy",
+    "countryCode": "bl",
+    "language": "fr-BL",
+    "timeZone": "America/St_Barthelemy",
+    "callingCode": "590"
+  },
+  {
+    "id": 27,
+    "countryName": "Bermuda",
+    "countryCode": "bm",
+    "language": "en-BM",
+    "timeZone": "Atlantic/Bermuda",
+    "callingCode": "1"
+  },
+  {
+    "id": 28,
+    "countryName": "Brunei",
+    "countryCode": "bn",
+    "language": "ms-BN",
+    "timeZone": "Asia/Brunei",
+    "callingCode": "673"
+  },
+  {
+    "id": 29,
+    "countryName": "Bolivia",
+    "countryCode": "bo",
+    "language": "es-BO",
+    "timeZone": "America/La_Paz",
+    "callingCode": "591"
+  },
+  {
+    "id": 30,
+    "countryName": "Caribbean Netherlands",
+    "countryCode": "bq",
+    "language": "nl-BQ",
+    "timeZone": "America/Kralendijk",
+    "callingCode": "599"
+  },
+  {
+    "id": 31,
+    "countryName": "Brazil",
+    "countryCode": "br",
+    "language": "pt-BR",
+    "timeZone": "America/Noronha",
+    "callingCode": "55"
+  },
+  {
+    "id": 32,
+    "countryName": "Bahamas",
+    "countryCode": "bs",
+    "language": "en-BS",
+    "timeZone": "America/Nassau",
+    "callingCode": "1"
+  },
+  {
+    "id": 33,
+    "countryName": "Bhutan",
+    "countryCode": "bt",
+    "language": "dz-BT",
+    "timeZone": "Asia/Thimphu",
+    "callingCode": "975"
+  },
+  {
+    "id": 34,
+    "countryName": "Botswana",
+    "countryCode": "bw",
+    "language": "en-BW",
+    "timeZone": "Africa/Gaborone",
+    "callingCode": "267"
+  },
+  {
+    "id": 35,
+    "countryName": "Belarus",
+    "countryCode": "by",
+    "language": "be-BY",
+    "timeZone": "Europe/Minsk",
+    "callingCode": "375"
+  },
+  {
+    "id": 36,
+    "countryName": "Belize",
+    "countryCode": "bz",
+    "language": "en-BZ",
+    "timeZone": "America/Belize",
+    "callingCode": "501"
+  },
+  {
+    "id": 37,
+    "countryName": "Canada",
+    "countryCode": "ca",
+    "language": "en-CA",
+    "timeZone": "America/Toronto",
+    "callingCode": "1"
+  },
+  {
+    "id": 38,
+    "countryName": "Cocos Islands",
+    "countryCode": "cc",
+    "language": "en-CC",
+    "timeZone": "Indian/Cocos",
+    "callingCode": "61"
+  },
+  {
+    "id": 39,
+    "countryName": "Democratic Republic of the Congo",
+    "countryCode": "cd",
+    "language": "fr-CD",
+    "timeZone": "Africa/Kinshasa",
+    "callingCode": "243"
+  },
+  {
+    "id": 40,
+    "countryName": "Central African Republic",
+    "countryCode": "cf",
+    "language": "fr-CF",
+    "timeZone": "Africa/Bangui",
+    "callingCode": "236"
+  },
+  {
+    "id": 41,
+    "countryName": "Republic of the Congo",
+    "countryCode": "cg",
+    "language": "fr-CG",
+    "timeZone": "Africa/Brazzaville",
+    "callingCode": "242"
+  },
+  {
+    "id": 42,
+    "countryName": "Switzerland",
+    "countryCode": "ch",
+    "language": "de-CH",
+    "timeZone": "Europe/Zurich",
+    "callingCode": "41"
+  },
+  {
+    "id": 43,
+    "countryName": "Côte d'Ivoire",
+    "countryCode": "ci",
+    "language": "fr-CI",
+    "timeZone": "Africa/Abidjan",
+    "callingCode": "225"
+  },
+  {
+    "id": 44,
+    "countryName": "Cook Islands",
+    "countryCode": "ck",
+    "language": "en-CK",
+    "timeZone": "Pacific/Rarotonga",
+    "callingCode": "682"
+  },
+  {
+    "id": 45,
+    "countryName": "Chile",
+    "countryCode": "cl",
+    "language": "es-CL",
+    "timeZone": "America/Santiago",
+    "callingCode": "56"
+  },
+  {
+    "id": 46,
+    "countryName": "Cameroon",
+    "countryCode": "cm",
+    "language": "fr-CM",
+    "timeZone": "Africa/Douala",
+    "callingCode": "237"
+  },
+  {
+    "id": 47,
+    "countryName": "China",
+    "countryCode": "cn",
+    "language": "zh-CN",
+    "timeZone": "Asia/Shanghai",
+    "callingCode": "86"
+  },
+  {
+    "id": 48,
+    "countryName": "Colombia",
+    "countryCode": "co",
+    "language": "es-CO",
+    "timeZone": "America/Bogota",
+    "callingCode": "57"
+  },
+  {
+    "id": 49,
+    "countryName": "Costa Rica",
+    "countryCode": "cr",
+    "language": "es-CR",
+    "timeZone": "America/Costa_Rica",
+    "callingCode": "506"
+  },
+  {
+    "id": 50,
+    "countryName": "Cuba",
+    "countryCode": "cu",
+    "language": "es-CU",
+    "timeZone": "America/Havana",
+    "callingCode": "53"
+  },
+  {
+    "id": 51,
+    "countryName": "Cape Verde",
+    "countryCode": "cv",
+    "language": "pt-CV",
+    "timeZone": "Atlantic/Cape_Verde",
+    "callingCode": "238"
+  },
+  {
+    "id": 52,
+    "countryName": "Curaçao",
+    "countryCode": "cw",
+    "language": "nl-CW",
+    "timeZone": "America/Curacao",
+    "callingCode": "599"
+  },
+  {
+    "id": 53,
+    "countryName": "Christmas Island",
+    "countryCode": "cx",
+    "language": "en-CX",
+    "timeZone": "Indian/Christmas",
+    "callingCode": "61"
+  },
+  {
+    "id": 54,
+    "countryName": "Cyprus",
+    "countryCode": "cy",
+    "language": "el-CY",
+    "timeZone": "Asia/Nicosia",
+    "callingCode": "357"
+  },
+  {
+    "id": 55,
+    "countryName": "Czechia",
+    "countryCode": "cz",
+    "language": "cs-CZ",
+    "timeZone": "Europe/Prague",
+    "callingCode": "420"
+  },
+  {
+    "id": 56,
+    "countryName": "Germany",
+    "countryCode": "de",
+    "language": "de-DE",
+    "timeZone": "Europe/Berlin",
+    "callingCode": "49"
+  },
+  {
+    "id": 57,
+    "countryName": "Djibouti",
+    "countryCode": "dj",
+    "language": "fr-DJ",
+    "timeZone": "Africa/Djibouti",
+    "callingCode": "253"
+  },
+  {
+    "id": 58,
+    "countryName": "Denmark",
+    "countryCode": "dk",
+    "language": "da-DK",
+    "timeZone": "Europe/Copenhagen",
+    "callingCode": "45"
+  },
+  {
+    "id": 59,
+    "countryName": "Dominica",
+    "countryCode": "dm",
+    "language": "en-DM",
+    "timeZone": "America/Dominica",
+    "callingCode": "1"
+  },
+  {
+    "id": 60,
+    "countryName": "Dominican Republic",
+    "countryCode": "do",
+    "language": "es-DO",
+    "timeZone": "America/Santo_Domingo",
+    "callingCode": "1"
+  },
+  {
+    "id": 61,
+    "countryName": "Algeria",
+    "countryCode": "dz",
+    "language": "ar-DZ",
+    "timeZone": "Africa/Algiers",
+    "callingCode": "213"
+  },
+  {
+    "id": 62,
+    "countryName": "Ecuador",
+    "countryCode": "ec",
+    "language": "es-EC",
+    "timeZone": "America/Guayaquil",
+    "callingCode": "593"
+  },
+  {
+    "id": 63,
+    "countryName": "Estonia",
+    "countryCode": "ee",
+    "language": "et-EE",
+    "timeZone": "Europe/Tallinn",
+    "callingCode": "372"
+  },
+  {
+    "id": 64,
+    "countryName": "Egypt",
+    "countryCode": "eg",
+    "language": "ar-EG",
+    "timeZone": "Africa/Cairo",
+    "callingCode": "20"
+  },
+  {
+    "id": 65,
+    "countryName": "Western Sahara",
+    "countryCode": "eh",
+    "language": "ar-EH",
+    "timeZone": "Africa/El_Aaiun",
+    "callingCode": "212"
+  },
+  {
+    "id": 66,
+    "countryName": "Eritrea",
+    "countryCode": "er",
+    "language": "ti-ER",
+    "timeZone": "Africa/Asmara",
+    "callingCode": "291"
+  },
+  {
+    "id": 67,
+    "countryName": "Spain",
+    "countryCode": "es",
+    "language": "es-ES",
+    "timeZone": "Europe/Madrid",
+    "callingCode": "34"
+  },
+  {
+    "id": 68,
+    "countryName": "Ethiopia",
+    "countryCode": "et",
+    "language": "am-ET",
+    "timeZone": "Africa/Addis_Ababa",
+    "callingCode": "251"
+  },
+  {
+    "id": 69,
+    "countryName": "Finland",
+    "countryCode": "fi",
+    "language": "fi-FI",
+    "timeZone": "Europe/Helsinki",
+    "callingCode": "358"
+  },
+  {
+    "id": 70,
+    "countryName": "Fiji",
+    "countryCode": "fj",
+    "language": "en-FJ",
+    "timeZone": "Pacific/Fiji",
+    "callingCode": "679"
+  },
+  {
+    "id": 71,
+    "countryName": "Falkland Islands",
+    "countryCode": "fk",
+    "language": "en-FK",
+    "timeZone": "Atlantic/Stanley",
+    "callingCode": "500"
+  },
+  {
+    "id": 72,
+    "countryName": "Micronesia",
+    "countryCode": "fm",
+    "language": "en-FM",
+    "timeZone": "Pacific/Pohnpei",
+    "callingCode": "691"
+  },
+  {
+    "id": 73,
+    "countryName": "Faroe Islands",
+    "countryCode": "fo",
+    "language": "fo-FO",
+    "timeZone": "Atlantic/Faroe",
+    "callingCode": "298"
+  },
+  {
+    "id": 74,
+    "countryName": "France",
+    "countryCode": "fr",
+    "language": "fr-FR",
+    "timeZone": "Europe/Paris",
+    "callingCode": "33"
+  },
+  {
+    "id": 75,
+    "countryName": "Gabon",
+    "countryCode": "ga",
+    "language": "fr-GA",
+    "timeZone": "Africa/Libreville",
+    "callingCode": "241"
+  },
+  {
+    "id": 76,
+    "countryName": "United Kingdom",
+    "countryCode": "gb",
+    "language": "en-GB",
+    "timeZone": "Europe/London",
+    "callingCode": "44"
+  },
+  {
+    "id": 77,
+    "countryName": "Grenada",
+    "countryCode": "gd",
+    "language": "en-GD",
+    "timeZone": "America/Grenada",
+    "callingCode": "1"
+  },
+  {
+    "id": 78,
+    "countryName": "Georgia",
+    "countryCode": "ge",
+    "language": "ka-GE",
+    "timeZone": "Asia/Tbilisi",
+    "callingCode": "995"
+  },
+  {
+    "id": 79,
+    "countryName": "French Guiana",
+    "countryCode": "gf",
+    "language": "fr-GF",
+    "timeZone": "America/Cayenne",
+    "callingCode": "594"
+  },
+  {
+    "id": 80,
+    "countryName": "Guernsey",
+    "countryCode": "gg",
+    "language": "en-GG",
+    "timeZone": "Europe/Guernsey",
+    "callingCode": "44"
+  },
+  {
+    "id": 81,
+    "countryName": "Ghana",
+    "countryCode": "gh",
+    "language": "en-GH",
+    "timeZone": "Africa/Accra",
+    "callingCode": "233"
+  },
+  {
+    "id": 82,
+    "countryName": "Gibraltar",
+    "countryCode": "gi",
+    "language": "en-GI",
+    "timeZone": "Europe/Gibraltar",
+    "callingCode": "350"
+  },
+  {
+    "id": 83,
+    "countryName": "Greenland",
+    "countryCode": "gl",
+    "language": "kl-GL",
+    "timeZone": "America/Nuuk",
+    "callingCode": "299"
+  },
+  {
+    "id": 84,
+    "countryName": "Gambia",
+    "countryCode": "gm",
+    "language": "en-GM",
+    "timeZone": "Africa/Banjul",
+    "callingCode": "220"
+  },
+  {
+    "id": 85,
+    "countryName": "Guinea",
+    "countryCode": "gn",
+    "language": "fr-GN",
+    "timeZone": "Africa/Conakry",
+    "callingCode": "224"
+  },
+  {
+    "id": 86,
+    "countryName": "Guadeloupe",
+    "countryCode": "gp",
+    "language": "fr-GP",
+    "timeZone": "America/Guadeloupe",
+    "callingCode": "590"
+  },
+  {
+    "id": 87,
+    "countryName": "Equatorial Guinea",
+    "countryCode": "gq",
+    "language": "es-GQ",
+    "timeZone": "Africa/Malabo",
+    "callingCode": "240"
+  },
+  {
+    "id": 88,
+    "countryName": "Greece",
+    "countryCode": "gr",
+    "language": "el-GR",
+    "timeZone": "Europe/Athens",
+    "callingCode": "30"
+  },
+  {
+    "id": 89,
+    "countryName": "South Georgia and the South Sandwich Islands",
+    "countryCode": "gs",
+    "language": "en-GS",
+    "timeZone": "Atlantic/South_Georgia",
+    "callingCode": "500"
+  },
+  {
+    "id": 90,
+    "countryName": "Guatemala",
+    "countryCode": "gt",
+    "language": "es-GT",
+    "timeZone": "America/Guatemala",
+    "callingCode": "502"
+  },
+  {
+    "id": 91,
+    "countryName": "Guam",
+    "countryCode": "gu",
+    "language": "en-GU",
+    "timeZone": "Pacific/Guam",
+    "callingCode": "1"
+  },
+  {
+    "id": 92,
+    "countryName": "Guinea-Bissau",
+    "countryCode": "gw",
+    "language": "pt-GW",
+    "timeZone": "Africa/Bissau",
+    "callingCode": "245"
+  },
+  {
+    "id": 93,
+    "countryName": "Guyana",
+    "countryCode": "gy",
+    "language": "en-GY",
+    "timeZone": "America/Guyana",
+    "callingCode": "592"
+  },
+  {
+    "id": 94,
+    "countryName": "Hong Kong",
+    "countryCode": "hk",
+    "language": "zh-HK",
+    "timeZone": "Asia/Hong_Kong",
+    "callingCode": "852"
+  },
+  {
+    "id": 95,
+    "countryName": "Honduras",
+    "countryCode": "hn",
+    "language": "es-HN",
+    "timeZone": "America/Tegucigalpa",
+    "callingCode": "504"
+  },
+  {
+    "id": 96,
+    "countryName": "Croatia",
+    "countryCode": "hr",
+    "language": "hr-HR",
+    "timeZone": "Europe/Zagreb",
+    "callingCode": "385"
+  },
+  {
+    "id": 97,
+    "countryName": "Haiti",
+    "countryCode": "ht",
+    "language": "fr-HT",
+    "timeZone": "America/Port-au-Prince",
+    "callingCode": "509"
+  },
+  {
+    "id": 98,
+    "countryName": "Hungary",
+    "countryCode": "hu",
+    "language": "hu-HU",
+    "timeZone": "Europe/Budapest",
+    "callingCode": "36"
+  },
+  {
+    "id": 99,
+    "countryName": "Indonesia",
+    "countryCode": "id",
+    "language": "id-ID",
+    "timeZone": "Asia/Jakarta",
+    "callingCode": "62"
+  },
+  {
+    "id": 100,
+    "countryName": "Ireland",
+    "countryCode": "ie",
+    "language": "en-IE",
+    "timeZone": "Europe/Dublin",
+    "callingCode": "353"
+  },
+  {
+    "id": 101,
+    "countryName": "Israel",
+    "countryCode": "il",
+    "language": "he-IL",
+    "timeZone": "Asia/Jerusalem",
+    "callingCode": "972"
+  },
+  {
+    "id": 102,
+    "countryName": "Isle of Man",
+    "countryCode": "im",
+    "language": "en-IM",
+    "timeZone": "Europe/Isle_of_Man",
+    "callingCode": "44"
+  },
+  {
+    "id": 103,
+    "countryName": "India",
+    "countryCode": "in",
+    "language": "hi-IN",
+    "timeZone": "Asia/Kolkata",
+    "callingCode": "91"
+  },
+  {
+    "id": 104,
+    "countryName": "British Indian Ocean Territory",
+    "countryCode": "io",
+    "language": "en-IO",
+    "timeZone": "Indian/Chagos",
+    "callingCode": "246"
+  },
+  {
+    "id": 105,
+    "countryName": "Iraq",
+    "countryCode": "iq",
+    "language": "ar-IQ",
+    "timeZone": "Asia/Baghdad",
+    "callingCode": "964"
+  },
+  {
+    "id": 106,
+    "countryName": "Iran",
+    "countryCode": "ir",
+    "language": "fa-IR",
+    "timeZone": "Asia/Tehran",
+    "callingCode": "98"
+  },
+  {
+    "id": 107,
+    "countryName": "Iceland",
+    "countryCode": "is",
+    "language": "is-IS",
+    "timeZone": "Atlantic/Reykjavik",
+    "callingCode": "354"
+  },
+  {
+    "id": 108,
+    "countryName": "Italy",
+    "countryCode": "it",
+    "language": "it-IT",
+    "timeZone": "Europe/Rome",
+    "callingCode": "39"
+  },
+  {
+    "id": 109,
+    "countryName": "Jersey",
+    "countryCode": "je",
+    "language": "en-JE",
+    "timeZone": "Europe/Jersey",
+    "callingCode": "44"
+  },
+  {
+    "id": 110,
+    "countryName": "Jamaica",
+    "countryCode": "jm",
+    "language": "en-JM",
+    "timeZone": "America/Jamaica",
+    "callingCode": "1"
+  },
+  {
+    "id": 111,
+    "countryName": "Jordan",
+    "countryCode": "jo",
+    "language": "ar-JO",
+    "timeZone": "Asia/Amman",
+    "callingCode": "962"
+  },
+  {
+    "id": 112,
+    "countryName": "Japan",
+    "countryCode": "jp",
+    "language": "ja-JP",
+    "timeZone": "Asia/Tokyo",
+    "callingCode": "81"
+  },
+  {
+    "id": 113,
+    "countryName": "Kenya",
+    "countryCode": "ke",
+    "language": "en-KE",
+    "timeZone": "Africa/Nairobi",
+    "callingCode": "254"
+  },
+  {
+    "id": 114,
+    "countryName": "Kyrgyzstan",
+    "countryCode": "kg",
+    "language": "ky-KG",
+    "timeZone": "Asia/Bishkek",
+    "callingCode": "996"
+  },
+  {
+    "id": 115,
+    "countryName": "Cambodia",
+    "countryCode": "kh",
+    "language": "km-KH",
+    "timeZone": "Asia/Phnom_Penh",
+    "callingCode": "855"
+  },
+  {
+    "id": 116,
+    "countryName": "Kiribati",
+    "countryCode": "ki",
+    "language": "en-KI",
+    "timeZone": "Pacific/Tarawa",
+    "callingCode": "686"
+  },
+  {
+    "id": 117,
+    "countryName": "Comoros",
+    "countryCode": "km",
+    "language": "ar-KM",
+    "timeZone": "Indian/Comoro",
+    "callingCode": "269"
+  },
+  {
+    "id": 118,
+    "countryName": "Saint Kitts and Nevis",
+    "countryCode": "kn",
+    "language": "en-KN",
+    "timeZone": "America/St_Kitts",
+    "callingCode": "1"
+  },
+  {
+    "id": 119,
+    "countryName": "North Korea",
+    "countryCode": "kp",
+    "language": "ko-KP",
+    "timeZone": "Asia/Pyongyang",
+    "callingCode": "850"
+  },
+  {
+    "id": 120,
+    "countryName": "South Korea",
+    "countryCode": "kr",
+    "language": "ko-KR",
+    "timeZone": "Asia/Seoul",
+    "callingCode": "82"
+  },
+  {
+    "id": 121,
+    "countryName": "Kuwait",
+    "countryCode": "kw",
+    "language": "ar-KW",
+    "timeZone": "Asia/Kuwait",
+    "callingCode": "965"
+  },
+  {
+    "id": 122,
+    "countryName": "Cayman Islands",
+    "countryCode": "ky",
+    "language": "en-KY",
+    "timeZone": "America/Cayman",
+    "callingCode": "1"
+  },
+  {
+    "id": 123,
+    "countryName": "Kazakhstan",
+    "countryCode": "kz",
+    "language": "kk-KZ",
+    "timeZone": "Asia/Almaty",
+    "callingCode": "7"
+  },
+  {
+    "id": 124,
+    "countryName": "Laos",
+    "countryCode": "la",
+    "language": "lo-LA",
+    "timeZone": "Asia/Vientiane",
+    "callingCode": "856"
+  },
+  {
+    "id": 125,
+    "countryName": "Lebanon",
+    "countryCode": "lb",
+    "language": "ar-LB",
+    "timeZone": "Asia/Beirut",
+    "callingCode": "961"
+  },
+  {
+    "id": 126,
+    "countryName": "Saint Lucia",
+    "countryCode": "lc",
+    "language": "en-LC",
+    "timeZone": "America/St_Lucia",
+    "callingCode": "1"
+  },
+  {
+    "id": 127,
+    "countryName": "Liechtenstein",
+    "countryCode": "li",
+    "language": "de-LI",
+    "timeZone": "Europe/Vaduz",
+    "callingCode": "423"
+  },
+  {
+    "id": 128,
+    "countryName": "Sri Lanka",
+    "countryCode": "lk",
+    "language": "si-LK",
+    "timeZone": "Asia/Colombo",
+    "callingCode": "94"
+  },
+  {
+    "id": 129,
+    "countryName": "Liberia",
+    "countryCode": "lr",
+    "language": "en-LR",
+    "timeZone": "Africa/Monrovia",
+    "callingCode": "231"
+  },
+  {
+    "id": 130,
+    "countryName": "Lesotho",
+    "countryCode": "ls",
+    "language": "en-LS",
+    "timeZone": "Africa/Maseru",
+    "callingCode": "266"
+  },
+  {
+    "id": 131,
+    "countryName": "Lithuania",
+    "countryCode": "lt",
+    "language": "lt-LT",
+    "timeZone": "Europe/Vilnius",
+    "callingCode": "370"
+  },
+  {
+    "id": 132,
+    "countryName": "Luxembourg",
+    "countryCode": "lu",
+    "language": "lb-LU",
+    "timeZone": "Europe/Luxembourg",
+    "callingCode": "352"
+  },
+  {
+    "id": 133,
+    "countryName": "Latvia",
+    "countryCode": "lv",
+    "language": "lv-LV",
+    "timeZone": "Europe/Riga",
+    "callingCode": "371"
+  },
+  {
+    "id": 134,
+    "countryName": "Libya",
+    "countryCode": "ly",
+    "language": "ar-LY",
+    "timeZone": "Africa/Tripoli",
+    "callingCode": "218"
+  },
+  {
+    "id": 135,
+    "countryName": "Morocco",
+    "countryCode": "ma",
+    "language": "ar-MA",
+    "timeZone": "Africa/Casablanca",
+    "callingCode": "212"
+  },
+  {
+    "id": 136,
+    "countryName": "Monaco",
+    "countryCode": "mc",
+    "language": "fr-MC",
+    "timeZone": "Europe/Monaco",
+    "callingCode": "377"
+  },
+  {
+    "id": 137,
+    "countryName": "Moldova",
+    "countryCode": "md",
+    "language": "ro-MD",
+    "timeZone": "Europe/Chisinau",
+    "callingCode": "373"
+  },
+  {
+    "id": 138,
+    "countryName": "Montenegro",
+    "countryCode": "me",
+    "language": "sr-ME",
+    "timeZone": "Europe/Podgorica",
+    "callingCode": "382"
+  },
+  {
+    "id": 139,
+    "countryName": "Saint Martin",
+    "countryCode": "mf",
+    "language": "fr-MF",
+    "timeZone": "America/Marigot",
+    "callingCode": "590"
+  },
+  {
+    "id": 140,
+    "countryName": "Madagascar",
+    "countryCode": "mg",
+    "language": "mg-MG",
+    "timeZone": "Indian/Antananarivo",
+    "callingCode": "261"
+  },
+  {
+    "id": 141,
+    "countryName": "Marshall Islands",
+    "countryCode": "mh",
+    "language": "en-MH",
+    "timeZone": "Pacific/Majuro",
+    "callingCode": "692"
+  },
+  {
+    "id": 142,
+    "countryName": "North Macedonia",
+    "countryCode": "mk",
+    "language": "mk-MK",
+    "timeZone": "Europe/Skopje",
+    "callingCode": "389"
+  },
+  {
+    "id": 143,
+    "countryName": "Mali",
+    "countryCode": "ml",
+    "language": "fr-ML",
+    "timeZone": "Africa/Bamako",
+    "callingCode": "223"
+  },
+  {
+    "id": 144,
+    "countryName": "Myanmar",
+    "countryCode": "mm",
+    "language": "my-MM",
+    "timeZone": "Asia/Yangon",
+    "callingCode": "95"
+  },
+  {
+    "id": 145,
+    "countryName": "Mongolia",
+    "countryCode": "mn",
+    "language": "mn-MN",
+    "timeZone": "Asia/Ulaanbaatar",
+    "callingCode": "976"
+  },
+  {
+    "id": 146,
+    "countryName": "Macau",
+    "countryCode": "mo",
+    "language": "zh-MO",
+    "timeZone": "Asia/Macau",
+    "callingCode": "853"
+  },
+  {
+    "id": 147,
+    "countryName": "Northern Mariana Islands",
+    "countryCode": "mp",
+    "language": "en-MP",
+    "timeZone": "Pacific/Saipan",
+    "callingCode": "1"
+  },
+  {
+    "id": 148,
+    "countryName": "Martinique",
+    "countryCode": "mq",
+    "language": "fr-MQ",
+    "timeZone": "America/Martinique",
+    "callingCode": "596"
+  },
+  {
+    "id": 149,
+    "countryName": "Mauritania",
+    "countryCode": "mr",
+    "language": "ar-MR",
+    "timeZone": "Africa/Nouakchott",
+    "callingCode": "222"
+  },
+  {
+    "id": 150,
+    "countryName": "Montserrat",
+    "countryCode": "ms",
+    "language": "en-MS",
+    "timeZone": "America/Montserrat",
+    "callingCode": "1"
+  },
+  {
+    "id": 151,
+    "countryName": "Malta",
+    "countryCode": "mt",
+    "language": "mt-MT",
+    "timeZone": "Europe/Malta",
+    "callingCode": "356"
+  },
+  {
+    "id": 152,
+    "countryName": "Mauritius",
+    "countryCode": "mu",
+    "language": "en-MU",
+    "timeZone": "Indian/Mauritius",
+    "callingCode": "230"
+  },
+  {
+    "id": 153,
+    "countryName": "Maldives",
+    "countryCode": "mv",
+    "language": "dv-MV",
+    "timeZone": "Indian/Maldives",
+    "callingCode": "960"
+  },
+  {
+    "id": 154,
+    "countryName": "Malawi",
+    "countryCode": "mw",
+    "language": "en-MW",
+    "timeZone": "Africa/Blantyre",
+    "callingCode": "265"
+  },
+  {
+    "id": 155,
+    "countryName": "Mexico",
+    "countryCode": "mx",
+    "language": "es-MX",
+    "timeZone": "America/Mexico_City",
+    "callingCode": "52"
+  },
+  {
+    "id": 156,
+    "countryName": "Malaysia",
+    "countryCode": "my",
+    "language": "ms-MY",
+    "timeZone": "Asia/Kuala_Lumpur",
+    "callingCode": "60"
+  },
+  {
+    "id": 157,
+    "countryName": "Mozambique",
+    "countryCode": "mz",
+    "language": "pt-MZ",
+    "timeZone": "Africa/Maputo",
+    "callingCode": "258"
+  },
+  {
+    "id": 158,
+    "countryName": "Namibia",
+    "countryCode": "na",
+    "language": "en-NA",
+    "timeZone": "Africa/Windhoek",
+    "callingCode": "264"
+  },
+  {
+    "id": 159,
+    "countryName": "New Caledonia",
+    "countryCode": "nc",
+    "language": "fr-NC",
+    "timeZone": "Pacific/Noumea",
+    "callingCode": "687"
+  },
+  {
+    "id": 160,
+    "countryName": "Niger",
+    "countryCode": "ne",
+    "language": "fr-NE",
+    "timeZone": "Africa/Niamey",
+    "callingCode": "227"
+  },
+  {
+    "id": 161,
+    "countryName": "Norfolk Island",
+    "countryCode": "nf",
+    "language": "en-NF",
+    "timeZone": "Pacific/Norfolk",
+    "callingCode": "672"
+  },
+  {
+    "id": 162,
+    "countryName": "Nigeria",
+    "countryCode": "ng",
+    "language": "en-NG",
+    "timeZone": "Africa/Lagos",
+    "callingCode": "234"
+  },
+  {
+    "id": 163,
+    "countryName": "Nicaragua",
+    "countryCode": "ni",
+    "language": "es-NI",
+    "timeZone": "America/Managua",
+    "callingCode": "505"
+  },
+  {
+    "id": 164,
+    "countryName": "Netherlands",
+    "countryCode": "nl",
+    "language": "nl-NL",
+    "timeZone": "Europe/Amsterdam",
+    "callingCode": "31"
+  },
+  {
+    "id": 165,
+    "countryName": "Norway",
+    "countryCode": "no",
+    "language": "nb-NO",
+    "timeZone": "Europe/Oslo",
+    "callingCode": "47"
+  },
+  {
+    "id": 166,
+    "countryName": "Nepal",
+    "countryCode": "np",
+    "language": "ne-NP",
+    "timeZone": "Asia/Kathmandu",
+    "callingCode": "977"
+  },
+  {
+    "id": 167,
+    "countryName": "Nauru",
+    "countryCode": "nr",
+    "language": "en-NR",
+    "timeZone": "Pacific/Nauru",
+    "callingCode": "674"
+  },
+  {
+    "id": 168,
+    "countryName": "Niue",
+    "countryCode": "nu",
+    "language": "en-NU",
+    "timeZone": "Pacific/Niue",
+    "callingCode": "683"
+  },
+  {
+    "id": 169,
+    "countryName": "New Zealand",
+    "countryCode": "nz",
+    "language": "en-NZ",
+    "timeZone": "Pacific/Auckland",
+    "callingCode": "64"
+  },
+  {
+    "id": 170,
+    "countryName": "Oman",
+    "countryCode": "om",
+    "language": "ar-OM",
+    "timeZone": "Asia/Muscat",
+    "callingCode": "968"
+  },
+  {
+    "id": 171,
+    "countryName": "Panama",
+    "countryCode": "pa",
+    "language": "es-PA",
+    "timeZone": "America/Panama",
+    "callingCode": "507"
+  },
+  {
+    "id": 172,
+    "countryName": "Peru",
+    "countryCode": "pe",
+    "language": "es-PE",
+    "timeZone": "America/Lima",
+    "callingCode": "51"
+  },
+  {
+    "id": 173,
+    "countryName": "French Polynesia",
+    "countryCode": "pf",
+    "language": "fr-PF",
+    "timeZone": "Pacific/Tahiti",
+    "callingCode": "689"
+  },
+  {
+    "id": 174,
+    "countryName": "Papua New Guinea",
+    "countryCode": "pg",
+    "language": "en-PG",
+    "timeZone": "Pacific/Port_Moresby",
+    "callingCode": "675"
+  },
+  {
+    "id": 175,
+    "countryName": "Philippines",
+    "countryCode": "ph",
+    "language": "en-PH",
+    "timeZone": "Asia/Manila",
+    "callingCode": "63"
+  },
+  {
+    "id": 176,
+    "countryName": "Pakistan",
+    "countryCode": "pk",
+    "language": "ur-PK",
+    "timeZone": "Asia/Karachi",
+    "callingCode": "92"
+  },
+  {
+    "id": 177,
+    "countryName": "Poland",
+    "countryCode": "pl",
+    "language": "pl-PL",
+    "timeZone": "Europe/Warsaw",
+    "callingCode": "48"
+  },
+  {
+    "id": 178,
+    "countryName": "Saint Pierre and Miquelon",
+    "countryCode": "pm",
+    "language": "fr-PM",
+    "timeZone": "America/Miquelon",
+    "callingCode": "508"
+  },
+  {
+    "id": 179,
+    "countryName": "Pitcairn Islands",
+    "countryCode": "pn",
+    "language": "en-PN",
+    "timeZone": "Pacific/Pitcairn",
+    "callingCode": "64"
+  },
+  {
+    "id": 180,
+    "countryName": "Puerto Rico",
+    "countryCode": "pr",
+    "language": "es-PR",
+    "timeZone": "America/Puerto_Rico",
+    "callingCode": "1"
+  },
+  {
+    "id": 181,
+    "countryName": "Palestine",
+    "countryCode": "ps",
+    "language": "ar-PS",
+    "timeZone": "Asia/Gaza",
+    "callingCode": "970"
+  },
+  {
+    "id": 182,
+    "countryName": "Portugal",
+    "countryCode": "pt",
+    "language": "pt-PT",
+    "timeZone": "Europe/Lisbon",
+    "callingCode": "351"
+  },
+  {
+    "id": 183,
+    "countryName": "Palau",
+    "countryCode": "pw",
+    "language": "en-PW",
+    "timeZone": "Pacific/Palau",
+    "callingCode": "680"
+  },
+  {
+    "id": 184,
+    "countryName": "Paraguay",
+    "countryCode": "py",
+    "language": "es-PY",
+    "timeZone": "America/Asuncion",
+    "callingCode": "595"
+  },
+  {
+    "id": 185,
+    "countryName": "Qatar",
+    "countryCode": "qa",
+    "language": "ar-QA",
+    "timeZone": "Asia/Qatar",
+    "callingCode": "974"
+  },
+  {
+    "id": 186,
+    "countryName": "Réunion",
+    "countryCode": "re",
+    "language": "fr-RE",
+    "timeZone": "Indian/Reunion",
+    "callingCode": "262"
+  },
+  {
+    "id": 187,
+    "countryName": "Romania",
+    "countryCode": "ro",
+    "language": "ro-RO",
+    "timeZone": "Europe/Bucharest",
+    "callingCode": "40"
+  },
+  {
+    "id": 188,
+    "countryName": "Serbia",
+    "countryCode": "rs",
+    "language": "sr-RS",
+    "timeZone": "Europe/Belgrade",
+    "callingCode": "381"
+  },
+  {
+    "id": 189,
+    "countryName": "Russia",
+    "countryCode": "ru",
+    "language": "ru-RU",
+    "timeZone": "Europe/Moscow",
+    "callingCode": "7"
+  },
+  {
+    "id": 190,
+    "countryName": "Rwanda",
+    "countryCode": "rw",
+    "language": "rw-RW",
+    "timeZone": "Africa/Kigali",
+    "callingCode": "250"
+  },
+  {
+    "id": 191,
+    "countryName": "Saudi Arabia",
+    "countryCode": "sa",
+    "language": "ar-SA",
+    "timeZone": "Asia/Riyadh",
+    "callingCode": "966"
+  },
+  {
+    "id": 192,
+    "countryName": "Solomon Islands",
+    "countryCode": "sb",
+    "language": "en-SB",
+    "timeZone": "Pacific/Guadalcanal",
+    "callingCode": "677"
+  },
+  {
+    "id": 193,
+    "countryName": "Seychelles",
+    "countryCode": "sc",
+    "language": "fr-SC",
+    "timeZone": "Indian/Mahe",
+    "callingCode": "248"
+  },
+  {
+    "id": 194,
+    "countryName": "Sudan",
+    "countryCode": "sd",
+    "language": "ar-SD",
+    "timeZone": "Africa/Khartoum",
+    "callingCode": "249"
+  },
+  {
+    "id": 195,
+    "countryName": "Sweden",
+    "countryCode": "se",
+    "language": "sv-SE",
+    "timeZone": "Europe/Stockholm",
+    "callingCode": "46"
+  },
+  {
+    "id": 196,
+    "countryName": "Singapore",
+    "countryCode": "sg",
+    "language": "en-SG",
+    "timeZone": "Asia/Singapore",
+    "callingCode": "65"
+  },
+  {
+    "id": 197,
+    "countryName": "Saint Helena",
+    "countryCode": "sh",
+    "language": "en-SH",
+    "timeZone": "Atlantic/St_Helena",
+    "callingCode": "290"
+  },
+  {
+    "id": 198,
+    "countryName": "Slovenia",
+    "countryCode": "si",
+    "language": "sl-SI",
+    "timeZone": "Europe/Ljubljana",
+    "callingCode": "386"
+  },
+  {
+    "id": 199,
+    "countryName": "Svalbard and Jan Mayen",
+    "countryCode": "sj",
+    "language": "nb-SJ",
+    "timeZone": "Arctic/Longyearbyen",
+    "callingCode": "47"
+  },
+  {
+    "id": 200,
+    "countryName": "Slovakia",
+    "countryCode": "sk",
+    "language": "sk-SK",
+    "timeZone": "Europe/Bratislava",
+    "callingCode": "421"
+  },
+  {
+    "id": 201,
+    "countryName": "Sierra Leone",
+    "countryCode": "sl",
+    "language": "en-SL",
+    "timeZone": "Africa/Freetown",
+    "callingCode": "232"
+  },
+  {
+    "id": 202,
+    "countryName": "San Marino",
+    "countryCode": "sm",
+    "language": "it-SM",
+    "timeZone": "Europe/San_Marino",
+    "callingCode": "378"
+  },
+  {
+    "id": 203,
+    "countryName": "Senegal",
+    "countryCode": "sn",
+    "language": "fr-SN",
+    "timeZone": "Africa/Dakar",
+    "callingCode": "221"
+  },
+  {
+    "id": 204,
+    "countryName": "Somalia",
+    "countryCode": "so",
+    "language": "so-SO",
+    "timeZone": "Africa/Mogadishu",
+    "callingCode": "252"
+  },
+  {
+    "id": 205,
+    "countryName": "Suriname",
+    "countryCode": "sr",
+    "language": "nl-SR",
+    "timeZone": "America/Paramaribo",
+    "callingCode": "597"
+  },
+  {
+    "id": 206,
+    "countryName": "South Sudan",
+    "countryCode": "ss",
+    "language": "en-SS",
+    "timeZone": "Africa/Juba",
+    "callingCode": "211"
+  },
+  {
+    "id": 207,
+    "countryName": "São Tomé and Príncipe",
+    "countryCode": "st",
+    "language": "pt-ST",
+    "timeZone": "Africa/Sao_Tome",
+    "callingCode": "239"
+  },
+  {
+    "id": 208,
+    "countryName": "El Salvador",
+    "countryCode": "sv",
+    "language": "es-SV",
+    "timeZone": "America/El_Salvador",
+    "callingCode": "503"
+  },
+  {
+    "id": 209,
+    "countryName": "Sint Maarten",
+    "countryCode": "sx",
+    "language": "nl-SX",
+    "timeZone": "America/Lower_Princes",
+    "callingCode": "1"
+  },
+  {
+    "id": 210,
+    "countryName": "Syria",
+    "countryCode": "sy",
+    "language": "ar-SY",
+    "timeZone": "Asia/Damascus",
+    "callingCode": "963"
+  },
+  {
+    "id": 211,
+    "countryName": "Eswatini",
+    "countryCode": "sz",
+    "language": "en-SZ",
+    "timeZone": "Africa/Mbabane",
+    "callingCode": "268"
+  },
+  {
+    "id": 212,
+    "countryName": "Turks and Caicos Islands",
+    "countryCode": "tc",
+    "language": "en-TC",
+    "timeZone": "America/Grand_Turk",
+    "callingCode": "1"
+  },
+  {
+    "id": 213,
+    "countryName": "Chad",
+    "countryCode": "td",
+    "language": "fr-TD",
+    "timeZone": "Africa/Ndjamena",
+    "callingCode": "235"
+  },
+  {
+    "id": 214,
+    "countryName": "French Southern Territories",
+    "countryCode": "tf",
+    "language": "fr-TF",
+    "timeZone": "Indian/Kerguelen",
+    "callingCode": "262"
+  },
+  {
+    "id": 215,
+    "countryName": "Togo",
+    "countryCode": "tg",
+    "language": "fr-TG",
+    "timeZone": "Africa/Lome",
+    "callingCode": "228"
+  },
+  {
+    "id": 216,
+    "countryName": "Thailand",
+    "countryCode": "th",
+    "language": "th-TH",
+    "timeZone": "Asia/Bangkok",
+    "callingCode": "66"
+  },
+  {
+    "id": 217,
+    "countryName": "Tajikistan",
+    "countryCode": "tj",
+    "language": "tg-TJ",
+    "timeZone": "Asia/Dushanbe",
+    "callingCode": "992"
+  },
+  {
+    "id": 218,
+    "countryName": "Tokelau",
+    "countryCode": "tk",
+    "language": "en-TK",
+    "timeZone": "Pacific/Fakaofo",
+    "callingCode": "690"
+  },
+  {
+    "id": 219,
+    "countryName": "Timor-Leste",
+    "countryCode": "tl",
+    "language": "pt-TL",
+    "timeZone": "Asia/Dili",
+    "callingCode": "670"
+  },
+  {
+    "id": 220,
+    "countryName": "Turkmenistan",
+    "countryCode": "tm",
+    "language": "tk-TM",
+    "timeZone": "Asia/Ashgabat",
+    "callingCode": "993"
+  },
+  {
+    "id": 221,
+    "countryName": "Tunisia",
+    "countryCode": "tn",
+    "language": "ar-TN",
+    "timeZone": "Africa/Tunis",
+    "callingCode": "216"
+  },
+  {
+    "id": 222,
+    "countryName": "Tonga",
+    "countryCode": "to",
+    "language": "en-TO",
+    "timeZone": "Pacific/Tongatapu",
+    "callingCode": "676"
+  },
+  {
+    "id": 223,
+    "countryName": "Turkey",
+    "countryCode": "tr",
+    "language": "tr-TR",
+    "timeZone": "Europe/Istanbul",
+    "callingCode": "90"
+  },
+  {
+    "id": 224,
+    "countryName": "Trinidad and Tobago",
+    "countryCode": "tt",
+    "language": "en-TT",
+    "timeZone": "America/Port_of_Spain",
+    "callingCode": "1"
+  },
+  {
+    "id": 225,
+    "countryName": "Tuvalu",
+    "countryCode": "tv",
+    "language": "en-TV",
+    "timeZone": "Pacific/Funafuti",
+    "callingCode": "688"
+  },
+  {
+    "id": 226,
+    "countryName": "Taiwan",
+    "countryCode": "tw",
+    "language": "zh-TW",
+    "timeZone": "Asia/Taipei",
+    "callingCode": "886"
+  },
+  {
+    "id": 227,
+    "countryName": "Tanzania",
+    "countryCode": "tz",
+    "language": "sw-TZ",
+    "timeZone": "Africa/Dar_es_Salaam",
+    "callingCode": "255"
+  },
+  {
+    "id": 228,
+    "countryName": "Ukraine",
+    "countryCode": "ua",
+    "language": "uk-UA",
+    "timeZone": "Europe/Kiev",
+    "callingCode": "380"
+  },
+  {
+    "id": 229,
+    "countryName": "Uganda",
+    "countryCode": "ug",
+    "language": "en-UG",
+    "timeZone": "Africa/Kampala",
+    "callingCode": "256"
+  },
+  {
+    "id": 230,
+    "countryName": "United States Minor Outlying Islands",
+    "countryCode": "um",
+    "language": "en-UM",
+    "timeZone": "Pacific/Wake",
+    "callingCode": "1"
+  },
+  {
+    "id": 231,
+    "countryName": "United States",
+    "countryCode": "us",
+    "language": "en-US",
+    "timeZone": "America/New_York",
+    "callingCode": "1"
+  },
+  {
+    "id": 232,
+    "countryName": "Uruguay",
+    "countryCode": "uy",
+    "language": "es-UY",
+    "timeZone": "America/Montevideo",
+    "callingCode": "598"
+  },
+  {
+    "id": 233,
+    "countryName": "Uzbekistan",
+    "countryCode": "uz",
+    "language": "uz-UZ",
+    "timeZone": "Asia/Tashkent",
+    "callingCode": "998"
+  },
+  {
+    "id": 234,
+    "countryName": "Vatican City",
+    "countryCode": "va",
+    "language": "it-VA",
+    "timeZone": "Europe/Vatican",
+    "callingCode": "39"
+  },
+  {
+    "id": 235,
+    "countryName": "Saint Vincent and the Grenadines",
+    "countryCode": "vc",
+    "language": "en-VC",
+    "timeZone": "America/St_Vincent",
+    "callingCode": "1"
+  },
+  {
+    "id": 236,
+    "countryName": "Venezuela",
+    "countryCode": "ve",
+    "language": "es-VE",
+    "timeZone": "America/Caracas",
+    "callingCode": "58"
+  },
+  {
+    "id": 237,
+    "countryName": "British Virgin Islands",
+    "countryCode": "vg",
+    "language": "en-VG",
+    "timeZone": "America/Tortola",
+    "callingCode": "1"
+  },
+  {
+    "id": 238,
+    "countryName": "U.S. Virgin Islands",
+    "countryCode": "vi",
+    "language": "en-VI",
+    "timeZone": "America/St_Thomas",
+    "callingCode": "1"
+  },
+  {
+    "id": 239,
+    "countryName": "Vietnam",
+    "countryCode": "vn",
+    "language": "vi-VN",
+    "timeZone": "Asia/Ho_Chi_Minh",
+    "callingCode": "84"
+  },
+  {
+    "id": 240,
+    "countryName": "Vanuatu",
+    "countryCode": "vu",
+    "language": "bi-VU",
+    "timeZone": "Pacific/Efate",
+    "callingCode": "678"
+  },
+  {
+    "id": 241,
+    "countryName": "Wallis and Futuna",
+    "countryCode": "wf",
+    "language": "fr-WF",
+    "timeZone": "Pacific/Wallis",
+    "callingCode": "681"
+  },
+  {
+    "id": 242,
+    "countryName": "Samoa",
+    "countryCode": "ws",
+    "language": "sm-WS",
+    "timeZone": "Pacific/Apia",
+    "callingCode": "685"
+  },
+  {
+    "id": 243,
+    "countryName": "Yemen",
+    "countryCode": "ye",
+    "language": "ar-YE",
+    "timeZone": "Asia/Aden",
+    "callingCode": "967"
+  },
+  {
+    "id": 244,
+    "countryName": "Mayotte",
+    "countryCode": "yt",
+    "language": "fr-YT",
+    "timeZone": "Indian/Mayotte",
+    "callingCode": "262"
+  },
+  {
+    "id": 245,
+    "countryName": "South Africa",
+    "countryCode": "za",
+    "language": "en-ZA",
+    "timeZone": "Africa/Johannesburg",
+    "callingCode": "27"
+  },
+  {
+    "id": 246,
+    "countryName": "Zambia",
+    "countryCode": "zm",
+    "language": "en-ZM",
+    "timeZone": "Africa/Lusaka",
+    "callingCode": "260"
+  },
+  {
+    "id": 247,
+    "countryName": "Zimbabwe",
+    "countryCode": "zw",
+    "language": "en-ZW",
+    "timeZone": "Africa/Harare",
+    "callingCode": "263"
+  }
+]

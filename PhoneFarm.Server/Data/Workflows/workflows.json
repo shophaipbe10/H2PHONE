@@ -1,0 +1,220 @@
+[
+  {
+    "Id": "94039c16f7224a7bbd29b8f5d2015d3f",
+    "Name": "ChangePhone",
+    "Nodes": [
+      {
+        "Id": "start",
+        "Type": "start",
+        "Label": "Start",
+        "Position": {
+          "X": 533.6303911832638,
+          "Y": 63.54176081964843
+        },
+        "Config": {}
+      },
+      {
+        "Id": "shell_1781419281079",
+        "Type": "shell",
+        "Label": "Shell",
+        "Position": {
+          "X": 504.4434046397242,
+          "Y": 198.472223718189
+        },
+        "Config": {
+          "command": "cmd role add-role-holder android.app.role.BROWSER org.bromite.bromite"
+        }
+      },
+      {
+        "Id": "start_app_1780588304454",
+        "Type": "start_app",
+        "Label": "Start App",
+        "Position": {
+          "X": 497.62624731687447,
+          "Y": 299.72010125994734
+        },
+        "Config": {
+          "packageName": "org.bromite.bromite",
+          "activityName": "com.google.android.apps.chrome.Main"
+        }
+      },
+      {
+        "Id": "delay_1780674977984",
+        "Type": "delay",
+        "Label": "Delay",
+        "Position": {
+          "X": 503.53559549363104,
+          "Y": 417.7362359175969
+        },
+        "Config": {
+          "delayMs": 2000
+        }
+      },
+      {
+        "Id": "touch_1781419172489",
+        "Type": "touch",
+        "Label": "Touch",
+        "Position": {
+          "X": 503.5728540764279,
+          "Y": 516.7831008598822
+        },
+        "Config": {
+          "x": 730,
+          "y": 2660
+        }
+      },
+      {
+        "Id": "shell_1780674771037",
+        "Type": "shell",
+        "Label": "Shell",
+        "Position": {
+          "X": 514.5,
+          "Y": 628.5
+        },
+        "Config": {
+          "command": "am start -a android.intent.action.VIEW -d \u0022http://thehotlive.com\u0022"
+        }
+      },
+      {
+        "Id": "click_element_1780677518664",
+        "Type": "click_element",
+        "Label": "Click Element",
+        "Position": {
+          "X": 519.9024604461354,
+          "Y": 754.9585237323187
+        },
+        "Config": {
+          "by": "text",
+          "value": "T\u1EA2I XU\u1ED0NG ANDROID",
+          "timeoutMs": 5000
+        }
+      },
+      {
+        "Id": "click_element_1781419574530",
+        "Type": "click_element",
+        "Label": "Click Element",
+        "Position": {
+          "X": 518.9630933079671,
+          "Y": 854.8541298149815
+        },
+        "Config": {
+          "by": "text",
+          "value": "T\u1EA3i xu\u1ED1ng",
+          "timeoutMs": 3000
+        }
+      },
+      {
+        "Id": "press_key_1781420011378",
+        "Type": "press_key",
+        "Label": "Press Key",
+        "Position": {
+          "X": 522,
+          "Y": 980
+        },
+        "Config": {
+          "keyCode": 4
+        }
+      },
+      {
+        "Id": "start_app_1781419519718",
+        "Type": "start_app",
+        "Label": "Start App",
+        "Position": {
+          "X": 514.2826012187398,
+          "Y": 1103.087522111011
+        },
+        "Config": {
+          "packageName": "com.sagadsg.user.mady501857",
+          "activityName": "com.example.obs.player.ui.activity.main.AppLockActivity"
+        }
+      }
+    ],
+    "Edges": [
+      {
+        "Id": "xy-edge__start_app_1780588304454-delay_1780674977984",
+        "Source": "start_app_1780588304454",
+        "Target": "delay_1780674977984"
+      },
+      {
+        "Id": "xy-edge__shell_1780674771037-click_element_1780677518664",
+        "Source": "shell_1780674771037",
+        "Target": "click_element_1780677518664"
+      },
+      {
+        "Id": "xy-edge__delay_1780674977984-touch_1781419172489",
+        "Source": "delay_1780674977984",
+        "Target": "touch_1781419172489"
+      },
+      {
+        "Id": "xy-edge__touch_1781419172489-shell_1780674771037",
+        "Source": "touch_1781419172489",
+        "Target": "shell_1780674771037"
+      },
+      {
+        "Id": "xy-edge__start-shell_1781419281079",
+        "Source": "start",
+        "Target": "shell_1781419281079"
+      },
+      {
+        "Id": "xy-edge__shell_1781419281079-start_app_1780588304454",
+        "Source": "shell_1781419281079",
+        "Target": "start_app_1780588304454"
+      },
+      {
+        "Id": "xy-edge__click_element_1780677518664-click_element_1781419574530",
+        "Source": "click_element_1780677518664",
+        "Target": "click_element_1781419574530"
+      },
+      {
+        "Id": "xy-edge__click_element_1781419574530-press_key_1781420011378",
+        "Source": "click_element_1781419574530",
+        "Target": "press_key_1781420011378"
+      },
+      {
+        "Id": "xy-edge__press_key_1781420011378-start_app_1781419519718",
+        "Source": "press_key_1781420011378",
+        "Target": "start_app_1781419519718"
+      }
+    ],
+    "CreatedAt": "2026-06-04T22:19:50.5054772+07:00",
+    "UpdatedAt": "2026-06-14T13:59:53.6692039+07:00"
+  },
+  {
+    "Id": "ea32190c179549dd995a3428c9830288",
+    "Name": "Open APP",
+    "Nodes": [
+      {
+        "Id": "start",
+        "Type": "start",
+        "Label": "Start",
+        "Position": {
+          "X": 120,
+          "Y": 120
+        },
+        "Config": {}
+      },
+      {
+        "Id": "start_app_1781419959213",
+        "Type": "start_app",
+        "Label": "Start App",
+        "Position": {
+          "X": 225.86997800550108,
+          "Y": 269.0557440698992
+        },
+        "Config": {
+          "packageName": "com.sagadsg.user.mady501857",
+          "activityName": "com.example.obs.player.ui.activity.main.AppLockActivity"
+        }
+      }
+    ],
+    "Edges": [
+      {
+        "Id": "xy-edge__start-start_app_1781419959213",
+        "Source": "start",
+        "Target": "start_app_1781419959213"
+      }
+    ],
+    "CreatedAt": "2026-06-14T13:52:54.3478422+07:00",
+    "UpdatedAt": "2026-06-14T13:52:54.3478422+07:00"
+  }
+]

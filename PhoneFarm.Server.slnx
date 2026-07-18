@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="PhoneFarm.Core/PhoneFarm.Core.csproj" />
+  <Project Path="PhoneFarm.Server/PhoneFarm.Server.csproj" />
+</Solution>

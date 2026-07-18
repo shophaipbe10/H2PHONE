@@ -1,0 +1,1208 @@
+using PhoneFarm.Core.Models.Devices;
+using PhoneFarm.Core.Models.WorkFlow;
+using PhoneFarm.Core.Requests.Devices;
+using PhoneFarm.Core.Requests.WorkFlow;
+using PhoneFarm.Core.Services.ADB;
+using PhoneFarm.Core.Services.Devices;
+using PhoneFarm.Core.Services.RandomInfo;
+using PhoneFarm.Core.Services.WorkFlow.Helpers;
+using System.Net.Http;
+using System.Text;
+
+namespace PhoneFarm.Core.Services.WorkFlow
+{
+    public sealed class WorkflowNodeExecutor
+    {
+        private static readonly HttpClient HttpClient = new();
+
+        private readonly DeviceConfigService _deviceConfigService;
+        private readonly WorkflowVariableService _workflowVariableService;
+
+        public WorkflowNodeExecutor(
+            DeviceConfigService deviceConfigService,
+            WorkflowVariableService workflowVariableService
+        )
+        {
+            _deviceConfigService = deviceConfigService;
+            _workflowVariableService = workflowVariableService;
+        }
+
+        public async Task ExecuteAsync(
+            string deviceId,
+            WorkflowNodeRequest node,
+            Dictionary<string, object?> variables,
+            Func<
+                string,
+                RandomDeviceRequest,
+                Task<DeviceModel?>
+            > randomDeviceInfoAsync,
+            Func<
+                string,
+                DeviceModel,
+                bool,
+                Task
+            > changeDeviceInfoAsync,
+            Action<string>? onWarning = null
+        )
+        {
+            switch (node.Type)
+            {
+                case "start":
+                case "end":
+                    return;
+
+                case "start_app":
+                    RunStartAppNode(
+                        deviceId,
+                        node
+                    );
+                    return;
+
+                case "open_web":
+                    RunOpenWebNode(
+                        deviceId,
+                        node,
+                        variables
+                    );
+                    return;
+
+                case "install_app":
+                    RunInstallAppNode(
+                        deviceId,
+                        node,
+                        variables
+                    );
+                    return;
+
+                case "touch":
+                    RunTouchNode(
+                        deviceId,
+                        node
+                    );
+                    return;
+
+                case "click_element":
+                    await RunClickElementNodeAsync(
+                        deviceId,
+                        node
+                    );
+                    return;
+
+                case "type_text":
+                    RunTypeTextNode(
+                        deviceId,
+                        node,
+                        variables
+                    );
+                    return;
+
+                case "swipe":
+                    RunSwipeNode(
+                        deviceId,
+                        node
+                    );
+                    return;
+
+                case "press_key":
+                    RunPressKeyNode(
+                        deviceId,
+                        node
+                    );
+                    return;
+
+                case "shell":
+                    RunShellNode(
+                        deviceId,
+                        node,
+                        variables
+                    );
+                    return;
+
+                case "change_phone":
+                    await RunChangePhoneNodeAsync(
+                        deviceId,
+                        node,
+                        randomDeviceInfoAsync,
+                        changeDeviceInfoAsync
+                    );
+                    return;
+
+                case "get_variable":
+                    await _workflowVariableService
+                        .GetVariableAsync(
+                            deviceId,
+                            node,
+                            variables
+                        );
+                    return;
+
+                case "set_proxy":
+                    await RunSetProxyNodeAsync(
+                        deviceId,
+                        node,
+                        variables
+                    );
+                    return;
+
+                case "api_request":
+                    await RunApiRequestNodeAsync(
+                        node,
+                        variables
+                    );
+                    return;
+
+                case "set_variable":
+                    RunSetVariableNode(
+                        node,
+                        variables
+                    );
+                    return;
+
+                case "random_text":
+                    RunRandomTextNode(
+                        node,
+                        variables
+                    );
+                    return;
+
+                default:
+                    throw new Exception(
+                        $"Node type chưa xử lý: {node.Type}"
+                    );
+            }
+        }
+
+        private static void RunStartAppNode(
+            string deviceId,
+            WorkflowNodeRequest node
+        )
+        {
+            StartAppConfig? config =
+                WorkflowNodeConfigParser
+                    .Parse<StartAppConfig>(node);
+
+            string packageName =
+                config?.PackageName?.Trim()
+                ?? string.Empty;
+
+            string activityName =
+                config?.ActivityName?.Trim()
+                ?? string.Empty;
+
+            if (string.IsNullOrWhiteSpace(packageName))
+            {
+                throw new Exception(
+                    "Start App thiếu Package Name"
+                );
+            }
+
+            ADBService.StartApp(
+                deviceId,
+                packageName,
+                activityName
+            );
+        }
+
+
+        private static void RunOpenWebNode(
+            string deviceId,
+            WorkflowNodeRequest node,
+            Dictionary<string, object?> variables
+        )
+        {
+            OpenWebConfig? config =
+                WorkflowNodeConfigParser
+                    .Parse<OpenWebConfigWrapper>(node)?
+                    .OpenWeb;
+
+            string url =
+                WorkflowVariableHelper
+                    .ReplaceVariables(
+                        config?.Url,
+                        variables
+                    )
+                    .Trim();
+
+            if (string.IsNullOrWhiteSpace(url))
+            {
+                throw new Exception(
+                    "Mở link thiếu URL"
+                );
+            }
+
+            if (
+                !Uri.TryCreate(
+                    url,
+                    UriKind.Absolute,
+                    out Uri? uri
+                ) ||
+                (
+                    uri.Scheme != Uri.UriSchemeHttp &&
+                    uri.Scheme != Uri.UriSchemeHttps
+                )
+            )
+            {
+                throw new Exception(
+                    $"Link không hợp lệ: {url}"
+                );
+            }
+
+            if (
+                url.Contains('"') ||
+                url.Contains('|') ||
+                url.Contains('<') ||
+                url.Contains('>') ||
+                url.Contains('^')
+            )
+            {
+                throw new Exception(
+                    "Link chứa ký tự không hợp lệ"
+                );
+            }
+
+            ADBService.OpenLink(
+                url,
+                deviceId
+            );
+
+            variables["lastOpenWebUrl"] =
+                url;
+
+            variables["lastOpenWebOutput"] =
+                "Đã gửi Android VIEW intent";
+        }
+
+        private static void RunInstallAppNode(
+       string deviceId,
+       WorkflowNodeRequest node,
+       Dictionary<string, object?> variables
+   )
+        {
+            InstallAppConfig? config =
+                WorkflowNodeConfigParser
+                    .Parse<InstallAppConfigWrapper>(node)?
+                    .InstallApp;
+
+            string rawApkPath =
+                WorkflowVariableHelper
+                    .ReplaceVariables(
+                        config?.ApkPath,
+                        variables
+                    )
+                    .Trim()
+                    .Trim('"');
+
+            if (string.IsNullOrWhiteSpace(rawApkPath))
+            {
+                throw new Exception(
+                    "Cài ứng dụng thiếu đường dẫn APK"
+                );
+            }
+
+            string apkPath;
+
+            try
+            {
+                apkPath =
+                    Path.GetFullPath(
+                        rawApkPath.Replace(
+                            '/',
+                            Path.DirectorySeparatorChar
+                        )
+                    );
+            }
+            catch (Exception exception)
+            {
+                throw new Exception(
+                    $"Đường dẫn APK không hợp lệ: {rawApkPath}",
+                    exception
+                );
+            }
+
+            if (
+                !apkPath.EndsWith(
+                    ".apk",
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
+            {
+                throw new Exception(
+                    $"File không phải APK: {apkPath}"
+                );
+            }
+
+            if (!File.Exists(apkPath))
+            {
+                throw new FileNotFoundException(
+                    $"Không tìm thấy APK: {apkPath}",
+                    apkPath
+                );
+            }
+
+            bool isSuccess =
+                ADBService.InstallApk(
+                    apkPath,
+                    deviceId
+                );
+
+            if (!isSuccess)
+            {
+                throw new Exception(
+                    $"Cài ứng dụng thất bại: {apkPath}"
+                );
+            }
+
+            variables["lastInstalledApk"] =
+                apkPath;
+
+            variables["lastInstallSuccess"] =
+                true;
+        }
+        private static void RunTouchNode(
+            string deviceId,
+            WorkflowNodeRequest node
+        )
+        {
+            TouchConfig? config =
+                WorkflowNodeConfigParser
+                    .Parse<TouchConfig>(node);
+
+            if (config == null)
+            {
+                throw new Exception(
+                    "Touch thiếu config"
+                );
+            }
+
+            ADBService.Tap(
+                deviceId,
+                config.X,
+                config.Y
+            );
+        }
+
+        private static async Task RunClickElementNodeAsync(
+            string deviceId,
+            WorkflowNodeRequest node
+        )
+        {
+            ClickElementConfig? config =
+                WorkflowNodeConfigParser
+                    .Parse<ClickElementConfig>(node);
+
+            if (config == null)
+            {
+                throw new Exception(
+                    "Click Element thiếu config"
+                );
+            }
+
+            string by =
+                config.By?.Trim()
+                ?? string.Empty;
+
+            string value =
+                config.Value?.Trim()
+                ?? string.Empty;
+
+            if (string.IsNullOrWhiteSpace(by))
+            {
+                throw new Exception(
+                    "Click Element thiếu by"
+                );
+            }
+
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                throw new Exception(
+                    "Click Element thiếu value"
+                );
+            }
+
+            ElementBounds? bounds =
+                await WorkflowElementHelper
+                    .FindElementAsync(
+                        deviceId,
+                        by,
+                        value,
+                        config.TimeoutSeconds
+                    );
+
+            if (bounds == null)
+            {
+                throw new Exception(
+                    $"Không tìm thấy element: {by}={value}"
+                );
+            }
+
+            ADBService.ShellNoReturn(
+                deviceId,
+                $"input tap {bounds.CenterX} {bounds.CenterY}"
+            );
+
+            await Task.Delay(500);
+        }
+
+        private static void RunTypeTextNode(
+            string deviceId,
+            WorkflowNodeRequest node,
+            Dictionary<string, object?> variables
+        )
+        {
+            TypeTextConfig? config =
+                WorkflowNodeConfigParser
+                    .Parse<TypeTextConfig>(node);
+
+            string text =
+                WorkflowVariableHelper
+                    .ReplaceVariables(
+                        config?.Text,
+                        variables
+                    );
+
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return;
+            }
+
+            ADBService.TypeText(
+                deviceId,
+                text
+            );
+        }
+
+        private static void RunSwipeNode(
+            string deviceId,
+            WorkflowNodeRequest node
+        )
+        {
+            SwipeConfig? config =
+                WorkflowNodeConfigParser
+                    .Parse<SwipeConfig>(node);
+
+            if (config == null)
+            {
+                throw new Exception(
+                    "Swipe thiếu config"
+                );
+            }
+
+            ADBService.Swipe(
+                deviceId,
+                config.X1,
+                config.Y1,
+                config.X2,
+                config.Y2,
+                config.Duration
+            );
+        }
+
+        private static void RunPressKeyNode(
+            string deviceId,
+            WorkflowNodeRequest node
+        )
+        {
+            PressKeyConfig? config =
+                WorkflowNodeConfigParser
+                    .Parse<PressKeyConfig>(node);
+
+            if (config == null)
+            {
+                throw new Exception(
+                    "Press Key thiếu config"
+                );
+            }
+
+            ADBService.PressKey(
+                deviceId,
+                config.KeyCode
+            );
+        }
+
+        private static void RunShellNode(
+            string deviceId,
+            WorkflowNodeRequest node,
+            Dictionary<string, object?> variables
+        )
+        {
+            ShellConfig? config =
+                WorkflowNodeConfigParser
+                    .Parse<ShellConfig>(node);
+
+            string command =
+                WorkflowVariableHelper
+                    .ReplaceVariables(
+                        config?.Command,
+                        variables
+                    );
+
+            if (string.IsNullOrWhiteSpace(command))
+            {
+                return;
+            }
+
+            ADBService.ShellNoReturn(
+                deviceId,
+                command
+            );
+        }
+
+        private async Task RunChangePhoneNodeAsync(
+            string deviceId,
+            WorkflowNodeRequest node,
+            Func<
+                string,
+                RandomDeviceRequest,
+                Task<DeviceModel?>
+            > randomDeviceInfoAsync,
+            Func<
+                string,
+                DeviceModel,
+                bool,
+                Task
+            > changeDeviceInfoAsync
+        )
+        {
+            ChangePhoneConfig? config =
+                WorkflowNodeConfigParser
+                    .Parse<ChangePhoneConfigWrapper>(node)?
+                    .ChangePhone;
+
+            if (config == null)
+            {
+                throw new Exception(
+                    "Thiếu config changePhone"
+                );
+            }
+
+            if (
+                (
+                    config.IsFakeSim ||
+                    config.IsChangeTimeZone ||
+                    config.IsFakeLocation
+                ) &&
+                string.IsNullOrWhiteSpace(
+                    config.CountryCode
+                )
+            )
+            {
+                throw new Exception(
+                    "Change Phone cần chọn Country"
+                );
+            }
+
+            RandomDeviceRequest randomRequest =
+                BuildRandomDeviceInfoRequest(
+                    config
+                );
+
+            ApplyCarrierValue(
+                randomRequest,
+                config
+            );
+
+            DeviceModel? randomInfo =
+                await randomDeviceInfoAsync(
+                    deviceId,
+                    randomRequest
+                );
+
+            if (randomInfo == null)
+            {
+                throw new Exception(
+                    "Random device info thất bại"
+                );
+            }
+
+            randomInfo.DeviceId =
+                deviceId;
+
+            randomInfo.SerialNo =
+                string.IsNullOrWhiteSpace(
+                    randomInfo.SerialNo
+                )
+                    ? deviceId
+                    : randomInfo.SerialNo;
+
+            SaveDeviceConfig(
+                deviceId,
+                randomRequest
+            );
+
+            await changeDeviceInfoAsync(
+                deviceId,
+                randomInfo,
+                config.ResetFactory
+            );
+        }
+
+        private async Task RunSetProxyNodeAsync(
+            string deviceId,
+            WorkflowNodeRequest node,
+            Dictionary<string, object?> variables
+        )
+        {
+            SetProxyConfig? config =
+                WorkflowNodeConfigParser
+                    .Parse<SetProxyConfigWrapper>(node)?
+                    .SetProxy;
+
+            string proxy =
+                WorkflowVariableHelper
+                    .ReplaceVariables(
+                        config?.Proxy,
+                        variables
+                    )
+                    .Trim();
+
+            /*
+             * Bỏ trống hoặc biến chưa được resolve
+             * thì tự lấy proxy từ provider.
+             */
+            if (
+                string.IsNullOrWhiteSpace(proxy) ||
+                proxy.Contains(
+                    "{{",
+                    StringComparison.Ordinal
+                )
+            )
+            {
+                proxy =
+                    await _workflowVariableService
+                        .EnsureProxyAsync(
+                            deviceId,
+                            variables
+                        );
+            }
+
+            if (
+                string.Equals(
+                    proxy,
+                    ":0",
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
+            {
+                ADBService.ChangeHttpProxy(
+                    ":0",
+                    deviceId
+                );
+
+                string currentProxy = string.Empty;
+
+                for (int retry = 0; retry < 5; retry++)
+                {
+                    await Task.Delay(200);
+
+                    currentProxy =
+                        ADBService.GetSetting(
+                            "http_proxy",
+                            deviceId
+                        )
+                        .Trim();
+
+                    if (
+                        string.IsNullOrWhiteSpace(currentProxy) ||
+                        string.Equals(
+                            currentProxy,
+                            ":0",
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                    )
+                    {
+                        break;
+                    }
+                }
+
+                if (
+                    !string.IsNullOrWhiteSpace(currentProxy) &&
+                    !string.Equals(
+                        currentProxy,
+                        ":0",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
+                {
+                    throw new Exception(
+                        $"Xoá proxy thất bại. Current={currentProxy}"
+                    );
+                }
+
+                variables["proxy"] =
+                    string.Empty;
+
+                variables["currentProxy"] =
+                    string.Empty;
+
+                variables["lastProxyOutput"] =
+                    currentProxy;
+
+                return;
+            }
+
+            string normalizedProxy =
+                NormalizeProxyEndpoint(proxy);
+
+            ADBService.ChangeHttpProxy(
+                normalizedProxy,
+                deviceId
+            );
+
+            string currentProxyValue = string.Empty;
+
+            for (int retry = 0; retry < 5; retry++)
+            {
+                await Task.Delay(200);
+
+                currentProxyValue =
+                    ADBService.GetSetting(
+                        "http_proxy",
+                        deviceId
+                    )
+                    .Trim();
+
+                if (
+                    string.Equals(
+                        currentProxyValue,
+                        normalizedProxy,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
+                {
+                    break;
+                }
+            }
+
+            if (
+                !string.Equals(
+                    currentProxyValue,
+                    normalizedProxy,
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
+            {
+                throw new Exception(
+                    $"Gắn proxy thất bại. " +
+                    $"Expected={normalizedProxy}, " +
+                    $"Current={currentProxyValue}"
+                );
+            }
+
+            variables["proxy"] =
+                normalizedProxy;
+
+            variables["currentProxy"] =
+                currentProxyValue;
+
+            variables["lastProxyOutput"] =
+                currentProxyValue;
+        }
+
+        private static async Task RunApiRequestNodeAsync(
+            WorkflowNodeRequest node,
+            Dictionary<string, object?> variables
+        )
+        {
+            ApiRequestConfig? config =
+                WorkflowNodeConfigParser
+                    .Parse<ApiRequestConfigWrapper>(node)?
+                    .Api;
+
+            if (config == null)
+            {
+                throw new Exception(
+                    "Call API thiếu config"
+                );
+            }
+
+            string method =
+                string.IsNullOrWhiteSpace(
+                    config.Method
+                )
+                    ? "GET"
+                    : config.Method
+                        .Trim()
+                        .ToUpperInvariant();
+
+            string url =
+                WorkflowVariableHelper
+                    .ReplaceVariables(
+                        config.Url,
+                        variables
+                    );
+
+            if (string.IsNullOrWhiteSpace(url))
+            {
+                throw new Exception(
+                    "Call API thiếu url"
+                );
+            }
+
+            using HttpRequestMessage request =
+                new(
+                    new HttpMethod(method),
+                    url
+                );
+
+            foreach (
+                ApiRequestHeader header
+                in config.Headers
+            )
+            {
+                string key =
+                    header.Key?.Trim()
+                    ?? string.Empty;
+
+                string value =
+                    WorkflowVariableHelper
+                        .ReplaceVariables(
+                            header.Value,
+                            variables
+                        );
+
+                if (string.IsNullOrWhiteSpace(key))
+                {
+                    continue;
+                }
+
+                request.Headers.TryAddWithoutValidation(
+                    key,
+                    value
+                );
+            }
+
+            if (
+                method == "POST" ||
+                method == "PUT" ||
+                method == "PATCH" ||
+                method == "DELETE"
+            )
+            {
+                string body =
+                    WorkflowVariableHelper
+                        .ReplaceVariables(
+                            config.Body,
+                            variables
+                        );
+
+                if (!string.IsNullOrWhiteSpace(body))
+                {
+                    request.Content =
+                        new StringContent(
+                            body,
+                            Encoding.UTF8,
+                            "application/json"
+                        );
+                }
+            }
+
+            using HttpResponseMessage response =
+                await HttpClient.SendAsync(request);
+
+            string responseText =
+                await response.Content
+                    .ReadAsStringAsync();
+
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new Exception(
+                    $"Call API thất bại: " +
+                    $"{(int)response.StatusCode} - " +
+                    responseText
+                );
+            }
+
+            string saveAs =
+                config.SaveAs?.Trim()
+                ?? string.Empty;
+
+            if (string.IsNullOrWhiteSpace(saveAs))
+            {
+                return;
+            }
+
+            variables[saveAs] =
+                WorkflowJsonHelper.ExtractValue(
+                    responseText,
+                    config.ResponsePath
+                );
+        }
+
+        private static void RunSetVariableNode(
+            WorkflowNodeRequest node,
+            Dictionary<string, object?> variables
+        )
+        {
+            SetVariableConfig? config =
+                WorkflowNodeConfigParser
+                    .Parse<SetVariableConfigWrapper>(node)?
+                    .Variable;
+
+            if (config == null)
+            {
+                throw new Exception(
+                    "Set Variable thiếu config"
+                );
+            }
+
+            string variableName =
+                config.VariableName?.Trim()
+                ?? string.Empty;
+
+            if (string.IsNullOrWhiteSpace(variableName))
+            {
+                throw new Exception(
+                    "Set Variable thiếu variableName"
+                );
+            }
+
+            string value =
+                WorkflowVariableHelper
+                    .ReplaceVariables(
+                        config.Value,
+                        variables
+                    );
+
+            variables[variableName] =
+                value;
+        }
+
+        private static void RunRandomTextNode(
+            WorkflowNodeRequest node,
+            Dictionary<string, object?> variables
+        )
+        {
+            RandomTextConfig config =
+                WorkflowNodeConfigParser
+                    .Parse<RandomTextConfigWrapper>(node)?
+                    .RandomText
+                ?? new RandomTextConfig();
+
+            string variableName =
+                string.IsNullOrWhiteSpace(
+                    config.VariableName
+                )
+                    ? "password"
+                    : config.VariableName.Trim();
+
+            string value =
+                RandomService.GeneratePasswordText(
+                    mode:
+                        config.Mode
+                        ?? "fullNameNumber",
+
+                    minYear:
+                        config.MinYear,
+
+                    maxYear:
+                        config.MaxYear,
+
+                    numberLength:
+                        config.NumberLength
+                );
+
+            variables[variableName] =
+                value;
+        }
+
+        private static RandomDeviceRequest
+            BuildRandomDeviceInfoRequest(
+                ChangePhoneConfig config
+            )
+        {
+            return new RandomDeviceRequest
+            {
+                Brand = string.Empty,
+                Model = string.Empty,
+                Release = string.Empty,
+
+                CountryCode = config.CountryCode,
+                CountryName = config.CountryName,
+                CarrierName = config.CarrierName,
+                CarrierMnc = config.CarrierMnc,
+                FixedSimCode = config.FixedSimCode,
+
+                IsFakeSim = config.IsFakeSim,
+
+                SelectPassSafetyNetDevice =
+                    config.SelectPassSafetyNetDevice,
+
+                IsFakeDeviceMacAddress =
+                    config.IsFakeDeviceMacAddress,
+
+                IsFakeWifiMacAddress =
+                    config.IsFakeWifiMacAddress,
+
+                IsRemoveGGAccountOnChanger =
+                    config.IsRemoveGGAccountOnChanger,
+
+                IsNotWipeGGAccountOnChanger =
+                    config.IsNotWipeGGAccountOnChanger,
+
+                IsUnInstallOnChanger =
+                    config.IsUnInstallOnChanger,
+
+                IsRandomCarrier =
+                    config.IsRandomCarrier,
+
+                IsChangeTimeZone =
+                    config.IsChangeTimeZone,
+
+                IsFakeLocation =
+                    config.IsFakeLocation,
+
+                IsUseManualWifiName =
+                    config.IsUseManualWifiName,
+
+                WifiName =
+                    config.WifiName
+            };
+        }
+
+        private static void ApplyCarrierValue(
+            RandomDeviceRequest randomRequest,
+            ChangePhoneConfig config
+        )
+        {
+            if (
+                string.IsNullOrWhiteSpace(
+                    config.CarrierValue
+                ) ||
+                !config.CarrierValue.Contains('|')
+            )
+            {
+                return;
+            }
+
+            string[] parts =
+                config.CarrierValue.Split('|');
+
+            if (parts.Length < 2)
+            {
+                return;
+            }
+
+            if (
+                string.IsNullOrWhiteSpace(
+                    randomRequest.CarrierName
+                )
+            )
+            {
+                randomRequest.CarrierName =
+                    parts[0];
+            }
+
+            if (
+                string.IsNullOrWhiteSpace(
+                    randomRequest.CarrierMnc
+                )
+            )
+            {
+                randomRequest.CarrierMnc =
+                    parts[1];
+            }
+        }
+
+        private void SaveDeviceConfig(
+            string deviceId,
+            RandomDeviceRequest randomRequest
+        )
+        {
+            DeviceConfigModel deviceConfig =
+                _deviceConfigService
+                    .LoadConfigForDevice(deviceId);
+
+            deviceConfig.Serial =
+                deviceId;
+
+            deviceConfig.IsFakeSim =
+                randomRequest.IsFakeSim;
+
+            deviceConfig.SelectPassSafetyNetDevice =
+                randomRequest.SelectPassSafetyNetDevice;
+
+            deviceConfig.IsFakeDeviceMacAddress =
+                randomRequest.IsFakeDeviceMacAddress;
+
+            deviceConfig.IsFakeWifiMacAddress =
+                randomRequest.IsFakeWifiMacAddress;
+
+            deviceConfig.IsRemoveGGAccountOnChanger =
+                randomRequest.IsRemoveGGAccountOnChanger;
+
+            deviceConfig.IsNotWipeGGAccountOnChanger =
+                randomRequest.IsNotWipeGGAccountOnChanger;
+
+            deviceConfig.IsUnInstallOnChanger =
+                randomRequest.IsUnInstallOnChanger;
+
+            deviceConfig.CountryCode =
+                randomRequest.CountryCode
+                ?? string.Empty;
+
+            deviceConfig.CarrierName =
+                randomRequest.CarrierName
+                ?? string.Empty;
+
+            deviceConfig.FixedSimCode =
+                randomRequest.FixedSimCode
+                ?? string.Empty;
+
+            deviceConfig.IsChangeTimeZone =
+                randomRequest.IsChangeTimeZone;
+
+            deviceConfig.IsFakeLocation =
+                randomRequest.IsFakeLocation;
+
+            deviceConfig.IsRandomCarrier =
+                randomRequest.IsRandomCarrier;
+
+            deviceConfig.IsUseManualWifiName =
+                randomRequest.IsUseManualWifiName;
+
+            deviceConfig.WifiName =
+                randomRequest.WifiName
+                ?? string.Empty;
+
+            _deviceConfigService
+                .SaveConfigForDevice(deviceConfig);
+        }
+
+        private static string NormalizeProxyEndpoint(
+            string proxy
+        )
+        {
+            string raw = proxy.Trim();
+
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                throw new Exception(
+                    "Proxy không được để trống"
+                );
+            }
+
+            string uriValue =
+                raw.Contains("://")
+                    ? raw
+                    : $"http://{raw}";
+
+            if (
+                !Uri.TryCreate(
+                    uriValue,
+                    UriKind.Absolute,
+                    out Uri? uri
+                ) ||
+                string.IsNullOrWhiteSpace(uri.Host) ||
+                uri.Port <= 0 ||
+                uri.Port > 65535
+            )
+            {
+                throw new Exception(
+                    $"Proxy không đúng định dạng host:port: {proxy}"
+                );
+            }
+
+            return $"{uri.Host}:{uri.Port}";
+        }
+    }
+}

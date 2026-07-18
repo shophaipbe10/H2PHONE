@@ -1,0 +1,365 @@
+[
+  {
+    "Manufacturer": "samsung",
+    "GpuList": [
+      {
+        "Vendor": "ARM",
+        "Renderer": "Mali-G52 MC2"
+      },
+      {
+        "Vendor": "ARM",
+        "Renderer": "Mali-G57 MC2"
+      },
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 610"
+      },
+      {
+        "Vendor": "ARM",
+        "Renderer": "Mali-G68"
+      },
+      {
+        "Vendor": "ARM",
+        "Renderer": "Mali-G68 MP2"
+      },
+      {
+        "Vendor": "ARM",
+        "Renderer": "Mali-G68 MP5"
+      },
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 619"
+      },
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 642L"
+      },
+      {
+        "Vendor": "Samsung",
+        "Renderer": "Xclipse 530"
+      },
+      {
+        "Vendor": "ARM",
+        "Renderer": "Mali-G78 MP14"
+      },
+      {
+        "Vendor": "Samsung",
+        "Renderer": "Xclipse 920"
+      },
+      {
+        "Vendor": "Samsung",
+        "Renderer": "Xclipse 940"
+      },
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 660"
+      },
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 730"
+      },
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 740"
+      },
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 750"
+      },
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 830"
+      }
+    ]
+  },
+  {
+    "Manufacturer": "xiaomi",
+    "GpuList": [
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 618"
+      },
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 619"
+      },
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 642L"
+      },
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 644"
+      },
+      {
+        "Vendor": "ARM",
+        "Renderer": "Mali-G77 MC9"
+      },
+      {
+        "Vendor": "ARM",
+        "Renderer": "Mali-G710 MC10"
+      },
+      {
+        "Vendor": "ARM",
+        "Renderer": "Immortalis-G715 MC11"
+      },
+      {
+        "Vendor": "ARM",
+        "Renderer": "Immortalis-G720 MC12"
+      },
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 660"
+      },
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 730"
+      },
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 740"
+      },
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 750"
+      },
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 830"
+      }
+    ]
+  },
+  {
+    "Manufacturer": "redmi",
+    "GpuList": [
+      {
+        "Vendor": "ARM",
+        "Renderer": "Mali-G52 MC2"
+      },
+      {
+        "Vendor": "ARM",
+        "Renderer": "Mali-G57 MC2"
+      },
+      {
+        "Vendor": "Imagination Technologies",
+        "Renderer": "PowerVR Rogue GE8320"
+      },
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 610"
+      },
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 619"
+      },
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 642L"
+      },
+      {
+        "Vendor": "ARM",
+        "Renderer": "Mali-G68 MC4"
+      }
+    ]
+  },
+  {
+    "Manufacturer": "oppo",
+    "GpuList": [
+      {
+        "Vendor": "ARM",
+        "Renderer": "Mali-G52 MC2"
+      },
+      {
+        "Vendor": "ARM",
+        "Renderer": "Mali-G57 MC2"
+      },
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 610"
+      },
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 619"
+      },
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 642L"
+      },
+      {
+        "Vendor": "ARM",
+        "Renderer": "Mali-G68 MC4"
+      },
+      {
+        "Vendor": "ARM",
+        "Renderer": "Mali-G615 MC2"
+      },
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 730"
+      },
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 740"
+      },
+      {
+        "Vendor": "ARM",
+        "Renderer": "Immortalis-G715 MC11"
+      },
+      {
+        "Vendor": "ARM",
+        "Renderer": "Immortalis-G720 MC12"
+      }
+    ]
+  },
+  {
+    "Manufacturer": "vivo",
+    "GpuList": [
+      {
+        "Vendor": "ARM",
+        "Renderer": "Mali-G52 MC2"
+      },
+      {
+        "Vendor": "ARM",
+        "Renderer": "Mali-G57 MC2"
+      },
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 610"
+      },
+      {
+        "Vendor": "ARM",
+        "Renderer": "Mali-G68 MC4"
+      },
+      {
+        "Vendor": "ARM",
+        "Renderer": "Mali-G610 MC4"
+      },
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 619"
+      },
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 642L"
+      },
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 710"
+      },
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 720"
+      },
+      {
+        "Vendor": "ARM",
+        "Renderer": "Mali-G78 MP10"
+      },
+      {
+        "Vendor": "ARM",
+        "Renderer": "Immortalis-G715 MC11"
+      },
+      {
+        "Vendor": "ARM",
+        "Renderer": "Immortalis-G720 MC12"
+      },
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 730"
+      },
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 740"
+      }
+    ]
+  },
+  {
+    "Manufacturer": "realme",
+    "GpuList": [
+      {
+        "Vendor": "ARM",
+        "Renderer": "Mali-G52 MC2"
+      },
+      {
+        "Vendor": "ARM",
+        "Renderer": "Mali-G57 MC2"
+      },
+      {
+        "Vendor": "Imagination Technologies",
+        "Renderer": "PowerVR Rogue GE8320"
+      },
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 610"
+      },
+      {
+        "Vendor": "ARM",
+        "Renderer": "Mali-G68 MC4"
+      },
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 619"
+      },
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 642L"
+      },
+      {
+        "Vendor": "ARM",
+        "Renderer": "Mali-G610 MC6"
+      },
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 660"
+      },
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 730"
+      },
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 740"
+      }
+    ]
+  },
+  {
+    "Manufacturer": "generic",
+    "GpuList": [
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 610"
+      },
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 619"
+      },
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 642L"
+      },
+      {
+        "Vendor": "Qualcomm",
+        "Renderer": "Adreno (TM) 730"
+      },
+      {
+        "Vendor": "ARM",
+        "Renderer": "Mali-G52 MC2"
+      },
+      {
+        "Vendor": "ARM",
+        "Renderer": "Mali-G57 MC2"
+      },
+      {
+        "Vendor": "ARM",
+        "Renderer": "Mali-G68 MC4"
+      },
+      {
+        "Vendor": "ARM",
+        "Renderer": "Mali-G78 MP14"
+      },
+      {
+        "Vendor": "Imagination Technologies",
+        "Renderer": "PowerVR Rogue GE8320"
+      }
+    ]
+  }
+]
