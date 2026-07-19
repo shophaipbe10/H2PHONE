@@ -226,9 +226,9 @@ export default function WorkFlowPage() {
     [setEdges],
   )
 
-  const handleAddNode = (type: AdbNodeType) => {
+  const handleAddNode = (type: AdbNodeType, optionLabel?: string, optionConfig?: AdbNodeConfig) => {
     const id = `${type}_${Date.now()}`
-    const label = getNodeLabel(type)
+    const label = optionLabel || getNodeLabel(type)
 
     const newNode: WorkflowNode = {
       id,
@@ -241,7 +241,7 @@ export default function WorkFlowPage() {
         label,
         actionText: label,
         type,
-        config: cloneConfig(DEFAULT_NODE_CONFIG[type] || {}),
+        config: cloneConfig(optionConfig || DEFAULT_NODE_CONFIG[type] || {}),
       },
     }
 
@@ -348,7 +348,7 @@ export default function WorkFlowPage() {
     const workflowNodes: AdbWorkflowNode[] = orderedNodes.map((node) => ({
       id: node.id,
       type: node.data.type,
-      actionText: node.data.actionText?.trim() || getNodeLabel(node.data.type),
+      actionText: node.data.actionText?.trim() || getNodeLabel(node.data.type, node.data.config),
       position: node.position,
       config: normalizeNodeConfigForPayload(node.data.config || {}),
     }))
@@ -437,17 +437,22 @@ export default function WorkFlowPage() {
 
     const nextNodes: WorkflowNode[] = workflow.nodes
       .filter((node: any) => !isRemovedNodeType(node.type))
-      .map((node) => ({
-        id: node.id,
-        type: 'adbNode',
-        position: node.position,
-        data: {
-          label: getNodeLabel(node.type),
-          actionText: node.actionText || getNodeLabel(node.type),
-          type: node.type,
-          config: normalizeNodeConfigForForm(cloneConfig(node.config || {})),
-        },
-      }))
+      .map((node) => {
+        const config = normalizeNodeConfigForForm(cloneConfig(node.config || {}))
+        const label = getNodeLabel(node.type, config)
+
+        return {
+          id: node.id,
+          type: 'adbNode',
+          position: node.position,
+          data: {
+            label,
+            actionText: node.actionText || label,
+            type: node.type,
+            config,
+          },
+        }
+      })
 
     const validNodeIds = new Set(nextNodes.map((node) => node.id))
 

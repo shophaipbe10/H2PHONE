@@ -92,7 +92,7 @@ export default function AdbFlowNode({ data, selected }: NodeProps<AdbFlowNodeTyp
           <span className="mt-1 text-xs font-bold">{data.label}</span>
         </div>
       ) : (
-        <div className="flex min-w-0 items-center gap-3">
+        <div className="flex w-full min-w-0 items-center justify-start gap-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-base text-blue-600">
             {iconMap[nodeType]}
           </div>

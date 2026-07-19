@@ -19,7 +19,7 @@ import {
   WifiOutlined,
 } from '@ant-design/icons'
 
-import type { AdbNodeType, GetVariableType } from '../../types/workFlow.type'
+import type { AdbNodeConfig, AdbNodeType, GetVariableType } from '../../types/workFlow.type'
 
 export const GET_VARIABLE_OPTIONS: {
   label: string
@@ -27,12 +27,7 @@ export const GET_VARIABLE_OPTIONS: {
   description: string
 }[] = [
   {
-    label: 'Proxy',
-    value: 'proxy',
-    description: 'Lấy proxy từ provider config và lưu vào {{proxy}}',
-  },
-  {
-    label: 'Phone number',
+    label: 'Phone Number',
     value: 'phone',
     description: 'Lấy số điện thoại và lưu vào {{phone}}',
   },
@@ -42,7 +37,7 @@ export const GET_VARIABLE_OPTIONS: {
     description: 'Lấy OTP SMS và lưu vào {{otp}} / {{phoneOtp}}',
   },
   {
-    label: 'Gmail account',
+    label: 'Gmail Account',
     value: 'gmail',
     description: 'Lấy Gmail/account và lưu vào {{email}} / {{gmail}}',
   },
@@ -140,9 +135,16 @@ export const ADB_NODE_OPTIONS: {
   },
 ]
 
-export const getNodeLabel = (type: AdbNodeType) => {
+export const getNodeLabel = (type: AdbNodeType, config?: AdbNodeConfig) => {
   if (type === 'start') return 'Bắt đầu'
   if (type === 'end') return 'Kết thúc'
+
+  if (type === 'get_variable') {
+    const variableType = config?.getVariable?.variableType
+
+    if (variableType === 'phone' || variableType === 'phone_otp') return 'Phone'
+    if (variableType === 'gmail' || variableType === 'gmail_otp') return 'Gmail'
+  }
 
   return ADB_NODE_OPTIONS.find((item) => item.type === type)?.label || type
 }

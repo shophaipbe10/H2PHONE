@@ -6,6 +6,7 @@ import { STYLES } from '@/components/FloatingField/floating-presets'
 import GradientButton from '@/components/GradientButton'
 import type { AdbFlowNodeData, AdbNodeConfig } from '../../../../types/workFlow.type'
 import ChangePhoneConfig from './ChangePhoneConfig'
+import { GET_VARIABLE_OPTIONS } from '../../constants'
 
 type WorkflowNode = Node<AdbFlowNodeData, 'adbNode'>
 
@@ -135,6 +136,20 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
 
   const nodeType = selectedNode.data.type
   const config = selectedNode.data.config || {}
+  const variableType = config.getVariable?.variableType
+  const getVariableOptions = variableType?.startsWith('phone')
+    ? GET_VARIABLE_OPTIONS.filter((item) => item.value === 'phone' || item.value === 'phone_otp')
+    : variableType?.startsWith('gmail')
+      ? GET_VARIABLE_OPTIONS.filter((item) => item.value === 'gmail' || item.value === 'gmail_otp')
+      : []
+
+  const handleGetVariableTypeChange = (nextVariableType: string) => {
+    const selectedOption = getVariableOptions.find((item) => item.value === nextVariableType)
+
+    if (selectedOption) {
+      form.setFieldValue('actionText', selectedOption.label)
+    }
+  }
 
   const handleChangePhoneConfig = (changePhone: NonNullable<AdbNodeConfig['changePhone']>) => {
     onChangeNode(selectedNode.id, {
@@ -305,6 +320,24 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
               <FloatingField name={['variable', 'variableName']} label="Variable Name" style={STYLES.DEFAULT} />
 
               <FloatingField name={['variable', 'value']} label="Value" type="textarea" style={STYLES.DEFAULT} />
+            </div>
+          )}
+
+          {nodeType === 'get_variable' && getVariableOptions.length > 0 && (
+            <div className="flex flex-col gap-4">
+              <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
+                Chỉ chọn tác vụ cần chạy. Provider và API key sẽ được BE tự ưu tiên theo cấu hình.
+              </div>
+
+              <FloatingField
+                name={['getVariable', 'variableType']}
+                label="Tác vụ"
+                type="select"
+                options={getVariableOptions}
+                onChange={handleGetVariableTypeChange}
+                required
+                style={STYLES.DEFAULT}
+              />
             </div>
           )}
 
