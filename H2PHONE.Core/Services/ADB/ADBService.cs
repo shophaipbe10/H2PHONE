@@ -1544,7 +1544,6 @@ namespace H2PHONE.Core.Services.ADB
             }
         }
 
-        // Token: 0x06000065 RID: 101 RVA: 0x00006EA8 File Offset: 0x000050A8
         public static void WipePackagesInTWRPAfterChangeInfo(string[] list3rdPackages, string deviceId)
         {
             foreach (string text in list3rdPackages)
