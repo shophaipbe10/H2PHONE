@@ -9,7 +9,6 @@ namespace H2PHONE.Core.BuildProp
 {
     public class BuildProp10
     {
-        // Token: 0x0600012B RID: 299 RVA: 0x0000D824 File Offset: 0x0000BA24
         public BuildProp10(DeviceModel deviceModel)
         {
             this.info = new Dictionary<string, string>();
@@ -98,8 +97,6 @@ namespace H2PHONE.Core.BuildProp
             this.info.Add("init.svc.vaultkeeper_hal", "running");
             this.info.Add("ril.ICC_TYPE0", "0");
         }
-
-        // Token: 0x04000066 RID: 102
         public Dictionary<string, string> info;
     }
 }

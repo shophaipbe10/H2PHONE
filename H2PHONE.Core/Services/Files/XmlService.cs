@@ -13,7 +13,6 @@ namespace H2PHONE.Core.Services.Files
 {
     public class XmlService
     {
-        // Token: 0x06000516 RID: 1302 RVA: 0x00038308 File Offset: 0x00036508
         public static string getGoogleAccountFromXML(string xmlString)
         {
             XmlDocument xmlDocument = new XmlDocument();
@@ -32,8 +31,6 @@ namespace H2PHONE.Core.Services.Files
             }
             return string.Empty;
         }
-
-        // Token: 0x06000517 RID: 1303 RVA: 0x00038418 File Offset: 0x00036618
         public static string editPackagesInfo(string xmlPath, string base64StringRandom = "", string userId = "", params string[] packageNameList)
         {
             string text = string.Empty;
@@ -90,8 +87,6 @@ namespace H2PHONE.Core.Services.Files
             }
             return text;
         }
-
-        // Token: 0x06000518 RID: 1304 RVA: 0x0003864C File Offset: 0x0003684C
         public static void editDateTimeInstallGooglePackages(string xmlPath, params string[] packageNameList)
         {
             try
@@ -111,8 +106,6 @@ namespace H2PHONE.Core.Services.Files
                 Console.WriteLine("Edit Attribute exception: " + ex.Message);
             }
         }
-
-        // Token: 0x06000519 RID: 1305 RVA: 0x00038750 File Offset: 0x00036950
         public static void editSettingsValue(string xmlPath, string name, string attr, string value)
         {
             try
@@ -132,8 +125,6 @@ namespace H2PHONE.Core.Services.Files
                 Console.WriteLine("Edit Attribute exception: " + ex.Message);
             }
         }
-
-        // Token: 0x0600051A RID: 1306 RVA: 0x000387F4 File Offset: 0x000369F4
         public static void addOrEditSettingsValue(string xmlPath, string name, string attr, string value)
         {
             try
@@ -162,8 +153,6 @@ namespace H2PHONE.Core.Services.Files
                 Console.WriteLine("Edit Attribute exception: " + ex.Message);
             }
         }
-
-        // Token: 0x0600051B RID: 1307 RVA: 0x000388F4 File Offset: 0x00036AF4
         private static uint GetAvaiableId(object doc)
         {
             List<XElement> list = ((XNode)doc).XPathSelectElements("//setting").ToList<XElement>();
@@ -179,8 +168,6 @@ namespace H2PHONE.Core.Services.Files
             }
             return (uint)(num + 1);
         }
-
-        // Token: 0x0600051C RID: 1308 RVA: 0x00038990 File Offset: 0x00036B90
         public static void deleteSettingsByName(string xmlPath, string name)
         {
             try
@@ -198,8 +185,6 @@ namespace H2PHONE.Core.Services.Files
                 Console.WriteLine("Edit Attribute exception: " + ex.Message);
             }
         }
-
-        // Token: 0x0600051D RID: 1309 RVA: 0x00038A00 File Offset: 0x00036C00
         public static Dictionary<string, int> getCoordinateDumpNodeByAttr(string rawXml, string attr, string attrValue)
         {
             Dictionary<string, int> dictionary = null;
@@ -237,8 +222,6 @@ namespace H2PHONE.Core.Services.Files
             }
             return dictionary;
         }
-
-        // Token: 0x0600051E RID: 1310 RVA: 0x00038B20 File Offset: 0x00036D20
         public static List<Dictionary<string, int>> GetAllCoordinateDumpNodeByAttr(string rawXml, string attr, string attrValue)
         {
             List<Dictionary<string, int>> list = new List<Dictionary<string, int>>();
@@ -280,8 +263,6 @@ namespace H2PHONE.Core.Services.Files
             }
             return list;
         }
-
-        // Token: 0x0600051F RID: 1311 RVA: 0x00038CA8 File Offset: 0x00036EA8
         public static string getGAID(string rawXML)
         {
             string result;
@@ -302,8 +283,6 @@ namespace H2PHONE.Core.Services.Files
             }
             return result;
         }
-
-        // Token: 0x06000520 RID: 1312 RVA: 0x00038D28 File Offset: 0x00036F28
         public static List<XElement> getElementsByAttributeValue(string xmlPath, string attr, string attrValue, XElement xParent = null)
         {
             List<XElement> result;
@@ -325,8 +304,6 @@ namespace H2PHONE.Core.Services.Files
             }
             return result;
         }
-
-        // Token: 0x06000521 RID: 1313 RVA: 0x00038D9C File Offset: 0x00036F9C
         public static XDocument LoadDocumentFromResource(string resourceFullName)
         {
             XDocument result;

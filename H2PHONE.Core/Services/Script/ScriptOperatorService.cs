@@ -14,7 +14,6 @@ namespace H2PHONE.Core.Services.Script
 {
     public class ScriptOperatorService
     {
-        // Token: 0x060004B2 RID: 1202 RVA: 0x00036548 File Offset: 0x00034748
         public static string normalizeCode(string[] linesOfCode)
         {
             StringBuilder stringBuilder = new StringBuilder();
@@ -31,29 +30,21 @@ namespace H2PHONE.Core.Services.Script
             }
             return stringBuilder.ToString();
         }
-
-        // Token: 0x060004B3 RID: 1203 RVA: 0x00036600 File Offset: 0x00034800
         public ScriptOperatorService(string deviceId, Action<string> callBack, CancellationToken token)
         {
             this.deviceId = deviceId;
             this.callBack = callBack;
             this.token = token;
         }
-
-        // Token: 0x060004B4 RID: 1204 RVA: 0x0003662A File Offset: 0x0003482A
         public static void touch(int x, int y, string deviceId, int delay = 0)
         {
             ADBService.inputTapEvent(x, y, deviceId);
             Thread.Sleep(delay);
         }
-
-        // Token: 0x060004B5 RID: 1205 RVA: 0x0003663D File Offset: 0x0003483D
         public static void key(string keyCode, string deviceId)
         {
             ADBService.inputKeyEvent(keyCode, deviceId);
         }
-
-        // Token: 0x060004B6 RID: 1206 RVA: 0x00036648 File Offset: 0x00034848
         public static void send(string text, string deviceId, bool sendTextInBlock = true)
         {
             if (sendTextInBlock)
@@ -96,8 +87,6 @@ namespace H2PHONE.Core.Services.Script
                 }
             }
         }
-
-        // Token: 0x060004B7 RID: 1207 RVA: 0x00036780 File Offset: 0x00034980
         public static void swipeRandom(int numOfSwipe, int minSpeed, int maxSpeed, string deviceId)
         {
             for (int i = 0; i < numOfSwipe; i++)
@@ -105,14 +94,10 @@ namespace H2PHONE.Core.Services.Script
                 ADBService.inputSwipeEvent(RandomService.randomInRange(500, 700), RandomService.randomInRange(1000, 1400), RandomService.randomInRange(850, 950), RandomService.randomInRange(500, 750), RandomService.randomInRange(minSpeed, maxSpeed), deviceId);
             }
         }
-
-        // Token: 0x060004B8 RID: 1208 RVA: 0x000367EA File Offset: 0x000349EA
         public static void swipe(int x1, int y1, int x2, int y2, int duration, string deviceId)
         {
             ADBService.inputSwipeEvent(x1, y1, x2, y2, duration, deviceId);
         }
-
-        // Token: 0x060004B9 RID: 1209 RVA: 0x000367FC File Offset: 0x000349FC
         public static bool touchByText(string text, string deviceId)
         {
             Dictionary<string, int> dictionary = ScriptOperatorService.findViewLocation(text, deviceId);
@@ -129,8 +114,6 @@ namespace H2PHONE.Core.Services.Script
             }
             return result;
         }
-
-        // Token: 0x060004BA RID: 1210 RVA: 0x00036844 File Offset: 0x00034A44
         public static bool touchByTextOnlyOne(string text, string deviceId)
         {
             Dictionary<string, int> dictionary = ScriptOperatorService.findViewLocationOnlyOne(text, deviceId);
@@ -147,8 +130,6 @@ namespace H2PHONE.Core.Services.Script
             }
             return result;
         }
-
-        // Token: 0x060004BB RID: 1211 RVA: 0x0003688C File Offset: 0x00034A8C
         public static bool touchByText(List<string> text_list, string deviceId)
         {
             Dictionary<string, int> dictionary = ScriptOperatorService.findViewLocation(text_list, deviceId);
@@ -165,8 +146,6 @@ namespace H2PHONE.Core.Services.Script
             }
             return result;
         }
-
-        // Token: 0x060004BC RID: 1212 RVA: 0x000368D4 File Offset: 0x00034AD4
         public static bool waitByText(string text, string deviceId, int retryTimes = 5, int delayTime = 1000)
         {
             bool flag = false;
@@ -182,8 +161,6 @@ namespace H2PHONE.Core.Services.Script
             }
             return flag;
         }
-
-        // Token: 0x060004BD RID: 1213 RVA: 0x00036934 File Offset: 0x00034B34
         public static string findByText(string[] text, string deviceId, int retryTimes = 5, int delayTime = 1000)
         {
             bool flag = false;
@@ -206,8 +183,6 @@ namespace H2PHONE.Core.Services.Script
             }
             return result;
         }
-
-        // Token: 0x060004BE RID: 1214 RVA: 0x000369D0 File Offset: 0x00034BD0
         public static bool waitByTextEx(string text, string deviceId, int retryTimes = 5, int delayTime = 1000)
         {
             bool flag = false;
@@ -223,8 +198,6 @@ namespace H2PHONE.Core.Services.Script
             }
             return flag;
         }
-
-        // Token: 0x060004BF RID: 1215 RVA: 0x00036A30 File Offset: 0x00034C30
         public static string waitByMultipleText(List<string> text_list, string deviceId, int retryTimes = 5, int delayTime = 1000)
         {
             string result = string.Empty;
@@ -251,8 +224,6 @@ namespace H2PHONE.Core.Services.Script
             }
             return result;
         }
-
-        // Token: 0x060004C0 RID: 1216 RVA: 0x00036AF4 File Offset: 0x00034CF4
         public static string getGmailFromScreen(string deviceId, int retryTimes = 5, int delayTime = 1000)
         {
             string result = string.Empty;
@@ -276,14 +247,10 @@ namespace H2PHONE.Core.Services.Script
             }
             return result;
         }
-
-        // Token: 0x060004C1 RID: 1217 RVA: 0x00036B7F File Offset: 0x00034D7F
         public static void roll(int begin, int end, string deviceId)
         {
             ADBService.inputRollEvent(begin, end, deviceId);
         }
-
-        // Token: 0x060004C2 RID: 1218 RVA: 0x00036B8C File Offset: 0x00034D8C
         public static string GetDumpScreen(string deviceId)
         {
             int num = 10;
@@ -305,8 +272,6 @@ namespace H2PHONE.Core.Services.Script
         IL_2E:
             return string.Empty;
         }
-
-        // Token: 0x060004C3 RID: 1219 RVA: 0x00036BE4 File Offset: 0x00034DE4
         public static string FindByMultipleText(List<string> text_list, string dump)
         {
             string result = string.Empty;
@@ -321,8 +286,6 @@ namespace H2PHONE.Core.Services.Script
             }
             return result;
         }
-
-        // Token: 0x060004C4 RID: 1220 RVA: 0x00036C58 File Offset: 0x00034E58
         public static List<Dictionary<string, int>> FindListViewLocation(string dump, string text)
         {
             List<Dictionary<string, int>> allCoordinateDumpNodeByAttr = XmlService.GetAllCoordinateDumpNodeByAttr(dump, "text", text);
@@ -338,8 +301,6 @@ namespace H2PHONE.Core.Services.Script
             }
             return allCoordinateDumpNodeByAttr;
         }
-
-        // Token: 0x060004C5 RID: 1221 RVA: 0x00036CA8 File Offset: 0x00034EA8
         public static Dictionary<string, int> findViewLocation(string attrValue, string deviceId)
         {
             int num = 8;
@@ -369,8 +330,6 @@ namespace H2PHONE.Core.Services.Script
             }
             return dictionary;
         }
-
-        // Token: 0x060004C6 RID: 1222 RVA: 0x00036D40 File Offset: 0x00034F40
         public static Dictionary<string, int> findViewLocationOnlyOne(string attrValue, string deviceId)
         {
             int i = 8;
@@ -397,8 +356,6 @@ namespace H2PHONE.Core.Services.Script
             }
             return dictionary;
         }
-
-        // Token: 0x060004C7 RID: 1223 RVA: 0x00036DC0 File Offset: 0x00034FC0
         public static Dictionary<string, int> findViewLocation(List<string> text_list, string deviceId)
         {
             int num = 8;
@@ -436,8 +393,6 @@ namespace H2PHONE.Core.Services.Script
             }
             return dictionary;
         }
-
-        // Token: 0x060004C8 RID: 1224 RVA: 0x00036EB0 File Offset: 0x000350B0
         public static Point touchSpecificControlS9(ControlCoordinator control, string deviceId, int customX = 0, int customY = 0)
         {
             int num = 0;
@@ -580,8 +535,6 @@ namespace H2PHONE.Core.Services.Script
             Thread.Sleep(RandomService.randomInRange(111, 555));
             return new Point(num, num2);
         }
-
-        // Token: 0x060004C9 RID: 1225 RVA: 0x00037424 File Offset: 0x00035624
         public static Point findBoundOfSpecificControl(string textOfControl, string deviceId, int retryTimes = 5)
         {
             int num = -1;
@@ -614,14 +567,8 @@ namespace H2PHONE.Core.Services.Script
             }
             return new Point((point.X + point2.X) / 2, (point.Y + point2.Y) / 2);
         }
-
-        // Token: 0x04000383 RID: 899
         private object deviceId = string.Empty;
-
-        // Token: 0x04000384 RID: 900
         private object callBack;
-
-        // Token: 0x04000385 RID: 901
         private CancellationToken token;
     }
 }

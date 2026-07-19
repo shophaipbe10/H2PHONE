@@ -306,7 +306,6 @@ namespace H2PHONE.Core.Services.ADB
             return result;
         }
 
-        // Token: 0x06000037 RID: 55 RVA: 0x00002DAC File Offset: 0x00000FAC
         public static List<string> getAllGoogleAccount(string deviceId)
         {
             Regex regex = new Regex("([a-zA-Z0-9]+[a-zA-Z0-9\\.]*[a-zA-Z0-9]+)@(gmail)\\.(com)");
@@ -338,7 +337,6 @@ namespace H2PHONE.Core.Services.ADB
             return list;
         }
 
-        // Token: 0x06000038 RID: 56 RVA: 0x00002E8C File Offset: 0x0000108C
         public static List<string> get3rdPackagesFromDevice(string deviceId)
         {
             return (from x in ADBService.runCMD("shell pm list packages -3", deviceId).Replace("package:", "").Split(new string[]
@@ -350,7 +348,6 @@ namespace H2PHONE.Core.Services.ADB
                     select x).ToList<string>();
         }
 
-        // Token: 0x06000039 RID: 57 RVA: 0x00002F00 File Offset: 0x00001100
         public static List<string> getsystemPackagesFromDevice(string deviceId)
         {
             return (from x in ADBService.runCMD("shell pm list packages -s", deviceId).Replace("package:", "").Split(new string[]
@@ -362,7 +359,6 @@ namespace H2PHONE.Core.Services.ADB
                     select x).ToList<string>();
         }
 
-        // Token: 0x0600003A RID: 58 RVA: 0x00002F74 File Offset: 0x00001174
         public static bool PackageIsInstalled(string package, string deviceId)
         {
             return (from x in ADBService.runCMD("shell pm list packages", deviceId).Replace("package:", "").Split(new string[]
@@ -374,7 +370,6 @@ namespace H2PHONE.Core.Services.ADB
                     select x).ToList<string>().Any((string x) => x.Equals(package, StringComparison.OrdinalIgnoreCase));
         }
 
-        // Token: 0x0600003B RID: 59 RVA: 0x00003004 File Offset: 0x00001204
         public static Dictionary<string, string> GetSystemProperties(string deviceId)
         {
             Dictionary<string, string> dictionary = new Dictionary<string, string>();
@@ -404,7 +399,6 @@ namespace H2PHONE.Core.Services.ADB
             return result;
         }
 
-        // Token: 0x0600003C RID: 60 RVA: 0x00003108 File Offset: 0x00001308
         private static string convertFromResultParcel(string resultParcel)
         {
             IEnumerable<string> values = from c in resultParcel.Split(new string[]
@@ -417,13 +411,11 @@ namespace H2PHONE.Core.Services.ADB
             return string.Join(string.Empty, values);
         }
 
-        // Token: 0x0600003D RID: 61 RVA: 0x00003168 File Offset: 0x00001368
         public static string getPhoneInfo(string deviceId, int infoType, string optional_param = "")
         {
             return ADBService.convertFromResultParcel(ADBService.runCMD(string.Format("shell service call iphonesubinfo {0} {1}", infoType, optional_param), deviceId));
         }
 
-        // Token: 0x0600003E RID: 62 RVA: 0x00003198 File Offset: 0x00001398
         public static void DeleteMiInfo(string deviceId)
         {
             ADBService.RunCMDNoReturn("shell \"rm -rf /data/mi_info\"", deviceId, 5000);
@@ -432,7 +424,6 @@ namespace H2PHONE.Core.Services.ADB
             ADBService.RunCMDNoReturn("shell \"rm -rf /system_root/system/etc/mi_info\"", deviceId, 5000);
         }
 
-        // Token: 0x0600003F RID: 63 RVA: 0x000031EC File Offset: 0x000013EC
         public static string CreateMiInfo(string deviceId)
         {
             ADBService.DeleteMiInfo(deviceId);
@@ -442,7 +433,6 @@ namespace H2PHONE.Core.Services.ADB
             return "/system/system/etc/mi_info";
         }
 
-        // Token: 0x06000040 RID: 64 RVA: 0x00003240 File Offset: 0x00001440
         public static string CreateMiInfo(DeviceModel device, bool delete = true)
         {
             if (delete)
@@ -479,7 +469,6 @@ namespace H2PHONE.Core.Services.ADB
             return result;
         }
 
-        // Token: 0x06000041 RID: 65 RVA: 0x00003304 File Offset: 0x00001504
         public static void FakeInfoROM(string deviceId, DeviceModel device, bool isFakeSIM, bool isFakeWifiMacAddr, bool isFakeDeviceMacAddr)
         {
             string text = ADBService.CreateMiInfo(device, true);
@@ -567,14 +556,12 @@ namespace H2PHONE.Core.Services.ADB
             }
         }
 
-        // Token: 0x06000042 RID: 66 RVA: 0x0000407E File Offset: 0x0000227E
         public static void RemoveLockScreenAndroid10Only(string deviceId)
         {
             ADBService.RemoveFile("/data/system/locksettings*", deviceId);
             ADBService.RemoveFile("/data/misc/keystore/user_0/*", deviceId);
         }
 
-        // Token: 0x06000043 RID: 67 RVA: 0x0000409C File Offset: 0x0000229C
         public static bool IsSystemMounted(DeviceModel device)
         {
             bool result;
@@ -604,7 +591,6 @@ namespace H2PHONE.Core.Services.ADB
             return result;
         }
 
-        // Token: 0x06000044 RID: 68 RVA: 0x00004128 File Offset: 0x00002328
         public static void FakeLocationOnly(string deviceId, DeviceModel device, string lat, string lon)
         {
             string text = ADBService.CreateMiInfo(device, false);
@@ -616,14 +602,12 @@ namespace H2PHONE.Core.Services.ADB
             }
         }
 
-        // Token: 0x06000045 RID: 69 RVA: 0x000041D0 File Offset: 0x000023D0
         public static void SetAdbRoot(string deviceSerial)
         {
             ADBService.RunCMDNoReturn("root", deviceSerial, 5000);
             ADBService.RunCMDNoReturn("remount", deviceSerial, 5000);
         }
 
-        // Token: 0x06000046 RID: 70 RVA: 0x000041F8 File Offset: 0x000023F8
         public static void pullOrPushFile(FileTransferAction action, string sourcePath, string destinationPath, string deviceSerial)
         {
             ADBService.CreateTempFolder(deviceSerial);
@@ -659,7 +643,7 @@ namespace H2PHONE.Core.Services.ADB
             return result;
         }
 
- private static void DeleteTempFolder(string deviceSerial)
+        private static void DeleteTempFolder(string deviceSerial)
         {
             try
             {
@@ -1042,7 +1026,6 @@ namespace H2PHONE.Core.Services.ADB
             }
         }
 
-        // Token: 0x06000054 RID: 84 RVA: 0x000057FC File Offset: 0x000039FC
         private static void RemoveBuildProp(string androidFilePath, List<string> keys, string deviceId)
         {
             string text = ADBService.runCMD("shell cat " + androidFilePath, deviceId);
@@ -1066,13 +1049,11 @@ namespace H2PHONE.Core.Services.ADB
             }
         }
 
-        // Token: 0x06000055 RID: 85 RVA: 0x000058DC File Offset: 0x00003ADC
         public static void clearSystemStats(string deviceId)
         {
             RemovePaths(deviceId, SystemStatsPaths);
         }
 
-        // Token: 0x06000056 RID: 86 RVA: 0x00005950 File Offset: 0x00003B50
         public static void resetFactoryInTWRP(string deviceId, int version)
         {
             ADBService.RunCMDNoReturn("shell twrp wipe cache", deviceId, 5000);
@@ -1106,7 +1087,6 @@ namespace H2PHONE.Core.Services.ADB
             }
         }
 
-        // Token: 0x06000057 RID: 87 RVA: 0x00005BF8 File Offset: 0x00003DF8
         public static void cleanGMSPackagesAndAccounts(string deviceSerial, int version, string packgesXmlPath = "", bool deleteUserApp = true)
         {
             foreach (string str in new List<string>
@@ -1229,7 +1209,6 @@ namespace H2PHONE.Core.Services.ADB
             }
         }
 
-        // Token: 0x06000058 RID: 88 RVA: 0x00006270 File Offset: 0x00004470
         public static List<string> getAllFromPath(string deviceId, string path)
         {
             List<string> list = new List<string>();
@@ -1248,7 +1227,6 @@ namespace H2PHONE.Core.Services.ADB
             return list;
         }
 
-        // Token: 0x06000059 RID: 89 RVA: 0x000062F0 File Offset: 0x000044F0
         public static void cleanSystemData(string deviceSerial, int version, string packgesXmlPath = "", bool deleteUserApp = true)
         {
             foreach (string str in new List<string>
@@ -1368,7 +1346,6 @@ namespace H2PHONE.Core.Services.ADB
             }
         }
 
-        // Token: 0x0600005A RID: 90 RVA: 0x00006934 File Offset: 0x00004B34
         public static void deleteDataUserApp(string deviceSerial, string package, int version)
         {
             string userAppPath = ADBService.GetUserAppPath(deviceSerial, package, version);
@@ -1379,7 +1356,6 @@ namespace H2PHONE.Core.Services.ADB
             }
         }
 
-        // Token: 0x0600005B RID: 91 RVA: 0x00006974 File Offset: 0x00004B74
         public static string GetUserAppPath(string deviceSerial, string package, int version)
         {
             bool flag = version <= 10;
@@ -1421,7 +1397,6 @@ namespace H2PHONE.Core.Services.ADB
             return string.Empty;
         }
 
-        // Token: 0x0600005C RID: 92 RVA: 0x00006B30 File Offset: 0x00004D30
         public static void cleanGoogleAppWhenRestore(string deviceSerial)
         {
             foreach (string str in new List<string>
@@ -1440,13 +1415,11 @@ namespace H2PHONE.Core.Services.ADB
             }
         }
 
-        // Token: 0x0600005D RID: 93 RVA: 0x00006C34 File Offset: 0x00004E34
         public static void ForceStopPackage(string package, string deviceIP)
         {
             ADBService.RunCMDNoReturn("shell \"am force-stop " + package + "\"", deviceIP, 5000);
         }
 
-        // Token: 0x0600005E RID: 94 RVA: 0x00006C53 File Offset: 0x00004E53
         public static void moveFile(string source, string destination, string deviceIP)
         {
             ADBService.RunCMDNoReturn(string.Concat(new string[]
@@ -1459,7 +1432,6 @@ namespace H2PHONE.Core.Services.ADB
             }), deviceIP, 5000);
         }
 
-        // Token: 0x0600005F RID: 95 RVA: 0x00006C90 File Offset: 0x00004E90
         public static void WipePackage(string packageName, string deviceId)
         {
             bool flag = !string.IsNullOrEmpty(packageName);
@@ -1469,26 +1441,21 @@ namespace H2PHONE.Core.Services.ADB
             }
         }
 
-        // Token: 0x06000060 RID: 96 RVA: 0x00006CC4 File Offset: 0x00004EC4
         public static void updateDateTimeModification(string package, string deviceId)
         {
             ADBService.RunCMDNoReturn("shell \"find ./data/app/" + package + "* -exec touch -m -a {} +\"", deviceId, 5000);
         }
 
-        // Token: 0x06000061 RID: 97 RVA: 0x00006CE3 File Offset: 0x00004EE3
         public static void updateDateTimeModification(string prefix, string appName, string deviceSerial)
         {
             ADBService.RunCMDNoReturn(string.Format("shell \"find ./system/{1}/{0} -exec touch -m -a {{}} +\"", appName, prefix), deviceSerial, 5000);
             ADBService.RunCMDNoReturn(string.Format("shell \"find ./system/{1}/{0}/{0}.apk -exec touch -m -a {{}} +\"", appName, prefix), deviceSerial, 5000);
         }
 
-        // Token: 0x06000062 RID: 98 RVA: 0x00006D16 File Offset: 0x00004F16
         public static void updateFileDateTimeModification(string filePath, string deviceId)
         {
             ADBService.RunCMDNoReturn("shell \"find " + filePath + " -exec touch -m -a {} +\"", deviceId, 5000);
         }
-
-        // Token: 0x06000063 RID: 99 RVA: 0x00006D38 File Offset: 0x00004F38
         public static void putSetting(string key, string value, string deviceId, string settingType = "global")
         {
             ADBService.RunCMDNoReturn(string.Concat(new string[]
@@ -1502,8 +1469,6 @@ namespace H2PHONE.Core.Services.ADB
                 "'"
             }), deviceId, 5000);
         }
-
-        // Token: 0x06000064 RID: 100 RVA: 0x00006D8C File Offset: 0x00004F8C
         public static void WipePackagesBeforeChangeInfo(string[] list3rdPackages, string deviceId, bool isNotClearCHPlay = false)
         {
             string[] first = new string[0];
@@ -1562,8 +1527,6 @@ namespace H2PHONE.Core.Services.ADB
                 }
             }
         }
-
-        // Token: 0x06000066 RID: 102 RVA: 0x00006FA0 File Offset: 0x000051A0
         public static void wipePackagesChanger(string[] packages, string deviceId)
         {
             string sourcePath = "/data/system/packages.xml";
@@ -1604,14 +1567,10 @@ namespace H2PHONE.Core.Services.ADB
             File.Delete(text);
             Directory.Delete(Path.Combine(AppContext.BaseDirectory, deviceId), true);
         }
-
-        // Token: 0x06000067 RID: 103 RVA: 0x000070F1 File Offset: 0x000052F1
         public static void restartDevice(string deviceId)
         {
             ADBService.RunCMDNoReturn("reboot", deviceId, 5000);
         }
-
-        // Token: 0x06000068 RID: 104 RVA: 0x00007108 File Offset: 0x00005308
         public static void ChangeToRecoveryMode(string deviceId)
         {
             ADBService.RunCMDNoReturn("reboot recovery", deviceId, 5000);
@@ -1623,8 +1582,6 @@ namespace H2PHONE.Core.Services.ADB
                 twrpversion = ADBService.getTWRPVersion(deviceId);
             }
         }
-
-        // Token: 0x06000069 RID: 105 RVA: 0x00007160 File Offset: 0x00005360
         public static void MountFolderBeforeChange(string deviceId, bool remountrw = true)
         {
             ADBService.RunCMDNoReturn("shell twrp mount /system", deviceId, 5000);
@@ -1648,8 +1605,6 @@ namespace H2PHONE.Core.Services.ADB
             ADBService.RunCMDNoReturn("shell mount -o remount,rw \"/persist\"", deviceId, 5000);
             ADBService.RunCMDNoReturn("shell mount -o remount,rw \"/firmware\"", deviceId, 5000);
         }
-
-        // Token: 0x0600006A RID: 106 RVA: 0x00007298 File Offset: 0x00005498
         public static void MountFolderBeforeChangeS9(string deviceId)
         {
             ADBService.RunCMDNoReturn("shell twrp mount /system", deviceId, 5000);
@@ -1662,8 +1617,6 @@ namespace H2PHONE.Core.Services.ADB
             ADBService.RunCMDNoReturn("shell mount -o remount,rw \"/vendor\"", deviceId, 5000);
             ADBService.RunCMDNoReturn("shell mount -o remount,rw \"/odm\"", deviceId, 5000);
         }
-
-        // Token: 0x0600006B RID: 107 RVA: 0x00007340 File Offset: 0x00005540
         private static uint IsPixelDevice(DeviceModel device)
         {
             bool flag = device.PhoneType - PhoneType.Pixel3a <= 5;
@@ -2121,8 +2074,6 @@ namespace H2PHONE.Core.Services.ADB
                 "/network_numeric\""
             }), deviceId, 5000);
         }
-
-        // Token: 0x06000079 RID: 121 RVA: 0x00007FD4 File Offset: 0x000061D4
         public static void DeleteSIMInfoAdr9(string deviceId)
         {
             string text = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), deviceId, "settings_global.xml");
@@ -2140,8 +2091,6 @@ namespace H2PHONE.Core.Services.ADB
                 XmlService.deleteSettingsByName(text, Constants.GlobalAndroidSettings.IMSI);
             }
         }
-
-        // Token: 0x0600007A RID: 122 RVA: 0x00008078 File Offset: 0x00006278
         private static string GenerateMacAddressToPersistentString(string macAddress)
         {
             string result;
@@ -2170,8 +2119,6 @@ namespace H2PHONE.Core.Services.ADB
             }
             return result;
         }
-
-        // Token: 0x0600007B RID: 123 RVA: 0x0000814C File Offset: 0x0000634C
         public static void FakeWifiMacAddress(string macAddress, string deviceId)
         {
             string text = ADBService.GenerateMacAddressToPersistentString(macAddress);
@@ -2182,8 +2129,6 @@ namespace H2PHONE.Core.Services.ADB
                 ADBService.runCMD("shell chmod 644 /persist/wlan_mac.bin", deviceId);
             }
         }
-
-        // Token: 0x0600007C RID: 124 RVA: 0x00008194 File Offset: 0x00006394
         public static string GetSetting(string key, string deviceId)
         {
             string text = ADBService.runCMD("shell settings get global " + key, deviceId).Trim();
@@ -2199,8 +2144,6 @@ namespace H2PHONE.Core.Services.ADB
             }
             return result;
         }
-
-        // Token: 0x0600007D RID: 125 RVA: 0x000081D8 File Offset: 0x000063D8
         public static string GetInfoFromMiInfoFolder(string key, string deviceId)
         {
             string text = ADBService.runCMD("shell cat " + key, deviceId).Trim();
@@ -2216,14 +2159,10 @@ namespace H2PHONE.Core.Services.ADB
             }
             return result;
         }
-
-        // Token: 0x0600007E RID: 126 RVA: 0x0000821F File Offset: 0x0000641F
         public static void RestartZygoteService(string deviceId)
         {
             ADBService.RunCMDNoReturn("shell setprop ctl.restart zygote", deviceId, 5000);
         }
-
-        // Token: 0x0600007F RID: 127 RVA: 0x00008233 File Offset: 0x00006433
         public static void SetTimezone(string deviceId, string timezone)
         {
             ADBService.RunCMDNoReturn("shell settings put global auto_time_zone 0", deviceId, 5000);
@@ -3398,8 +3337,6 @@ namespace H2PHONE.Core.Services.ADB
 
             return PhoneType.Unknow;
         }
-
-        // Token: 0x0600009D RID: 157 RVA: 0x0000A6A4 File Offset: 0x000088A4
         private static string GetTypeFromProp(string props)
         {
             string[] array = props.Split(new char[]
@@ -3424,8 +3361,6 @@ namespace H2PHONE.Core.Services.ADB
             }
             return string.Empty;
         }
-
-        // Token: 0x0600009E RID: 158 RVA: 0x0000A730 File Offset: 0x00008930
         public static int GetOriginOS(PhoneType phoneType)
         {
             int result;
@@ -3456,8 +3391,6 @@ namespace H2PHONE.Core.Services.ADB
             }
             return result;
         }
-
-        // Token: 0x0600009F RID: 159 RVA: 0x0000A794 File Offset: 0x00008994
         public static string GetPassSafetyNetStr(PhoneType phoneType)
         {
             string result;
@@ -3487,8 +3420,6 @@ namespace H2PHONE.Core.Services.ADB
             }
             return result;
         }
-
-        // Token: 0x060000A0 RID: 160 RVA: 0x0000A808 File Offset: 0x00008A08
         private static string GetDecryptInfoFromMiInfo(string path, string deviceId)
         {
             string result;
@@ -3511,8 +3442,6 @@ namespace H2PHONE.Core.Services.ADB
             }
             return result;
         }
-
-        // Token: 0x060000A1 RID: 161 RVA: 0x0000A860 File Offset: 0x00008A60
         public static DeviceModel GetDeviceModelFromMiInfoFolder(string deviceId)
         {
             DeviceModel deviceModel = new DeviceModel();
@@ -3575,8 +3504,6 @@ namespace H2PHONE.Core.Services.ADB
             }
             return result;
         }
-
-        // Token: 0x060000A2 RID: 162 RVA: 0x0000AC50 File Offset: 0x00008E50
         private static void DeleteSecurityPatch(string deviceId)
         {
             string text = ADBService.FindMiInfoFolder(deviceId);
@@ -3589,15 +3516,11 @@ namespace H2PHONE.Core.Services.ADB
                 ADBService.RemoveFile(source2, deviceId);
             }
         }
-
-        // Token: 0x060000A3 RID: 163 RVA: 0x0000ACA8 File Offset: 0x00008EA8
         public static bool isPathExists(string deviceId, string path)
         {
             string text = ADBService.runCMD("shell ls " + path, deviceId);
             return !string.IsNullOrEmpty(text) && !text.Contains("No such file or directory");
         }
-
-        // Token: 0x060000A4 RID: 164 RVA: 0x0000ACF0 File Offset: 0x00008EF0
         public static void DisableWifi(bool forceDisabled, bool enbaledOnBooted, string deviceId)
         {
             if (forceDisabled)
@@ -3614,15 +3537,11 @@ namespace H2PHONE.Core.Services.ADB
             }
             Thread.Sleep(1000);
         }
-
-        // Token: 0x060000A5 RID: 165 RVA: 0x0000AD4E File Offset: 0x00008F4E
         public static void SetWifiState(bool enable, string deviceId)
         {
             ADBService.RunCMDNoReturn("shell svc wifi " + (enable ? "enable" : "disable"), deviceId, 5000);
             Thread.Sleep(1000);
         }
-
-        // Token: 0x060000A6 RID: 166 RVA: 0x0000AD84 File Offset: 0x00008F84
         public static string CheckWifiState(string deviceId)
         {
             string result = "enabled";
@@ -3633,8 +3552,6 @@ namespace H2PHONE.Core.Services.ADB
             }
             return result;
         }
-
-        // Token: 0x060000A7 RID: 167 RVA: 0x0000ADC0 File Offset: 0x00008FC0
         public static bool IsDeviceConnected(string deviceId)
         {
             bool flag = false;
@@ -3649,8 +3566,6 @@ namespace H2PHONE.Core.Services.ADB
             }
             return result;
         }
-
-        // Token: 0x060000A8 RID: 168 RVA: 0x0000AE10 File Offset: 0x00009010
         private static uint CheckMiInfoFolderExists(string deviceId)
         {
             bool flag = ADBService.isPathExists(deviceId, "/system/etc/mi_info");
@@ -3673,8 +3588,6 @@ namespace H2PHONE.Core.Services.ADB
             }
             return result;
         }
-
-        // Token: 0x060000A9 RID: 169 RVA: 0x0000AE4C File Offset: 0x0000904C
         public static string FindMiInfoFolder(string deviceId)
         {
             bool flag = ADBService.isPathExists(deviceId, "/system/etc/mi_info");
@@ -3713,8 +3626,6 @@ namespace H2PHONE.Core.Services.ADB
             }
             return result;
         }
-
-        // Token: 0x060000AA RID: 170 RVA: 0x0000AEC8 File Offset: 0x000090C8
         public static string GetProxyManual(string deviceId)
         {
             string result;
@@ -3786,8 +3697,6 @@ namespace H2PHONE.Core.Services.ADB
             }
             return result;
         }
-
-        // Token: 0x060000AB RID: 171 RVA: 0x0000B0A4 File Offset: 0x000092A4
         public static string GetWifiProxyManual(string deviceId)
         {
             try
@@ -3821,8 +3730,6 @@ namespace H2PHONE.Core.Services.ADB
             }
             return string.Empty;
         }
-
-        // Token: 0x060000AC RID: 172 RVA: 0x0000B1E8 File Offset: 0x000093E8
         public static string GetCurrentProxyConfig(string deviceId)
         {
             string text = ADBService.GetSetting("http_proxy", deviceId);
@@ -3833,8 +3740,6 @@ namespace H2PHONE.Core.Services.ADB
             }
             return text;
         }
-
-        // Token: 0x060000AD RID: 173 RVA: 0x0000B22C File Offset: 0x0000942C
         public static ProxyResponseModel GetDevicePublicIP(string deviceSerial, string proxy = "")
         {
             ProxyResponseModel result;
@@ -3894,14 +3799,10 @@ namespace H2PHONE.Core.Services.ADB
             }
             return result;
         }
-
-        // Token: 0x060000AE RID: 174 RVA: 0x0000B3A0 File Offset: 0x000095A0
         public static void OnOffScreen(string deviceId)
         {
             ADBService.RunCMDNoReturn("shell input keyevent KEYCODE_POWER", deviceId, 5000);
         }
-
-        // Token: 0x060000AF RID: 175 RVA: 0x0000B3B4 File Offset: 0x000095B4
         public static int GetBatterLevel(string deviceId)
         {
             int result;
@@ -3925,26 +3826,18 @@ namespace H2PHONE.Core.Services.ADB
             }
             return result;
         }
-
-        // Token: 0x060000B0 RID: 176 RVA: 0x0000B41C File Offset: 0x0000961C
         public static void openPackage(string package, string deviceSerial)
         {
             ADBService.RunCMDNoReturn("shell \"monkey -p " + package + " -c android.intent.category.LAUNCHER 1\"", deviceSerial, 5000);
         }
-
-        // Token: 0x060000B1 RID: 177 RVA: 0x0000B43B File Offset: 0x0000963B
         public static void forceStopPackage(string package, string deviceSerial)
         {
             ADBService.RunCMDNoReturn("shell \"am force-stop " + package + "\"", deviceSerial, 5000);
         }
-
-        // Token: 0x060000B2 RID: 178 RVA: 0x0000B45A File Offset: 0x0000965A
         public static void openClassName(string className, string deviceId)
         {
             ADBService.RunCMDNoReturn("shell am start -a " + className, deviceId, 5000);
         }
-
-        // Token: 0x060000B3 RID: 179 RVA: 0x0000B474 File Offset: 0x00009674
         public static void inputSwipeEvent(int x1, int y1, int x2, int y2, int speed, string deviceSerial)
         {
             ADBService.RunCMDNoReturn(string.Format("shell input swipe {0} {1} {2} {3} {4}", new object[]
@@ -3956,20 +3849,14 @@ namespace H2PHONE.Core.Services.ADB
                 speed
             }), deviceSerial, 5000);
         }
-
-        // Token: 0x060000B4 RID: 180 RVA: 0x0000B4CD File Offset: 0x000096CD
         public static void inputTapEvent(int x, int y, string deviceSerial)
         {
             ADBService.RunCMDNoReturn(string.Format("shell input tap {0} {1}", x, y), deviceSerial, 5000);
         }
-
-        // Token: 0x060000B5 RID: 181 RVA: 0x0000B4F2 File Offset: 0x000096F2
         public static void inputKeyEvent(string code, string deviceSerial)
         {
             ADBService.RunCMDNoReturn("shell input keyevent " + code.ToUpper(), deviceSerial, 5000);
         }
-
-        // Token: 0x060000B6 RID: 182 RVA: 0x0000B514 File Offset: 0x00009714
         public static void inputTextEvent(string inputText, string deviceSerial, int delay = 0)
         {
             ADBService.runCMD("shell ime set com.android.inputmethod.latin/.LatinIME", deviceSerial);
@@ -3988,8 +3875,6 @@ namespace H2PHONE.Core.Services.ADB
                 }
             }
         }
-
-        // Token: 0x060000B7 RID: 183 RVA: 0x0000B5A8 File Offset: 0x000097A8
         public static void inputUnicodeTextEvent(string inputText, string deviceSerial, int delay = 0)
         {
             ADBService.runCMD("shell ime set com.android.adbkeyboard/.AdbIME", deviceSerial);
@@ -4014,20 +3899,14 @@ namespace H2PHONE.Core.Services.ADB
                 ADBService.runCMD("shell ime set com.android.inputmethod.latin/.LatinIME", deviceSerial);
             }
         }
-
-        // Token: 0x060000B8 RID: 184 RVA: 0x0000B660 File Offset: 0x00009860
         public static bool checkUIDumpSuccess(string deviceIP)
         {
             return ADBService.runCMD("shell uiautomator dump -x", deviceIP).Contains("dumped to");
         }
-
-        // Token: 0x060000B9 RID: 185 RVA: 0x0000B688 File Offset: 0x00009888
         public static string readFromFile(string path, string deviceSerial)
         {
             return ADBService.runCMD("shell \"cat " + path + "\"", deviceSerial);
         }
-
-        // Token: 0x060000BA RID: 186 RVA: 0x0000B6B0 File Offset: 0x000098B0
         public static string curl(string sites, string deviceId, string method = "", string header = "")
         {
             bool flag = !string.IsNullOrEmpty(header);
@@ -4051,32 +3930,22 @@ namespace H2PHONE.Core.Services.ADB
                 "\""
             }), deviceId);
         }
-
-        // Token: 0x060000BB RID: 187 RVA: 0x0000B73C File Offset: 0x0000993C
         public static void inputTrackBallPress(string deviceId)
         {
             ADBService.RunCMDNoReturn("shell input trackball press", deviceId, 5000);
         }
-
-        // Token: 0x060000BC RID: 188 RVA: 0x0000B750 File Offset: 0x00009950
         public static void inputRollEvent(int dx, int dy, string deviceIP)
         {
             ADBService.RunCMDNoReturn(string.Format("shell input roll {0} {1}", dx, dy), deviceIP, 5000);
         }
-
-        // Token: 0x060000BD RID: 189 RVA: 0x0000B775 File Offset: 0x00009975
         public static void inputPressEvent(string deviceIP)
         {
             ADBService.RunCMDNoReturn("shell input press", deviceIP, 5000);
         }
-
-        // Token: 0x060000BE RID: 190 RVA: 0x0000B789 File Offset: 0x00009989
         public static void inputCharEvent(char text, string deviceSerial)
         {
             ADBService.RunCMDNoReturn(string.Format("shell \"input text '{0}'\"", text), deviceSerial, 5000);
         }
-
-        // Token: 0x060000BF RID: 191 RVA: 0x0000B7A8 File Offset: 0x000099A8
         public static void enablePackage(string package, bool isEnabled, string deviceId)
         {
             if (isEnabled)
@@ -4088,14 +3957,10 @@ namespace H2PHONE.Core.Services.ADB
                 ADBService.RunCMDNoReturn("shell pm disable-user " + package, deviceId, 5000);
             }
         }
-
-        // Token: 0x060000C0 RID: 192 RVA: 0x0000B7EF File Offset: 0x000099EF
         public static void resetSEContext(string path, string deviceId)
         {
             ADBService.RunCMDNoReturn("shell restorecon -Rv " + path, deviceId, 5000);
         }
-
-        // Token: 0x060000C1 RID: 193 RVA: 0x0000B80C File Offset: 0x00009A0C
         public static void updateSettingsInTWRP(string deviceId, bool isOnWifi, string device_name, string android_id, int screenLock = 1)
         {
             ADBService.CreateTempFolder(deviceId);
@@ -4141,8 +4006,6 @@ namespace H2PHONE.Core.Services.ADB
             {
             }
         }
-
-        // Token: 0x060000C2 RID: 194 RVA: 0x0000B9DC File Offset: 0x00009BDC
         public static void autoLoginGmailAction(DeviceModel device, string action)
         {
             if (!(action == "aaa"))

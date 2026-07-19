@@ -9,7 +9,6 @@ namespace H2PHONE.Core.BuildProp
 {
     public class BuildProp9
     {
-        // Token: 0x06000130 RID: 304 RVA: 0x000105CC File Offset: 0x0000E7CC
         public BuildProp9(DeviceModel deviceModel)
         {
             this.info = new Dictionary<string, string>();
@@ -111,17 +110,11 @@ namespace H2PHONE.Core.BuildProp
                 this.info.Add("ro.lineage.BSSID", deviceModel.WifiMacAddress);
             }
         }
-
-        // Token: 0x06000131 RID: 305 RVA: 0x00010E28 File Offset: 0x0000F028
         private object generateLineageOsVersion()
         {
             return string.Format("16.0-{0}-OFFICIAL", new DateTime(2020, 1, 1).Add(new TimeSpan(((Random)this.random).Next(0, 300), ((Random)this.random).Next(0, 24), ((Random)this.random).Next(0, 60), ((Random)this.random).Next(0, 40))).ToString("yyyyMMdd"));
         }
-
-        // Token: 0x0400006B RID: 107
         private object random = new Random();
-
-        // Token: 0x0400006C RID: 108
         public Dictionary<string, string> info;
     }
 }

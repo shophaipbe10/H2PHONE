@@ -9,7 +9,6 @@ namespace H2PHONE.Core.Enums
 {
     public static class EnumToText
     {
-        // Token: 0x0600025B RID: 603 RVA: 0x00013A34 File Offset: 0x00011C34
         public static string GetEnumDescription(this Enum enumValue)
         {
             DescriptionAttribute[] array = (DescriptionAttribute[])enumValue.GetType().GetField(enumValue.ToString()).GetCustomAttributes(typeof(DescriptionAttribute), false);
@@ -25,8 +24,6 @@ namespace H2PHONE.Core.Enums
             }
             return result;
         }
-
-        // Token: 0x0600025C RID: 604 RVA: 0x00013A88 File Offset: 0x00011C88
         public static bool IsEnableActionOnTabView(DeviceActionStatus actionStatus)
         {
             bool result;

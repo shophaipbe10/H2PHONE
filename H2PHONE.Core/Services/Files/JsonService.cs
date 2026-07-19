@@ -11,7 +11,6 @@ namespace H2PHONE.Core.Services.Files
 {
     public class JsonService<T>
     {
-        // Token: 0x060002D7 RID: 727 RVA: 0x00017ACC File Offset: 0x00015CCC
         public static List<T> LoadConfiguration(string path)
         {
             List<T> result;
@@ -26,8 +25,6 @@ namespace H2PHONE.Core.Services.Files
             }
             return result;
         }
-
-        // Token: 0x060002D8 RID: 728 RVA: 0x00017B0C File Offset: 0x00015D0C
         public static void SaveConfiguration(string path, List<T> listObj)
         {
             try
@@ -39,8 +36,6 @@ namespace H2PHONE.Core.Services.Files
             {
             }
         }
-
-        // Token: 0x060002D9 RID: 729 RVA: 0x00017B50 File Offset: 0x00015D50
         public static List<T> LoadConfigurationFromResource(string resourceFullName)
         {
             List<T> result;
@@ -50,8 +45,6 @@ namespace H2PHONE.Core.Services.Files
             }
             return result;
         }
-
-        // Token: 0x060002DA RID: 730 RVA: 0x00017BD0 File Offset: 0x00015DD0
         public static void SaveJsonToFile(string path, T obj, bool camelCaseConverted = false)
         {
             try
@@ -88,8 +81,6 @@ namespace H2PHONE.Core.Services.Files
                 throw ex;
             }
         }
-
-        // Token: 0x060002DB RID: 731 RVA: 0x00017C90 File Offset: 0x00015E90
         public static T LoadSingleConfiguration(string path)
         {
             T result;
@@ -103,8 +94,6 @@ namespace H2PHONE.Core.Services.Files
             }
             return result;
         }
-
-        // Token: 0x060002DC RID: 732 RVA: 0x00017CCC File Offset: 0x00015ECC
         public static T TextToJsonObject(string rawText)
         {
             return JsonConvert.DeserializeObject<T>(rawText);
