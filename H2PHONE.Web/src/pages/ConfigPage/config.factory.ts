@@ -16,7 +16,6 @@ export const createProviderApiKey = (name = ''): ProviderApiKey => ({
 
 export const createBaseProvider = (name = ''): BaseProvider => ({
   name,
-  apiKeys: [createProviderApiKey('Key 1')],
   enabled: true,
   priority: 0,
   switchProviderWhenAllDevicesFailed: true,
@@ -24,6 +23,7 @@ export const createBaseProvider = (name = ''): BaseProvider => ({
 
 export const createProxyProvider = (name = ''): ProxyProvider => ({
   ...createBaseProvider(name),
+  apiKeys: [createProviderApiKey('Key 1')],
   getProxyUrl: '',
   proxyResponsePath: 'data.proxy',
   getProxyRetryPerProvider: 3,
@@ -32,6 +32,7 @@ export const createProxyProvider = (name = ''): ProxyProvider => ({
 
 export const createGmailProvider = (name = ''): GmailProvider => ({
   ...createBaseProvider(name),
+  apiKey: '',
   serviceCode: '',
   getAccountUrl: '',
   getOtpUrl: '',
@@ -46,6 +47,7 @@ export const createGmailProvider = (name = ''): GmailProvider => ({
 
 export const createPhoneProvider = (name = ''): PhoneProvider => ({
   ...createBaseProvider(name),
+  apiKey: '',
   serviceCode: '',
   getPhoneUrl: '',
   getOtpUrl: '',
@@ -87,9 +89,25 @@ export const normalizeConfig = (config?: ProviderConfig): ProviderConfig => ({
     providers: config?.proxy?.providers ?? [],
   },
   gmail: {
-    providers: config?.gmail?.providers ?? [],
+    providers: (config?.gmail?.providers ?? []).map((provider) => {
+      const legacyProvider = provider as GmailProvider & { apiKeys?: ProviderApiKey[] }
+      const { apiKeys: legacyApiKeys, ...providerWithoutLegacyKeys } = legacyProvider
+
+      return {
+        ...providerWithoutLegacyKeys,
+        apiKey: provider.apiKey || legacyApiKeys?.[0]?.apiKey || '',
+      }
+    }),
   },
   phone: {
-    providers: config?.phone?.providers ?? [],
+    providers: (config?.phone?.providers ?? []).map((provider) => {
+      const legacyProvider = provider as PhoneProvider & { apiKeys?: ProviderApiKey[] }
+      const { apiKeys: legacyApiKeys, ...providerWithoutLegacyKeys } = legacyProvider
+
+      return {
+        ...providerWithoutLegacyKeys,
+        apiKey: provider.apiKey || legacyApiKeys?.[0]?.apiKey || '',
+      }
+    }),
   },
 })

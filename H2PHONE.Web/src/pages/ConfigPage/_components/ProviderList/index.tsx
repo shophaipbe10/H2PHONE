@@ -135,7 +135,7 @@ function ProviderFields({ type, fieldName, index, onRemove }: ProviderFieldsProp
             </div>
           </ConfigSection>
 
-          <ProviderApiKeys type={type} fieldName={fieldName} />
+          {type === 'proxy' ? <ProviderApiKeys type={type} fieldName={fieldName} /> : <SingleProviderApiKey type={type} fieldName={fieldName} />}
 
           {type === 'proxy' && <ProxyProviderFields fieldName={fieldName} />}
 
@@ -162,7 +162,13 @@ function ProviderFields({ type, fieldName, index, onRemove }: ProviderFieldsProp
           <SettingOutlined />
 
           <span>
-            Có thể dùng biến trong URL: {'{{apiKey}}'}, {'{{serviceCode}}'}, {'{{requestId}}'}.
+            {type === 'proxy' ? (
+              <>Có thể dùng biến trong URL: {'{{apiKey}}'}, {'{{deviceId}}'}.</>
+            ) : (
+              <>
+                Có thể dùng biến trong URL: {'{{apiKey}}'}, {'{{serviceCode}}'}, {'{{deviceId}}'}, {'{{requestId}}'}, {'{{account}}'}, {'{{otp}}'}.
+              </>
+            )}
           </span>
         </div>
       </div>
@@ -219,6 +225,21 @@ function ProviderApiKeys({ type, fieldName }: { type: ConfigTabKey; fieldName: n
           </div>
         )}
       </Form.List>
+    </ConfigSection>
+  )
+}
+
+function SingleProviderApiKey({ type, fieldName }: { type: ConfigTabKey; fieldName: number }) {
+  return (
+    <ConfigSection title="API key">
+      <FloatingField
+        name={[fieldName, 'apiKey']}
+        watchName={[type, 'providers', fieldName, 'apiKey']}
+        label="API Key"
+        type="password"
+        required
+        style={STYLES.DEFAULT}
+      />
     </ConfigSection>
   )
 }

@@ -9,13 +9,13 @@ export type ProviderApiKey = {
 export type BaseProvider = {
   id?: string
   name: string
-  apiKeys: ProviderApiKey[]
   enabled: boolean
   priority: number
   switchProviderWhenAllDevicesFailed: boolean
 }
 
 export type ProxyProvider = BaseProvider & {
+  apiKeys: ProviderApiKey[]
   getProxyUrl: string
   proxyResponsePath: string
   getProxyRetryPerProvider: number
@@ -23,6 +23,7 @@ export type ProxyProvider = BaseProvider & {
 }
 
 export type GmailProvider = BaseProvider & {
+  apiKey: string
   serviceCode: string
   getAccountUrl: string
   getOtpUrl: string
@@ -36,6 +37,7 @@ export type GmailProvider = BaseProvider & {
 }
 
 export type PhoneProvider = BaseProvider & {
+  apiKey: string
   serviceCode: string
   getPhoneUrl: string
   getOtpUrl: string

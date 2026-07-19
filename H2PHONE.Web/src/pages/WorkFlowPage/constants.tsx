@@ -29,22 +29,22 @@ export const GET_VARIABLE_OPTIONS: {
   {
     label: 'Phone Number',
     value: 'phone',
-    description: 'Lấy số điện thoại và lưu vào {{phone}}',
+    description: 'Lấy số điện thoại và lưu vào {{account}}',
   },
   {
     label: 'Phone OTP',
     value: 'phone_otp',
-    description: 'Lấy OTP SMS và lưu vào {{otp}} / {{phoneOtp}}',
+    description: 'Lấy OTP SMS và lưu vào {{otp}}',
   },
   {
     label: 'Gmail Account',
     value: 'gmail',
-    description: 'Lấy Gmail/account và lưu vào {{email}} / {{gmail}}',
+    description: 'Lấy Gmail và lưu vào {{account}}',
   },
   {
     label: 'Gmail OTP',
     value: 'gmail_otp',
-    description: 'Lấy OTP Gmail và lưu vào {{otp}} / {{gmailOtp}}',
+    description: 'Lấy OTP Gmail và lưu vào {{otp}}',
   },
 ]
 

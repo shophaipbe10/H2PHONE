@@ -39,8 +39,6 @@ public abstract class BaseProvider
 
     public string Name { get; set; } = string.Empty;
 
-    public List<ProviderApiKey> ApiKeys { get; set; } = new();
-
     public bool Enabled { get; set; } = true;
 
     public int Priority { get; set; }
@@ -50,6 +48,8 @@ public abstract class BaseProvider
 
 public sealed class ProxyProvider : BaseProvider
 {
+    public List<ProviderApiKey> ApiKeys { get; set; } = new();
+
     public string GetProxyUrl { get; set; } = string.Empty;
 
     public string ProxyResponsePath { get; set; } = string.Empty;
@@ -61,6 +61,12 @@ public sealed class ProxyProvider : BaseProvider
 
 public sealed class GmailProvider : BaseProvider
 {
+    public string ApiKey { get; set; } = string.Empty;
+
+    [System.Text.Json.Serialization.JsonPropertyName("apiKeys")]
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<ProviderApiKey>? LegacyApiKeys { get; set; }
+
     public string ServiceCode { get; set; } = string.Empty;
 
     public string GetAccountUrl { get; set; } = string.Empty;
@@ -84,6 +90,12 @@ public sealed class GmailProvider : BaseProvider
 
 public sealed class PhoneProvider : BaseProvider
 {
+    public string ApiKey { get; set; } = string.Empty;
+
+    [System.Text.Json.Serialization.JsonPropertyName("apiKeys")]
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<ProviderApiKey>? LegacyApiKeys { get; set; }
+
     public string ServiceCode { get; set; } = string.Empty;
 
     public string GetPhoneUrl { get; set; } = string.Empty;

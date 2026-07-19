@@ -653,25 +653,6 @@ namespace H2PHONE.Core.Services.Config
                 provider.Name?.Trim()
                 ?? string.Empty;
 
-            provider.ApiKeys ??=
-                new List<ProviderApiKey>();
-
-            foreach (
-                ProviderApiKey apiKey
-                in provider.ApiKeys
-            )
-            {
-                apiKey.Id =
-                    NormalizeId(apiKey.Id);
-
-                apiKey.Name =
-                    apiKey.Name?.Trim()
-                    ?? string.Empty;
-
-                apiKey.ApiKey =
-                    apiKey.ApiKey?.Trim()
-                    ?? string.Empty;
-            }
         }
 
         private static void NormalizeProxyProvider(
@@ -679,6 +660,16 @@ namespace H2PHONE.Core.Services.Config
         )
         {
             NormalizeBaseProvider(provider);
+
+            provider.ApiKeys ??=
+                new List<ProviderApiKey>();
+
+            foreach (ProviderApiKey apiKey in provider.ApiKeys)
+            {
+                apiKey.Id = NormalizeId(apiKey.Id);
+                apiKey.Name = apiKey.Name?.Trim() ?? string.Empty;
+                apiKey.ApiKey = apiKey.ApiKey?.Trim() ?? string.Empty;
+            }
 
             provider.GetProxyUrl =
                 provider.GetProxyUrl?.Trim()
@@ -694,6 +685,13 @@ namespace H2PHONE.Core.Services.Config
         )
         {
             NormalizeBaseProvider(provider);
+
+            provider.ApiKey =
+                string.IsNullOrWhiteSpace(provider.ApiKey)
+                    ? provider.LegacyApiKeys?.FirstOrDefault()?.ApiKey?.Trim() ?? string.Empty
+                    : provider.ApiKey.Trim();
+
+            provider.LegacyApiKeys = null;
 
             provider.ServiceCode =
                 provider.ServiceCode?.Trim()
@@ -725,6 +723,13 @@ namespace H2PHONE.Core.Services.Config
         )
         {
             NormalizeBaseProvider(provider);
+
+            provider.ApiKey =
+                string.IsNullOrWhiteSpace(provider.ApiKey)
+                    ? provider.LegacyApiKeys?.FirstOrDefault()?.ApiKey?.Trim() ?? string.Empty
+                    : provider.ApiKey.Trim();
+
+            provider.LegacyApiKeys = null;
 
             provider.ServiceCode =
                 provider.ServiceCode?.Trim()
@@ -835,6 +840,12 @@ namespace H2PHONE.Core.Services.Config
                 );
             }
 
+        }
+
+        private static void ValidateProxyApiKeys(
+            ProxyProvider provider
+        )
+        {
             if (provider.ApiKeys.Count == 0)
             {
                 throw new Exception(
@@ -883,6 +894,7 @@ namespace H2PHONE.Core.Services.Config
         )
         {
             ValidateBaseProvider(provider);
+            ValidateProxyApiKeys(provider);
 
             if (
                 string.IsNullOrWhiteSpace(
@@ -907,6 +919,13 @@ namespace H2PHONE.Core.Services.Config
         )
         {
             ValidateBaseProvider(provider);
+
+            if (string.IsNullOrWhiteSpace(provider.ApiKey))
+            {
+                throw new Exception(
+                    $"Provider {provider.Name} chưa có API key"
+                );
+            }
 
             if (
                 string.IsNullOrWhiteSpace(
@@ -948,6 +967,13 @@ namespace H2PHONE.Core.Services.Config
         )
         {
             ValidateBaseProvider(provider);
+
+            if (string.IsNullOrWhiteSpace(provider.ApiKey))
+            {
+                throw new Exception(
+                    $"Provider {provider.Name} chưa có API key"
+                );
+            }
 
             if (
                 string.IsNullOrWhiteSpace(

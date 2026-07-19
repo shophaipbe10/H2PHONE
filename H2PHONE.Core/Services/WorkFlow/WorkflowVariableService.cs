@@ -262,14 +262,9 @@ namespace H2PHONE.Core.Services.WorkFlow
                 providers,
                 async currentProvider =>
                 {
-                    ProviderApiKey providerApiKey =
-                        ResolveProviderApiKey(
-                            currentProvider
-                        );
-
                     string url = BuildUrl(
                         currentProvider.GetPhoneUrl,
-                        providerApiKey.ApiKey,
+                        currentProvider.ApiKey,
                         currentProvider.ServiceCode,
                         deviceId,
                         requestId: null,
@@ -305,29 +300,22 @@ namespace H2PHONE.Core.Services.WorkFlow
                     return new PhoneAccountResult
                     {
                         Phone = phone,
-                        RequestId = requestId,
-                        ProviderApiKey = providerApiKey
+                        RequestId = requestId
                     };
                 }
             );
 
-            variables["phone"] =
+            variables["account"] =
                 result.Phone;
 
-            variables["phoneRequestId"] =
+            variables["requestId"] =
                 result.RequestId;
 
-            variables["phoneProviderId"] =
+            variables["providerId"] =
                 provider.Id;
 
-            variables["phoneProviderName"] =
+            variables["providerName"] =
                 provider.Name;
-
-            variables["phoneProviderApiKeyId"] =
-                result.ProviderApiKey.Id;
-
-            variables["phoneProviderApiKeyName"] =
-                result.ProviderApiKey.Name;
         }
 
         private async Task GetPhoneOtpAsync(
@@ -338,20 +326,14 @@ namespace H2PHONE.Core.Services.WorkFlow
             string requestId =
                 WorkflowVariableHelper.GetText(
                     variables,
-                    "phoneRequestId",
+                    "requestId",
                     required: true
                 );
 
             string providerId =
                 WorkflowVariableHelper.GetText(
                     variables,
-                    "phoneProviderId"
-                );
-
-            string providerApiKeyId =
-                WorkflowVariableHelper.GetText(
-                    variables,
-                    "phoneProviderApiKeyId"
+                    "providerId"
                 );
 
             List<PhoneProvider> providers =
@@ -370,24 +352,9 @@ namespace H2PHONE.Core.Services.WorkFlow
                 providers,
                 async currentProvider =>
                 {
-                    string? preferredApiKeyId =
-                        string.Equals(
-                            currentProvider.Id,
-                            providerId,
-                            StringComparison.OrdinalIgnoreCase
-                        )
-                            ? providerApiKeyId
-                            : null;
-
-                    ProviderApiKey providerApiKey =
-                        ResolveProviderApiKey(
-                            currentProvider,
-                            preferredApiKeyId
-                        );
-
                     string url = BuildUrl(
                         currentProvider.GetOtpUrl,
-                        providerApiKey.ApiKey,
+                        currentProvider.ApiKey,
                         currentProvider.ServiceCode,
                         deviceId,
                         requestId,
@@ -414,8 +381,7 @@ namespace H2PHONE.Core.Services.WorkFlow
 
                     return new OtpResult
                     {
-                        Otp = otp,
-                        ProviderApiKey = providerApiKey
+                        Otp = otp
                     };
                 }
             );
@@ -423,20 +389,11 @@ namespace H2PHONE.Core.Services.WorkFlow
             variables["otp"] =
                 result.Otp;
 
-            variables["phoneOtp"] =
-                result.Otp;
-
-            variables["phoneProviderId"] =
+            variables["providerId"] =
                 provider.Id;
 
-            variables["phoneProviderName"] =
+            variables["providerName"] =
                 provider.Name;
-
-            variables["phoneProviderApiKeyId"] =
-                result.ProviderApiKey.Id;
-
-            variables["phoneProviderApiKeyName"] =
-                result.ProviderApiKey.Name;
         }
 
         private async Task GetGmailAsync(
@@ -455,14 +412,9 @@ namespace H2PHONE.Core.Services.WorkFlow
                 providers,
                 async currentProvider =>
                 {
-                    ProviderApiKey providerApiKey =
-                        ResolveProviderApiKey(
-                            currentProvider
-                        );
-
                     string url = BuildUrl(
                         currentProvider.GetAccountUrl,
-                        providerApiKey.ApiKey,
+                        currentProvider.ApiKey,
                         currentProvider.ServiceCode,
                         deviceId,
                         requestId: null,
@@ -497,57 +449,31 @@ namespace H2PHONE.Core.Services.WorkFlow
 
                     (
                         string email,
-                        string password
+                        _
                     ) = ParseGmailAccount(account);
 
                     return new GmailAccountResult
                     {
                         Account = account,
                         Email = email,
-                        Password = password,
-                        RequestId = requestId,
-                        ProviderApiKey = providerApiKey
+                        RequestId = requestId
                     };
                 }
             );
 
-            variables["gmail"] =
+            variables["account"] =
                 string.IsNullOrWhiteSpace(result.Email)
                     ? result.Account
                     : result.Email;
 
-            variables["email"] =
-                string.IsNullOrWhiteSpace(result.Email)
-                    ? result.Account
-                    : result.Email;
-
-            variables["gmailAccount"] =
-                result.Account;
-
-            if (
-                !string.IsNullOrWhiteSpace(
-                    result.Password
-                )
-            )
-            {
-                variables["gmailPassword"] =
-                    result.Password;
-            }
-
-            variables["gmailRequestId"] =
+            variables["requestId"] =
                 result.RequestId;
 
-            variables["gmailProviderId"] =
+            variables["providerId"] =
                 provider.Id;
 
-            variables["gmailProviderName"] =
+            variables["providerName"] =
                 provider.Name;
-
-            variables["gmailProviderApiKeyId"] =
-                result.ProviderApiKey.Id;
-
-            variables["gmailProviderApiKeyName"] =
-                result.ProviderApiKey.Name;
         }
 
         private async Task GetGmailOtpAsync(
@@ -558,20 +484,14 @@ namespace H2PHONE.Core.Services.WorkFlow
             string requestId =
                 WorkflowVariableHelper.GetText(
                     variables,
-                    "gmailRequestId",
+                    "requestId",
                     required: true
                 );
 
             string providerId =
                 WorkflowVariableHelper.GetText(
                     variables,
-                    "gmailProviderId"
-                );
-
-            string providerApiKeyId =
-                WorkflowVariableHelper.GetText(
-                    variables,
-                    "gmailProviderApiKeyId"
+                    "providerId"
                 );
 
             List<GmailProvider> providers =
@@ -590,24 +510,9 @@ namespace H2PHONE.Core.Services.WorkFlow
                 providers,
                 async currentProvider =>
                 {
-                    string? preferredApiKeyId =
-                        string.Equals(
-                            currentProvider.Id,
-                            providerId,
-                            StringComparison.OrdinalIgnoreCase
-                        )
-                            ? providerApiKeyId
-                            : null;
-
-                    ProviderApiKey providerApiKey =
-                        ResolveProviderApiKey(
-                            currentProvider,
-                            preferredApiKeyId
-                        );
-
                     string url = BuildUrl(
                         currentProvider.GetOtpUrl,
-                        providerApiKey.ApiKey,
+                        currentProvider.ApiKey,
                         currentProvider.ServiceCode,
                         deviceId,
                         requestId,
@@ -634,8 +539,7 @@ namespace H2PHONE.Core.Services.WorkFlow
 
                     return new OtpResult
                     {
-                        Otp = otp,
-                        ProviderApiKey = providerApiKey
+                        Otp = otp
                     };
                 }
             );
@@ -643,25 +547,16 @@ namespace H2PHONE.Core.Services.WorkFlow
             variables["otp"] =
                 result.Otp;
 
-            variables["gmailOtp"] =
-                result.Otp;
-
-            variables["gmailProviderId"] =
+            variables["providerId"] =
                 provider.Id;
 
-            variables["gmailProviderName"] =
+            variables["providerName"] =
                 provider.Name;
-
-            variables["gmailProviderApiKeyId"] =
-                result.ProviderApiKey.Id;
-
-            variables["gmailProviderApiKeyName"] =
-                result.ProviderApiKey.Name;
         }
 
 
         private static ProviderApiKey ResolveProviderApiKey(
-            BaseProvider provider,
+            ProxyProvider provider,
             string? preferredApiKeyId = null
         )
         {
@@ -1032,11 +927,6 @@ namespace H2PHONE.Core.Services.WorkFlow
             public string RequestId { get; init; } =
                 string.Empty;
 
-            public ProviderApiKey ProviderApiKey
-            {
-                get;
-                init;
-            } = new();
         }
 
         private sealed class GmailAccountResult
@@ -1047,17 +937,9 @@ namespace H2PHONE.Core.Services.WorkFlow
             public string Email { get; init; } =
                 string.Empty;
 
-            public string Password { get; init; } =
-                string.Empty;
-
             public string RequestId { get; init; } =
                 string.Empty;
 
-            public ProviderApiKey ProviderApiKey
-            {
-                get;
-                init;
-            } = new();
         }
 
         private sealed class OtpResult
@@ -1065,11 +947,6 @@ namespace H2PHONE.Core.Services.WorkFlow
             public string Otp { get; init; } =
                 string.Empty;
 
-            public ProviderApiKey ProviderApiKey
-            {
-                get;
-                init;
-            } = new();
         }
     }
 }
