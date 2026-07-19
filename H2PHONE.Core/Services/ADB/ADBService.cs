@@ -638,7 +638,7 @@ namespace H2PHONE.Core.Services.ADB
             }), deviceSerial);
         }
 
-        // Token: 0x06000047 RID: 71 RVA: 0x0000425C File Offset: 0x0000245C
+     
         public static bool CreateTempFolder(string deviceSerial)
         {
             bool result;
@@ -659,7 +659,28 @@ namespace H2PHONE.Core.Services.ADB
             return result;
         }
 
-        // Token: 0x06000048 RID: 72 RVA: 0x000042A8 File Offset: 0x000024A8
+ private static void DeleteTempFolder(string deviceSerial)
+        {
+            try
+            {
+                string path = Path.Combine(
+                    AppContext.BaseDirectory,
+                    deviceSerial
+                );
+
+                if (Directory.Exists(path))
+                {
+                    Directory.Delete(path, true);
+                }
+            }
+            catch (Exception exception)
+            {
+                Console.WriteLine(
+                    $"Delete temp folder failed: {exception.Message}"
+                );
+            }
+        }
+     
 
         private static bool ChangeBuildPropFile(
             string deviceSerial,
@@ -1980,46 +2001,52 @@ namespace H2PHONE.Core.Services.ADB
 
         public static void ChangeDeviceSettingInTWRP(string deviceId, DeviceModel device, bool isFakeSim)
         {
-            ADBService.CreateTempFolder(deviceId);
-            string text = "/data/system/users/0/settings_global.xml";
-            string text2 = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), deviceId, "settings_global.xml");
-            ADBService.pullOrPushFile(FileTransferAction.PULL, text, text2, deviceId);
-            bool flag = File.Exists(text2);
-            if (flag)
-            {
-                XmlService.editSettingsValue(text2, "device_name", "value", device.Model);
-                XmlService.editSettingsValue(text2, "device_name", "defaultValue", device.Model);
-                XmlService.editSettingsValue(text2, "device_name", "package", "android");
-                XmlService.addOrEditSettingsValue(text2, Constants.GlobalAndroidSettings.HARDWARE_SERIALNO, "value", device.SerialNo);
-                XmlService.addOrEditSettingsValue(text2, Constants.GlobalAndroidSettings.IMEI0, "value", device.Imei);
-                XmlService.addOrEditSettingsValue(text2, Constants.GlobalAndroidSettings.IMEI1, "value", device.Imei1);
-                XmlService.addOrEditSettingsValue(text2, Constants.GlobalAndroidSettings.ANDROID_ID, "value", device.AndroidId);
-                if (isFakeSim)
+            try{
+                ADBService.CreateTempFolder(deviceId);
+                string text = "/data/system/users/0/settings_global.xml";
+                string text2 = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), deviceId, "settings_global.xml");
+                ADBService.pullOrPushFile(FileTransferAction.PULL, text, text2, deviceId);
+                bool flag = File.Exists(text2);
+                if (flag)
                 {
-                    ADBService.FakeSIMInfoAdr9(device, deviceId);
+                    XmlService.editSettingsValue(text2, "device_name", "value", device.Model);
+                    XmlService.editSettingsValue(text2, "device_name", "defaultValue", device.Model);
+                    XmlService.editSettingsValue(text2, "device_name", "package", "android");
+                    XmlService.addOrEditSettingsValue(text2, Constants.GlobalAndroidSettings.HARDWARE_SERIALNO, "value", device.SerialNo);
+                    XmlService.addOrEditSettingsValue(text2, Constants.GlobalAndroidSettings.IMEI0, "value", device.Imei);
+                    XmlService.addOrEditSettingsValue(text2, Constants.GlobalAndroidSettings.IMEI1, "value", device.Imei1);
+                    XmlService.addOrEditSettingsValue(text2, Constants.GlobalAndroidSettings.ANDROID_ID, "value", device.AndroidId);
+                    if (isFakeSim)
+                    {
+                        ADBService.FakeSIMInfoAdr9(device, deviceId);
+                    }
+                    else
+                    {
+                        ADBService.DeleteSIMInfoAdr9(deviceId);
+                    }
+                    ADBService.pullOrPushFile(FileTransferAction.PUSH, text2, text, deviceId);
+                    File.Delete(text2);
                 }
-                else
+                bool flag2 = !string.IsNullOrEmpty(device.AndroidId);
+                if (flag2)
                 {
-                    ADBService.DeleteSIMInfoAdr9(deviceId);
+                    string text3 = "/data/system/users/0/settings_secure.xml";
+                    string text4 = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), deviceId, "settings_secure.xml");
+                    ADBService.pullOrPushFile(FileTransferAction.PULL, text3, text4, deviceId);
+                    bool flag3 = File.Exists(text4);
+                    if (flag3)
+                    {
+                        XmlService.editSettingsValue(text4, "android_id", "value", device.AndroidId);
+                        XmlService.editSettingsValue(text4, "android_id", "defaultValue", device.AndroidId);
+                        XmlService.editSettingsValue(text4, "android_id", "package", "android");
+                        ADBService.pullOrPushFile(FileTransferAction.PUSH, text4, text3, deviceId);
+                        File.Delete(text4);
+                    }
                 }
-                ADBService.pullOrPushFile(FileTransferAction.PUSH, text2, text, deviceId);
-                File.Delete(text2);
             }
-            bool flag2 = !string.IsNullOrEmpty(device.AndroidId);
-            if (flag2)
+            finally
             {
-                string text3 = "/data/system/users/0/settings_secure.xml";
-                string text4 = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), deviceId, "settings_secure.xml");
-                ADBService.pullOrPushFile(FileTransferAction.PULL, text3, text4, deviceId);
-                bool flag3 = File.Exists(text4);
-                if (flag3)
-                {
-                    XmlService.editSettingsValue(text4, "android_id", "value", device.AndroidId);
-                    XmlService.editSettingsValue(text4, "android_id", "defaultValue", device.AndroidId);
-                    XmlService.editSettingsValue(text4, "android_id", "package", "android");
-                    ADBService.pullOrPushFile(FileTransferAction.PUSH, text4, text3, deviceId);
-                    File.Delete(text4);
-                }
+                ADBService.DeleteTempFolder(deviceId);
             }
         }
 
