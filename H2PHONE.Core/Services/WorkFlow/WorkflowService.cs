@@ -303,7 +303,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                         break;
                     }
 
-                    await RunNodeSafeAsync(
+                    bool nodeSucceeded = await RunNodeSafeAsync(
                         deviceId,
                         currentNode,
                         variables,
@@ -314,6 +314,18 @@ namespace H2PHONE.Core.Services.WorkFlow
                         onWarning,
                         onStatusChanged
                     );
+
+                    if (
+                        !nodeSucceeded &&
+                        string.Equals(
+                            currentNode.Type,
+                            "install_app",
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                    )
+                    {
+                        break;
+                    }
 
                     if (string.Equals(
                         currentNode.Type,
@@ -376,7 +388,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             }
         }
 
-        private async Task RunNodeSafeAsync(
+        private async Task<bool> RunNodeSafeAsync(
             string deviceId,
             WorkflowNodeRequest node,
             Dictionary<string, object?> variables,
@@ -413,6 +425,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                     onStatusChanged,
                     $"{actionText} thành công"
                 );
+
+                return true;
             }
             catch (Exception exception)
             {
@@ -437,6 +451,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                     $"{actionText} thất bại",
                     exception.Message
                 );
+
+                return false;
             }
         }
 
