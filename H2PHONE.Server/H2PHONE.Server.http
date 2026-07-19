@@ -1,0 +1,6 @@
+@H2PHONE.Server_HostAddress = http://localhost:5285
+
+GET {{H2PHONE.Server_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

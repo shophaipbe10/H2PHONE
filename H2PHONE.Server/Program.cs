@@ -1,0 +1,138 @@
+using H2PHONE.Core.Database;
+using H2PHONE.Core.Models.RandomInfo;
+using H2PHONE.Core.Services.WorkFlow;
+using H2PHONE.Server.Hubs;
+using H2PHONE.Server.Services.Config;
+using H2PHONE.Server.Services.Devices;
+using H2PHONE.Server.Services.Proxy;
+using H2PHONE.Server.Services.WorkFlow;
+
+using CoreConfigService = H2PHONE.Core.Services.Config.ConfigService;
+using CoreConfigSqliteService = H2PHONE.Core.Services.Config.ConfigSqliteService;
+using CoreDeviceChangeService = H2PHONE.Core.Services.Devices.DeviceChangeService;
+using CoreDeviceConfigService = H2PHONE.Core.Services.Devices.DeviceConfigService;
+using CoreDeviceListService = H2PHONE.Core.Services.Devices.DeviceListService;
+using CoreDevicePropertyService = H2PHONE.Core.Services.Devices.DevicePropertyService;
+using CoreDeviceRandomService = H2PHONE.Core.Services.Devices.DeviceRandomService;
+using CoreDeviceSqliteService = H2PHONE.Core.Services.Devices.DeviceSqliteService;
+using CoreProxyService = H2PHONE.Core.Services.Proxy.ProxyService;
+using CoreProxySqliteService = H2PHONE.Core.Services.Proxy.ProxySqliteService;
+using CoreWorkflowEngineService = H2PHONE.Core.Services.WorkFlow.WorkflowService;
+using CoreWorkflowSqliteService = H2PHONE.Core.Services.WorkFlow.WorkflowSqliteService;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddControllers(options =>
+{
+    options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
+});
+
+builder.Services.AddSignalR();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+
+
+// ================================
+// DEVICE
+// ================================
+
+builder.Services.AddSingleton<CoreDeviceSqliteService>();
+builder.Services.AddSingleton<PhoneDataOffline>();
+builder.Services.AddSingleton<CoreDevicePropertyService>();
+builder.Services.AddSingleton<CoreDeviceConfigService>();
+builder.Services.AddSingleton<CoreDeviceRandomService>();
+builder.Services.AddSingleton<CoreDeviceChangeService>();
+builder.Services.AddSingleton<CoreDeviceListService>();
+builder.Services.AddSingleton<DeviceRealtimeService>();
+builder.Services.AddSingleton<DeviceManagerService>();
+builder.Services.AddHostedService<DeviceStatusMonitorService>();
+
+
+// ================================
+// CONFIG PROVIDER
+// ================================
+
+builder.Services.AddSingleton<CoreConfigSqliteService>();
+builder.Services.AddSingleton<CoreConfigService>();
+
+
+// ================================
+// PROXY THEO THIẾT BỊ
+// ================================
+
+builder.Services.AddSingleton<CoreProxySqliteService>();
+builder.Services.AddSingleton<CoreProxyService>();
+builder.Services.AddSingleton<ProxyManagerService>();
+
+
+// ConfigManagerService cần CoreConfigService
+// và CoreProxyService để xóa cấu hình thiết bị
+// khi Proxy Provider bị xóa.
+builder.Services.AddSingleton<ConfigManagerService>();
+
+
+// ================================
+// WORKFLOW
+// ================================
+
+// WorkflowVariableService cần:
+// - CoreConfigService
+// - CoreProxyService
+builder.Services.AddSingleton<WorkflowVariableService>();
+builder.Services.AddSingleton<WorkflowNodeExecutor>();
+builder.Services.AddSingleton<CoreWorkflowSqliteService>();
+builder.Services.AddSingleton<CoreWorkflowEngineService>();
+builder.Services.AddSingleton<WorkFlowManagerService>();
+
+
+// ================================
+// CORS
+// ================================
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowFrontend", policy =>
+    {
+        policy
+            .WithOrigins(
+                "http://localhost:5173",
+                "https://localhost:5173"
+            )
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+            .AllowCredentials();
+    });
+});
+
+var app = builder.Build();
+
+
+// Khởi tạo H2PHONEDB.db và các bảng:
+// - workflow
+// - config
+// - proxy_device_configs
+H2PhoneDBInitializer.Initialize();
+
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+
+app.UseHttpsRedirection();
+app.UseCors("AllowFrontend");
+app.UseAuthorization();
+
+app.MapControllers();
+app.MapHub<DeviceHub>("/hubs/devices");
+
+app.MapGet("/health", () =>
+{
+    return Results.Ok(new
+    {
+        status = "ok",
+        application = "H2PHONE.Server"
+    });
+});
+
+app.Run();

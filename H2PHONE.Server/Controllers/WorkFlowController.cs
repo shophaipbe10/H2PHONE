@@ -1,0 +1,227 @@
+﻿using Microsoft.AspNetCore.Mvc;
+using H2PHONE.Core.Requests.WorkFlow;
+using H2PHONE.Server.Services.WorkFlow;
+
+namespace H2PHONE.Server.Controllers
+{
+    [ApiController]
+    [Route("api/workflows")]
+    public class WorkFlowController : ControllerBase
+    {
+        private readonly WorkFlowManagerService
+            _workFlowManagerService;
+
+        public WorkFlowController(
+            WorkFlowManagerService workFlowManagerService
+        )
+        {
+            _workFlowManagerService =
+                workFlowManagerService;
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> GetAll()
+        {
+            var workflows =
+                await _workFlowManagerService
+                    .GetAllAsync();
+
+            return Ok(workflows);
+        }
+
+        [HttpGet("{id}")]
+        public async Task<IActionResult> GetById(
+            string id
+        )
+        {
+            var workflow =
+                await _workFlowManagerService
+                    .GetByIdAsync(id);
+
+            if (workflow == null)
+            {
+                return NotFound(
+                    new
+                    {
+                        message =
+                            "Không tìm thấy workflow"
+                    }
+                );
+            }
+
+            return Ok(workflow);
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> Save(
+            [FromBody] SaveWorkflowRequest request
+        )
+        {
+            try
+            {
+                var workflow =
+                    await _workFlowManagerService
+                        .SaveAsync(request);
+
+                return Ok(
+                    new
+                    {
+                        message =
+                            "Lưu workflow thành công",
+
+                        data = workflow
+                    }
+                );
+            }
+            catch (ArgumentException exception)
+            {
+                return BadRequest(
+                    new
+                    {
+                        message =
+                            exception.Message
+                    }
+                );
+            }
+            catch (Exception exception)
+            {
+                return StatusCode(
+                    StatusCodes
+                        .Status500InternalServerError,
+
+                    new
+                    {
+                        message =
+                            exception.Message
+                    }
+                );
+            }
+        }
+
+        [HttpPut("{id}")]
+        public async Task<IActionResult> Update(
+            string id,
+            [FromBody] SaveWorkflowRequest request
+        )
+        {
+            try
+            {
+                request.Id = id;
+
+                var workflow =
+                    await _workFlowManagerService
+                        .SaveAsync(request);
+
+                return Ok(
+                    new
+                    {
+                        message =
+                            "Cập nhật workflow thành công",
+
+                        data = workflow
+                    }
+                );
+            }
+            catch (ArgumentException exception)
+            {
+                return BadRequest(
+                    new
+                    {
+                        message =
+                            exception.Message
+                    }
+                );
+            }
+            catch (Exception exception)
+            {
+                return StatusCode(
+                    StatusCodes
+                        .Status500InternalServerError,
+
+                    new
+                    {
+                        message =
+                            exception.Message
+                    }
+                );
+            }
+        }
+
+        [HttpDelete("{id}")]
+        public async Task<IActionResult> Delete(
+            string id
+        )
+        {
+            bool deleted =
+                await _workFlowManagerService
+                    .DeleteAsync(id);
+
+            if (!deleted)
+            {
+                return NotFound(
+                    new
+                    {
+                        message =
+                            "Không tìm thấy workflow"
+                    }
+                );
+            }
+
+            return Ok(
+                new
+                {
+                    message =
+                        "Xoá workflow thành công"
+                }
+            );
+        }
+
+        [HttpPost("run")]
+        public async Task<IActionResult> Run(
+            [FromBody] RunWorkflowRequest request
+        )
+        {
+            try
+            {
+                object result =
+                    await _workFlowManagerService
+                        .RunAsync(request);
+
+                return Ok(result);
+            }
+            catch (KeyNotFoundException exception)
+            {
+                return NotFound(
+                    new
+                    {
+                        message =
+                            exception.Message
+                    }
+                );
+            }
+            catch (ArgumentException exception)
+            {
+                return BadRequest(
+                    new
+                    {
+                        message =
+                            exception.Message
+                    }
+                );
+            }
+            catch (Exception exception)
+            {
+                return StatusCode(
+                    StatusCodes
+                        .Status500InternalServerError,
+
+                    new
+                    {
+                        message =
+                            exception.Message
+                    }
+                );
+            }
+        }
+    }
+}
