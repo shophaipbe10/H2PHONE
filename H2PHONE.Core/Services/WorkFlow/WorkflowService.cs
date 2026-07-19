@@ -410,7 +410,11 @@ namespace H2PHONE.Core.Services.WorkFlow
                     actionText
                 );
 
-                await RunNodeDelayAsync(node);
+                await RunNodeDelayAsync(
+                    node,
+                    actionText,
+                    onStatusChanged
+                );
 
                 await _workflowNodeExecutor.ExecuteAsync(
                     deviceId,
@@ -457,7 +461,9 @@ namespace H2PHONE.Core.Services.WorkFlow
         }
 
         private static async Task RunNodeDelayAsync(
-            WorkflowNodeRequest node
+            WorkflowNodeRequest node,
+            string actionText,
+            Func<string, string?, Task>? onStatusChanged
         )
         {
             NodeBaseConfig? config =
@@ -484,8 +490,31 @@ namespace H2PHONE.Core.Services.WorkFlow
                 );
             }
 
-            await Task.Delay(
-                (int)Math.Round(milliseconds)
+            int remainingMilliseconds =
+                (int)Math.Round(milliseconds);
+
+            while (remainingMilliseconds > 0)
+            {
+                double remainingSeconds =
+                    remainingMilliseconds / 1000d;
+
+                await StatusNotifier.NotifyAsync(
+                    onStatusChanged,
+                    $"{actionText} - chờ " +
+                    $"{remainingSeconds:0.#} giây"
+                );
+
+                int delayMilliseconds =
+                    Math.Min(1000, remainingMilliseconds);
+
+                await Task.Delay(delayMilliseconds);
+
+                remainingMilliseconds -= delayMilliseconds;
+            }
+
+            await StatusNotifier.NotifyAsync(
+                onStatusChanged,
+                actionText
             );
         }
 
