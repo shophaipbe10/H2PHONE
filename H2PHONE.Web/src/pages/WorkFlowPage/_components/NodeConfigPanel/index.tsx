@@ -1,5 +1,5 @@
 import { Form } from 'antd'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import type { Node } from '@xyflow/react'
 import FloatingField from '@/components/FloatingField'
 import { STYLES } from '@/components/FloatingField/floating-presets'
@@ -67,8 +67,18 @@ function DelayField() {
 
 export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNode }: Props) {
   const [form] = Form.useForm<NodeConfigFormValues>()
+  const formValues = Form.useWatch([], { form, preserve: true }) as NodeConfigFormValues | undefined
+  const selectedNodeRef = useRef(selectedNode)
+  const onChangeNodeRef = useRef(onChangeNode)
+  const loadedNodeIdRef = useRef<string | null>(null)
 
   useEffect(() => {
+    selectedNodeRef.current = selectedNode
+    onChangeNodeRef.current = onChangeNode
+  })
+
+  useEffect(() => {
+    loadedNodeIdRef.current = null
     form.resetFields()
 
     if (!selectedNode) {
@@ -79,26 +89,37 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
       actionText: selectedNode.data.actionText || selectedNode.data.label,
       ...(selectedNode.data.config || {}),
     })
+    loadedNodeIdRef.current = selectedNode.id
 
     // Chỉ nạp lại Form khi chuyển sang node khác.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form, selectedNode?.id])
 
-  const handleFormChange = (_changedValues: Partial<NodeConfigFormValues>, allValues: NodeConfigFormValues) => {
-    if (!selectedNode) {
+  useEffect(() => {
+    const currentNode = selectedNodeRef.current
+
+    if (!currentNode || loadedNodeIdRef.current !== currentNode.id || !formValues) {
       return
     }
 
-    const { actionText, ...configValues } = allValues
+    const currentFormValues = form.getFieldsValue(true) as NodeConfigFormValues
 
-    onChangeNode(selectedNode.id, {
+    // useWatch may still hold the previous node's snapshot while a new node is
+    // being loaded. Never copy that stale snapshot into the newly selected node.
+    if (JSON.stringify(formValues) !== JSON.stringify(currentFormValues)) {
+      return
+    }
+
+    const { actionText, ...configValues } = currentFormValues
+
+    onChangeNodeRef.current(currentNode.id, {
       actionText: actionText?.trimStart() || '',
       config: {
-        ...(selectedNode.data.config || {}),
+        ...(currentNode.data.config || {}),
         ...configValues,
       },
     })
-  }
+  }, [form, formValues])
 
   if (!selectedNode) {
     return (
@@ -134,7 +155,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
       </div>
 
       <div className="flex-1 overflow-y-auto p-4">
-        <Form className="flex flex-col gap-4 [&_.ant-form-item]:mb-0" form={form} layout="vertical" onValuesChange={handleFormChange}>
+        <Form className="flex flex-col gap-4 [&_.ant-form-item]:mb-0" form={form} layout="vertical">
           <FloatingField name="actionText" label="Nội dung hành động" type="textarea" style={STYLES.DEFAULT} />
 
           {nodeType === 'start_app' && (
