@@ -42,6 +42,15 @@ export default function DeviceTable({
       ),
     },
     {
+      title: 'Device Name',
+      dataIndex: 'model',
+      key: 'model',
+      width: 180,
+      render: (model?: string) => (
+        <span className="font-medium text-[var(--text-secondary)]">{model?.trim() || '--'}</span>
+      ),
+    },
+    {
       title: 'Trạng thái điện thoại',
       key: 'phoneStatus',
       align: 'center',
