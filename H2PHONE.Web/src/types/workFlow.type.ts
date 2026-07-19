@@ -1,0 +1,230 @@
+export type AdbNodeType =
+  | 'start'
+  | 'end'
+  | 'start_app'
+  | 'open_web'
+  | 'install_app'
+  | 'touch'
+  | 'click_element'
+  | 'type_text'
+  | 'swipe'
+  | 'press_key'
+  | 'shell'
+  | 'change_phone'
+  | 'api_request'
+  | 'set_variable'
+  | 'get_variable'
+  | 'set_proxy'
+  | 'random_text'
+
+export type ApiMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+
+export type ApiRequestHeader = {
+  key: string
+  value: string
+}
+
+export type ApiRequestConfig = {
+  method?: ApiMethod
+  url?: string
+  headers?: ApiRequestHeader[]
+  body?: string
+  saveAs?: string
+  responsePath?: string
+}
+
+export type ChangePhoneConfig = {
+  resetFactory?: boolean
+  changeDeviceInfo?: boolean
+
+  countryCode?: string
+  countryName?: string
+  carrierValue?: string
+  carrierName?: string
+  carrierMnc?: string
+  fixedSimCode?: string
+
+  isFakeSim?: boolean
+  selectPassSafetyNetDevice?: boolean
+  isFakeDeviceMacAddress?: boolean
+  isFakeWifiMacAddress?: boolean
+  isRemoveGGAccountOnChanger?: boolean
+  isNotWipeGGAccountOnChanger?: boolean
+  isUnInstallOnChanger?: boolean
+  isRandomCarrier?: boolean
+  isChangeTimeZone?: boolean
+  isFakeLocation?: boolean
+  isUseManualWifiName?: boolean
+  wifiName?: string
+}
+
+export type SetVariableConfig = {
+  variableName?: string
+  value?: string
+}
+
+export type GetVariableType = 'proxy' | 'phone' | 'phone_otp' | 'gmail' | 'gmail_otp'
+
+export type GetVariableConfig = {
+  variableType?: GetVariableType
+}
+
+export type RandomTextMode = 'fullNameYear' | 'fullNameNumber' | 'nameNumber'
+
+export type RandomTextConfig = {
+  variableName?: string
+  mode?: RandomTextMode
+  minYear?: number
+  maxYear?: number
+  numberLength?: number
+}
+
+export type SetProxyConfig = {
+  proxy?: string
+}
+
+export type OpenWebConfig = {
+  url?: string
+}
+
+export type InstallAppConfig = {
+  apkPath?: string
+}
+
+export type AdbNodeConfig = {
+  /** Delay trước khi chạy node, đơn vị giây. */
+  delaySeconds?: number
+
+  /** Start App */
+  packageName?: string
+  activityName?: string
+
+  /** Open Web */
+  openWeb?: OpenWebConfig
+
+  /** Install App */
+  installApp?: InstallAppConfig
+
+  /** Touch */
+  x?: number
+  y?: number
+
+  /** Click Element */
+  by?: 'text' | 'textContains' | 'resourceId' | 'contentDesc' | 'contentDescContains' | 'xpath' | 'class'
+  value?: string
+  timeoutSeconds?: number
+
+  /** Swipe */
+  x1?: number
+  y1?: number
+  x2?: number
+  y2?: number
+  duration?: number
+
+  /** Type Text */
+  text?: string
+
+  /** Press Key */
+  keyCode?: number
+
+  /** Shell */
+  command?: string
+
+  /** Change Phone */
+  changePhone?: ChangePhoneConfig
+
+  /** API */
+  api?: ApiRequestConfig
+
+  /** Set Variable */
+  variable?: SetVariableConfig
+
+  /** Get Variable */
+  getVariable?: GetVariableConfig
+
+  /** Set Proxy */
+  setProxy?: SetProxyConfig
+
+  /** Random Text */
+  randomText?: RandomTextConfig
+}
+
+export type WorkflowNodeRunStatus = 'pending' | 'running' | 'success' | 'failed'
+
+export type WorkflowNodeRuntimeState = {
+  status: WorkflowNodeRunStatus
+  message?: string
+  startedAt?: string
+  endedAt?: string
+  durationMs?: number
+  output?: unknown
+}
+
+/**
+ * Dữ liệu chỉ dùng ở React Flow phía FE.
+ * label được suy ra từ type, không gửi xuống BE.
+ */
+export type AdbFlowNodeData = {
+  label: string
+  type: AdbNodeType
+  actionText?: string
+  config?: AdbNodeConfig
+  runtime?: WorkflowNodeRuntimeState
+}
+
+/**
+ * Payload node lưu xuống BE.
+ * Không lưu label vì label là cố định theo type.
+ */
+export type AdbWorkflowNode = {
+  id: string
+  type: AdbNodeType
+  actionText: string
+  position: {
+    x: number
+    y: number
+  }
+  config?: AdbNodeConfig
+}
+
+export type AdbWorkflowEdge = {
+  id: string
+  source: string
+  target: string
+}
+
+export type AdbWorkflowPayload = {
+  deviceId?: string
+  nodes: AdbWorkflowNode[]
+  edges: AdbWorkflowEdge[]
+}
+
+export type RunDeviceWorkflowPayload = {
+  deviceIds: string[]
+  workflowId?: string
+
+  /** Chạy workflow chưa lưu. */
+  nodes?: AdbWorkflowNode[]
+  edges?: AdbWorkflowEdge[]
+
+  /** Giữ lại để tương thích API dạng bọc workflow. */
+  workflow?: AdbWorkflowPayload
+
+  runMode?: 'sequential' | 'parallel'
+}
+
+export type WorkflowVariableContext = Record<string, unknown>
+
+export type WorkflowRunLog = {
+  deviceId: string
+  sequence: number
+  nodeId: string
+  nodeType: AdbNodeType
+  actionText: string
+  status: WorkflowNodeRunStatus
+  message?: string
+  startedAt?: string
+  endedAt?: string
+  durationMs?: number
+  output?: unknown
+}

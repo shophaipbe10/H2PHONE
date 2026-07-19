@@ -1,0 +1,383 @@
+import { Form } from 'antd'
+import { useEffect } from 'react'
+import type { Node } from '@xyflow/react'
+import FloatingField from '@/components/FloatingField'
+import { STYLES } from '@/components/FloatingField/floating-presets'
+import GradientButton from '@/components/GradientButton'
+import type { AdbFlowNodeData, AdbNodeConfig } from '../../../../types/workFlow.type'
+import ChangePhoneConfig from './ChangePhoneConfig'
+
+type WorkflowNode = Node<AdbFlowNodeData, 'adbNode'>
+
+type NodeConfigFormValues = AdbNodeConfig & {
+  actionText?: string
+}
+
+type Props = {
+  selectedNode?: WorkflowNode | null
+  onChangeNode: (
+    nodeId: string,
+    values: {
+      actionText?: string
+      config?: AdbNodeConfig
+    },
+  ) => void
+  onDeleteNode: (nodeId: string) => void
+}
+
+const clickByOptions = [
+  { label: 'Text', value: 'text' },
+  { label: 'Text Contains', value: 'textContains' },
+  { label: 'Resource ID', value: 'resourceId' },
+  { label: 'Content Desc', value: 'contentDesc' },
+  {
+    label: 'Content Desc Contains',
+    value: 'contentDescContains',
+  },
+  { label: 'XPath', value: 'xpath' },
+  { label: 'Class', value: 'class' },
+]
+
+const apiMethodOptions = [
+  { label: 'GET', value: 'GET' },
+  { label: 'POST', value: 'POST' },
+  { label: 'PUT', value: 'PUT' },
+  { label: 'PATCH', value: 'PATCH' },
+  { label: 'DELETE', value: 'DELETE' },
+]
+
+const randomTextModeOptions = [
+  {
+    label: 'Họ tên + năm sinh',
+    value: 'fullNameYear',
+  },
+  {
+    label: 'Họ tên + số random',
+    value: 'fullNameNumber',
+  },
+  {
+    label: 'Tên + số random',
+    value: 'nameNumber',
+  },
+]
+
+function DelayField() {
+  return <FloatingField name="delaySeconds" label="Delay trước khi chạy (giây)" type="number" style={STYLES.DEFAULT} />
+}
+
+export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNode }: Props) {
+  const [form] = Form.useForm<NodeConfigFormValues>()
+
+  useEffect(() => {
+    form.resetFields()
+
+    if (!selectedNode) {
+      return
+    }
+
+    form.setFieldsValue({
+      actionText: selectedNode.data.actionText || selectedNode.data.label,
+      ...(selectedNode.data.config || {}),
+    })
+
+    // Chỉ nạp lại Form khi chuyển sang node khác.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form, selectedNode?.id])
+
+  const handleFormChange = (_changedValues: Partial<NodeConfigFormValues>, allValues: NodeConfigFormValues) => {
+    if (!selectedNode) {
+      return
+    }
+
+    const { actionText, ...configValues } = allValues
+
+    onChangeNode(selectedNode.id, {
+      actionText: actionText?.trimStart() || '',
+      config: {
+        ...(selectedNode.data.config || {}),
+        ...configValues,
+      },
+    })
+  }
+
+  if (!selectedNode) {
+    return (
+      <div className="h-full w-[320px] shrink-0 border-l border-[var(--border-default)] bg-white p-4">
+        <div className="text-base font-bold text-[var(--text-primary)]">Cấu hình node</div>
+
+        <div className="mt-4 rounded-xl border border-dashed border-[var(--border-default)] bg-[var(--bg-layout)] p-4 text-sm leading-6 text-[var(--text-tertiary)]">
+          Chọn 1 node trong workflow để cấu hình.
+        </div>
+      </div>
+    )
+  }
+
+  const nodeType = selectedNode.data.type
+  const config = selectedNode.data.config || {}
+
+  const handleChangePhoneConfig = (changePhone: NonNullable<AdbNodeConfig['changePhone']>) => {
+    onChangeNode(selectedNode.id, {
+      actionText: form.getFieldValue('actionText') || selectedNode.data.actionText || selectedNode.data.label,
+      config: {
+        ...config,
+        changePhone,
+      },
+    })
+  }
+
+  return (
+    <div className="flex h-full w-[320px] shrink-0 flex-col border-l border-[var(--border-default)] bg-white">
+      <div className="border-b border-[var(--border-default)] p-4">
+        <div className="text-base font-bold text-[var(--text-primary)]">Cấu hình node</div>
+
+        <div className="mt-1 text-xs text-[#94A3B8]">{selectedNode.data.label}</div>
+      </div>
+
+      <div className="flex-1 overflow-y-auto p-4">
+        <Form className="flex flex-col gap-4 [&_.ant-form-item]:mb-0" form={form} layout="vertical" onValuesChange={handleFormChange}>
+          <FloatingField name="actionText" label="Nội dung hành động" type="textarea" style={STYLES.DEFAULT} />
+
+          {nodeType === 'start_app' && (
+            <div className="flex flex-col gap-4">
+              <FloatingField name="packageName" label="Package Name" required style={STYLES.DEFAULT} />
+
+              <FloatingField name="activityName" label="Activity Name" style={STYLES.DEFAULT} />
+            </div>
+          )}
+
+          {nodeType === 'touch' && (
+            <div className="grid grid-cols-2 gap-3">
+              <FloatingField name="x" label="X" type="number" style={STYLES.DEFAULT} />
+
+              <FloatingField name="y" label="Y" type="number" style={STYLES.DEFAULT} />
+            </div>
+          )}
+
+          {nodeType === 'click_element' && (
+            <div className="flex flex-col gap-4">
+              <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
+                Click theo text, resource-id, content-desc hoặc xpath từ Appium Inspector / uiautomator dump.
+              </div>
+
+              <div className="rounded-xl border border-[var(--border-default)] bg-white p-3 text-xs leading-5 text-[var(--text-secondary)]">
+                <div className="font-semibold">Ví dụ:</div>
+
+                <div className="mt-2 flex flex-col gap-1 break-all">
+                  <div>TẢI XUỐNG ANDROID</div>
+
+                  <div>com.android.chrome:id/search_box_text</div>
+
+                  <div>//*[@class='android.widget.Button' and @text='TẢI XUỐNG ANDROID']</div>
+                </div>
+              </div>
+
+              <FloatingField name="by" label="Find By" type="select" options={clickByOptions} style={STYLES.DEFAULT} />
+
+              <FloatingField name="value" label="Value" type="textarea" style={STYLES.DEFAULT} />
+
+              <FloatingField
+                name="timeoutSeconds"
+                label="Timeout tìm phần tử (giây)"
+                type="number"
+                rules={[
+                  {
+                    type: 'number',
+                    min: 1,
+                    message: 'Timeout phải lớn hơn hoặc bằng 1 giây',
+                  },
+                ]}
+                style={STYLES.DEFAULT}
+              />
+            </div>
+          )}
+
+          {nodeType === 'type_text' && <FloatingField name="text" label="Text" type="textarea" style={STYLES.DEFAULT} />}
+
+          {nodeType === 'swipe' && (
+            <div className="flex flex-col gap-4">
+              <div className="grid grid-cols-2 gap-3">
+                <FloatingField name="x1" label="X1" type="number" style={STYLES.DEFAULT} />
+
+                <FloatingField name="y1" label="Y1" type="number" style={STYLES.DEFAULT} />
+
+                <FloatingField name="x2" label="X2" type="number" style={STYLES.DEFAULT} />
+
+                <FloatingField name="y2" label="Y2" type="number" style={STYLES.DEFAULT} />
+              </div>
+
+              <FloatingField name="duration" label="Duration milliseconds" type="number" style={STYLES.DEFAULT} />
+            </div>
+          )}
+
+          {nodeType === 'press_key' && <FloatingField name="keyCode" label="Key Code" type="number" style={STYLES.DEFAULT} />}
+
+          {nodeType === 'shell' && <FloatingField name="command" label="Shell Command" type="textarea" style={STYLES.DEFAULT} />}
+
+          {nodeType === 'api_request' && (
+            <div className="flex flex-col gap-4">
+              <FloatingField name={['api', 'method']} label="Method" type="select" options={apiMethodOptions} style={STYLES.DEFAULT} />
+
+              <FloatingField name={['api', 'url']} label="API URL" style={STYLES.DEFAULT} />
+
+              <div className="rounded-xl border border-[var(--border-default)] bg-white p-3">
+                <div className="mb-3 text-sm font-semibold text-[var(--text-secondary)]">Headers</div>
+
+                <Form.List name={['api', 'headers']}>
+                  {(fields, { add, remove }) => (
+                    <div className="flex flex-col gap-3">
+                      {fields.map((field) => (
+                        <div
+                          key={field.key}
+                          className="flex flex-col gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3"
+                        >
+                          <FloatingField
+                            name={[field.name, 'key']}
+                            watchName={['api', 'headers', field.name, 'key']}
+                            label="Header key"
+                            style={STYLES.DEFAULT}
+                          />
+
+                          <FloatingField
+                            name={[field.name, 'value']}
+                            watchName={['api', 'headers', field.name, 'value']}
+                            label="Header value"
+                            style={STYLES.DEFAULT}
+                          />
+
+                          <button
+                            type="button"
+                            onClick={() => remove(field.name)}
+                            className="h-9 w-full rounded-xl border border-[#7F1D1D] bg-[#2A1111] px-3 text-xs font-semibold text-[#FCA5A5]"
+                          >
+                            Xoá header
+                          </button>
+                        </div>
+                      ))}
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          add({
+                            key: '',
+                            value: '',
+                          })
+                        }
+                        className="h-10 rounded-xl border border-blue-200 bg-blue-50 text-sm font-semibold text-blue-700 hover:bg-blue-100"
+                      >
+                        + Thêm header
+                      </button>
+                    </div>
+                  )}
+                </Form.List>
+              </div>
+
+              <FloatingField name={['api', 'body']} label="Body JSON" type="textarea" style={STYLES.DEFAULT} />
+
+              <FloatingField name={['api', 'saveAs']} label="Save As" style={STYLES.DEFAULT} />
+
+              <FloatingField name={['api', 'responsePath']} label="Response Path" style={STYLES.DEFAULT} />
+            </div>
+          )}
+
+          {nodeType === 'set_variable' && (
+            <div className="flex flex-col gap-4">
+              <FloatingField name={['variable', 'variableName']} label="Variable Name" style={STYLES.DEFAULT} />
+
+              <FloatingField name={['variable', 'value']} label="Value" type="textarea" style={STYLES.DEFAULT} />
+            </div>
+          )}
+
+          {nodeType === 'random_text' && (
+            <div className="flex flex-col gap-4">
+              <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
+                Random text/password và lưu vào biến workflow. Node Type Text có thể dùng {'{{password}}'}.
+              </div>
+
+              <FloatingField name={['randomText', 'variableName']} label="Variable Name" style={STYLES.DEFAULT} />
+
+              <FloatingField
+                name={['randomText', 'mode']}
+                label="Mode"
+                type="select"
+                options={randomTextModeOptions}
+                style={STYLES.DEFAULT}
+              />
+
+              <div className="grid grid-cols-2 gap-3">
+                <FloatingField name={['randomText', 'minYear']} label="Min Year" type="number" style={STYLES.DEFAULT} />
+
+                <FloatingField name={['randomText', 'maxYear']} label="Max Year" type="number" style={STYLES.DEFAULT} />
+              </div>
+
+              <FloatingField
+                name={['randomText', 'numberLength']}
+                label="Number Length"
+                type="number"
+                rules={[
+                  {
+                    type: 'number',
+                    min: 1,
+                    message: 'Độ dài phải lớn hơn hoặc bằng 1',
+                  },
+                ]}
+                style={STYLES.DEFAULT}
+              />
+            </div>
+          )}
+
+          {nodeType === 'open_web' && (
+            <div className="flex flex-col gap-4">
+              <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
+                Nhập link URL cần mở trên thiết bị. Có thể sử dụng biến workflow như {'{{link}}'}.
+              </div>
+
+              <FloatingField name={['openWeb', 'url']} label="Link URL" required style={STYLES.DEFAULT} />
+            </div>
+          )}
+
+          {nodeType === 'install_app' && (
+            <div className="flex flex-col gap-4">
+              <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
+                Nhập đường dẫn APK trong thư mục Resources. Ví dụ APK/fb.apk. Hệ thống sẽ chờ ADB trả về Success rồi mới chạy node tiếp.
+              </div>
+
+              <FloatingField name={['installApp', 'apkPath']} label="Đường dẫn APK" required style={STYLES.DEFAULT} />
+            </div>
+          )}
+
+          {nodeType === 'set_proxy' && (
+            <div className="flex flex-col gap-4">
+              <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
+                Nhập proxy dạng host:port, sử dụng biến {'{{proxy}}'}, nhập :0 để xoá proxy hoặc bỏ trống để lấy tự động từ provider.
+              </div>
+
+              <FloatingField name={['setProxy', 'proxy']} label="Proxy" style={STYLES.DEFAULT} />
+            </div>
+          )}
+
+          {(nodeType === 'start' || nodeType === 'end') && (
+            <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-4 text-sm leading-6 text-[var(--text-tertiary)]">
+              Node này chỉ cần nội dung hành động, không có cấu hình ADB.
+            </div>
+          )}
+
+          {nodeType !== 'start' && nodeType !== 'end' && <DelayField />}
+        </Form>
+
+        {nodeType === 'change_phone' && (
+          <div className="mt-4">
+            <ChangePhoneConfig value={config.changePhone} onChange={handleChangePhoneConfig} />
+          </div>
+        )}
+      </div>
+
+      {nodeType !== 'start' && (
+        <div className="border-t border-[var(--border-default)] p-4">
+          <GradientButton className="w-full" onClick={() => onDeleteNode(selectedNode.id)}>
+            Xoá node
+          </GradientButton>
+        </div>
+      )}
+    </div>
+  )
+}

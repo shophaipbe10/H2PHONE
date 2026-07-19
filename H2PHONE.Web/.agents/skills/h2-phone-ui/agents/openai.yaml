@@ -1,0 +1,4 @@
+interface:
+  display_name: "H2 PHONE UI"
+  short_description: "Apply the H2 PHONE design system consistently"
+  default_prompt: "Use $h2-phone-ui to implement this UI change consistently with the repository design system."

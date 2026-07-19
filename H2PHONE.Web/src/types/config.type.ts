@@ -1,0 +1,62 @@
+export type ConfigTabKey = 'proxy' | 'gmail' | 'phone'
+
+export type ProviderApiKey = {
+  id: string
+  name: string
+  apiKey: string
+}
+
+export type BaseProvider = {
+  id?: string
+  name: string
+  apiKeys: ProviderApiKey[]
+  enabled: boolean
+  priority: number
+  switchProviderWhenAllDevicesFailed: boolean
+}
+
+export type ProxyProvider = BaseProvider & {
+  getProxyUrl: string
+  proxyResponsePath: string
+  getProxyRetryPerProvider: number
+  getProxyDelaySeconds: number
+}
+
+export type GmailProvider = BaseProvider & {
+  serviceCode: string
+  getAccountUrl: string
+  getOtpUrl: string
+  accountResponsePath: string
+  requestIdResponsePath: string
+  otpResponsePath: string
+  getAccountRetryPerProvider: number
+  getAccountDelaySeconds: number
+  getOtpRetryPerProvider: number
+  getOtpDelaySeconds: number
+}
+
+export type PhoneProvider = BaseProvider & {
+  serviceCode: string
+  getPhoneUrl: string
+  getOtpUrl: string
+  phoneResponsePath: string
+  requestIdResponsePath: string
+  otpResponsePath: string
+  getPhoneRetryPerProvider: number
+  getPhoneDelaySeconds: number
+  getOtpRetryPerProvider: number
+  getOtpDelaySeconds: number
+}
+
+export type ProviderConfig = {
+  proxy: {
+    providers: ProxyProvider[]
+  }
+  gmail: {
+    providers: GmailProvider[]
+  }
+  phone: {
+    providers: PhoneProvider[]
+  }
+}
+

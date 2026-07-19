@@ -1,0 +1,95 @@
+import type {
+  BaseProvider,
+  ProviderConfig,
+  ConfigTabKey,
+  GmailProvider,
+  PhoneProvider,
+  ProviderApiKey,
+  ProxyProvider,
+} from '@/types/config.type'
+
+export const createProviderApiKey = (name = ''): ProviderApiKey => ({
+  id: crypto.randomUUID(),
+  name,
+  apiKey: '',
+})
+
+export const createBaseProvider = (name = ''): BaseProvider => ({
+  name,
+  apiKeys: [createProviderApiKey('Key 1')],
+  enabled: true,
+  priority: 0,
+  switchProviderWhenAllDevicesFailed: true,
+})
+
+export const createProxyProvider = (name = ''): ProxyProvider => ({
+  ...createBaseProvider(name),
+  getProxyUrl: '',
+  proxyResponsePath: 'data.proxy',
+  getProxyRetryPerProvider: 3,
+  getProxyDelaySeconds: 3,
+})
+
+export const createGmailProvider = (name = ''): GmailProvider => ({
+  ...createBaseProvider(name),
+  serviceCode: '',
+  getAccountUrl: '',
+  getOtpUrl: '',
+  accountResponsePath: 'data.email',
+  requestIdResponsePath: 'data.id',
+  otpResponsePath: 'data.code',
+  getAccountRetryPerProvider: 3,
+  getAccountDelaySeconds: 3,
+  getOtpRetryPerProvider: 10,
+  getOtpDelaySeconds: 5,
+})
+
+export const createPhoneProvider = (name = ''): PhoneProvider => ({
+  ...createBaseProvider(name),
+  serviceCode: '',
+  getPhoneUrl: '',
+  getOtpUrl: '',
+  phoneResponsePath: 'data.phone',
+  requestIdResponsePath: 'data.id',
+  otpResponsePath: 'data.code',
+  getPhoneRetryPerProvider: 3,
+  getPhoneDelaySeconds: 3,
+  getOtpRetryPerProvider: 10,
+  getOtpDelaySeconds: 5,
+})
+
+export const createProviderByType = (type: ConfigTabKey, index: number) => {
+  if (type === 'proxy') {
+    return createProxyProvider(`Proxy Provider ${index + 1}`)
+  }
+
+  if (type === 'gmail') {
+    return createGmailProvider(`Gmail Provider ${index + 1}`)
+  }
+
+  return createPhoneProvider(`Phone Provider ${index + 1}`)
+}
+
+export const createInitialConfig = (): ProviderConfig => ({
+  proxy: {
+    providers: [],
+  },
+  gmail: {
+    providers: [],
+  },
+  phone: {
+    providers: [],
+  },
+})
+
+export const normalizeConfig = (config?: ProviderConfig): ProviderConfig => ({
+  proxy: {
+    providers: config?.proxy?.providers ?? [],
+  },
+  gmail: {
+    providers: config?.gmail?.providers ?? [],
+  },
+  phone: {
+    providers: config?.phone?.providers ?? [],
+  },
+})

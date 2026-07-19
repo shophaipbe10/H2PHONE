@@ -1,0 +1,15 @@
+{
+  "project": "H2 PHONE",
+  "version": 1,
+  "entrypoint": "../AGENTS.md",
+  "rules": ["rules/ui.md", "rules/api.md", "rules/testing.md"],
+  "skills": ["skills/h2-phone-ui/SKILL.md"],
+  "prompts": {
+    "refactor_ui": "prompts/refactor-ui.md",
+    "review_ui": "prompts/review-ui.md"
+  },
+  "verification": {
+    "lint_changed_files": true,
+    "build_command": "npx vite build"
+  }
+}

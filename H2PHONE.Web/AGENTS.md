@@ -1,0 +1,225 @@
+# H2 PHONE — UI Design Instructions
+
+AI agents working in this repository must read and follow this file before changing UI code.
+
+## Product identity
+
+- Product name: **H2 PHONE**.
+- The application is a device-management dashboard for ADB devices, workflow, proxy providers, Gmail providers, and Phone/OTP providers.
+- Preserve all existing business logic, API calls, payloads, Redux state, hooks, form field names, validation, and TypeScript types unless the user explicitly requests a logic change.
+
+## Technology constraints
+
+- Use **Tailwind CSS 3.4.18**. Do not upgrade to Tailwind 4 without explicit permission.
+- Tailwind is configured through `tailwind.config.cjs` and `postcss.config.cjs`.
+- Global CSS begins with:
+
+  ```css
+  @tailwind base;
+  @tailwind components;
+  @tailwind utilities;
+  ```
+
+- The component library is Ant Design 5.
+- Never target generated AntD hashes such as `css-dev-only-do-not-override-*`; those hashes are unstable.
+- Do not add broad global overrides such as `.ant-input`, `.ant-card`, `.ant-modal-content`, or `.ant-btn-primary`.
+- AntD selectors must be scoped below a stable page/component class, for example:
+
+  ```css
+  .change-phone-config-form .ant-select-single {
+  }
+  .devices-table .ant-table {
+  }
+  .workflow-run-modal .ant-modal-content {
+  }
+  ```
+
+- Portal content must receive a stable AntD class through `rootClassName`, `popupClassName`, or the equivalent API.
+
+## Shared and reusable code
+
+- Functions, hooks, components, types, constants, and other logic used by more than one page or feature must be extracted into an appropriate shared module instead of being duplicated locally.
+- Before adding a local helper, search the repository for an existing equivalent and reuse or extend it when appropriate.
+- Place reusable utilities under `src/utils`, reusable hooks under the shared hooks directory, and reusable UI under `src/components`; use a feature-local shared module only when the code is specific to that feature.
+- Keep page-local helpers local only when they are genuinely specific to that page and are not expected to be reused.
+- When duplicate reusable logic is discovered during a change, consolidate it into one shared implementation without changing existing business behavior.
+
+## Theme
+
+- The UI is light-only. Do not introduce dark-theme surfaces.
+- Main background: `#f5f7fb` / `var(--bg-base)`.
+- Layout background: `#f8fafc` / `var(--bg-layout)`.
+- Cards and panels: white.
+- Primary: `#2563eb` / `var(--theme-primary)`.
+- Primary dark: `#1d4ed8` / `var(--theme-secondary)`.
+- Accent: `#60a5fa` / `var(--theme-accent)`.
+- Standard UI border: `#AAD6FF` / `var(--border-default)`.
+- Section shadow:
+
+  ```text
+  shadow-[0px_4px_4px_0px_#ACC9FF99]
+  ```
+
+- Main text: `#0f172a` / `var(--text-primary)`.
+- Secondary text: `#334155` / `var(--text-secondary)`.
+- Supporting text: `#64748b` / `var(--text-tertiary)`.
+- Hover surface: `#eff6ff` / `var(--bg-hover)`.
+- Selected surface: `#dbeafe` / `var(--bg-active)`.
+
+Do not use dark hard-coded colors such as `#020617`, `#0b1220`, `#111827`, `bg-slate-900`, or `bg-gray-900` for application surfaces.
+
+## Layout and spacing
+
+- Default spacing between fields and sibling controls is `gap-4`.
+- Use `gap-3` only for compact toolbars, badges, or tightly related actions.
+- Large page headers and main cards use `rounded-3xl`.
+- Internal sections use `rounded-xl` or `rounded-2xl`.
+- Standard section appearance:
+
+  ```tsx
+  <section className="flex flex-col gap-4 rounded-xl border border-[#AAD6FF] bg-white p-4">
+  ```
+
+- Main white cards normally use:
+
+  ```text
+  rounded-2xl/rounded-3xl border border-[#AAD6FF] bg-white shadow-[0px_4px_4px_0px_#ACC9FF99]
+  ```
+
+- Split long forms into named sections. Do not render a dense uninterrupted wall of fields.
+- Form grids must be responsive: one column on small screens, two or more columns only when enough width is available.
+
+## Form controls
+
+- Use `src/components/FloatingField` for visible text, password, number, textarea, date/time, and select controls.
+- Reuse `STYLES.DEFAULT` from `src/components/FloatingField/floating-presets.tsx`.
+- Do not edit `FloatingField` merely to style one page. Apply page-specific fixes through a stable page/form scope.
+- Every `FloatingField` rendered inside an AntD `Form.List` must set `watchName` to the field's full form path. Include the list root, `field.name`, and the property name; do not point `watchName` at a sibling field. Example:
+
+  ```tsx
+  <Form.List name={['api', 'headers']}>
+    {(fields) =>
+      fields.map((field) => (
+        <FloatingField
+          name={[field.name, 'key']}
+          watchName={['api', 'headers', field.name, 'key']}
+          label="Header key"
+          style={STYLES.DEFAULT}
+        />
+      ))
+    }
+  </Form.List>
+  ```
+
+- Keep `FloatingField`'s existing base/focus colors unless the user explicitly asks to change them:
+
+  ```text
+  border-[#A3CCFF] focus:border-[#2350DB]
+  ```
+
+- Keep Checkbox, Switch, upload, and other unsupported controls as AntD components.
+- When a hidden value must be registered in an AntD form, use `src/components/FloatingField/components/HiddenFormField`. Do not create hidden registrations with plain `Form.Item` and `Input`, including hidden IDs inside `Form.List`.
+- Always `await` form validation. Do not call `form.validateFields()` without awaiting its result.
+- Catch validation failures with `isFormValidateError` and scroll to the first invalid field with `scrollToFirstError` from `src/utils/formScrollToError.ts`. Forms with a scrollable body must pass the body element through `scrollBodyRef.current`:
+
+  ```tsx
+  const scrollBodyRef = useRef<HTMLDivElement | null>(null)
+
+  // Attach the ref to the element that actually owns the vertical scroll.
+  <div ref={scrollBodyRef} className="overflow-y-auto">
+    {/* Form content */}
+  </div>
+
+  try {
+    const values = await form.validateFields()
+    // Continue with the validated values.
+  } catch (error: any) {
+    if (isFormValidateError(error)) {
+      scrollToFirstError({
+        error,
+        form,
+        scrollBody: scrollBodyRef.current,
+      })
+      return
+    }
+
+    notiError(error)
+  }
+  ```
+
+- After handling form-validation errors, report every remaining submit/API error with `notiError(error)` (or `notiError(error, fallbackMessage)` when a specific fallback is useful). Do not re-throw it from a user-facing form submit handler.
+
+- Declaring `scrollBodyRef` is required when the form body scrolls. Attach it to the actual `overflow-y-auto`/scrollable container; do not attach it to a non-scrolling wrapper, otherwise `scrollToFirstError` cannot scroll the form body.
+
+## Buttons
+
+- Prefer `src/components/GradientButton` for user-facing actions.
+- Available variants:
+  - `primary`: main save/change/run action.
+  - `secondary`: alternate blue action.
+  - `success`: successful/confirming action.
+  - `warning`: random, retry, or cautionary action.
+  - `danger`: destructive action.
+  - `neutral`: close/cancel action.
+- Use its built-in `loading`, `disabled`, `icon`, `size`, and `htmlType` props.
+- Neutral close/cancel buttons should normally have:
+
+  ```text
+  border border-[#AAD6FF] hover:border-[#2350DB]
+  ```
+
+- Do not globally override `.ant-btn-primary`.
+
+## Badges and statuses
+
+- Use `src/components/Badge`; do not introduce new AntD `Tag` usage for status/count UI.
+- Available tones: `default`, `blue`, `green`, `success`, `processing`, `warning`, and `error`.
+- Reserve white text for colored buttons and surfaces where contrast requires it.
+
+## Tables
+
+- Device tables use the stable class `devices-table`.
+- Header background is primary blue with white text.
+- Body is white with `#AAD6FF`/theme borders and a light-blue hover.
+- Keep status and timestamps in separate semantic columns.
+- Dates must use `src/utils/formatDate.ts`; table timestamps normally use:
+
+  ```ts
+  formatDate(value, 'date-time')
+  ```
+
+## Modals
+
+- Modal surfaces are white with blue accents, `#AAD6FF` borders, and scoped classes.
+- Modal content should be split into clear sections with `gap-4`.
+- Use `FloatingField` for supported visible fields, `Badge` for metadata/status, and `GradientButton` for footer actions.
+- Modal portal styling must be scoped using `rootClassName`; Select dropdowns must use a stable popup class when page-specific styling is needed.
+
+## Sidebar and navigation
+
+- Brand text is **H2 PHONE**.
+- Default menu text is dark slate, hover is primary blue, and selected text/icon is immediately white on a blue gradient.
+- Do not transition menu text/icon colors; this prevents a black/old-color flash during route changes.
+- Background, shadow, and transform transitions may remain subtle (approximately 150ms).
+
+## Workflow UI
+
+- Workflow canvas is light with a subtle dot grid.
+- Palette and configuration panels are white with blue-gray borders.
+- Standard nodes are white with blue icon boxes and blue handles.
+- Start may use a light green treatment and End may use a light red treatment.
+- Avoid multi-color gradients on ordinary workflow nodes.
+- Keep workflow-specific CSS in `src/pages/WorkFlow/workflow.css` and scope it through stable workflow/component classes.
+
+## Verification checklist
+
+Before handing off UI changes:
+
+1. Confirm no business logic or payload names changed unintentionally.
+2. Search for new unscoped AntD selectors and generated AntD hash selectors.
+3. Confirm new visible fields use `FloatingField` where supported.
+4. Confirm statuses/counts use `Badge` and actions use `GradientButton` where appropriate.
+5. Confirm sections use `gap-4`, `#AAD6FF` borders, and the standard blue shadow where applicable.
+6. Run ESLint on changed files.
+7. Run `npx vite build`.
+8. Treat existing third-party SignalR/Rolldown annotation and bundle-size messages as warnings unless they become build failures.

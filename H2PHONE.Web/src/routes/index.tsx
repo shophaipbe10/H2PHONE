@@ -1,0 +1,33 @@
+import { ROUTES } from '@/constants/routes'
+import MainLayout from '@/layouts/MainLayout'
+import ConfigPage from '@/pages/ConfigPage'
+import DevicePage from '@/pages/DevicePage'
+import ProxyPage from '@/pages/ProxyPage'
+import WorkFlowPage from '@/pages/WorkFlowPage'
+import { Navigate, Route, Routes } from 'react-router-dom'
+
+function ComingSoonPage({ title }: { title: string }) {
+  return (
+    <div className="rounded-3xl border border-[var(--border-default)] bg-[var(--bg-card)] p-5 text-[var(--text-primary)]">
+      {title} đang phát triển
+    </div>
+  )
+}
+
+export default function AppRouter() {
+  return (
+    <Routes>
+      <Route element={<MainLayout />}>
+        <Route index element={<Navigate to={ROUTES.DEVICES} replace />} />
+        <Route path={ROUTES.DEVICES} element={<DevicePage />} />
+        <Route path={ROUTES.WORKFLOW} element={<WorkFlowPage />} />
+        <Route path={ROUTES.PROXY} element={<ProxyPage />} />
+        <Route path={ROUTES.CONFIG} element={<ConfigPage />} />
+        <Route path={ROUTES.LOGS} element={<ComingSoonPage title="Logs" />} />
+        <Route path={ROUTES.API} element={<ComingSoonPage title="API" />} />
+
+        <Route path="*" element={<Navigate to={ROUTES.DEVICES} replace />} />
+      </Route>
+    </Routes>
+  )
+}

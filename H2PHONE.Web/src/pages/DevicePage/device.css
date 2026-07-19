@@ -1,0 +1,42 @@
+.device-page .device-header {
+  border: 1px solid #aad6ff;
+  background: linear-gradient(135deg, var(--theme-gradient-from), var(--theme-gradient-to)), #fff;
+  box-shadow: 0 4px 4px 0 #acc9ff99;
+}
+
+.devices-table .ant-table,
+.devices-table .ant-table-placeholder > td {
+  background: #fff !important;
+}
+
+.devices-table .ant-table-container {
+  overflow: hidden;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.devices-table .ant-table-thead > tr > th {
+  border-bottom: 0 !important;
+  background: var(--theme-primary) !important;
+  color: #fff !important;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.devices-table .ant-table-thead > tr > th::before {
+  display: none !important;
+}
+
+.devices-table .ant-table-tbody > tr > td {
+  border-bottom: 1px solid var(--border-default) !important;
+  background: #fff !important;
+  color: var(--text-primary);
+}
+
+.devices-table .ant-table-tbody > tr:hover > td {
+  background: var(--bg-hover) !important;
+}
+
+.devices-table .ant-empty-description {
+  color: var(--text-tertiary);
+}
