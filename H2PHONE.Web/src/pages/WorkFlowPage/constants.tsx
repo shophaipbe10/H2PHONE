@@ -14,6 +14,7 @@ import {
   PlayCircleOutlined,
   PoweroffOutlined,
   SearchOutlined,
+  FileSearchOutlined,
   SwapOutlined,
   TagsOutlined,
   WifiOutlined,
@@ -77,6 +78,11 @@ export const ADB_NODE_OPTIONS: {
     type: 'click_element',
     label: 'Click phần tử',
     icon: <SearchOutlined />,
+  },
+  {
+    type: 'extract_element_text',
+    label: 'Lấy dữ liệu phần tử',
+    icon: <FileSearchOutlined />,
   },
   {
     type: 'type_text',
@@ -183,6 +189,17 @@ export const DEFAULT_NODE_CONFIG: Record<AdbNodeType, any> = {
     delaySeconds: 1,
     by: 'text',
     value: '',
+    timeoutSeconds: 5,
+  },
+
+  extract_element_text: {
+    delaySeconds: 1,
+    by: 'textContains',
+    value: '',
+    sampleInput: '',
+    sampleOutput: '',
+    regex: '',
+    saveAs: '',
     timeoutSeconds: 5,
   },
 

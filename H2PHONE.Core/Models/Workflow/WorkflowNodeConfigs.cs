@@ -62,6 +62,14 @@
         public double TimeoutSeconds { get; set; } = 5;
     }
 
+    public class ExtractElementTextConfig : ClickElementConfig
+    {
+        public string? SampleInput { get; set; }
+        public string? SampleOutput { get; set; }
+        public string? Regex { get; set; }
+        public string? SaveAs { get; set; }
+    }
+
     public class SwipeConfig : NodeBaseConfig
     {
         public int X1 { get; set; }

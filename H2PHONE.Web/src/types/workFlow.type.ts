@@ -6,6 +6,7 @@ export type AdbNodeType =
   | 'install_app'
   | 'touch'
   | 'click_element'
+  | 'extract_element_text'
   | 'type_text'
   | 'swipe'
   | 'press_key'
@@ -113,6 +114,12 @@ export type AdbNodeConfig = {
   by?: 'text' | 'textContains' | 'resourceId' | 'contentDesc' | 'contentDescContains' | 'xpath' | 'class'
   value?: string
   timeoutSeconds?: number
+
+  /** Extract Element Text */
+  sampleInput?: string
+  sampleOutput?: string
+  regex?: string
+  saveAs?: string
 
   /** Swipe */
   x1?: number

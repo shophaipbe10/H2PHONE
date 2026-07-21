@@ -39,6 +39,60 @@ const clickByOptions = [
   { label: 'Class', value: 'class' },
 ]
 
+const selectorHelp: Record<string, { description: string; example: string; matches: string }> = {
+  text: {
+    description: 'Khớp chính xác toàn bộ nội dung text của phần tử.',
+    example: 'Đăng nhập',
+    matches: 'Chỉ khớp phần tử có text đúng bằng “Đăng nhập”.',
+  },
+  textContains: {
+    description: 'Khớp phần tử có text chứa từ hoặc đoạn đã nhập.',
+    example: 'ID:',
+    matches: 'Ví dụ text tìm thấy: ID: 123456',
+  },
+  resourceId: {
+    description: 'Khớp chính xác resource-id được khai báo trong ứng dụng Android.',
+    example: 'com.example.app:id/login_button',
+    matches: 'Dùng ID lấy từ Appium Inspector hoặc uiautomator dump.',
+  },
+  contentDesc: {
+    description: 'Khớp chính xác nội dung mô tả trợ năng content-desc.',
+    example: 'Nút đăng nhập',
+    matches: 'Phù hợp với phần tử có content-desc đúng bằng “Nút đăng nhập”.',
+  },
+  contentDescContains: {
+    description: 'Khớp phần tử có content-desc chứa đoạn đã nhập.',
+    example: 'đăng nhập',
+    matches: 'Khớp content-desc như “Nút đăng nhập tài khoản”.',
+  },
+  xpath: {
+    description: 'Tìm phần tử bằng biểu thức XPath từ cây giao diện Android.',
+    example: "//*[@class='android.widget.Button' and @text='Đăng nhập']",
+    matches: 'Dùng khi cần kết hợp nhiều thuộc tính để xác định chính xác phần tử.',
+  },
+  class: {
+    description: 'Khớp chính xác tên class Android của phần tử.',
+    example: 'android.widget.Button',
+    matches: 'Nếu có nhiều phần tử cùng class, hệ thống sử dụng phần tử khớp đầu tiên.',
+  },
+}
+
+function SelectorHelp({ by }: { by?: string }) {
+  const help = by ? selectorHelp[by] : undefined
+  if (!help) return null
+
+  return (
+    <div className="rounded-xl border border-[var(--border-default)] bg-blue-50 p-3 text-xs leading-5 text-[var(--text-secondary)]">
+      <div className="font-semibold text-[var(--text-primary)]">{help.description}</div>
+      <div className="mt-2">
+        <span className="font-semibold">Ví dụ Value:</span>{' '}
+        <code className="break-all rounded bg-white px-1.5 py-0.5 text-blue-700">{help.example}</code>
+      </div>
+      <div className="mt-1 text-[var(--text-tertiary)]">{help.matches}</div>
+    </div>
+  )
+}
+
 const apiMethodOptions = [
   { label: 'GET', value: 'GET' },
   { label: 'POST', value: 'POST' },
@@ -62,6 +116,17 @@ const randomTextModeOptions = [
   },
 ]
 
+const buildExtractionRegex = (sampleInput?: string, sampleOutput?: string) => {
+  if (!sampleInput || !sampleOutput) return ''
+  const outputIndex = sampleInput.indexOf(sampleOutput)
+  if (outputIndex < 0) return ''
+  const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const prefix = escapeRegex(sampleInput.slice(0, outputIndex))
+  const suffix = escapeRegex(sampleInput.slice(outputIndex + sampleOutput.length))
+  const capture = /^\d+$/.test(sampleOutput) ? '(\\d+)' : '(.+?)'
+  return `${prefix}${capture}${suffix}`
+}
+
 function DelayField() {
   return <FloatingField name="delaySeconds" label="Delay trước khi chạy (giây)" type="number" style={STYLES.DEFAULT} />
 }
@@ -69,6 +134,9 @@ function DelayField() {
 export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNode }: Props) {
   const [form] = Form.useForm<NodeConfigFormValues>()
   const formValues = Form.useWatch([], { form, preserve: true }) as NodeConfigFormValues | undefined
+  const sampleInput = Form.useWatch('sampleInput', form)
+  const sampleOutput = Form.useWatch('sampleOutput', form)
+  const selectedBy = Form.useWatch('by', form)
   const selectedNodeRef = useRef(selectedNode)
   const onChangeNodeRef = useRef(onChangeNode)
   const loadedNodeIdRef = useRef<string | null>(null)
@@ -121,6 +189,11 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
       },
     })
   }, [form, formValues])
+
+  useEffect(() => {
+    if (selectedNode?.data.type !== 'extract_element_text') return
+    form.setFieldValue('regex', buildExtractionRegex(sampleInput, sampleOutput))
+  }, [form, sampleInput, sampleOutput, selectedNode?.data.type])
 
   if (!selectedNode) {
     return (
@@ -195,19 +268,9 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                 Click theo text, resource-id, content-desc hoặc xpath từ Appium Inspector / uiautomator dump.
               </div>
 
-              <div className="rounded-xl border border-[var(--border-default)] bg-white p-3 text-xs leading-5 text-[var(--text-secondary)]">
-                <div className="font-semibold">Ví dụ:</div>
-
-                <div className="mt-2 flex flex-col gap-1 break-all">
-                  <div>TẢI XUỐNG ANDROID</div>
-
-                  <div>com.android.chrome:id/search_box_text</div>
-
-                  <div>//*[@class='android.widget.Button' and @text='TẢI XUỐNG ANDROID']</div>
-                </div>
-              </div>
-
               <FloatingField name="by" label="Find By" type="select" options={clickByOptions} style={STYLES.DEFAULT} />
+
+              <SelectorHelp by={selectedBy} />
 
               <FloatingField name="value" label="Value" type="textarea" style={STYLES.DEFAULT} />
 
@@ -320,6 +383,36 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
               <FloatingField name={['variable', 'variableName']} label="Variable Name" style={STYLES.DEFAULT} />
 
               <FloatingField name={['variable', 'value']} label="Value" type="textarea" style={STYLES.DEFAULT} />
+            </div>
+          )}
+
+          {nodeType === 'extract_element_text' && (
+            <div className="flex flex-col gap-4">
+              <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
+                Tìm phần tử như node Click Element, đọc nguyên text rồi tự tạo regex từ dữ liệu mẫu và kết quả mong muốn.
+              </div>
+
+              <FloatingField name="by" label="Find By" type="select" options={clickByOptions} required style={STYLES.DEFAULT} />
+              <SelectorHelp by={selectedBy} />
+              <FloatingField name="value" label="Từ hoặc selector nhận diện" type="textarea" required style={STYLES.DEFAULT} />
+              <FloatingField name="sampleInput" label="Dữ liệu mẫu (ví dụ: ID: 123456)" type="textarea" required style={STYLES.DEFAULT} />
+              <FloatingField
+                name="sampleOutput"
+                label="Kết quả mẫu muốn lấy (ví dụ: 123456)"
+                required
+                rules={[
+                  {
+                    validator: (_, value) =>
+                      !value || !sampleInput || sampleInput.includes(value)
+                        ? Promise.resolve()
+                        : Promise.reject(new Error('Kết quả mẫu phải nằm trong dữ liệu mẫu')),
+                  },
+                ]}
+                style={STYLES.DEFAULT}
+              />
+              <FloatingField name="regex" label="Regex tự sinh" type="textarea" style={STYLES.DEFAULT} />
+              <FloatingField name="saveAs" label="Tên biến lưu (ví dụ: customerId)" required style={STYLES.DEFAULT} />
+              <FloatingField name="timeoutSeconds" label="Timeout tìm phần tử (giây)" type="number" style={STYLES.DEFAULT} />
             </div>
           )}
 

@@ -8,6 +8,7 @@ using H2PHONE.Core.Services.RandomInfo;
 using H2PHONE.Core.Services.WorkFlow.Helpers;
 using System.Net.Http;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace H2PHONE.Core.Services.WorkFlow
 {
@@ -85,6 +86,14 @@ namespace H2PHONE.Core.Services.WorkFlow
                     await RunClickElementNodeAsync(
                         deviceId,
                         node
+                    );
+                    return;
+
+                case "extract_element_text":
+                    await RunExtractElementTextNodeAsync(
+                        deviceId,
+                        node,
+                        variables
                     );
                     return;
 
@@ -469,6 +478,95 @@ namespace H2PHONE.Core.Services.WorkFlow
                 deviceId,
                 text
             );
+        }
+
+        private static async Task RunExtractElementTextNodeAsync(
+            string deviceId,
+            WorkflowNodeRequest node,
+            Dictionary<string, object?> variables
+        )
+        {
+            ExtractElementTextConfig? config =
+                WorkflowNodeConfigParser.Parse<ExtractElementTextConfig>(node);
+
+            if (config == null)
+            {
+                throw new Exception("Lấy dữ liệu element thiếu config");
+            }
+
+            string by = config.By?.Trim() ?? string.Empty;
+            string value = WorkflowVariableHelper.ReplaceVariables(config.Value, variables).Trim();
+            string saveAs = config.SaveAs?.Trim() ?? string.Empty;
+
+            if (string.IsNullOrWhiteSpace(by) || string.IsNullOrWhiteSpace(value))
+            {
+                throw new Exception("Lấy dữ liệu element thiếu Find By hoặc Value");
+            }
+
+            if (string.IsNullOrWhiteSpace(saveAs))
+            {
+                throw new Exception("Lấy dữ liệu element thiếu tên biến lưu");
+            }
+
+            string? elementText = await WorkflowElementHelper.FindElementTextAsync(
+                deviceId,
+                by,
+                value,
+                config.TimeoutSeconds
+            );
+
+            if (elementText == null)
+            {
+                throw new Exception($"Không tìm thấy element: {by}={value}");
+            }
+
+            string regex = string.IsNullOrWhiteSpace(config.Regex)
+                ? BuildExtractionRegex(config.SampleInput, config.SampleOutput)
+                : config.Regex.Trim();
+
+            string extracted = elementText;
+            if (!string.IsNullOrWhiteSpace(regex))
+            {
+                Match match;
+                try
+                {
+                    match = Regex.Match(elementText, regex, RegexOptions.Singleline, TimeSpan.FromSeconds(1));
+                }
+                catch (ArgumentException exception)
+                {
+                    throw new Exception($"Regex không hợp lệ: {exception.Message}");
+                }
+
+                if (!match.Success)
+                {
+                    throw new Exception($"Regex không khớp dữ liệu element: {elementText}");
+                }
+
+                extracted = match.Groups.Count > 1 ? match.Groups[1].Value : match.Value;
+            }
+
+            variables[saveAs] = extracted;
+            variables["lastExtractedText"] = extracted;
+        }
+
+        private static string BuildExtractionRegex(string? sampleInput, string? sampleOutput)
+        {
+            string input = sampleInput ?? string.Empty;
+            string output = sampleOutput ?? string.Empty;
+            int outputIndex = input.IndexOf(output, StringComparison.Ordinal);
+
+            if (string.IsNullOrEmpty(output) || outputIndex < 0)
+            {
+                throw new Exception("Kết quả mẫu phải nằm trong dữ liệu mẫu");
+            }
+
+            string prefix = Regex.Escape(input[..outputIndex]);
+            string suffix = Regex.Escape(input[(outputIndex + output.Length)..]);
+            string capture = output.All(char.IsDigit)
+                ? @"(\d+)"
+                : @"(.+?)";
+
+            return prefix + capture + suffix;
         }
 
         private static void RunSwipeNode(

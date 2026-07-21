@@ -81,6 +81,82 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
             return null;
         }
 
+        public static async Task<string?> FindElementTextAsync(
+            string deviceId,
+            string by,
+            string value,
+            double timeoutSeconds
+        )
+        {
+            string normalizedBy = NormalizeBy(by);
+            string normalizedValue = NormalizeSelector(value);
+            if (string.IsNullOrWhiteSpace(normalizedBy) || string.IsNullOrWhiteSpace(normalizedValue))
+            {
+                throw new Exception($"Selector không hợp lệ: {by}={value}");
+            }
+
+            double safeTimeoutSeconds = timeoutSeconds > 0 ? timeoutSeconds : DefaultTimeoutSeconds;
+            DateTime startedAt = DateTime.UtcNow;
+            while ((DateTime.UtcNow - startedAt).TotalSeconds < safeTimeoutSeconds)
+            {
+                XElement? element = FindElement(DumpDocument(await DumpUiXmlAsync(deviceId)), normalizedBy, normalizedValue);
+                if (element != null)
+                {
+                    string text = element.Attribute("text")?.Value ?? string.Empty;
+                    return string.IsNullOrWhiteSpace(text)
+                        ? element.Attribute("content-desc")?.Value ?? string.Empty
+                        : text;
+                }
+
+                await Task.Delay(FindRetryDelayMilliseconds);
+            }
+
+            return null;
+        }
+
+        private static XDocument? DumpDocument(string xml)
+        {
+            if (string.IsNullOrWhiteSpace(xml)) return null;
+            try { return XDocument.Parse(xml); }
+            catch { return null; }
+        }
+
+        private static XElement? FindElement(XDocument? document, string by, string value)
+        {
+            if (document == null) return null;
+            if (by.Equals("xpath", StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    XElement? xpathElement = document.XPathSelectElement(value);
+                    if (xpathElement != null) return xpathElement;
+                }
+                catch { }
+
+                string resourceId = ExtractXPathAttribute(value, "resource-id");
+                string text = ExtractXPathAttribute(value, "text");
+                string contentDesc = ExtractXPathAttribute(value, "content-desc");
+                string className = ExtractXPathClass(value);
+
+                if (string.IsNullOrWhiteSpace(resourceId) && string.IsNullOrWhiteSpace(text) &&
+                    string.IsNullOrWhiteSpace(contentDesc) && string.IsNullOrWhiteSpace(className))
+                {
+                    return null;
+                }
+
+                return document.Descendants("node").FirstOrDefault(item =>
+                    IsElementEnabled(item) &&
+                    (string.IsNullOrWhiteSpace(resourceId) || NormalizeSelector(item.Attribute("resource-id")?.Value).Equals(resourceId, StringComparison.OrdinalIgnoreCase)) &&
+                    (string.IsNullOrWhiteSpace(text) || NormalizeSelector(item.Attribute("text")?.Value).Equals(text, StringComparison.OrdinalIgnoreCase)) &&
+                    (string.IsNullOrWhiteSpace(contentDesc) || NormalizeSelector(item.Attribute("content-desc")?.Value).Equals(contentDesc, StringComparison.OrdinalIgnoreCase)) &&
+                    (string.IsNullOrWhiteSpace(className) || NormalizeSelector(item.Attribute("class")?.Value).Equals(className, StringComparison.OrdinalIgnoreCase))
+                );
+            }
+
+            return document.Descendants("node")
+                .FirstOrDefault(item => IsElementEnabled(item) && IsElementMatched(item, by, value));
+        }
+
         private static async Task<string> DumpUiXmlAsync(
             string deviceId
         )
