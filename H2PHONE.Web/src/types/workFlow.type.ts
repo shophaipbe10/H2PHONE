@@ -3,10 +3,13 @@ export type AdbNodeType =
   | 'end'
   | 'start_app'
   | 'open_web'
+  | 'random_link'
+  | 'save_data'
+  | 'workflow_cycle'
   | 'install_app'
   | 'touch'
   | 'click_element'
-  | 'extract_element_text'
+  | 'extract_element'
   | 'type_text'
   | 'swipe'
   | 'press_key'
@@ -88,6 +91,30 @@ export type OpenWebConfig = {
   url?: string
 }
 
+export type QuotaLinkItem = { url?: string; target?: number }
+export type RandomQuotaLinkConfig = { mode?: 'random' | 'sequential'; variableName?: string; links?: QuotaLinkItem[] }
+export type SaveDataConfig = { variableName?: string }
+export type WorkflowCycleRule = { scheduleGroupId?: string; positions?: string; workflowId?: string; triggerNodeType?: AdbNodeType }
+export type WorkflowCycleLink = QuotaLinkItem & {
+  scheduleId?: string
+  cycleLength?: number
+  defaultWorkflowId?: string
+  rules?: WorkflowCycleRule[]
+  afterRules?: WorkflowCycleRule[]
+}
+export type WorkflowCycleConfig = {
+  mode?: 'random' | 'sequential'
+  linkVariableName?: string
+  maxConsecutiveErrors?: number
+  successNodeType?: AdbNodeType
+  linkConfigId?: string
+  scheduleConfigId?: string
+  defaultWorkflowId?: string
+  rules?: WorkflowCycleRule[]
+  afterRules?: WorkflowCycleRule[]
+  links?: WorkflowCycleLink[]
+}
+
 export type InstallAppConfig = {
   apkPath?: string
 }
@@ -102,6 +129,9 @@ export type AdbNodeConfig = {
 
   /** Open Web */
   openWeb?: OpenWebConfig
+  randomQuotaLink?: RandomQuotaLinkConfig
+  saveData?: SaveDataConfig
+  workflowCycle?: WorkflowCycleConfig
 
   /** Install App */
   installApp?: InstallAppConfig
@@ -197,6 +227,7 @@ export type AdbWorkflowNode = {
 export type AdbWorkflowEdge = {
   id: string
   source: string
+  sourceHandle?: string | null
   target: string
 }
 

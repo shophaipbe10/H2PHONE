@@ -22,3 +22,22 @@
   background: var(--bg-hover) !important;
   color: var(--theme-primary) !important;
 }
+
+.adb-workflow .workflow-canvas-controls {
+  overflow: hidden;
+  border: 1px solid #aad6ff;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.14);
+}
+
+.adb-workflow .workflow-canvas-controls .react-flow__controls-button {
+  border: 0;
+  border-bottom: 1px solid #aad6ff;
+  background: #fff;
+  color: var(--text-secondary);
+}
+
+.adb-workflow .workflow-canvas-controls .react-flow__controls-button:last-child {
+  border-bottom: 0;
+}

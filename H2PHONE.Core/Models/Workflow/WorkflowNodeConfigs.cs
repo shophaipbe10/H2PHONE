@@ -62,7 +62,70 @@
         public double TimeoutSeconds { get; set; } = 5;
     }
 
-    public class ExtractElementTextConfig : ClickElementConfig
+    public class RandomQuotaLinkConfigWrapper : NodeBaseConfig
+    {
+        public RandomQuotaLinkConfig? RandomQuotaLink { get; set; }
+    }
+
+    public class RandomQuotaLinkConfig
+    {
+        public string? Mode { get; set; } = "random";
+        public string? VariableName { get; set; } = "link";
+        public List<QuotaLinkItem> Links { get; set; } = new();
+    }
+
+    public class QuotaLinkItem
+    {
+        public string? Url { get; set; }
+        public int Target { get; set; }
+    }
+
+    public class SaveDataConfigWrapper : NodeBaseConfig
+    {
+        public SaveDataConfig? SaveData { get; set; }
+    }
+
+    public class SaveDataConfig
+    {
+        public string? VariableName { get; set; } = "data";
+    }
+
+    public class WorkflowCycleConfigWrapper : NodeBaseConfig
+    {
+        public WorkflowCycleConfig? WorkflowCycle { get; set; }
+    }
+
+    public class WorkflowCycleConfig
+    {
+        public string? Mode { get; set; } = "random";
+        public string? LinkVariableName { get; set; } = "link";
+        public int MaxConsecutiveErrors { get; set; } = 3;
+        public string? SuccessNodeType { get; set; } = "save_data";
+        public string? LinkConfigId { get; set; }
+        public string? ScheduleConfigId { get; set; }
+        public string? DefaultWorkflowId { get; set; }
+        public List<WorkflowCycleRule> Rules { get; set; } = new();
+        public List<WorkflowCycleRule> AfterRules { get; set; } = new();
+        public List<WorkflowCycleLink> Links { get; set; } = new();
+    }
+
+    public class WorkflowCycleLink : QuotaLinkItem
+    {
+        public int CycleLength { get; set; } = 20;
+        public string? DefaultWorkflowId { get; set; }
+        public List<WorkflowCycleRule> Rules { get; set; } = new();
+        public List<WorkflowCycleRule> AfterRules { get; set; } = new();
+    }
+
+    public class WorkflowCycleRule
+    {
+        public string? ScheduleGroupId { get; set; }
+        public string? Positions { get; set; }
+        public string? WorkflowId { get; set; }
+        public string? TriggerNodeType { get; set; }
+    }
+
+    public class ExtractElementConfig : ClickElementConfig
     {
         public string? SampleInput { get; set; }
         public string? SampleOutput { get; set; }

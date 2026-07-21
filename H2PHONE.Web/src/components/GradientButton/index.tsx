@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 
 type GradientButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type'> & {
-  children: ReactNode
+  children?: ReactNode
   icon?: ReactNode
   size?: 'sm' | 'md'
   iconPosition?: 'left' | 'right'
@@ -81,7 +81,7 @@ export default function GradientButton({
         icon && iconPosition === 'left' && <span className="flex items-center">{icon}</span>
       )}
 
-      <span>{children}</span>
+      {children !== undefined && children !== null && children !== false && <span>{children}</span>}
 
       {!loading && icon && iconPosition === 'right' && <span className="flex items-center">{icon}</span>}
     </button>

@@ -80,7 +80,22 @@ export const ADB_NODE_OPTIONS: {
     icon: <SearchOutlined />,
   },
   {
-    type: 'extract_element_text',
+    type: 'random_link',
+    label: 'Random link',
+    icon: <GlobalOutlined />,
+  },
+  {
+    type: 'save_data',
+    label: 'Lưu dữ liệu',
+    icon: <TagsOutlined />,
+  },
+  {
+    type: 'workflow_cycle',
+    label: 'Vòng lặp workflow',
+    icon: <SwapOutlined />,
+  },
+  {
+    type: 'extract_element',
     label: 'Lấy dữ liệu phần tử',
     icon: <FileSearchOutlined />,
   },
@@ -192,7 +207,33 @@ export const DEFAULT_NODE_CONFIG: Record<AdbNodeType, any> = {
     timeoutSeconds: 5,
   },
 
-  extract_element_text: {
+  random_link: {
+    delaySeconds: 0,
+    randomQuotaLink: { mode: 'random', variableName: 'link', links: [{ url: '', target: 1 }] },
+  },
+
+  save_data: {
+    delaySeconds: 0,
+    saveData: { variableName: 'data' },
+  },
+
+  workflow_cycle: {
+    delaySeconds: 0,
+    workflowCycle: {
+      mode: 'random',
+      linkVariableName: 'link',
+      maxConsecutiveErrors: 3,
+      successNodeType: 'save_data',
+      linkConfigId: '',
+      scheduleConfigId: '',
+      defaultWorkflowId: '',
+      rules: [],
+      afterRules: [],
+      links: [],
+    },
+  },
+
+  extract_element: {
     delaySeconds: 1,
     by: 'textContains',
     value: '',

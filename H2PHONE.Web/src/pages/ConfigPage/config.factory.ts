@@ -82,6 +82,8 @@ export const createInitialConfig = (): ProviderConfig => ({
   phone: {
     providers: [],
   },
+  linkConfigs: [],
+  scheduleConfigs: [],
 })
 
 export const normalizeConfig = (config?: ProviderConfig): ProviderConfig => ({
@@ -110,4 +112,6 @@ export const normalizeConfig = (config?: ProviderConfig): ProviderConfig => ({
       }
     }),
   },
+  linkConfigs: config?.linkConfigs ?? [],
+  scheduleConfigs: config?.scheduleConfigs ?? [],
 })

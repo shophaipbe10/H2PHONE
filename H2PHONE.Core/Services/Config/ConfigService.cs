@@ -27,6 +27,8 @@ namespace H2PHONE.Core.Services.Config
             request.Proxy ??= new ProxySettings();
             request.Gmail ??= new GmailSettings();
             request.Phone ??= new PhoneSettings();
+            request.LinkConfigs ??= new List<LinkSetConfig>();
+            request.ScheduleConfigs ??= new List<ScheduleConfig>();
 
             request.Proxy.Providers ??=
                 new List<ProxyProvider>();

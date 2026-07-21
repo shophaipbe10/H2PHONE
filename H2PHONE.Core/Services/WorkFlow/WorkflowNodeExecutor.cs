@@ -18,14 +18,17 @@ namespace H2PHONE.Core.Services.WorkFlow
 
         private readonly DeviceConfigService _deviceConfigService;
         private readonly WorkflowVariableService _workflowVariableService;
+        private readonly LinkQuotaService _linkQuotaService;
 
         public WorkflowNodeExecutor(
             DeviceConfigService deviceConfigService,
-            WorkflowVariableService workflowVariableService
+            WorkflowVariableService workflowVariableService,
+            LinkQuotaService linkQuotaService
         )
         {
             _deviceConfigService = deviceConfigService;
             _workflowVariableService = workflowVariableService;
+            _linkQuotaService = linkQuotaService;
         }
 
         public async Task ExecuteAsync(
@@ -89,8 +92,16 @@ namespace H2PHONE.Core.Services.WorkFlow
                     );
                     return;
 
-                case "extract_element_text":
-                    await RunExtractElementTextNodeAsync(
+                case "random_link":
+                    await RunRandomQuotaLinkNodeAsync(node, variables);
+                    return;
+
+                case "save_data":
+                    await RunSaveDataNodeAsync(deviceId, node, variables);
+                    return;
+
+                case "extract_element":
+                    await RunExtractElementNodeAsync(
                         deviceId,
                         node,
                         variables
@@ -137,12 +148,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                     return;
 
                 case "get_variable":
-                    await _workflowVariableService
-                        .GetVariableAsync(
-                            deviceId,
-                            node,
-                            variables
-                        );
+                    await _workflowVariableService.GetVariableAsync(deviceId, node, variables);
                     return;
 
                 case "set_proxy":
@@ -480,14 +486,57 @@ namespace H2PHONE.Core.Services.WorkFlow
             );
         }
 
-        private static async Task RunExtractElementTextNodeAsync(
+
+        public Task ReleaseLinkQuotaReservationAsync(Dictionary<string, object?> variables)
+        {
+            variables.TryGetValue("linkQuotaToken", out object? token);
+            return _linkQuotaService.ReleaseAsync(token?.ToString());
+        }
+
+        private async Task RunRandomQuotaLinkNodeAsync(WorkflowNodeRequest node, Dictionary<string, object?> variables)
+        {
+            RandomQuotaLinkConfig? config = WorkflowNodeConfigParser
+                .Parse<RandomQuotaLinkConfigWrapper>(node)?.RandomQuotaLink;
+            string mode = config?.Mode?.Trim() ?? "random";
+            string variableName = config?.VariableName?.Trim() ?? "link";
+            if (config?.Links == null || config.Links.Count == 0)
+                throw new Exception("Chưa cấu hình link và quota");
+
+            LinkQuotaService.Reservation? reservation =
+                await _linkQuotaService.ReserveAsync(config.Links, mode);
+            if (reservation == null)
+            {
+                variables["workflowQuotaCompleted"] = true;
+                variables["quotaMessage"] = "Tất cả link đã đủ quota trong ngày";
+                return;
+            }
+
+            variables[variableName] = reservation.Url;
+            variables["linkQuotaToken"] = reservation.Token;
+        }
+
+        private async Task RunSaveDataNodeAsync(string deviceId, WorkflowNodeRequest node, Dictionary<string, object?> variables)
+        {
+            SaveDataConfig? config = WorkflowNodeConfigParser
+                .Parse<SaveDataConfigWrapper>(node)?.SaveData;
+            string variableName = config?.VariableName?.Trim() ?? "data";
+            string data = variables.TryGetValue(variableName, out object? value) ? value?.ToString()?.Trim() ?? string.Empty : string.Empty;
+            string token = variables.TryGetValue("linkQuotaToken", out object? tokenValue) ? tokenValue?.ToString() ?? string.Empty : string.Empty;
+            if (string.IsNullOrWhiteSpace(data)) throw new Exception($"Biến {{{{{variableName}}}}} chưa có dữ liệu");
+            if (string.IsNullOrWhiteSpace(token)) throw new Exception("Thiếu lượt giữ quota; cần chạy node Random link trước");
+            await _linkQuotaService.CommitAsync(token, data, deviceId);
+            variables.Remove("linkQuotaToken");
+            variables["savedData"] = data;
+        }
+
+        private static async Task RunExtractElementNodeAsync(
             string deviceId,
             WorkflowNodeRequest node,
             Dictionary<string, object?> variables
         )
         {
-            ExtractElementTextConfig? config =
-                WorkflowNodeConfigParser.Parse<ExtractElementTextConfig>(node);
+            ExtractElementConfig? config =
+                WorkflowNodeConfigParser.Parse<ExtractElementConfig>(node);
 
             if (config == null)
             {

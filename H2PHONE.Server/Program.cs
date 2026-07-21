@@ -79,6 +79,7 @@ builder.Services.AddSingleton<ConfigManagerService>();
 // - CoreConfigService
 // - CoreProxyService
 builder.Services.AddSingleton<WorkflowVariableService>();
+builder.Services.AddSingleton<LinkQuotaService>();
 builder.Services.AddSingleton<WorkflowNodeExecutor>();
 builder.Services.AddSingleton<CoreWorkflowSqliteService>();
 builder.Services.AddSingleton<CoreWorkflowEngineService>();

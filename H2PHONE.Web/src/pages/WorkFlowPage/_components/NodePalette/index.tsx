@@ -1,4 +1,4 @@
-import { PlusOutlined, CloudUploadOutlined } from '@ant-design/icons'
+import { PlusOutlined } from '@ant-design/icons'
 import type { ReactNode } from 'react'
 import { ADB_NODE_OPTIONS } from '../../constants'
 import type { AdbNodeConfig, AdbNodeType } from '../../../../types/workFlow.type'
@@ -80,7 +80,6 @@ export default function NodePalette({ onAddNode }: Props) {
 
       <div className="shrink-0 border-t border-[var(--border-default)] p-4">
         <div className="flex justify-center">
-          <GradientButton icon={<CloudUploadOutlined />}>Import Flow</GradientButton>
         </div>
       </div>
     </div>

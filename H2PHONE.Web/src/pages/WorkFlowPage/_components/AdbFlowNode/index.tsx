@@ -28,10 +28,13 @@ const iconMap: Record<AdbNodeType, ReactNode> = {
   end: <PoweroffOutlined />,
   start_app: <PlayCircleOutlined />,
   open_web: <GlobalOutlined />,
+  random_link: <GlobalOutlined />,
+  save_data: <TagsOutlined />,
+  workflow_cycle: <SwapOutlined />,
   install_app: <AppstoreAddOutlined />,
   touch: <AimOutlined />,
   click_element: <SearchOutlined />,
-  extract_element_text: <FileSearchOutlined />,
+  extract_element: <FileSearchOutlined />,
   type_text: <EditOutlined />,
   swipe: <SwapOutlined />,
   press_key: <BorderOutlined />,
@@ -45,6 +48,9 @@ const iconMap: Record<AdbNodeType, ReactNode> = {
 }
 
 const subTextMap: Record<AdbNodeType, string> = {
+  random_link: 'Chọn link còn quota',
+  save_data: 'Ghi dữ liệu và tăng bộ đếm',
+  workflow_cycle: 'Tự chọn link và workflow theo lượt',
   start: 'Bắt đầu',
   end: 'Kết thúc',
   start_app: 'Mở app',
@@ -52,7 +58,7 @@ const subTextMap: Record<AdbNodeType, string> = {
   install_app: 'Cài file APK',
   touch: 'Chạm màn hình',
   click_element: 'Tìm và click',
-  extract_element_text: 'Đọc text và lưu vào biến',
+  extract_element: 'Đọc dữ liệu và lưu vào biến',
   type_text: 'Nhập text',
   swipe: 'Thao tác vuốt',
   press_key: 'Sự kiện phím',

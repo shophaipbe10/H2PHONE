@@ -4,22 +4,25 @@ import GradientButton from '@/components/GradientButton'
 import Badge from '@/components/Badge'
 import { useGetConfigQuery, useSaveConfigMutation } from '@/services/config.service'
 import type { ProviderConfig, ConfigTabKey } from '@/types/config.type'
-import { ApiOutlined, MailOutlined, MobileOutlined, SaveOutlined, SettingOutlined } from '@ant-design/icons'
+import { ApiOutlined, LinkOutlined, MailOutlined, MobileOutlined, OrderedListOutlined, SaveOutlined, SettingOutlined } from '@ant-design/icons'
 import { Form, Skeleton, Tabs, message } from 'antd'
 import { useEffect, useState } from 'react'
 import GmailConfigTab from './_components/GmailConfigTab'
 import PhoneConfigTab from './_components/PhoneConfigTab'
 import ProxyConfigTab from './_components/ProxyConfigTab'
+import LinkConfigTab from './_components/LinkConfigTab'
+import ScheduleConfigTab from './_components/ScheduleConfigTab'
 import { createInitialConfig, normalizeConfig } from './config.factory'
 import { notiError } from '@/utils/notiError'
 import { isFormValidateError, scrollToFirstError } from '@/utils/formScrollToError'
 
 const initialConfig = createInitialConfig()
+type ConfigPageTabKey = ConfigTabKey | 'links' | 'schedules'
 
 export default function ConfigPage() {
   const [form] = Form.useForm<ProviderConfig>()
 
-  const [activeTab, setActiveTab] = useState<ConfigTabKey>('proxy')
+  const [activeTab, setActiveTab] = useState<ConfigPageTabKey>('proxy')
 
   const { data: configResponse, isFetching, isError, error } = useGetConfigQuery()
 
@@ -30,6 +33,8 @@ export default function ConfigPage() {
   const gmailProviders = Form.useWatch(['gmail', 'providers'], form) ?? []
 
   const phoneProviders = Form.useWatch(['phone', 'providers'], form) ?? []
+  const linkConfigs = Form.useWatch('linkConfigs', form) ?? []
+  const scheduleConfigs = Form.useWatch('scheduleConfigs', form) ?? []
 
   useEffect(() => {
     if (!configResponse) {
@@ -60,8 +65,8 @@ export default function ConfigPage() {
       if (isFormValidateError(error)) {
         const firstFieldName = error.errorFields[0]?.name?.[0]
 
-        if (firstFieldName === 'proxy' || firstFieldName === 'gmail' || firstFieldName === 'phone') {
-          setActiveTab(firstFieldName)
+        if (firstFieldName === 'proxy' || firstFieldName === 'gmail' || firstFieldName === 'phone' || firstFieldName === 'linkConfigs' || firstFieldName === 'scheduleConfigs') {
+          setActiveTab(firstFieldName === 'linkConfigs' ? 'links' : firstFieldName === 'scheduleConfigs' ? 'schedules' : firstFieldName)
         }
 
         scrollToFirstError({ error, form })
@@ -84,9 +89,9 @@ export default function ConfigPage() {
               </div>
 
               <div>
-                <h2 className="m-0 text-xl font-bold text-[var(--text-primary)]">Provider Config</h2>
+                <h2 className="m-0 text-xl font-bold text-[var(--text-primary)]">Cấu hình hệ thống</h2>
 
-                <div className="mt-1 text-sm text-[var(--text-tertiary)]">Cấu hình provider Proxy, Gmail và Phone/OTP.</div>
+                <div className="mt-1 text-sm text-[var(--text-tertiary)]">Quản lý provider, bộ link và mẫu lượt dùng trong workflow.</div>
               </div>
             </div>
 
@@ -116,7 +121,7 @@ export default function ConfigPage() {
               [&_.ant-tabs-ink-bar]:!bg-[var(--theme-primary)]
             "
             activeKey={activeTab}
-            onChange={(key) => setActiveTab(key as ConfigTabKey)}
+            onChange={(key) => setActiveTab(key as ConfigPageTabKey)}
             items={[
               {
                 key: 'proxy',
@@ -167,6 +172,18 @@ export default function ConfigPage() {
                 ),
 
                 children: <PhoneConfigTab />,
+              },
+              {
+                key: 'links',
+                forceRender: true,
+                label: <span className="inline-flex items-center gap-2"><LinkOutlined /><span>Cấu hình link</span><Badge tone="blue">{linkConfigs.length}</Badge></span>,
+                children: <LinkConfigTab />,
+              },
+              {
+                key: 'schedules',
+                forceRender: true,
+                label: <span className="inline-flex items-center gap-2"><OrderedListOutlined /><span>Cấu hình lượt</span><Badge tone="blue">{scheduleConfigs.length}</Badge></span>,
+                children: <ScheduleConfigTab />,
               },
             ]}
           />

@@ -15,7 +15,8 @@ import {
   type NodeTypes,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { Form, message } from 'antd'
+import { Form, message, Modal, Tooltip } from 'antd'
+import { DeleteOutlined, FileAddOutlined } from '@ant-design/icons'
 import './workflow.css'
 
 import AdbFlowNode from './_components/AdbFlowNode'
@@ -32,6 +33,7 @@ import GradientButton from '@/components/GradientButton'
 import type { AdbFlowNodeData, AdbNodeConfig, AdbNodeType, AdbWorkflowEdge, AdbWorkflowNode } from '../../types/workFlow.type'
 import {
   useGetWorkflowsQuery,
+  useDeleteWorkflowMutation,
   useRunWorkflowMutation,
   useSaveWorkflowMutation,
   useUpdateWorkflowMutation,
@@ -72,8 +74,8 @@ const cloneConfig = <T,>(value: T): T => {
   }
 }
 
-const createEdgeId = (source?: string | null, target?: string | null) => {
-  return `xy-edge__${source || 'unknown'}-${target || 'unknown'}`
+const createEdgeId = (source?: string | null, target?: string | null, sourceHandle?: string | null) => {
+  return `xy-edge__${source || 'unknown'}-${sourceHandle || 'default'}-${target || 'unknown'}`
 }
 
 const normalizeEdge = (edge: Edge): Edge => {
@@ -136,6 +138,7 @@ export default function WorkFlowPage() {
 
   const nodesRef = useRef<WorkflowNode[]>(initialNodes)
   const edgesRef = useRef<Edge[]>(initialEdges)
+  const importInputRef = useRef<HTMLInputElement | null>(null)
 
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null)
 
@@ -149,6 +152,7 @@ export default function WorkFlowPage() {
   const [saveWorkflow, { isLoading: isSaving }] = useSaveWorkflowMutation()
   const [updateWorkflow, { isLoading: isUpdating }] = useUpdateWorkflowMutation()
   const [runWorkflow, { isLoading: isRunning }] = useRunWorkflowMutation()
+  const [deleteWorkflow, { isLoading: isDeleting }] = useDeleteWorkflowMutation()
 
   const setNodes = useCallback((next: WorkflowNode[] | ((prev: WorkflowNode[]) => WorkflowNode[])) => {
     const nextNodes = typeof next === 'function' ? next(nodesRef.current) : next
@@ -207,6 +211,14 @@ export default function WorkFlowPage() {
       if (!connection.source || !connection.target) return
 
       setEdges((prevEdges) => {
+        const sourceHandleAlreadyConnected = prevEdges.some(
+          (edge) => edge.source === connection.source && (edge.sourceHandle || null) === (connection.sourceHandle || null),
+        )
+        if (sourceHandleAlreadyConnected) {
+          message.warning('Cổng ra này đã được nối với một node khác')
+          return prevEdges
+        }
+
         const existed = prevEdges.some((edge) => edge.source === connection.source && edge.target === connection.target)
 
         if (existed) {
@@ -217,7 +229,7 @@ export default function WorkFlowPage() {
         return addEdge(
           normalizeEdge({
             ...connection,
-            id: createEdgeId(connection.source, connection.target),
+            id: createEdgeId(connection.source, connection.target, connection.sourceHandle),
           } as Edge),
           prevEdges,
         )
@@ -356,6 +368,7 @@ export default function WorkFlowPage() {
     const workflowEdges: AdbWorkflowEdge[] = latestEdges.map((edge) => ({
       id: edge.id,
       source: edge.source,
+      sourceHandle: edge.sourceHandle,
       target: edge.target,
     }))
 
@@ -462,6 +475,7 @@ export default function WorkFlowPage() {
         normalizeEdge({
           id: edge.id || createEdgeId(edge.source, edge.target),
           source: edge.source,
+          sourceHandle: edge.sourceHandle,
           target: edge.target,
         } as Edge),
       )
@@ -556,13 +570,88 @@ export default function WorkFlowPage() {
     }
   }
 
-  const handleExport = async () => {
+  const handleExport = () => {
     const payload = buildWorkflowPayload()
+    const exported = { name: workflowName.trim() || 'Workflow', ...payload }
+    const blob = new Blob([JSON.stringify(exported, null, 2)], { type: 'application/json;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    const safeName = exported.name.replace(/[\\/:*?"<>|]+/g, '-').trim() || 'workflow'
+    anchor.href = url
+    anchor.download = `${safeName}.json`
+    anchor.click()
+    URL.revokeObjectURL(url)
+    message.success('Đã xuất file JSON workflow')
+  }
 
-    console.log('EXPORT_PAYLOAD:', payload)
+  const handleImport = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
 
-    await navigator.clipboard.writeText(JSON.stringify(payload, null, 2))
-    message.success('Đã copy JSON workflow')
+    try {
+      const imported = JSON.parse(await file.text()) as { name?: unknown; nodes?: unknown; edges?: unknown }
+      if (!Array.isArray(imported.nodes) || !Array.isArray(imported.edges)) throw new Error('JSON phải có nodes và edges dạng danh sách')
+      if (imported.nodes.some((node: any) => !node?.id || !node?.type || !node?.position)) throw new Error('JSON chứa node không hợp lệ')
+      if (imported.edges.some((edge: any) => !edge?.source || !edge?.target)) throw new Error('JSON chứa đường nối không hợp lệ')
+
+      const nextNodes: WorkflowNode[] = (imported.nodes as AdbWorkflowNode[])
+        .filter((node) => !isRemovedNodeType(node.type))
+        .map((node) => {
+          const config = normalizeNodeConfigForForm(cloneConfig(node.config || {}))
+          const label = getNodeLabel(node.type, config)
+          return {
+            id: node.id,
+            type: 'adbNode',
+            position: node.position,
+            data: { label, actionText: node.actionText || label, type: node.type, config },
+          }
+        })
+      const nodeIds = new Set(nextNodes.map((node) => node.id))
+      const nextEdges = (imported.edges as AdbWorkflowEdge[])
+        .filter((edge) => nodeIds.has(edge.source) && nodeIds.has(edge.target))
+        .map((edge) =>
+          normalizeEdge({
+            id: edge.id || createEdgeId(edge.source, edge.target, edge.sourceHandle),
+            source: edge.source,
+            sourceHandle: edge.sourceHandle,
+            target: edge.target,
+          } as Edge),
+        )
+      if (!nextNodes.some((node) => node.data.type === 'start')) throw new Error('Workflow nhập vào phải có node bắt đầu')
+
+      setSelectedWorkflowId(undefined)
+      workflowPickerForm.setFieldValue('workflowId', undefined)
+      setWorkflowName(typeof imported.name === 'string' ? imported.name.trim() : file.name.replace(/\.json$/i, ''))
+      setSelectedNodeId(null)
+      setNodes(nextNodes)
+      setEdges(nextEdges)
+      message.success('Đã nhập workflow từ JSON\nBấm Lưu để tạo workflow mới')
+    } catch (error: any) {
+      notiError(error, 'Không nhập được file JSON')
+    }
+  }
+
+  const handleDeleteWorkflow = () => {
+    if (!selectedWorkflowId) return
+    Modal.confirm({
+      title: 'Xóa workflow?',
+      content: `Workflow “${workflowName || 'đang chọn'}” sẽ bị xóa và không thể khôi phục.`,
+      okText: 'Xóa workflow',
+      cancelText: 'Hủy',
+      okButtonProps: { danger: true, loading: isDeleting },
+      async onOk() {
+        try {
+          await deleteWorkflow(selectedWorkflowId).unwrap()
+          workflowPickerForm.setFieldValue('workflowId', undefined)
+          handleNewWorkflow()
+          message.success('Đã xóa workflow')
+        } catch (error: any) {
+          notiError(error, 'Xóa workflow thất bại')
+          throw error
+        }
+      },
+    })
   }
 
   return (
@@ -570,7 +659,15 @@ export default function WorkFlowPage() {
       <NodePalette onAddNode={handleAddNode} />
 
       <div className="relative min-w-0 flex-1">
-        <FlowToolbar onRun={handleRun} onSave={handleSave} onExport={handleExport} runLoading={isRunning} saveLoading={saveLoading} />
+        <FlowToolbar
+          onRun={handleRun}
+          onSave={handleSave}
+          onExport={handleExport}
+          onImport={() => importInputRef.current?.click()}
+          runLoading={isRunning}
+          saveLoading={saveLoading}
+        />
+        <input ref={importInputRef} type="file" accept="application/json,.json" className="hidden" onChange={handleImport} />
 
         <div className="absolute right-4 top-4 z-10 flex items-center gap-2">
           <Form
@@ -589,9 +686,26 @@ export default function WorkFlowPage() {
             />
           </Form>
 
-          <GradientButton variant="neutral" onClick={handleNewWorkflow} className="h-10 border border-[#AAD6FF] hover:border-[#2350DB]">
-            Mới
-          </GradientButton>
+          <Tooltip title="Tạo flow mới">
+            <GradientButton
+              aria-label="Tạo flow mới"
+              variant="secondary"
+              icon={<FileAddOutlined />}
+              onClick={handleNewWorkflow}
+              className="h-10 w-10"
+            />
+          </Tooltip>
+          <Tooltip title="Xóa flow">
+            <GradientButton
+              aria-label="Xóa flow"
+              variant="danger"
+              icon={<DeleteOutlined />}
+              loading={isDeleting}
+              disabled={!selectedWorkflowId || isDeleting}
+              onClick={handleDeleteWorkflow}
+              className="h-10 w-10"
+            />
+          </Tooltip>
         </div>
 
         <ReactFlow<WorkflowNode, Edge>
@@ -615,11 +729,16 @@ export default function WorkFlowPage() {
           }}
         >
           <Background color="#1E293B" gap={22} size={1} />
-          <Controls className="!border !border-[#1E293B] !bg-[#0B1220]" />
+          <Controls className="workflow-canvas-controls" />
         </ReactFlow>
       </div>
 
-      <NodeConfigPanel selectedNode={selectedNode} onChangeNode={handleChangeNode} onDeleteNode={handleDeleteNode} />
+      <NodeConfigPanel
+        selectedNode={selectedNode}
+        onChangeNode={handleChangeNode}
+        onDeleteNode={handleDeleteNode}
+        workflowOptions={workflowOptions}
+      />
 
       <WorkflowRunModal
         open={runModalOpen}

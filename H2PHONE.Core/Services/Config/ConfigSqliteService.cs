@@ -598,6 +598,8 @@ namespace H2PHONE.Core.Services.Config
             config.Proxy ??= new ProxySettings();
             config.Gmail ??= new GmailSettings();
             config.Phone ??= new PhoneSettings();
+            config.LinkConfigs ??= new List<LinkSetConfig>();
+            config.ScheduleConfigs ??= new List<ScheduleConfig>();
 
             config.Proxy.Providers ??=
                 new List<ProxyProvider>();
@@ -617,6 +619,32 @@ namespace H2PHONE.Core.Services.Config
             ProviderConfig config
         )
         {
+            foreach (LinkSetConfig linkConfig in config.LinkConfigs)
+            {
+                linkConfig.Id = NormalizeId(linkConfig.Id);
+                linkConfig.Name = linkConfig.Name?.Trim() ?? string.Empty;
+                linkConfig.Links ??= new List<LinkSetItem>();
+                foreach (LinkSetItem link in linkConfig.Links)
+                {
+                    link.Value = link.Value?.Trim() ?? string.Empty;
+                    link.Quota = Math.Max(1, link.Quota);
+                }
+            }
+
+            foreach (ScheduleConfig schedule in config.ScheduleConfigs)
+            {
+                schedule.Id = NormalizeId(schedule.Id);
+                schedule.Name = schedule.Name?.Trim() ?? string.Empty;
+                schedule.CycleLength = Math.Max(1, schedule.CycleLength);
+                schedule.Groups ??= new List<ScheduleGroup>();
+                foreach (ScheduleGroup group in schedule.Groups)
+                {
+                    group.Id = NormalizeId(group.Id);
+                    group.Name = group.Name?.Trim() ?? string.Empty;
+                    group.Positions = group.Positions?.Trim() ?? string.Empty;
+                }
+            }
+
             foreach (
                 ProxyProvider provider
                 in config.Proxy.Providers
@@ -760,6 +788,8 @@ namespace H2PHONE.Core.Services.Config
             ProviderConfig config
         )
         {
+            ValidateWorkflowConfigs(config);
+
             ValidateDuplicateProviderIds(
                 config.Proxy.Providers,
                 "Proxy Provider"
@@ -840,6 +870,35 @@ namespace H2PHONE.Core.Services.Config
                 );
             }
 
+        }
+
+        private static void ValidateWorkflowConfigs(ProviderConfig config)
+        {
+            if (config.LinkConfigs.GroupBy(item => item.Id, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1))
+                throw new Exception("ID bộ link bị trùng");
+            if (config.ScheduleConfigs.GroupBy(item => item.Id, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1))
+                throw new Exception("ID mẫu lượt bị trùng");
+
+            foreach (LinkSetConfig linkConfig in config.LinkConfigs)
+            {
+                if (string.IsNullOrWhiteSpace(linkConfig.Name)) throw new Exception("Tên bộ link không được để trống");
+                if (linkConfig.Links.Count == 0) throw new Exception($"Bộ link {linkConfig.Name} chưa có link");
+                if (linkConfig.Links.Any(item => string.IsNullOrWhiteSpace(item.Value))) throw new Exception($"Bộ link {linkConfig.Name} có giá trị link trống");
+                if (linkConfig.Links.GroupBy(item => item.Value, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1))
+                    throw new Exception($"Bộ link {linkConfig.Name} có link bị trùng");
+            }
+
+            foreach (ScheduleConfig schedule in config.ScheduleConfigs)
+            {
+                if (string.IsNullOrWhiteSpace(schedule.Name)) throw new Exception("Tên mẫu lượt không được để trống");
+                if (schedule.Groups.GroupBy(item => item.Id, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1))
+                    throw new Exception($"Mẫu lượt {schedule.Name} có ID tên lượt bị trùng");
+                foreach (ScheduleGroup group in schedule.Groups)
+                {
+                    if (string.IsNullOrWhiteSpace(group.Name) || string.IsNullOrWhiteSpace(group.Positions))
+                        throw new Exception($"Mẫu lượt {schedule.Name} có tên lượt hoặc vị trí bị trống");
+                }
+            }
         }
 
         private static void ValidateProxyApiKeys(

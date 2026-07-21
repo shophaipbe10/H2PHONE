@@ -6,7 +6,8 @@ import { STYLES } from '@/components/FloatingField/floating-presets'
 import GradientButton from '@/components/GradientButton'
 import type { AdbFlowNodeData, AdbNodeConfig } from '../../../../types/workFlow.type'
 import ChangePhoneConfig from './ChangePhoneConfig'
-import { GET_VARIABLE_OPTIONS } from '../../constants'
+import { ADB_NODE_OPTIONS, GET_VARIABLE_OPTIONS } from '../../constants'
+import { useGetConfigQuery } from '@/services/config.service'
 
 type WorkflowNode = Node<AdbFlowNodeData, 'adbNode'>
 
@@ -24,6 +25,7 @@ type Props = {
     },
   ) => void
   onDeleteNode: (nodeId: string) => void
+  workflowOptions: { label: string; value: string }[]
 }
 
 const clickByOptions = [
@@ -116,6 +118,11 @@ const randomTextModeOptions = [
   },
 ]
 
+const triggerNodeTypeOptions = ADB_NODE_OPTIONS.filter((item) => item.type !== 'workflow_cycle' && item.type !== 'end').map((item) => ({
+  label: `${item.label} (${item.type})`,
+  value: item.type,
+}))
+
 const buildExtractionRegex = (sampleInput?: string, sampleOutput?: string) => {
   if (!sampleInput || !sampleOutput) return ''
   const outputIndex = sampleInput.indexOf(sampleOutput)
@@ -131,12 +138,28 @@ function DelayField() {
   return <FloatingField name="delaySeconds" label="Delay trước khi chạy (giây)" type="number" style={STYLES.DEFAULT} />
 }
 
-export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNode }: Props) {
+export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNode, workflowOptions }: Props) {
   const [form] = Form.useForm<NodeConfigFormValues>()
   const formValues = Form.useWatch([], { form, preserve: true }) as NodeConfigFormValues | undefined
+  const showLegacyWorkflowCycleConfig = Boolean(formValues?.workflowCycle?.links?.length) && !formValues?.workflowCycle?.linkConfigId
   const sampleInput = Form.useWatch('sampleInput', form)
   const sampleOutput = Form.useWatch('sampleOutput', form)
   const selectedBy = Form.useWatch('by', form)
+  const selectedScheduleId = Form.useWatch(['workflowCycle', 'scheduleConfigId'], form)
+  const { data: providerConfig } = useGetConfigQuery()
+  const linkConfigOptions = (providerConfig?.linkConfigs ?? []).map((item) => ({
+    label: `${item.name} (${item.links.length} link)`,
+    value: item.id,
+  }))
+  const scheduleConfigOptions = (providerConfig?.scheduleConfigs ?? []).map((item) => ({
+    label: `${item.name} (${item.cycleLength} lượt)`,
+    value: item.id,
+  }))
+  const selectedSchedule = providerConfig?.scheduleConfigs?.find((item) => item.id === selectedScheduleId)
+  const scheduleGroupOptions = (selectedSchedule?.groups ?? []).map((item) => ({
+    label: `${item.name} — lượt ${item.positions}`,
+    value: item.id,
+  }))
   const selectedNodeRef = useRef(selectedNode)
   const onChangeNodeRef = useRef(onChangeNode)
   const loadedNodeIdRef = useRef<string | null>(null)
@@ -191,7 +214,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
   }, [form, formValues])
 
   useEffect(() => {
-    if (selectedNode?.data.type !== 'extract_element_text') return
+    if (selectedNode?.data.type !== 'extract_element') return
     form.setFieldValue('regex', buildExtractionRegex(sampleInput, sampleOutput))
   }, [form, sampleInput, sampleOutput, selectedNode?.data.type])
 
@@ -386,7 +409,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
             </div>
           )}
 
-          {nodeType === 'extract_element_text' && (
+          {nodeType === 'extract_element' && (
             <div className="flex flex-col gap-4">
               <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
                 Tìm phần tử như node Click Element, đọc nguyên text rồi tự tạo regex từ dữ liệu mẫu và kết quả mong muốn.
@@ -479,6 +502,415 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
               </div>
 
               <FloatingField name={['openWeb', 'url']} label="Link URL" required style={STYLES.DEFAULT} />
+            </div>
+          )}
+
+          {nodeType === 'random_link' && (
+            <div className="flex flex-col gap-4">
+              <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
+                Node chỉ chọn link và lưu vào biến, không tự mở web. Mỗi URL có quota và dữ liệu riêng trong file của ngày hiện tại. Khi tất
+                cả URL đủ quota, điện thoại tiếp theo tự dừng.
+              </div>
+              <FloatingField
+                name={['randomQuotaLink', 'mode']}
+                label="Cách chọn link"
+                type="select"
+                options={[
+                  { label: 'Ngẫu nhiên theo quota còn lại', value: 'random' },
+                  { label: 'Tuần tự: đủ link 1 rồi đến link 2', value: 'sequential' },
+                ]}
+                required
+                style={STYLES.DEFAULT}
+              />
+
+              <FloatingField name={['randomQuotaLink', 'variableName']} label="Tên biến chứa link" required style={STYLES.DEFAULT} />
+              <Form.List name={['randomQuotaLink', 'links']}>
+                {(fields, { add, remove }) => (
+                  <div className="flex flex-col gap-3">
+                    {fields.map((field, index) => (
+                      <section key={field.key} className="flex flex-col gap-4 rounded-xl border border-[#AAD6FF] bg-white p-4">
+                        <div className="text-sm font-semibold text-[var(--text-primary)]">Link {index + 1}</div>
+                        <FloatingField
+                          name={[field.name, 'url']}
+                          watchName={['randomQuotaLink', 'links', field.name, 'url']}
+                          label="URL"
+                          required
+                          style={STYLES.DEFAULT}
+                        />
+                        <FloatingField
+                          name={[field.name, 'target']}
+                          watchName={['randomQuotaLink', 'links', field.name, 'target']}
+                          label="Số tài khoản"
+                          type="number"
+                          required
+                          rules={[{ type: 'number', min: 1, message: 'Quota phải từ 1 trở lên' }]}
+                          style={STYLES.DEFAULT}
+                        />
+                        <GradientButton variant="danger" onClick={() => remove(field.name)}>
+                          Xóa link
+                        </GradientButton>
+                      </section>
+                    ))}
+                    <GradientButton variant="secondary" onClick={() => add({ url: '', target: 1 })}>
+                      + Thêm link
+                    </GradientButton>
+                  </div>
+                )}
+              </Form.List>
+            </div>
+          )}
+
+          {nodeType === 'workflow_cycle' && (
+            <div className="flex flex-col gap-4">
+              <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
+                Mỗi device tự lấy lượt tiếp theo, chọn workflow theo vị trí trong chu kỳ và lặp đến khi mọi link đủ quota. Workflow chính
+                phải có node save_data. Workflow chạy sau không nhận savedData.
+              </div>
+              <FloatingField
+                name={['workflowCycle', 'mode']}
+                label="Cách chọn link"
+                type="select"
+                options={[
+                  { label: 'Ngẫu nhiên', value: 'random' },
+                  { label: 'Tuần tự', value: 'sequential' },
+                ]}
+                style={STYLES.DEFAULT}
+              />
+              <FloatingField
+                name={['workflowCycle', 'linkVariableName']}
+                label="Biến link truyền vào workflow"
+                required
+                style={STYLES.DEFAULT}
+              />
+              <FloatingField
+                name={['workflowCycle', 'maxConsecutiveErrors']}
+                label="Dừng sau số lỗi liên tiếp"
+                type="number"
+                required
+                style={STYLES.DEFAULT}
+              />
+              <FloatingField
+                name={['workflowCycle', 'successNodeType']}
+                label="Node xác nhận lượt thành công"
+                type="select"
+                options={triggerNodeTypeOptions}
+                required
+                style={STYLES.DEFAULT}
+              />
+              <div className="flex flex-col gap-4 rounded-xl border border-[#AAD6FF] bg-white p-4">
+                <div>
+                  <div className="text-sm font-bold text-[var(--text-primary)]">Nguồn link và lịch lượt</div>
+                  <div className="mt-1 text-xs text-[var(--text-tertiary)]">
+                    Link/quota và tên lượt lấy từ ConfigPage; node này chỉ chọn cấu hình và gán workflow.
+                  </div>
+                </div>
+                <FloatingField
+                  name={['workflowCycle', 'linkConfigId']}
+                  label="Bộ link"
+                  type="select"
+                  options={linkConfigOptions}
+                  required
+                  style={STYLES.DEFAULT}
+                />
+                <FloatingField
+                  name={['workflowCycle', 'scheduleConfigId']}
+                  label="Mẫu lượt"
+                  type="select"
+                  options={scheduleConfigOptions}
+                  required
+                  style={STYLES.DEFAULT}
+                />
+              </div>
+
+              <div className="flex flex-col gap-4 border-t border-[#AAD6FF] pt-4">
+                <div>
+                  <div className="text-sm font-bold">Phân công workflow</div>
+                  <div className="mt-1 text-xs text-[var(--text-tertiary)]">Workflow mặc định chạy ở các lượt không có quy tắc riêng.</div>
+                </div>
+                <FloatingField
+                  name={['workflowCycle', 'defaultWorkflowId']}
+                  label="Workflow mặc định"
+                  type="select"
+                  options={workflowOptions}
+                  required
+                  style={STYLES.DEFAULT}
+                />
+                <div className="border-t border-[#AAD6FF] pt-4">
+                  <div className="text-sm font-bold">Workflow theo tên lượt</div>
+                  <div className="mt-1 text-xs text-[var(--text-tertiary)]">Chọn tên lượt từ mẫu rồi gán workflow cần chạy.</div>
+                </div>
+                <Form.List name={['workflowCycle', 'rules']}>
+                  {(ruleFields, { add, remove }) => (
+                    <div className="flex flex-col gap-3">
+                      {ruleFields.map((ruleField) => (
+                        <div key={ruleField.key} className="flex flex-col gap-3 rounded-xl bg-[var(--bg-layout)] p-3">
+                          <FloatingField
+                            name={[ruleField.name, 'scheduleGroupId']}
+                            watchName={['workflowCycle', 'rules', ruleField.name, 'scheduleGroupId']}
+                            label="Tên lượt"
+                            type="select"
+                            options={scheduleGroupOptions}
+                            required
+                            style={STYLES.DEFAULT}
+                          />
+                          <FloatingField
+                            name={[ruleField.name, 'workflowId']}
+                            watchName={['workflowCycle', 'rules', ruleField.name, 'workflowId']}
+                            label="Workflow"
+                            type="select"
+                            options={workflowOptions}
+                            required
+                            style={STYLES.DEFAULT}
+                          />
+                          <GradientButton variant="danger" onClick={() => remove(ruleField.name)}>
+                            Xóa quy tắc
+                          </GradientButton>
+                        </div>
+                      ))}
+                      <GradientButton
+                        variant="secondary"
+                        disabled={!selectedSchedule}
+                        onClick={() => add({ scheduleGroupId: '', workflowId: '' })}
+                      >
+                        + Gán workflow cho tên lượt
+                      </GradientButton>
+                    </div>
+                  )}
+                </Form.List>
+              </div>
+
+              <div className="flex flex-col gap-4 border-t border-[#AAD6FF] pt-4">
+                <div>
+                  <div className="text-sm font-bold">Workflow kích hoạt theo node</div>
+                  <div className="mt-1 text-xs text-[var(--text-tertiary)]">
+                    Chạy workflow khác khi node type đã chọn hoàn thành ở một tên lượt.
+                  </div>
+                </div>
+                <Form.List name={['workflowCycle', 'afterRules']}>
+                  {(ruleFields, { add, remove }) => (
+                    <div className="flex flex-col gap-3">
+                      {ruleFields.map((ruleField) => (
+                        <div key={ruleField.key} className="flex flex-col gap-3 rounded-xl bg-[var(--bg-layout)] p-3">
+                          <FloatingField
+                            name={[ruleField.name, 'scheduleGroupId']}
+                            watchName={['workflowCycle', 'afterRules', ruleField.name, 'scheduleGroupId']}
+                            label="Tên lượt"
+                            type="select"
+                            options={scheduleGroupOptions}
+                            required
+                            style={STYLES.DEFAULT}
+                          />
+                          <FloatingField
+                            name={[ruleField.name, 'triggerNodeType']}
+                            watchName={['workflowCycle', 'afterRules', ruleField.name, 'triggerNodeType']}
+                            label="Chạy sau node type"
+                            type="select"
+                            options={triggerNodeTypeOptions}
+                            required
+                            style={STYLES.DEFAULT}
+                          />
+                          <FloatingField
+                            name={[ruleField.name, 'workflowId']}
+                            watchName={['workflowCycle', 'afterRules', ruleField.name, 'workflowId']}
+                            label="Workflow chạy sau"
+                            type="select"
+                            options={workflowOptions}
+                            required
+                            style={STYLES.DEFAULT}
+                          />
+                          <GradientButton variant="danger" onClick={() => remove(ruleField.name)}>
+                            Xóa workflow sau
+                          </GradientButton>
+                        </div>
+                      ))}
+                      <GradientButton
+                        variant="secondary"
+                        disabled={!selectedSchedule}
+                        onClick={() => add({ scheduleGroupId: '', triggerNodeType: 'save_data', workflowId: '' })}
+                      >
+                        + Thêm workflow kích hoạt theo node
+                      </GradientButton>
+                    </div>
+                  )}
+                </Form.List>
+              </div>
+              {showLegacyWorkflowCycleConfig && (
+                <div>
+                  <Form.List name={['workflowCycle', 'links']}>
+                    {(linkFields, { add: addLink, remove: removeLink }) => (
+                      <div className="flex flex-col gap-4">
+                        {linkFields.map((linkField, linkIndex) => (
+                          <section key={linkField.key} className="flex flex-col gap-4 rounded-xl border border-[#AAD6FF] bg-white p-4">
+                            <div className="text-sm font-bold">Link {linkIndex + 1}</div>
+                            <FloatingField
+                              name={[linkField.name, 'url']}
+                              watchName={['workflowCycle', 'links', linkField.name, 'url']}
+                              label="Giá trị link"
+                              required
+                              style={STYLES.DEFAULT}
+                            />
+                            <FloatingField
+                              name={[linkField.name, 'target']}
+                              watchName={['workflowCycle', 'links', linkField.name, 'target']}
+                              label="Quota"
+                              type="number"
+                              required
+                              style={STYLES.DEFAULT}
+                            />
+                            <FloatingField
+                              name={[linkField.name, 'scheduleId']}
+                              watchName={['workflowCycle', 'links', linkField.name, 'scheduleId']}
+                              label="Mẫu lượt"
+                              type="select"
+                              options={scheduleConfigOptions}
+                              required
+                              style={STYLES.DEFAULT}
+                            />
+                            <FloatingField
+                              name={[linkField.name, 'defaultWorkflowId']}
+                              watchName={['workflowCycle', 'links', linkField.name, 'defaultWorkflowId']}
+                              label="Workflow mặc định"
+                              type="select"
+                              options={workflowOptions}
+                              required
+                              style={STYLES.DEFAULT}
+                            />
+                            <div className="flex flex-col gap-4 border-t border-[#AAD6FF] pt-4">
+                              <div>
+                                <div className="text-xs font-semibold text-[var(--text-secondary)]">Gán workflow cho tên lượt</div>
+                                <div className="mt-1 text-xs text-[var(--text-tertiary)]">
+                                  Tên lượt và vị trí lấy từ mẫu đã chọn; workflow vẫn được cấu hình riêng tại node này.
+                                </div>
+                              </div>
+                              <Form.List name={[linkField.name, 'rules']}>
+                                {(ruleFields, { add, remove }) => (
+                                  <div className="flex flex-col gap-3">
+                                    {ruleFields.map((ruleField) => (
+                                      <div key={ruleField.key} className="flex flex-col gap-3 rounded-xl bg-[var(--bg-layout)] p-3">
+                                        <FloatingField
+                                          name={[ruleField.name, 'positions']}
+                                          watchName={['workflowCycle', 'links', linkField.name, 'rules', ruleField.name, 'positions']}
+                                          label="Tên lượt"
+                                          type="select"
+                                          options={scheduleGroupOptions}
+                                          required
+                                          style={STYLES.DEFAULT}
+                                        />
+                                        <FloatingField
+                                          name={[ruleField.name, 'workflowId']}
+                                          watchName={['workflowCycle', 'links', linkField.name, 'rules', ruleField.name, 'workflowId']}
+                                          label="Workflow"
+                                          type="select"
+                                          options={workflowOptions}
+                                          required
+                                          style={STYLES.DEFAULT}
+                                        />
+                                        <GradientButton variant="danger" onClick={() => remove(ruleField.name)}>
+                                          Xóa quy tắc
+                                        </GradientButton>
+                                      </div>
+                                    ))}
+                                    <GradientButton variant="secondary" onClick={() => add({ positions: '', workflowId: '' })}>
+                                      + Gán workflow cho tên lượt
+                                    </GradientButton>
+                                  </div>
+                                )}
+                              </Form.List>
+                            </div>
+                            <div className="flex flex-col gap-4 border-t border-[#AAD6FF] pt-4">
+                              <div className="text-xs font-semibold text-[var(--text-secondary)]">
+                                Workflow gọi sau khi một node type chạy thành công
+                              </div>
+                              <Form.List name={[linkField.name, 'afterRules']}>
+                                {(ruleFields, { add, remove }) => (
+                                  <div className="flex flex-col gap-3">
+                                    {ruleFields.map((ruleField) => (
+                                      <div key={ruleField.key} className="flex flex-col gap-3 rounded-xl bg-[var(--bg-layout)] p-3">
+                                        <FloatingField
+                                          name={[ruleField.name, 'positions']}
+                                          watchName={['workflowCycle', 'links', linkField.name, 'afterRules', ruleField.name, 'positions']}
+                                          label="Các lượt"
+                                          required
+                                          style={STYLES.DEFAULT}
+                                        />
+                                        <FloatingField
+                                          name={[ruleField.name, 'triggerNodeType']}
+                                          watchName={[
+                                            'workflowCycle',
+                                            'links',
+                                            linkField.name,
+                                            'afterRules',
+                                            ruleField.name,
+                                            'triggerNodeType',
+                                          ]}
+                                          label="Chạy sau node type"
+                                          type="select"
+                                          options={triggerNodeTypeOptions}
+                                          required
+                                          style={STYLES.DEFAULT}
+                                        />
+                                        <FloatingField
+                                          name={[ruleField.name, 'workflowId']}
+                                          watchName={['workflowCycle', 'links', linkField.name, 'afterRules', ruleField.name, 'workflowId']}
+                                          label="Workflow chạy sau"
+                                          type="select"
+                                          options={workflowOptions}
+                                          required
+                                          style={STYLES.DEFAULT}
+                                        />
+                                        <GradientButton variant="danger" onClick={() => remove(ruleField.name)}>
+                                          Xóa workflow sau
+                                        </GradientButton>
+                                      </div>
+                                    ))}
+                                    <GradientButton
+                                      variant="secondary"
+                                      onClick={() => add({ positions: '', triggerNodeType: 'save_data', workflowId: '' })}
+                                    >
+                                      + Thêm workflow kích hoạt theo node
+                                    </GradientButton>
+                                  </div>
+                                )}
+                              </Form.List>
+                            </div>
+                            <div className="border-t border-[#AAD6FF] pt-4">
+                              <GradientButton className="w-full" variant="danger" onClick={() => removeLink(linkField.name)}>
+                                Xóa link
+                              </GradientButton>
+                            </div>
+                          </section>
+                        ))}
+                        <GradientButton
+                          variant="secondary"
+                          onClick={() =>
+                            addLink({
+                              url: '',
+                              target: 1,
+                              scheduleId: '',
+                              cycleLength: 20,
+                              defaultWorkflowId: '',
+                              rules: [],
+                              afterRules: [],
+                            })
+                          }
+                        >
+                          + Thêm link
+                        </GradientButton>
+                      </div>
+                    )}
+                  </Form.List>
+                </div>
+              )}
+            </div>
+          )}
+
+          {nodeType === 'save_data' && (
+            <div className="flex flex-col gap-4">
+              <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
+                Lưu giá trị của biến vào file tiến độ chung rồi cộng một lượt cho link. Dữ liệu có thể là ID, username, mã tài khoản hoặc
+                bất kỳ giá trị nào lấy từ node trước.
+              </div>
+              <FloatingField name={['saveData', 'variableName']} label="Tên biến cần lưu" required style={STYLES.DEFAULT} />
             </div>
           )}
 

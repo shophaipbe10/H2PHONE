@@ -41,6 +41,8 @@ namespace H2PHONE.Core.Requests.WorkFlow
 
         public string Source { get; set; } = string.Empty;
 
+        public string? SourceHandle { get; set; }
+
         public string Target { get; set; } = string.Empty;
     }
 }

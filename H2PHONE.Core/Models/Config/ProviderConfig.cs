@@ -7,6 +7,38 @@
     public GmailSettings Gmail { get; set; } = new();
 
     public PhoneSettings Phone { get; set; } = new();
+
+    public List<LinkSetConfig> LinkConfigs { get; set; } = new();
+
+    public List<ScheduleConfig> ScheduleConfigs { get; set; } = new();
+}
+
+public sealed class LinkSetConfig
+{
+    public string Id { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public List<LinkSetItem> Links { get; set; } = new();
+}
+
+public sealed class LinkSetItem
+{
+    public string Value { get; set; } = string.Empty;
+    public int Quota { get; set; } = 1;
+}
+
+public sealed class ScheduleConfig
+{
+    public string Id { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public int CycleLength { get; set; } = 1;
+    public List<ScheduleGroup> Groups { get; set; } = new();
+}
+
+public sealed class ScheduleGroup
+{
+    public string Id { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string Positions { get; set; } = string.Empty;
 }
 
 public sealed class ProxySettings
