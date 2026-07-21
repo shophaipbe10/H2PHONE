@@ -99,7 +99,7 @@ namespace H2PHONE.Core.Services.Devices
                 imsi = ADBService.GetSetting(Constants.GlobalAndroidSettings.IMSI, deviceModel.DeviceId);
                 simPhoneNumber = ADBService.GetSetting(Constants.GlobalAndroidSettings.SIM_PHONE_NUMBER, deviceModel.DeviceId);
 
-                wifiSSID = GetProp(deviceModel, BuildKey_SYSTEM.SSID);
+                wifiSSID = GetProp(deviceModel, BuildKeys.Common.LINEAGE_SSID);
             }
             else
             {
@@ -161,9 +161,9 @@ namespace H2PHONE.Core.Services.Devices
 
             deviceModel.SystemProperties = new Dictionary<string, string>
             {
-                { BuildKey_SYSTEM.BRAND, deviceInfo.Brand },
-                { BuildKey_SYSTEM.MODEL, deviceInfo.Model },
-                { BuildKey_SYSTEM.VERSION_RELEASE, deviceInfo.Release }
+                { BuildKeys.Common.PRODUCT_BRAND, deviceInfo.Brand },
+                { BuildKeys.Common.PRODUCT_MODEL, deviceInfo.Model },
+                { BuildKeys.Common.BUILD_VERSION_RELEASE, deviceInfo.Release }
             };
 
             deviceModel.PhoneType = phoneType;
@@ -175,9 +175,9 @@ namespace H2PHONE.Core.Services.Devices
 
         private static void FillBuildProperties(DeviceModel deviceModel)
         {
-            deviceModel.Brand = GetProp(deviceModel, BuildKey_SYSTEM.BRAND);
-            deviceModel.Model = GetProp(deviceModel, BuildKey_SYSTEM.MODEL);
-            deviceModel.Release = GetProp(deviceModel, BuildKey_SYSTEM.VERSION_RELEASE);
+            deviceModel.Brand = GetProp(deviceModel, BuildKeys.Common.PRODUCT_BRAND);
+            deviceModel.Model = GetProp(deviceModel, BuildKeys.Common.PRODUCT_MODEL);
+            deviceModel.Release = GetProp(deviceModel, BuildKeys.Common.BUILD_VERSION_RELEASE);
 
             deviceModel.Manufacturer = GetProp(deviceModel, "ro.product.manufacturer");
             deviceModel.Product = GetProp(deviceModel, "ro.product.name");

@@ -4,9 +4,9 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace H2PHONE.Core.BuildProp
+namespace H2PHONE.Core.BuildProp.V2
 {
-    public class BuildKey_SYSTEM
+    public class BuildKey_SYSTEMV2
     {
         public static readonly string TYPE = "ro.build.type";
 

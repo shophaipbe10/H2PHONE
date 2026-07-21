@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using H2PHONE.Core.BuildProp;
 
 namespace H2PHONE.BuildProp
 {
@@ -10,9 +11,9 @@ namespace H2PHONE.BuildProp
     {
         public RemoveBuildProp10()
         {
-            this.info = new List<string>();
-            this.info.Add("ro.hardware.keystore");
-            this.info.Add("ro.hardware.egl");
+            info = new List<string>();
+            info.Add(BuildKeys.Common.HARDWARE_KEYSTORE);
+            info.Add(BuildKeys.Common.HARDWARE_EGL);
         }
         public List<string> info;
     }
