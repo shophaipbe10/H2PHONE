@@ -29,6 +29,7 @@ export type RunWorkflowPayload = {
 
 export type WorkflowRunResult = {
   message: string
+  stopped?: boolean
   total: number
   results: Array<{
     deviceId: string
@@ -129,6 +130,13 @@ export const workFlowApi = createApi({
       }),
     }),
 
+    stopWorkflow: builder.mutation<{ success: boolean; message: string }, string>({
+      query: (deviceId) => ({
+        url: `/stop/${encodeURIComponent(deviceId)}`,
+        method: 'POST',
+      }),
+    }),
+
     runWorkflowPayload: builder.mutation<
       WorkflowRunResult,
       { deviceIds: string[]; workflow: AdbWorkflowPayload; runMode?: 'sequential' | 'parallel' }
@@ -154,5 +162,6 @@ export const {
   useUpdateWorkflowMutation,
   useDeleteWorkflowMutation,
   useRunWorkflowMutation,
+  useStopWorkflowMutation,
   useRunWorkflowPayloadMutation,
 } = workFlowApi

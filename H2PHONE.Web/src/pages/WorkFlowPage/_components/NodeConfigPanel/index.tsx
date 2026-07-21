@@ -148,7 +148,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
   const selectedScheduleId = Form.useWatch(['workflowCycle', 'scheduleConfigId'], form)
   const { data: providerConfig } = useGetConfigQuery()
   const linkConfigOptions = (providerConfig?.linkConfigs ?? []).map((item) => ({
-    label: `${item.name} (${item.links.length} link)`,
+    label: `${item.name} (${item.links.length} code)`,
     value: item.id,
   }))
   const scheduleConfigOptions = (providerConfig?.scheduleConfigs ?? []).map((item) => ({
@@ -498,42 +498,46 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
           {nodeType === 'open_web' && (
             <div className="flex flex-col gap-4">
               <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
-                Nhập link URL cần mở trên thiết bị. Có thể sử dụng biến workflow như {'{{link}}'}.
+                Nhập URL dạng https://domain.com/?code={'{{linkCode}}'}. Nếu không chạy qua vòng lặp, mã fallback sẽ được gán vào biến linkCode.
               </div>
 
               <FloatingField name={['openWeb', 'url']} label="Link URL" required style={STYLES.DEFAULT} />
+              <FloatingField
+                name={['openWeb', 'fallbackCode']}
+                label="Mã fallback"
+                style={STYLES.DEFAULT}
+              />
             </div>
           )}
 
           {nodeType === 'random_link' && (
             <div className="flex flex-col gap-4">
               <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
-                Node chỉ chọn link và lưu vào biến, không tự mở web. Mỗi URL có quota và dữ liệu riêng trong file của ngày hiện tại. Khi tất
-                cả URL đủ quota, điện thoại tiếp theo tự dừng.
+                Node chọn code và lưu cố định vào biến linkCode, không tự mở web. Mỗi code có quota và dữ liệu riêng trong file của ngày hiện tại.
+                Khi tất cả code đủ quota, điện thoại tiếp theo tự dừng.
               </div>
               <FloatingField
                 name={['randomQuotaLink', 'mode']}
-                label="Cách chọn link"
+                label="Cách chọn code"
                 type="select"
                 options={[
                   { label: 'Ngẫu nhiên theo quota còn lại', value: 'random' },
-                  { label: 'Tuần tự: đủ link 1 rồi đến link 2', value: 'sequential' },
+                  { label: 'Tuần tự: đủ code 1 rồi đến code 2', value: 'sequential' },
                 ]}
                 required
                 style={STYLES.DEFAULT}
               />
 
-              <FloatingField name={['randomQuotaLink', 'variableName']} label="Tên biến chứa link" required style={STYLES.DEFAULT} />
               <Form.List name={['randomQuotaLink', 'links']}>
                 {(fields, { add, remove }) => (
                   <div className="flex flex-col gap-3">
                     {fields.map((field, index) => (
                       <section key={field.key} className="flex flex-col gap-4 rounded-xl border border-[#AAD6FF] bg-white p-4">
-                        <div className="text-sm font-semibold text-[var(--text-primary)]">Link {index + 1}</div>
+                        <div className="text-sm font-semibold text-[var(--text-primary)]">Code {index + 1}</div>
                         <FloatingField
                           name={[field.name, 'url']}
                           watchName={['randomQuotaLink', 'links', field.name, 'url']}
-                          label="URL"
+                          label="Code"
                           required
                           style={STYLES.DEFAULT}
                         />
@@ -547,12 +551,12 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                           style={STYLES.DEFAULT}
                         />
                         <GradientButton variant="danger" onClick={() => remove(field.name)}>
-                          Xóa link
+                          Xóa code
                         </GradientButton>
                       </section>
                     ))}
                     <GradientButton variant="secondary" onClick={() => add({ url: '', target: 1 })}>
-                      + Thêm link
+                      + Thêm code
                     </GradientButton>
                   </div>
                 )}
@@ -563,23 +567,17 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
           {nodeType === 'workflow_cycle' && (
             <div className="flex flex-col gap-4">
               <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
-                Mỗi device tự lấy lượt tiếp theo, chọn workflow theo vị trí trong chu kỳ và lặp đến khi mọi link đủ quota. Workflow chính
+                Mỗi device tự lấy lượt tiếp theo, chọn workflow theo vị trí trong chu kỳ và lặp đến khi mọi code đủ quota. Workflow chính
                 phải có node save_data. Workflow chạy sau không nhận savedData.
               </div>
               <FloatingField
                 name={['workflowCycle', 'mode']}
-                label="Cách chọn link"
+                label="Cách chọn code"
                 type="select"
                 options={[
                   { label: 'Ngẫu nhiên', value: 'random' },
                   { label: 'Tuần tự', value: 'sequential' },
                 ]}
-                style={STYLES.DEFAULT}
-              />
-              <FloatingField
-                name={['workflowCycle', 'linkVariableName']}
-                label="Biến link truyền vào workflow"
-                required
                 style={STYLES.DEFAULT}
               />
               <FloatingField
@@ -599,14 +597,14 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
               />
               <div className="flex flex-col gap-4 rounded-xl border border-[#AAD6FF] bg-white p-4">
                 <div>
-                  <div className="text-sm font-bold text-[var(--text-primary)]">Nguồn link và lịch lượt</div>
+                  <div className="text-sm font-bold text-[var(--text-primary)]">Nguồn code và lịch lượt</div>
                   <div className="mt-1 text-xs text-[var(--text-tertiary)]">
-                    Link/quota và tên lượt lấy từ ConfigPage; node này chỉ chọn cấu hình và gán workflow.
+                    Code/quota và tên lượt lấy từ ConfigPage; node này chỉ chọn cấu hình và gán workflow.
                   </div>
                 </div>
                 <FloatingField
                   name={['workflowCycle', 'linkConfigId']}
-                  label="Bộ link"
+                  label="Bộ code"
                   type="select"
                   options={linkConfigOptions}
                   required
@@ -875,7 +873,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                             </div>
                             <div className="border-t border-[#AAD6FF] pt-4">
                               <GradientButton className="w-full" variant="danger" onClick={() => removeLink(linkField.name)}>
-                                Xóa link
+                                Xóa code
                               </GradientButton>
                             </div>
                           </section>
@@ -894,7 +892,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                             })
                           }
                         >
-                          + Thêm link
+                          + Thêm code
                         </GradientButton>
                       </div>
                     )}

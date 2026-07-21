@@ -223,5 +223,19 @@ namespace H2PHONE.Server.Controllers
                 );
             }
         }
+
+        [HttpPost("stop/{deviceId}")]
+        public IActionResult Stop(string deviceId)
+        {
+            if (string.IsNullOrWhiteSpace(deviceId))
+                return BadRequest(new { message = "Thiếu deviceId" });
+
+            bool stopped = _workFlowManagerService.Stop(deviceId.Trim());
+            return Ok(new
+            {
+                success = stopped,
+                message = stopped ? "Đã gửi lệnh dừng workflow" : "Device không có workflow đang chạy"
+            });
+        }
     }
 }

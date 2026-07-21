@@ -1,5 +1,6 @@
 ﻿using H2PHONE.Core.Models.WorkFlow;
 using H2PHONE.Core.Requests.WorkFlow;
+using H2PHONE.Core.Services.WorkFlow;
 using H2PHONE.Server.Services.Devices;
 
 using CoreWorkflowService =
@@ -13,18 +14,21 @@ namespace H2PHONE.Server.Services.WorkFlow
         private readonly CoreWorkflowService _workflowService;
         private readonly DeviceManagerService _deviceManagerService;
         private readonly DeviceRealtimeService _deviceRealtimeService;
+        private readonly WorkflowCancellationService _workflowCancellationService;
 
         public WorkFlowManagerService(
             ILogger<WorkFlowManagerService> logger,
             CoreWorkflowService workflowService,
             DeviceManagerService deviceManagerService,
-            DeviceRealtimeService deviceRealtimeService
+            DeviceRealtimeService deviceRealtimeService,
+            WorkflowCancellationService workflowCancellationService
         )
         {
             _logger = logger;
             _workflowService = workflowService;
             _deviceManagerService = deviceManagerService;
             _deviceRealtimeService = deviceRealtimeService;
+            _workflowCancellationService = workflowCancellationService;
         }
 
         public Task<List<WorkflowFileItem>> GetAllAsync()
@@ -49,11 +53,24 @@ namespace H2PHONE.Server.Services.WorkFlow
             return _workflowService.DeleteAsync(id);
         }
 
-        public Task<object> RunAsync(
+        public async Task<object> RunAsync(
             RunWorkflowRequest request
         )
         {
-            return _workflowService.RunAsync(
+            List<string> deviceIds = request.DeviceIds?
+                .Where(deviceId => !string.IsNullOrWhiteSpace(deviceId))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList() ?? new();
+
+            Dictionary<string, CancellationTokenSource> cancellationSources = deviceIds.ToDictionary(
+                deviceId => deviceId,
+                deviceId => _workflowCancellationService.Start(deviceId),
+                StringComparer.OrdinalIgnoreCase
+            );
+
+            try
+            {
+                return await _workflowService.RunAsync(
                 request: request,
 
                 randomDeviceInfoAsync:
@@ -91,7 +108,18 @@ namespace H2PHONE.Server.Services.WorkFlow
                             errorMessage
                         );
                 }
-            );
+                );
+            }
+            finally
+            {
+                foreach ((string deviceId, CancellationTokenSource source) in cancellationSources)
+                    _workflowCancellationService.Complete(deviceId, source);
+            }
+        }
+
+        public bool Stop(string deviceId)
+        {
+            return _workflowCancellationService.Stop(deviceId);
         }
     }
 }

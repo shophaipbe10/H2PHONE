@@ -1,4 +1,4 @@
-import { ExperimentOutlined, ThunderboltOutlined } from '@ant-design/icons'
+import { ExperimentOutlined, StopOutlined, ThunderboltOutlined } from '@ant-design/icons'
 import { Button, Empty, Table, Tooltip } from 'antd'
 import Badge from '@/components/Badge'
 import type { ColumnsType } from 'antd/es/table'
@@ -11,10 +11,12 @@ type DeviceTableProps = {
   loading: boolean
   randomLoading: boolean
   workflowLoading?: boolean
+  workflowStopping?: boolean
   runningWorkflowDeviceId?: string
   selectedDevice: DeviceModelWithRealtime | null
   onOpenRandom: (device: DeviceModelWithRealtime) => void
   onOpenWorkflow: (device: DeviceModelWithRealtime) => void
+  onStopWorkflow: (device: DeviceModelWithRealtime) => void
 }
 
 export default function DeviceTable({
@@ -22,10 +24,12 @@ export default function DeviceTable({
   loading,
   randomLoading,
   workflowLoading = false,
+  workflowStopping = false,
   runningWorkflowDeviceId = '',
   selectedDevice,
   onOpenRandom,
   onOpenWorkflow,
+  onStopWorkflow,
 }: DeviceTableProps) {
   const columns: ColumnsType<DeviceModelWithRealtime> = [
     {
@@ -83,7 +87,7 @@ export default function DeviceTable({
     {
       title: 'Thao tác',
       key: 'actions',
-      width: 130,
+      width: 170,
       align: 'center',
       render: (_: unknown, record) => {
         const currentDeviceId = getDeviceKey(record)
@@ -120,6 +124,19 @@ export default function DeviceTable({
                 className="!border-amber-300 !bg-amber-50 !text-amber-700 hover:!border-amber-400 hover:!bg-amber-100"
               />
             </Tooltip>
+
+            {isWorkflowLoading && (
+              <Tooltip title="Dừng workflow">
+                <Button
+                  danger
+                  shape="circle"
+                  icon={<StopOutlined />}
+                  loading={workflowStopping}
+                  onClick={() => onStopWorkflow(record)}
+                  aria-label="Dừng workflow"
+                />
+              </Tooltip>
+            )}
           </div>
         )
       },

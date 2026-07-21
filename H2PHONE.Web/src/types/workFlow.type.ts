@@ -89,10 +89,11 @@ export type SetProxyConfig = {
 
 export type OpenWebConfig = {
   url?: string
+  fallbackCode?: string
 }
 
 export type QuotaLinkItem = { url?: string; target?: number }
-export type RandomQuotaLinkConfig = { mode?: 'random' | 'sequential'; variableName?: string; links?: QuotaLinkItem[] }
+export type RandomQuotaLinkConfig = { mode?: 'random' | 'sequential'; links?: QuotaLinkItem[] }
 export type SaveDataConfig = { variableName?: string }
 export type WorkflowCycleRule = { scheduleGroupId?: string; positions?: string; workflowId?: string; triggerNodeType?: AdbNodeType }
 export type WorkflowCycleLink = QuotaLinkItem & {
@@ -104,7 +105,6 @@ export type WorkflowCycleLink = QuotaLinkItem & {
 }
 export type WorkflowCycleConfig = {
   mode?: 'random' | 'sequential'
-  linkVariableName?: string
   maxConsecutiveErrors?: number
   successNodeType?: AdbNodeType
   linkConfigId?: string

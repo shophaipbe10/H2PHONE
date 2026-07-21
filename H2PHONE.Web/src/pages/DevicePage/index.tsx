@@ -10,7 +10,7 @@ import DeviceTable from './_components/DeviceTable'
 import DeviceRandomModal from './_components/DeviceRandomModal'
 import { useGetCarriersQuery, useGetCountriesQuery } from '@/services/options.service'
 import { useGetDeviceConfigQuery, useGetDevicesQuery } from '@/services/devices.service'
-import { useGetWorkflowsQuery, useRunWorkflowMutation } from '@/services/workFlow.service'
+import { useGetWorkflowsQuery, useRunWorkflowMutation, useStopWorkflowMutation } from '@/services/workFlow.service'
 import { getDeviceKey } from './helper'
 import { notiError } from '@/utils/notiError'
 import { isFormValidateError, scrollToFirstError } from '@/utils/formScrollToError'
@@ -38,6 +38,7 @@ export default function DevicePage() {
   const { data: workflows = [], isLoading: isLoadingWorkflows } = useGetWorkflowsQuery()
 
   const [runWorkflow, { isLoading: isRunningWorkflow }] = useRunWorkflowMutation()
+  const [stopWorkflow, { isLoading: isStoppingWorkflow }] = useStopWorkflowMutation()
 
   const {
     data: savedConfig,
@@ -125,11 +126,24 @@ export default function DevicePage() {
         runMode: 'sequential',
       }).unwrap()
 
-      message.success(result?.message || 'Đã chạy workflow')
+      if (result?.stopped) message.info(result.message || 'Đã dừng workflow')
+      else message.success(result?.message || 'Đã chạy workflow')
     } catch (error: any) {
       notiError(error, 'Chạy workflow thất bại')
     } finally {
       setRunningWorkflowDeviceId('')
+    }
+  }
+
+  const handleStopWorkflow = async (device: DeviceModelWithRealtime) => {
+    const deviceId = getDeviceKey(device)
+    if (!deviceId) return
+
+    try {
+      const result = await stopWorkflow(deviceId).unwrap()
+      result.success ? message.info(result.message) : message.warning(result.message)
+    } catch (error: any) {
+      notiError(error, 'Dừng workflow thất bại')
     }
   }
 
@@ -175,9 +189,11 @@ export default function DevicePage() {
         randomLoading={randomLoading}
         selectedDevice={selectedDevice}
         workflowLoading={isRunningWorkflow}
+        workflowStopping={isStoppingWorkflow}
         runningWorkflowDeviceId={runningWorkflowDeviceId}
         onOpenRandom={handleOpenRandom}
         onOpenWorkflow={handleOpenWorkflowModal}
+        onStopWorkflow={handleStopWorkflow}
       />
 
       <DeviceRandomModal

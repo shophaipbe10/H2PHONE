@@ -48,9 +48,9 @@ const iconMap: Record<AdbNodeType, ReactNode> = {
 }
 
 const subTextMap: Record<AdbNodeType, string> = {
-  random_link: 'Chọn link còn quota',
+  random_link: 'Chọn code còn quota',
   save_data: 'Ghi dữ liệu và tăng bộ đếm',
-  workflow_cycle: 'Tự chọn link và workflow theo lượt',
+  workflow_cycle: 'Tự chọn code và workflow theo lượt',
   start: 'Bắt đầu',
   end: 'Kết thúc',
   start_app: 'Mở app',

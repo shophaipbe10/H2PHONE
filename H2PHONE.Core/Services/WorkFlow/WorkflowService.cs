@@ -15,18 +15,21 @@ namespace H2PHONE.Core.Services.WorkFlow
         private readonly WorkflowNodeExecutor _workflowNodeExecutor;
         private readonly LinkQuotaService _linkQuotaService;
         private readonly ConfigService _configService;
+        private readonly WorkflowCancellationService _workflowCancellationService;
 
         public WorkflowService(
             WorkflowSqliteService workflowSqliteService,
             WorkflowNodeExecutor workflowNodeExecutor,
             LinkQuotaService linkQuotaService,
-            ConfigService configService
+            ConfigService configService,
+            WorkflowCancellationService workflowCancellationService
         )
         {
             _workflowSqliteService = workflowSqliteService;
             _workflowNodeExecutor = workflowNodeExecutor;
             _linkQuotaService = linkQuotaService;
             _configService = configService;
+            _workflowCancellationService = workflowCancellationService;
         }
 
         public async Task<List<WorkflowFileItem>> GetAllAsync()
@@ -198,12 +201,20 @@ namespace H2PHONE.Core.Services.WorkFlow
 
                 return value is true;
             });
+            bool stopped = results.Any(result =>
+            {
+                object? value = result.GetType().GetProperty("stopped")?.GetValue(result);
+                return value is true;
+            });
 
             return new
             {
-                success = !hasError,
+                success = !hasError && !stopped,
                 hasError,
-                message = hasError
+                stopped,
+                message = stopped
+                    ? "Đã dừng workflow"
+                    : hasError
                     ? "Đã chạy workflow nhưng có lỗi"
                     : "Đã chạy workflow thành công",
                 total = request.DeviceIds.Count,
@@ -252,6 +263,7 @@ namespace H2PHONE.Core.Services.WorkFlow
         {
             Dictionary<string, object?> variables = sharedVariables ?? new();
             List<object> errors = new();
+            CancellationToken cancellationToken = _workflowCancellationService.GetToken(deviceId);
 
             try
             {
@@ -262,6 +274,7 @@ namespace H2PHONE.Core.Services.WorkFlow
 
                 while (currentNode != null)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     if (string.IsNullOrWhiteSpace(currentNode.Id))
                     {
                         string actionText =
@@ -389,6 +402,22 @@ namespace H2PHONE.Core.Services.WorkFlow
                     errors
                 };
             }
+            catch (OperationCanceledException)
+            {
+                await StatusNotifier.NotifyAsync(onStatusChanged, "Đã dừng workflow");
+
+                return new
+                {
+                    deviceId,
+                    success = false,
+                    stopped = true,
+                    hasError = false,
+                    errorCount = errors.Count,
+                    message = "Đã dừng workflow",
+                    variables,
+                    errors
+                };
+            }
             catch (Exception exception)
             {
                 onError?.Invoke(
@@ -444,7 +473,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                     string.Equals(item.Id, config.LinkConfigId, StringComparison.OrdinalIgnoreCase));
                 ScheduleConfig? schedule = savedConfig.ScheduleConfigs.FirstOrDefault(item =>
                     string.Equals(item.Id, config.ScheduleConfigId, StringComparison.OrdinalIgnoreCase));
-                if (linkSet == null) throw new Exception("Không tìm thấy bộ link đã chọn trong Cấu hình link");
+                if (linkSet == null) throw new Exception("Không tìm thấy bộ code đã chọn trong Cấu hình code");
                 if (schedule == null) throw new Exception("Không tìm thấy mẫu lượt đã chọn trong Cấu hình lượt");
 
                 List<WorkflowCycleRule> rules = ResolveScheduleRules(config.Rules, schedule);
@@ -461,12 +490,14 @@ namespace H2PHONE.Core.Services.WorkFlow
             }
 
             if (configuredLinks.Count == 0)
-                throw new Exception("Node vòng lặp chưa cấu hình link");
+                throw new Exception("Node vòng lặp chưa cấu hình code");
 
             int consecutiveErrors = 0;
             int maxErrors = Math.Max(1, config.MaxConsecutiveErrors);
+            CancellationToken cancellationToken = _workflowCancellationService.GetToken(deviceId);
             while (consecutiveErrors < maxErrors)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 LinkQuotaService.Reservation? reservation = await _linkQuotaService
                     .ReserveAsync(configuredLinks, config.Mode ?? "random");
                 if (reservation == null) return;
@@ -476,7 +507,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 if (linkConfig == null)
                 {
                     await _linkQuotaService.ReleaseAsync(reservation.Token);
-                    throw new Exception($"Không tìm thấy cấu hình cho link: {reservation.Url}");
+                    throw new Exception($"Không tìm thấy cấu hình cho code: {reservation.Url}");
                 }
 
                 int cycleLength = Math.Max(1, linkConfig.CycleLength);
@@ -485,12 +516,12 @@ namespace H2PHONE.Core.Services.WorkFlow
                 if (string.IsNullOrWhiteSpace(workflowId))
                 {
                     await _linkQuotaService.ReleaseAsync(reservation.Token);
-                    throw new Exception($"Link {reservation.Url} chưa chọn workflow mặc định");
+                    throw new Exception($"Code {reservation.Url} chưa chọn workflow mặc định");
                 }
 
                 Dictionary<string, object?> childVariables = new()
                 {
-                    [config.LinkVariableName?.Trim() ?? "link"] = reservation.Url,
+                    ["linkCode"] = reservation.Url,
                     ["linkQuotaToken"] = reservation.Token,
                     ["linkRunNumber"] = reservation.Sequence,
                     ["cyclePosition"] = position
@@ -552,7 +583,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             if (workflow.Nodes.Any(item =>
                 item.Type.Equals("workflow_cycle", StringComparison.OrdinalIgnoreCase) ||
                 item.Type.Equals("random_link", StringComparison.OrdinalIgnoreCase)))
-                throw new Exception("Workflow con không được chứa node vòng lặp hoặc Random link");
+                throw new Exception("Workflow con không được chứa node vòng lặp hoặc Random code");
             WorkflowNodeRequest? start = workflow.Nodes.FirstOrDefault(item =>
                 item.Type.Equals("start", StringComparison.OrdinalIgnoreCase));
             if (start == null) throw new Exception($"Workflow con {workflow.Name} không có node Start");
@@ -633,7 +664,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                 await RunNodeDelayAsync(
                     node,
                     actionText,
-                    onStatusChanged
+                    onStatusChanged,
+                    _workflowCancellationService.GetToken(deviceId)
                 );
 
                 await _workflowNodeExecutor.ExecuteAsync(
@@ -651,6 +683,10 @@ namespace H2PHONE.Core.Services.WorkFlow
                 );
 
                 return true;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
             }
             catch (Exception exception)
             {
@@ -683,7 +719,8 @@ namespace H2PHONE.Core.Services.WorkFlow
         private static async Task RunNodeDelayAsync(
             WorkflowNodeRequest node,
             string actionText,
-            Func<string, string?, Task>? onStatusChanged
+            Func<string, string?, Task>? onStatusChanged,
+            CancellationToken cancellationToken
         )
         {
             NodeBaseConfig? config =
@@ -727,7 +764,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 int delayMilliseconds =
                     Math.Min(1000, remainingMilliseconds);
 
-                await Task.Delay(delayMilliseconds);
+                await Task.Delay(delayMilliseconds, cancellationToken);
 
                 remainingMilliseconds -= delayMilliseconds;
             }
@@ -752,6 +789,14 @@ namespace H2PHONE.Core.Services.WorkFlow
                 out List<WorkflowEdgeRequest>? outgoingEdges
             ) || outgoingEdges.Count == 0)
             {
+                errors.Add(new
+                {
+                    nodeId = currentNodeId,
+                    nodeType = currentNode.Type,
+                    actionText = currentNode.ActionText.Trim(),
+                    message = "Node chưa được nối tới node tiếp theo hoặc node Kết thúc"
+                });
+
                 return null;
             }
 

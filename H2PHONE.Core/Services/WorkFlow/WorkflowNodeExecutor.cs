@@ -230,6 +230,13 @@ namespace H2PHONE.Core.Services.WorkFlow
                     .Parse<OpenWebConfigWrapper>(node)?
                     .OpenWeb;
 
+            string fallbackCode = config?.FallbackCode?.Trim() ?? string.Empty;
+            if (!string.IsNullOrWhiteSpace(fallbackCode) &&
+                string.IsNullOrWhiteSpace(WorkflowVariableHelper.GetText(variables, "linkCode")))
+            {
+                variables["linkCode"] = fallbackCode;
+            }
+
             string url =
                 WorkflowVariableHelper
                     .ReplaceVariables(
@@ -498,20 +505,19 @@ namespace H2PHONE.Core.Services.WorkFlow
             RandomQuotaLinkConfig? config = WorkflowNodeConfigParser
                 .Parse<RandomQuotaLinkConfigWrapper>(node)?.RandomQuotaLink;
             string mode = config?.Mode?.Trim() ?? "random";
-            string variableName = config?.VariableName?.Trim() ?? "link";
             if (config?.Links == null || config.Links.Count == 0)
-                throw new Exception("Chưa cấu hình link và quota");
+                throw new Exception("Chưa cấu hình code và quota");
 
             LinkQuotaService.Reservation? reservation =
                 await _linkQuotaService.ReserveAsync(config.Links, mode);
             if (reservation == null)
             {
                 variables["workflowQuotaCompleted"] = true;
-                variables["quotaMessage"] = "Tất cả link đã đủ quota trong ngày";
+                variables["quotaMessage"] = "Tất cả code đã đủ quota trong ngày";
                 return;
             }
 
-            variables[variableName] = reservation.Url;
+            variables["linkCode"] = reservation.Url;
             variables["linkQuotaToken"] = reservation.Token;
         }
 
@@ -523,7 +529,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             string data = variables.TryGetValue(variableName, out object? value) ? value?.ToString()?.Trim() ?? string.Empty : string.Empty;
             string token = variables.TryGetValue("linkQuotaToken", out object? tokenValue) ? tokenValue?.ToString() ?? string.Empty : string.Empty;
             if (string.IsNullOrWhiteSpace(data)) throw new Exception($"Biến {{{{{variableName}}}}} chưa có dữ liệu");
-            if (string.IsNullOrWhiteSpace(token)) throw new Exception("Thiếu lượt giữ quota; cần chạy node Random link trước");
+            if (string.IsNullOrWhiteSpace(token)) throw new Exception("Thiếu lượt giữ quota; cần chạy node Random code trước");
             await _linkQuotaService.CommitAsync(token, data, deviceId);
             variables.Remove("linkQuotaToken");
             variables["savedData"] = data;

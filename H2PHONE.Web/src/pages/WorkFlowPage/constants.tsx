@@ -81,7 +81,7 @@ export const ADB_NODE_OPTIONS: {
   },
   {
     type: 'random_link',
-    label: 'Random link',
+    label: 'Random code',
     icon: <GlobalOutlined />,
   },
   {
@@ -184,6 +184,7 @@ export const DEFAULT_NODE_CONFIG: Record<AdbNodeType, any> = {
     delaySeconds: 1,
     openWeb: {
       url: '',
+      fallbackCode: '',
     },
   },
 
@@ -209,7 +210,7 @@ export const DEFAULT_NODE_CONFIG: Record<AdbNodeType, any> = {
 
   random_link: {
     delaySeconds: 0,
-    randomQuotaLink: { mode: 'random', variableName: 'link', links: [{ url: '', target: 1 }] },
+    randomQuotaLink: { mode: 'random', links: [{ url: '', target: 1 }] },
   },
 
   save_data: {
@@ -221,7 +222,6 @@ export const DEFAULT_NODE_CONFIG: Record<AdbNodeType, any> = {
     delaySeconds: 0,
     workflowCycle: {
       mode: 'random',
-      linkVariableName: 'link',
       maxConsecutiveErrors: 3,
       successNodeType: 'save_data',
       linkConfigId: '',

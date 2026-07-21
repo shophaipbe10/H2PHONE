@@ -91,7 +91,7 @@ export default function ConfigPage() {
               <div>
                 <h2 className="m-0 text-xl font-bold text-[var(--text-primary)]">Cấu hình hệ thống</h2>
 
-                <div className="mt-1 text-sm text-[var(--text-tertiary)]">Quản lý provider, bộ link và mẫu lượt dùng trong workflow.</div>
+                <div className="mt-1 text-sm text-[var(--text-tertiary)]">Quản lý provider, bộ code và mẫu lượt dùng trong workflow.</div>
               </div>
             </div>
 
@@ -176,7 +176,7 @@ export default function ConfigPage() {
               {
                 key: 'links',
                 forceRender: true,
-                label: <span className="inline-flex items-center gap-2"><LinkOutlined /><span>Cấu hình link</span><Badge tone="blue">{linkConfigs.length}</Badge></span>,
+                label: <span className="inline-flex items-center gap-2"><LinkOutlined /><span>Code</span><Badge tone="blue">{linkConfigs.length}</Badge></span>,
                 children: <LinkConfigTab />,
               },
               {

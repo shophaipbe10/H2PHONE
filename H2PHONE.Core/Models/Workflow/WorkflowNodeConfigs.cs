@@ -19,6 +19,7 @@
     public class OpenWebConfig
     {
         public string? Url { get; set; }
+        public string? FallbackCode { get; set; }
     }
 
     public class InstallAppConfigWrapper : NodeBaseConfig
@@ -70,7 +71,6 @@
     public class RandomQuotaLinkConfig
     {
         public string? Mode { get; set; } = "random";
-        public string? VariableName { get; set; } = "link";
         public List<QuotaLinkItem> Links { get; set; } = new();
     }
 
@@ -98,7 +98,6 @@
     public class WorkflowCycleConfig
     {
         public string? Mode { get; set; } = "random";
-        public string? LinkVariableName { get; set; } = "link";
         public int MaxConsecutiveErrors { get; set; } = 3;
         public string? SuccessNodeType { get; set; } = "save_data";
         public string? LinkConfigId { get; set; }
