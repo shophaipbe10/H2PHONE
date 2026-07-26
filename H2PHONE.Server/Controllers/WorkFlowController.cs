@@ -29,6 +29,25 @@ namespace H2PHONE.Server.Controllers
             return Ok(workflows);
         }
 
+        [HttpGet("logs")]
+        public IActionResult GetLogs()
+        {
+            return Ok(_workFlowManagerService.GetLogs());
+        }
+
+        [HttpGet("running")]
+        public IActionResult GetRunning()
+        {
+            return Ok(_workFlowManagerService.GetRunningDeviceIds());
+        }
+
+        [HttpDelete("logs")]
+        public IActionResult ClearLogs()
+        {
+            _workFlowManagerService.ClearLogs();
+            return Ok(new { message = "Đã xoá log workflow" });
+        }
+
         [HttpGet("{id}")]
         public async Task<IActionResult> GetById(
             string id

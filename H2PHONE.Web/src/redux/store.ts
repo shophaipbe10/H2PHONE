@@ -3,6 +3,7 @@ import { devicesApi } from '@/services/devices.service'
 import { optionsApi } from '@/services/options.service'
 import { proxyApi } from '@/services/proxy.service'
 import { workFlowApi } from '@/services/workFlow.service'
+import { linkQuotaApi } from '@/services/linkQuota.service'
 import { configureStore } from '@reduxjs/toolkit'
 
 export const store = configureStore({
@@ -12,6 +13,7 @@ export const store = configureStore({
     [workFlowApi.reducerPath]: workFlowApi.reducer,
     [configApi.reducerPath]: configApi.reducer,
     [proxyApi.reducerPath]: proxyApi.reducer,
+    [linkQuotaApi.reducerPath]: linkQuotaApi.reducer,
   },
 
   middleware: (getDefaultMiddleware) =>
@@ -21,6 +23,7 @@ export const store = configureStore({
       workFlowApi.middleware,
       configApi.middleware,
       proxyApi.middleware,
+      linkQuotaApi.middleware,
     ),
 })
 

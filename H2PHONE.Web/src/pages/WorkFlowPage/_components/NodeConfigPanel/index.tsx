@@ -1,4 +1,5 @@
-import { Form } from 'antd'
+import { Checkbox, Form, Tooltip } from 'antd'
+import { QuestionCircleOutlined } from '@ant-design/icons'
 import { useEffect, useRef } from 'react'
 import type { Node } from '@xyflow/react'
 import FloatingField from '@/components/FloatingField'
@@ -130,7 +131,7 @@ const buildExtractionRegex = (sampleInput?: string, sampleOutput?: string) => {
   const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const prefix = escapeRegex(sampleInput.slice(0, outputIndex))
   const suffix = escapeRegex(sampleInput.slice(outputIndex + sampleOutput.length))
-  const capture = /^\d+$/.test(sampleOutput) ? '(\\d+)' : '(.+?)'
+  const capture = /^\d+$/.test(sampleOutput) ? '(\\d+)' : suffix ? '(.+?)' : '(.+)'
   return `${prefix}${capture}${suffix}`
 }
 
@@ -268,6 +269,60 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
       <div className="flex-1 overflow-y-auto p-4">
         <Form className="flex flex-col gap-4 [&_.ant-form-item]:mb-0" form={form} layout="vertical">
           <FloatingField name="actionText" label="Nội dung hành động" type="textarea" style={STYLES.DEFAULT} />
+
+          <section className="rounded-xl border border-[#AAD6FF] bg-white p-4">
+            {nodeType !== 'start' && nodeType !== 'end' && nodeType !== 'workflow_cycle' && (
+              <Form.Item name="isCycleCompletionNode" valuePropName="checked" initialValue={false}>
+                <Checkbox>
+                  <span className="inline-flex items-center gap-2">
+                    Chốt lượt
+                    <Tooltip title="Chọn tối đa một node để chốt lượt. Nếu không chọn, hệ thống dùng node Kết thúc của workflow cha; không dùng node của workflow phụ.">
+                      <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
+                    </Tooltip>
+                  </span>
+                </Checkbox>
+              </Form.Item>
+            )}
+
+            <Form.Item
+              className={nodeType !== 'start' && nodeType !== 'end' && nodeType !== 'workflow_cycle' ? 'mt-4' : undefined}
+              name="notifyTelegramOnError"
+              valuePropName="checked"
+              initialValue={false}
+            >
+              <Checkbox>
+                <span className="inline-flex items-center gap-2">
+                  {nodeType === 'workflow_cycle'
+                    ? 'Thống kê Telegram mỗi lượt'
+                    : 'Báo Telegram khi lỗi'}
+                  <Tooltip
+                    title={
+                      nodeType === 'workflow_cycle'
+                        ? 'Gửi toàn bộ tiến độ link sau mỗi lượt thành công; chỉ báo lỗi khi vòng lặp dừng vì đạt số lỗi liên tiếp.'
+                        : 'Chỉ gửi khi chính node này thất bại và Telegram đã được cấu hình ở server.'
+                    }
+                  >
+                    <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
+                  </Tooltip>
+                </span>
+              </Checkbox>
+            </Form.Item>
+
+            {nodeType !== 'workflow_cycle' && (
+              <>
+                <Form.Item className="mt-4" name="retryUntilSuccess" valuePropName="checked" initialValue={false}>
+                  <Checkbox>
+                    <span className="inline-flex items-center gap-2">
+                      Tự thử lại khi lỗi
+                      <Tooltip title="Node có retry: chạy hết số retry, chờ 10 giây rồi reset bộ đếm và chạy lại. Node không có retry: lỗi một lần, chờ 10 giây rồi chạy lại. Lặp tới khi thành công hoặc workflow bị dừng.">
+                        <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
+                      </Tooltip>
+                    </span>
+                  </Checkbox>
+                </Form.Item>
+              </>
+            )}
+          </section>
 
           {nodeType === 'start_app' && (
             <div className="flex flex-col gap-4">
@@ -498,23 +553,20 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
           {nodeType === 'open_web' && (
             <div className="flex flex-col gap-4">
               <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
-                Nhập URL dạng https://domain.com/?code={'{{linkCode}}'}. Nếu không chạy qua vòng lặp, mã fallback sẽ được gán vào biến linkCode.
+                Nhập URL dạng https://domain.com/?code={'{{linkCode}}'}. Nếu không chạy qua vòng lặp, mã fallback sẽ được gán vào biến
+                linkCode.
               </div>
 
               <FloatingField name={['openWeb', 'url']} label="Link URL" required style={STYLES.DEFAULT} />
-              <FloatingField
-                name={['openWeb', 'fallbackCode']}
-                label="Mã fallback"
-                style={STYLES.DEFAULT}
-              />
+              <FloatingField name={['openWeb', 'fallbackCode']} label="Mã fallback" style={STYLES.DEFAULT} />
             </div>
           )}
 
           {nodeType === 'random_link' && (
             <div className="flex flex-col gap-4">
               <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
-                Node chọn code và lưu cố định vào biến linkCode, không tự mở web. Mỗi code có quota và dữ liệu riêng trong file của ngày hiện tại.
-                Khi tất cả code đủ quota, điện thoại tiếp theo tự dừng.
+                Node chọn code và lưu cố định vào biến linkCode, không tự mở web. Mỗi code có quota và dữ liệu riêng trong file của ngày
+                hiện tại. Khi tất cả code đủ quota, điện thoại tiếp theo tự dừng.
               </div>
               <FloatingField
                 name={['randomQuotaLink', 'mode']}
@@ -566,9 +618,11 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
 
           {nodeType === 'workflow_cycle' && (
             <div className="flex flex-col gap-4">
-              <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
-                Mỗi device tự lấy lượt tiếp theo, chọn workflow theo vị trí trong chu kỳ và lặp đến khi mọi code đủ quota. Workflow chính
-                phải có node save_data. Workflow chạy sau không nhận savedData.
+              <div className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--text-secondary)]">
+                Hướng dẫn vòng lặp
+                <Tooltip title="Mỗi device tự lấy lượt tiếp theo và chọn workflow theo vị trí trong chu kỳ. Có thể chọn một node Chốt lượt; nếu bỏ trống hệ thống dùng node Kết thúc của workflow cha.">
+                  <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
+                </Tooltip>
               </div>
               <FloatingField
                 name={['workflowCycle', 'mode']}
@@ -584,14 +638,6 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                 name={['workflowCycle', 'maxConsecutiveErrors']}
                 label="Dừng sau số lỗi liên tiếp"
                 type="number"
-                required
-                style={STYLES.DEFAULT}
-              />
-              <FloatingField
-                name={['workflowCycle', 'successNodeType']}
-                label="Node xác nhận lượt thành công"
-                type="select"
-                options={triggerNodeTypeOptions}
                 required
                 style={STYLES.DEFAULT}
               />
@@ -678,11 +724,11 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
               </div>
 
               <div className="flex flex-col gap-4 border-t border-[#AAD6FF] pt-4">
-                <div>
+                <div className="inline-flex items-center gap-2">
                   <div className="text-sm font-bold">Workflow kích hoạt theo node</div>
-                  <div className="mt-1 text-xs text-[var(--text-tertiary)]">
-                    Chạy workflow khác khi node type đã chọn hoàn thành ở một tên lượt.
-                  </div>
+                  <Tooltip title="Khi đúng node type hoàn thành ở tên lượt đã chọn, hệ thống ghi nhận điều kiện. Workflow phụ chỉ chạy sau khi toàn bộ workflow cha kết thúc.">
+                    <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
+                  </Tooltip>
                 </div>
                 <Form.List name={['workflowCycle', 'afterRules']}>
                   {(ruleFields, { add, remove }) => (
@@ -939,6 +985,14 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
           )}
 
           {nodeType !== 'start' && nodeType !== 'end' && <DelayField />}
+          {nodeType === 'workflow_cycle' && (
+            <FloatingField
+              name={['workflowCycle', 'delayBetweenCyclesSeconds']}
+              label="Chờ trước khi chạy lượt tiếp theo (giây)"
+              type="number"
+              style={STYLES.DEFAULT}
+            />
+          )}
         </Form>
 
         {nodeType === 'change_phone' && (

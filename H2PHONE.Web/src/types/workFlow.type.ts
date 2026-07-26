@@ -106,7 +106,7 @@ export type WorkflowCycleLink = QuotaLinkItem & {
 export type WorkflowCycleConfig = {
   mode?: 'random' | 'sequential'
   maxConsecutiveErrors?: number
-  successNodeType?: AdbNodeType
+  delayBetweenCyclesSeconds?: number
   linkConfigId?: string
   scheduleConfigId?: string
   defaultWorkflowId?: string
@@ -120,6 +120,15 @@ export type InstallAppConfig = {
 }
 
 export type AdbNodeConfig = {
+  /** Node cụ thể dùng để xác nhận hoàn thành một lượt workflow con. */
+  isCycleCompletionNode?: boolean
+
+  /** Gửi thông báo Telegram khi node chạy lỗi. */
+  notifyTelegramOnError?: boolean
+
+  /** Giữ workflow tại node và thử lại cho tới khi thành công. */
+  retryUntilSuccess?: boolean
+
   /** Delay trước khi chạy node, đơn vị giây. */
   delaySeconds?: number
 

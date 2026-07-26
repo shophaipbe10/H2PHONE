@@ -2,6 +2,25 @@ import { createApi } from '@reduxjs/toolkit/query/react'
 import { axiosBaseQuery } from '@/utils/baseQuery'
 import type { ApiResponse } from '@/types/apiResponse.type'
 import type { AdbWorkflowEdge, AdbWorkflowNode, AdbWorkflowPayload } from '@/types/workFlow.type'
+import { startSignalRConnection } from '@/utils/signalRConnectionManager'
+import { HUBS } from '@/constants/hubs'
+
+export type WorkflowLogStatus = 'running' | 'success' | 'failed' | 'stopped'
+
+export type WorkflowLogItem = {
+  id: string
+  runId: string
+  workflowId?: string | null
+  workflowName?: string | null
+  deviceId: string
+  nodeId?: string | null
+  nodeType?: string | null
+  actionText: string
+  status: WorkflowLogStatus
+  message: string
+  errorMessage?: string | null
+  createdAt: string
+}
 
 export type WorkflowFileItem = {
   id: string
@@ -130,6 +149,53 @@ export const workFlowApi = createApi({
       }),
     }),
 
+    getWorkflowLogs: builder.query<WorkflowLogItem[], void>({
+      query: () => ({
+        url: '/logs',
+        method: 'GET',
+      }),
+      transformResponse: (response: WorkflowLogItem[] | ApiResponse<WorkflowLogItem[]>) => {
+        if (Array.isArray(response)) return response
+        return response.data || []
+      },
+      async onCacheEntryAdded(_arg, { updateCachedData, cacheDataLoaded, cacheEntryRemoved }) {
+        await cacheDataLoaded
+        const connection = await startSignalRConnection({ hubPath: HUBS.devices })
+
+        const handleWorkflowLog = (payload: WorkflowLogItem) => {
+          if (!payload?.id) return
+
+          updateCachedData((draft) => {
+            if (draft.some((item) => item.id === payload.id)) return
+            draft.unshift(payload)
+            if (draft.length > 1000) draft.length = 1000
+          })
+        }
+
+        connection.on('OnWorkflowLog', handleWorkflowLog)
+        await cacheEntryRemoved
+        connection.off('OnWorkflowLog', handleWorkflowLog)
+      },
+    }),
+
+    getRunningWorkflows: builder.query<string[], void>({
+      query: () => ({
+        url: '/running',
+        method: 'GET',
+      }),
+    }),
+
+    clearWorkflowLogs: builder.mutation<{ message: string }, void>({
+      query: () => ({
+        url: '/logs',
+        method: 'DELETE',
+      }),
+      async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
+        await queryFulfilled
+        dispatch(workFlowApi.util.updateQueryData('getWorkflowLogs', undefined, () => []))
+      },
+    }),
+
     stopWorkflow: builder.mutation<{ success: boolean; message: string }, string>({
       query: (deviceId) => ({
         url: `/stop/${encodeURIComponent(deviceId)}`,
@@ -157,6 +223,9 @@ export const workFlowApi = createApi({
 
 export const {
   useGetWorkflowsQuery,
+  useGetWorkflowLogsQuery,
+  useGetRunningWorkflowsQuery,
+  useClearWorkflowLogsMutation,
   useGetWorkflowByIdQuery,
   useSaveWorkflowMutation,
   useUpdateWorkflowMutation,

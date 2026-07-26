@@ -130,6 +130,11 @@ namespace H2PHONE.Server.Services.Devices
                             device,
                             tempInfo
                         );
+
+                    await _realtimeService.SendDeviceModelChangedAsync(
+                        device.DeviceId,
+                        device.Model
+                    );
                 }
                 catch (Exception ex)
                 {

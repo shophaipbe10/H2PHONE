@@ -20,7 +20,9 @@ namespace H2PHONE.Core.Services.Devices
         )
         {
             string deviceId = deviceModel.DeviceId;
-
+            try
+            {
+                
             if (string.IsNullOrWhiteSpace(deviceId))
             {
                 throw new Exception("DeviceId không hợp lệ");
@@ -231,6 +233,13 @@ namespace H2PHONE.Core.Services.Devices
             await Task.Delay(35000);
 
             await StatusNotifier.NotifyAsync(onStatusChanged, DeviceActionStatus.DeviceOnline);
+            }
+            finally
+            {
+                ADBService.DeleteTempFolder(deviceId);
+
+            }
+
         }
 
         private static async Task WaitDeviceOnlineAsync(string deviceId, int timeoutSeconds)

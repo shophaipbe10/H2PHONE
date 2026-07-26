@@ -1,0 +1,37 @@
+.device-workflow-log-drawer .ant-drawer-header {
+  border-bottom-color: #aad6ff;
+  background: linear-gradient(90deg, #eff6ff 0%, #f0f9ff 50%, #eef2ff 100%);
+}
+
+.device-workflow-log-drawer .ant-drawer-body {
+  background: #f5f7fb;
+  padding: 16px;
+}
+
+.device-workflow-log-drawer .ant-drawer-footer {
+  border-top-color: #aad6ff;
+  background: linear-gradient(90deg, #ffffff 0%, #eff6ff 100%);
+  padding: 12px 16px;
+}
+
+.device-workflow-log-drawer .workflow-log-console {
+  scrollbar-color: #93c5fd #eff6ff;
+  scrollbar-width: thin;
+}
+
+.device-workflow-log-drawer .console-line-running {
+  border-color: #60a5fa;
+}
+
+.device-workflow-log-drawer .console-line-success {
+  border-color: #34d399;
+}
+
+.device-workflow-log-drawer .console-line-failed {
+  border-color: #f87171;
+  background: #fef2f2;
+}
+
+.device-workflow-log-drawer .console-line-stopped {
+  border-color: #fbbf24;
+}

@@ -1,4 +1,4 @@
-import { ExperimentOutlined, StopOutlined, ThunderboltOutlined } from '@ant-design/icons'
+import { ExperimentOutlined, FileSearchOutlined, StopOutlined, ThunderboltOutlined } from '@ant-design/icons'
 import { Button, Empty, Table, Tooltip } from 'antd'
 import Badge from '@/components/Badge'
 import type { ColumnsType } from 'antd/es/table'
@@ -12,10 +12,11 @@ type DeviceTableProps = {
   randomLoading: boolean
   workflowLoading?: boolean
   workflowStopping?: boolean
-  runningWorkflowDeviceId?: string
+  runningWorkflowDeviceIds?: string[]
   selectedDevice: DeviceModelWithRealtime | null
   onOpenRandom: (device: DeviceModelWithRealtime) => void
   onOpenWorkflow: (device: DeviceModelWithRealtime) => void
+  onOpenLogs: (device: DeviceModelWithRealtime) => void
   onStopWorkflow: (device: DeviceModelWithRealtime) => void
 }
 
@@ -25,10 +26,11 @@ export default function DeviceTable({
   randomLoading,
   workflowLoading = false,
   workflowStopping = false,
-  runningWorkflowDeviceId = '',
+  runningWorkflowDeviceIds = [],
   selectedDevice,
   onOpenRandom,
   onOpenWorkflow,
+  onOpenLogs,
   onStopWorkflow,
 }: DeviceTableProps) {
   const columns: ColumnsType<DeviceModelWithRealtime> = [
@@ -87,14 +89,14 @@ export default function DeviceTable({
     {
       title: 'Thao tác',
       key: 'actions',
-      width: 170,
+      width: 210,
       align: 'center',
       render: (_: unknown, record) => {
         const currentDeviceId = getDeviceKey(record)
         const selectedDeviceId = getDeviceKey(selectedDevice)
 
         const isRandomLoading = randomLoading && selectedDeviceId === currentDeviceId
-        const isWorkflowLoading = workflowLoading && runningWorkflowDeviceId === currentDeviceId
+        const isWorkflowLoading = runningWorkflowDeviceIds.includes(currentDeviceId)
 
         return (
           <div className="flex items-center justify-center gap-2">
@@ -122,6 +124,15 @@ export default function DeviceTable({
                 disabled={workflowLoading && !isWorkflowLoading}
                 onClick={() => onOpenWorkflow(record)}
                 className="!border-amber-300 !bg-amber-50 !text-amber-700 hover:!border-amber-400 hover:!bg-amber-100"
+              />
+            </Tooltip>
+
+            <Tooltip title="Xem workflow logs">
+              <Button
+                shape="circle"
+                icon={<FileSearchOutlined />}
+                onClick={() => onOpenLogs(record)}
+                className="!border-blue-300 !bg-blue-50 !text-blue-700 hover:!border-blue-500 hover:!bg-blue-100"
               />
             </Tooltip>
 

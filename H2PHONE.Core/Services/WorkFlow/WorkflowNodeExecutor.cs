@@ -519,6 +519,14 @@ namespace H2PHONE.Core.Services.WorkFlow
 
             variables["linkCode"] = reservation.Url;
             variables["linkQuotaToken"] = reservation.Token;
+            variables["linkRunNumber"] = reservation.Sequence;
+            variables["linkQuotaTarget"] = config.Links
+                .FirstOrDefault(item => string.Equals(
+                    item.Url?.Trim(),
+                    reservation.Url,
+                    StringComparison.OrdinalIgnoreCase
+                ))?.Target;
+            variables["linkQuotaConfiguredLinks"] = config.Links;
         }
 
         private async Task RunSaveDataNodeAsync(string deviceId, WorkflowNodeRequest node, Dictionary<string, object?> variables)
@@ -582,6 +590,13 @@ namespace H2PHONE.Core.Services.WorkFlow
             string extracted = elementText;
             if (!string.IsNullOrWhiteSpace(regex))
             {
+                // Workflow cũ có thể đã lưu nhóm lazy ở cuối regex. Không có hậu tố
+                // làm điểm dừng thì (.+?) chỉ khớp một ký tự, nên chuyển sang greedy.
+                if (regex.EndsWith("(.+?)", StringComparison.Ordinal))
+                {
+                    regex = regex[..^5] + "(.+)";
+                }
+
                 Match match;
                 try
                 {
@@ -597,7 +612,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                     throw new Exception($"Regex không khớp dữ liệu element: {elementText}");
                 }
 
-                extracted = match.Groups.Count > 1 ? match.Groups[1].Value : match.Value;
+                extracted = (match.Groups.Count > 1 ? match.Groups[1].Value : match.Value).Trim();
             }
 
             variables[saveAs] = extracted;
@@ -619,7 +634,9 @@ namespace H2PHONE.Core.Services.WorkFlow
             string suffix = Regex.Escape(input[(outputIndex + output.Length)..]);
             string capture = output.All(char.IsDigit)
                 ? @"(\d+)"
-                : @"(.+?)";
+                : string.IsNullOrEmpty(suffix)
+                    ? @"(.+)"
+                    : @"(.+?)";
 
             return prefix + capture + suffix;
         }

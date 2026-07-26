@@ -3,6 +3,7 @@ import type {
   ChangeDeviceInfoPayload,
   DeviceConfigModel,
   DeviceConnectionPayload,
+  DeviceModelChangedPayload,
   DeviceModelWithRealtime,
   DeviceRealtimePayload,
 } from '@/types/devices.types'
@@ -28,6 +29,15 @@ const patchDeviceConnectionStatus = (draft: DeviceModelWithRealtime[], payload: 
   if (!device) return
 
   device.deviceStatus = payload.deviceStatus
+  device.updatedAt = payload.updatedAt
+}
+
+const patchDeviceModel = (draft: DeviceModelWithRealtime[], payload: DeviceModelChangedPayload) => {
+  const device = draft.find((item) => getDeviceKey(item) === payload.deviceId)
+
+  if (!device) return
+
+  device.model = payload.model ?? ''
   device.updatedAt = payload.updatedAt
 }
 
@@ -73,13 +83,25 @@ export const devicesApi = createApi({
           })
         }
 
+        const handleDeviceModelChanged = (payload: DeviceModelChangedPayload) => {
+          console.log('OnChangeModel:', payload)
+
+          if (!payload?.deviceId) return
+
+          updateCachedData((draft) => {
+            patchDeviceModel(draft, payload)
+          })
+        }
+
         connection.on('OnDeviceStatusChanged', handleDeviceStatusChanged)
         connection.on('OnDeviceConnectionChanged', handleDeviceConnectionChanged)
+        connection.on('OnChangeModel', handleDeviceModelChanged)
 
         await cacheEntryRemoved
 
         connection.off('OnDeviceStatusChanged', handleDeviceStatusChanged)
         connection.off('OnDeviceConnectionChanged', handleDeviceConnectionChanged)
+        connection.off('OnChangeModel', handleDeviceModelChanged)
       },
     }),
 

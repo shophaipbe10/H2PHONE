@@ -32,6 +32,15 @@ namespace H2PHONE.Core.Services.WorkFlow
                 : CancellationToken.None;
         }
 
+        public IReadOnlyList<string> GetRunningDeviceIds()
+        {
+            return _sources
+                .Where(item => !item.Value.IsCancellationRequested)
+                .Select(item => item.Key)
+                .OrderBy(deviceId => deviceId, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
         public void Complete(string deviceId, CancellationTokenSource source)
         {
             ((ICollection<KeyValuePair<string, CancellationTokenSource>>)_sources)

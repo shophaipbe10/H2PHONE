@@ -3,6 +3,7 @@ export const ROUTES = {
   WORKFLOW: '/workflow',
   PROXY: '/proxy',
   CONFIG: '/config',
+  STATISTICS: '/statistics',
   LOGS: '/logs',
   API: '/api',
 } as const

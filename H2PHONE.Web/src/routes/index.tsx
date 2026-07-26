@@ -4,6 +4,7 @@ import ConfigPage from '@/pages/ConfigPage'
 import DevicePage from '@/pages/DevicePage'
 import ProxyPage from '@/pages/ProxyPage'
 import WorkFlowPage from '@/pages/WorkFlowPage'
+import LinkQuotaStatisticsPage from '@/pages/LinkQuotaStatisticsPage'
 import { Navigate, Route, Routes } from 'react-router-dom'
 
 function ComingSoonPage({ title }: { title: string }) {
@@ -23,7 +24,7 @@ export default function AppRouter() {
         <Route path={ROUTES.WORKFLOW} element={<WorkFlowPage />} />
         <Route path={ROUTES.PROXY} element={<ProxyPage />} />
         <Route path={ROUTES.CONFIG} element={<ConfigPage />} />
-        <Route path={ROUTES.LOGS} element={<ComingSoonPage title="Logs" />} />
+        <Route path={ROUTES.STATISTICS} element={<LinkQuotaStatisticsPage />} />
         <Route path={ROUTES.API} element={<ComingSoonPage title="API" />} />
 
         <Route path="*" element={<Navigate to={ROUTES.DEVICES} replace />} />

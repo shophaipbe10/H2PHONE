@@ -1,0 +1,126 @@
+import { useEffect, useMemo, useRef } from 'react'
+import { Drawer, Empty } from 'antd'
+import { CloseOutlined, ReloadOutlined } from '@ant-design/icons'
+import Badge from '@/components/Badge'
+import GradientButton from '@/components/GradientButton'
+import { type WorkflowLogItem, type WorkflowLogStatus, useGetWorkflowLogsQuery } from '@/services/workFlow.service'
+import { formatDate } from '@/utils/formatDate'
+import './index.css'
+
+type Props = {
+  open: boolean
+  deviceId: string
+  onClose: () => void
+}
+
+const consoleStatus: Record<WorkflowLogStatus, { label: string; className: string }> = {
+  running: { label: 'RUN ', className: 'text-blue-700' },
+  success: { label: ' OK ', className: 'text-emerald-700' },
+  failed: { label: 'ERR ', className: 'text-red-700' },
+  stopped: { label: 'STOP', className: 'text-amber-700' },
+}
+
+export default function DeviceWorkflowLogDrawer({ open, deviceId, onClose }: Props) {
+  const consoleRef = useRef<HTMLDivElement | null>(null)
+  const { data: logs = [], isLoading, isFetching, refetch } = useGetWorkflowLogsQuery(undefined, { skip: !open })
+
+  const deviceLogs = useMemo(() => {
+    return logs.filter((item) => item.deviceId === deviceId).reverse()
+  }, [deviceId, logs])
+
+  const failedCount = deviceLogs.filter((item) => item.status === 'failed').length
+
+  useEffect(() => {
+    const consoleElement = consoleRef.current
+    if (!consoleElement) return
+
+    consoleElement.scrollTop = consoleElement.scrollHeight
+  }, [deviceLogs])
+
+  return (
+    <Drawer
+      rootClassName="device-workflow-log-drawer"
+      open={open}
+      onClose={onClose}
+      width="min(920px, 92vw)"
+      destroyOnHidden
+      closable={false}
+      title={
+        <div>
+          <div className="font-bold text-[var(--text-primary)]">Workflow Logs</div>
+          <div className="mt-1 font-mono text-xs font-normal text-[var(--text-tertiary)]">{deviceId || '--'}</div>
+        </div>
+      }
+      extra={
+        <div className="flex items-center gap-2">
+          <Badge tone="blue">Realtime</Badge>
+          <Badge tone={failedCount > 0 ? 'error' : 'default'}>Lỗi: {failedCount}</Badge>
+          <GradientButton icon={<ReloadOutlined />} loading={isFetching} onClick={() => refetch()}>
+            Làm mới
+          </GradientButton>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Đóng workflow logs"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-red-200 bg-red-50 text-red-600 hover:border-red-400 hover:bg-red-100"
+          >
+            <CloseOutlined />
+          </button>
+        </div>
+      }
+      footer={null}
+    >
+      <section className="overflow-hidden rounded-2xl border border-[#AAD6FF] bg-white shadow-[0px_4px_4px_0px_#ACC9FF99]">
+        <div className="flex items-center justify-between border-b border-[#AAD6FF] bg-blue-50 px-4 py-3 font-mono text-xs text-[var(--text-secondary)]">
+          <div className="flex items-center gap-2">
+            <span className="h-2.5 w-2.5 rounded-full bg-red-400" />
+            <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
+            <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
+            <span className="ml-2 font-semibold">workflow-console</span>
+          </div>
+          <span>{deviceLogs.length} lines</span>
+        </div>
+
+        <div
+          ref={consoleRef}
+          className="workflow-log-console h-[calc(100vh-190px)] min-h-[420px] overflow-auto bg-slate-50 p-4 font-mono text-[13px] leading-6"
+        >
+          {isLoading ? (
+            <div className="text-blue-700">$ loading workflow logs...</div>
+          ) : deviceLogs.length === 0 ? (
+            <div className="flex h-full items-center justify-center">
+              <Empty description="Chưa có log workflow của device này" />
+            </div>
+          ) : (
+            deviceLogs.map((item: WorkflowLogItem) => {
+              const status = consoleStatus[item.status] || consoleStatus.running
+              const isWorkflowEnded = (item.nodeType === 'end' && item.status === 'success') || item.status === 'stopped'
+
+              return (
+                <div key={item.id}>
+                  <div className={`console-line console-line-${item.status} border-l-2 py-1 pl-3`}>
+                    <div className={`flex min-w-max items-start gap-2 whitespace-pre-wrap ${status.className}`}>
+                      <span className="opacity-70">[{formatDate(item.createdAt, 'date-time')}]</span>
+                      <span className="font-bold">[{status.label}]</span>
+                      <span>[{item.workflowName || 'unsaved'}]</span>
+                      <span className="font-semibold">[{item.actionText || item.nodeId || 'node'}]</span>
+                      <span>{item.message}</span>
+                    </div>
+                    {item.errorMessage && <div className="whitespace-pre-wrap pl-1 font-semibold text-red-700">└─ {item.errorMessage}</div>}
+                  </div>
+                  {isWorkflowEnded && (
+                    <div className="my-3 flex items-center gap-3 text-[10px] font-bold uppercase tracking-[0.18em] text-blue-500">
+                      <span className="h-px flex-1 bg-blue-300" />
+                      <span>End workflow</span>
+                      <span className="h-px flex-1 bg-blue-300" />
+                    </div>
+                  )}
+                </div>
+              )
+            })
+          )}
+        </div>
+      </section>
+    </Drawer>
+  )
+}

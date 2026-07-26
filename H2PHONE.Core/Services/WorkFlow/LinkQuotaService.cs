@@ -1,4 +1,5 @@
 using H2PHONE.Core.Models.WorkFlow;
+using System.Globalization;
 using System.Text.Json;
 
 namespace H2PHONE.Core.Services.WorkFlow
@@ -13,6 +14,7 @@ namespace H2PHONE.Core.Services.WorkFlow
         };
         private readonly SemaphoreSlim _lock = new(1, 1);
         private readonly Dictionary<string, Reservation> _reservations = new();
+        private readonly Dictionary<string, string> _lastRandomUrlByScope = new(StringComparer.OrdinalIgnoreCase);
         private readonly string _directoryPath = Path.Combine(AppContext.BaseDirectory, "LinkQuota");
 
         public async Task<Reservation?> ReserveAsync(IReadOnlyCollection<QuotaLinkItem> configuredLinks, string mode)
@@ -22,7 +24,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             {
                 string date = DateTime.Now.ToString("yyyy-MM-dd");
                 LinkProgressFile progress = await ReadAsync(date);
-                List<(string Url, int Remaining, int NextSequence)> available = new();
+                List<(string Url, int Remaining, int NextSequence, int Completed, int Target)> available = new();
 
                 foreach (QuotaLinkItem configured in configuredLinks)
                 {
@@ -36,22 +38,40 @@ namespace H2PHONE.Core.Services.WorkFlow
                     link.Target = configured.Target;
                     int reserved = _reservations.Values.Count(item => item.Date == date && item.Url.Equals(url, StringComparison.OrdinalIgnoreCase));
                     int remaining = link.Target - link.SavedData.Count - reserved;
-                    if (remaining > 0) available.Add((url, remaining, link.SavedData.Count + reserved + 1));
+                    int completed = link.SavedData.Count + reserved;
+                    if (remaining > 0) available.Add((url, remaining, completed + 1, completed, link.Target));
                 }
 
                 await WriteAsync(date, progress);
                 int totalRemaining = available.Sum(item => item.Remaining);
                 if (totalRemaining <= 0) return null;
 
-                (string Url, int Remaining, int NextSequence) selected = available[0];
+                (string Url, int Remaining, int NextSequence, int Completed, int Target) selected = available[0];
                 if (!mode.Equals("sequential", StringComparison.OrdinalIgnoreCase))
                 {
-                    int pick = Random.Shared.Next(totalRemaining);
-                    foreach ((string url, int remaining, int nextSequence) in available)
+                    string randomScope = BuildRandomScope(date, configuredLinks);
+                    List<(string Url, int Remaining, int NextSequence, int Completed, int Target)> randomCandidates = available;
+                    if (
+                        available.Count > 1 &&
+                        _lastRandomUrlByScope.TryGetValue(randomScope, out string? lastUrl)
+                    )
                     {
-                        if (pick < remaining) { selected = (url, remaining, nextSequence); break; }
-                        pick -= remaining;
+                        randomCandidates = available
+                            .Where(item => !item.Url.Equals(lastUrl, StringComparison.OrdinalIgnoreCase))
+                            .ToList();
                     }
+
+                    (string Url, int Remaining, int NextSequence, int Completed, int Target) leastComplete =
+                        randomCandidates.Aggregate((best, item) =>
+                            (long)item.Completed * best.Target < (long)best.Completed * item.Target
+                                ? item
+                                : best);
+                    List<(string Url, int Remaining, int NextSequence, int Completed, int Target)> balancedCandidates =
+                        randomCandidates.Where(item =>
+                            (long)item.Completed * leastComplete.Target ==
+                            (long)leastComplete.Completed * item.Target).ToList();
+                    selected = balancedCandidates[Random.Shared.Next(balancedCandidates.Count)];
+                    _lastRandomUrlByScope[randomScope] = selected.Url;
                 }
 
                 Reservation reservation = new(Guid.NewGuid().ToString("N"), date, selected.Url, selected.NextSequence);
@@ -80,11 +100,129 @@ namespace H2PHONE.Core.Services.WorkFlow
             finally { _lock.Release(); }
         }
 
+        public async Task CompleteCycleAsync(string token, string deviceId)
+        {
+            await _lock.WaitAsync();
+            try
+            {
+                if (!_reservations.Remove(token, out Reservation? reservation))
+                    throw new Exception("Không tìm thấy lượt giữ quota cho thiết bị");
+                LinkProgressFile progress = await ReadAsync(reservation.Date);
+                if (!progress.TryGetValue(reservation.Url, out LinkProgress? link))
+                    throw new Exception($"Không tìm thấy link trong file tiến độ: {reservation.Url}");
+
+                link.SavedData.Add(new SavedDataRecord
+                {
+                    Data = $"__cycle__:{reservation.Url}:{reservation.Sequence}",
+                    DeviceId = deviceId,
+                    CreatedAt = DateTimeOffset.Now
+                });
+                await WriteAsync(reservation.Date, progress);
+            }
+            finally { _lock.Release(); }
+        }
+
         public async Task ReleaseAsync(string? token)
         {
             if (string.IsNullOrWhiteSpace(token)) return;
             await _lock.WaitAsync();
             try { _reservations.Remove(token); }
+            finally { _lock.Release(); }
+        }
+
+        public async Task<List<ProgressSnapshot>> GetProgressAsync(
+            IReadOnlyCollection<QuotaLinkItem> configuredLinks
+        )
+        {
+            await _lock.WaitAsync();
+            try
+            {
+                string date = DateTime.Now.ToString("yyyy-MM-dd");
+                LinkProgressFile progress = await ReadAsync(date);
+
+                return configuredLinks
+                    .Where(item => !string.IsNullOrWhiteSpace(item.Url))
+                    .GroupBy(
+                        item => item.Url!.Trim(),
+                        StringComparer.OrdinalIgnoreCase
+                    )
+                    .Select(group =>
+                    {
+                        QuotaLinkItem configured = group.First();
+                        progress.TryGetValue(group.Key, out LinkProgress? link);
+                        int reserved = _reservations.Values.Count(item =>
+                            item.Date == date &&
+                            item.Url.Equals(group.Key, StringComparison.OrdinalIgnoreCase)
+                        );
+
+                        return new ProgressSnapshot(
+                            group.Key,
+                            (link?.SavedData.Count ?? 0) + reserved,
+                            configured.Target
+                        );
+                    })
+                    .ToList();
+            }
+            finally { _lock.Release(); }
+        }
+
+        public async Task<DailyStatistics> GetDailyStatisticsAsync(string? requestedDate = null)
+        {
+            string date = string.IsNullOrWhiteSpace(requestedDate)
+                ? DateTime.Now.ToString("yyyy-MM-dd")
+                : requestedDate.Trim();
+
+            if (!DateTime.TryParseExact(
+                date,
+                "yyyy-MM-dd",
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out _
+            ))
+                throw new ArgumentException("Ngày phải có định dạng yyyy-MM-dd");
+
+            await _lock.WaitAsync();
+            try
+            {
+                LinkProgressFile progress = await ReadAsync(date);
+                List<LinkStatistics> links = progress
+                    .Select(item =>
+                    {
+                        int reserved = _reservations.Values.Count(reservation =>
+                            reservation.Date == date &&
+                            reservation.Url.Equals(item.Key, StringComparison.OrdinalIgnoreCase)
+                        );
+                        List<SavedDataStatistics> savedData = item.Value.SavedData
+                            .OrderByDescending(record => record.CreatedAt)
+                            .Select(record => new SavedDataStatistics(
+                                record.Data,
+                                record.DeviceId,
+                                record.CreatedAt
+                            ))
+                            .ToList();
+
+                        return new LinkStatistics(
+                            item.Key,
+                            item.Value.Target,
+                            savedData.Count,
+                            reserved,
+                            Math.Max(0, item.Value.Target - savedData.Count - reserved),
+                            savedData
+                        );
+                    })
+                    .OrderBy(item => item.Url, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                return new DailyStatistics(
+                    date,
+                    links.Count,
+                    links.Sum(item => item.Target),
+                    links.Sum(item => item.Completed),
+                    links.Sum(item => item.Reserved),
+                    links.Sum(item => item.Remaining),
+                    links
+                );
+            }
             finally { _lock.Release(); }
         }
 
@@ -107,7 +245,38 @@ namespace H2PHONE.Core.Services.WorkFlow
         }
 
         private string GetFilePath(string date) => Path.Combine(_directoryPath, $"{date}.json");
+        private static string BuildRandomScope(string date, IReadOnlyCollection<QuotaLinkItem> configuredLinks)
+        {
+            string linksKey = string.Join(
+                "|",
+                configuredLinks
+                    .Select(item => item.Url?.Trim() ?? string.Empty)
+                    .Where(url => !string.IsNullOrWhiteSpace(url))
+                    .OrderBy(url => url, StringComparer.OrdinalIgnoreCase)
+            );
+            return $"{date}:{linksKey}";
+        }
+
         public sealed record Reservation(string Token, string Date, string Url, int Sequence);
+        public sealed record ProgressSnapshot(string Url, int Current, int Target);
+        public sealed record DailyStatistics(
+            string Date,
+            int TotalLinks,
+            int TotalTarget,
+            int TotalCompleted,
+            int TotalReserved,
+            int TotalRemaining,
+            IReadOnlyList<LinkStatistics> Links
+        );
+        public sealed record LinkStatistics(
+            string Url,
+            int Target,
+            int Completed,
+            int Reserved,
+            int Remaining,
+            IReadOnlyList<SavedDataStatistics> SavedData
+        );
+        public sealed record SavedDataStatistics(string Data, string DeviceId, DateTimeOffset CreatedAt);
         private sealed class LinkProgressFile : Dictionary<string, LinkProgress> { }
         private sealed class LinkProgress { public int Target { get; set; } public List<SavedDataRecord> SavedData { get; set; } = new(); }
         private sealed class SavedDataRecord { public string Data { get; set; } = string.Empty; public string DeviceId { get; set; } = string.Empty; public DateTimeOffset CreatedAt { get; set; } }

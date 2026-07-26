@@ -8,9 +8,15 @@ import { useMemo, useState } from 'react'
 import type { DeviceModel, DeviceModelWithRealtime } from '@/types/devices.types'
 import DeviceTable from './_components/DeviceTable'
 import DeviceRandomModal from './_components/DeviceRandomModal'
+import DeviceWorkflowLogDrawer from './_components/DeviceWorkflowLogDrawer'
 import { useGetCarriersQuery, useGetCountriesQuery } from '@/services/options.service'
 import { useGetDeviceConfigQuery, useGetDevicesQuery } from '@/services/devices.service'
-import { useGetWorkflowsQuery, useRunWorkflowMutation, useStopWorkflowMutation } from '@/services/workFlow.service'
+import {
+  useGetRunningWorkflowsQuery,
+  useGetWorkflowsQuery,
+  useRunWorkflowMutation,
+  useStopWorkflowMutation,
+} from '@/services/workFlow.service'
 import { getDeviceKey } from './helper'
 import { notiError } from '@/utils/notiError'
 import { isFormValidateError, scrollToFirstError } from '@/utils/formScrollToError'
@@ -24,6 +30,7 @@ export default function DevicePage() {
   const [randomLoading, setRandomLoading] = useState(false)
   const [changeLoading, setChangeLoading] = useState(false)
   const [runningWorkflowDeviceId, setRunningWorkflowDeviceId] = useState('')
+  const [logDeviceId, setLogDeviceId] = useState('')
 
   const [randomInfo, setRandomInfo] = useState<DeviceModel | null>(null)
   const [open, setOpen] = useState(false)
@@ -36,6 +43,10 @@ export default function DevicePage() {
 
   const { data: countries = [], isLoading: isLoadingCountries } = useGetCountriesQuery()
   const { data: workflows = [], isLoading: isLoadingWorkflows } = useGetWorkflowsQuery()
+  const { data: serverRunningDeviceIds = [], refetch: refetchRunningWorkflows } = useGetRunningWorkflowsQuery(undefined, {
+    pollingInterval: 2000,
+    refetchOnMountOrArgChange: true,
+  })
 
   const [runWorkflow, { isLoading: isRunningWorkflow }] = useRunWorkflowMutation()
   const [stopWorkflow, { isLoading: isStoppingWorkflow }] = useStopWorkflowMutation()
@@ -56,6 +67,9 @@ export default function DevicePage() {
 
   const loading = isLoadingDevices || isFetchingDevices
   const optionLoading = isLoadingCountries || isLoadingCarriers || isLoadingConfig || isFetchingConfig
+  const runningWorkflowDeviceIds = useMemo(() => {
+    return [...new Set([...serverRunningDeviceIds, ...(runningWorkflowDeviceId ? [runningWorkflowDeviceId] : [])])]
+  }, [runningWorkflowDeviceId, serverRunningDeviceIds])
 
   const workflowOptions = useMemo(() => {
     return workflows.map((item) => ({
@@ -132,7 +146,12 @@ export default function DevicePage() {
       notiError(error, 'Chạy workflow thất bại')
     } finally {
       setRunningWorkflowDeviceId('')
+      refetchRunningWorkflows()
     }
+  }
+
+  const handleOpenLogs = (device: DeviceModelWithRealtime) => {
+    setLogDeviceId(getDeviceKey(device))
   }
 
   const handleStopWorkflow = async (device: DeviceModelWithRealtime) => {
@@ -141,7 +160,9 @@ export default function DevicePage() {
 
     try {
       const result = await stopWorkflow(deviceId).unwrap()
-      result.success ? message.info(result.message) : message.warning(result.message)
+      if (result.success) message.info(result.message)
+      else message.warning(result.message)
+      refetchRunningWorkflows()
     } catch (error: any) {
       notiError(error, 'Dừng workflow thất bại')
     }
@@ -188,13 +209,16 @@ export default function DevicePage() {
         loading={loading}
         randomLoading={randomLoading}
         selectedDevice={selectedDevice}
-        workflowLoading={isRunningWorkflow}
+        workflowLoading={isRunningWorkflow || runningWorkflowDeviceIds.length > 0}
         workflowStopping={isStoppingWorkflow}
-        runningWorkflowDeviceId={runningWorkflowDeviceId}
+        runningWorkflowDeviceIds={runningWorkflowDeviceIds}
         onOpenRandom={handleOpenRandom}
         onOpenWorkflow={handleOpenWorkflowModal}
+        onOpenLogs={handleOpenLogs}
         onStopWorkflow={handleStopWorkflow}
       />
+
+      <DeviceWorkflowLogDrawer open={!!logDeviceId} deviceId={logDeviceId} onClose={() => setLogDeviceId('')} />
 
       <DeviceRandomModal
         open={open}

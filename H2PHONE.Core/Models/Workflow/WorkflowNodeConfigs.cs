@@ -3,6 +3,12 @@
     public class NodeBaseConfig
     {
         public double DelaySeconds { get; set; } = 0;
+
+        public bool NotifyTelegramOnError { get; set; }
+
+        public bool RetryUntilSuccess { get; set; }
+
+        public bool IsCycleCompletionNode { get; set; }
     }
 
     public class StartAppConfig : NodeBaseConfig
@@ -99,7 +105,7 @@
     {
         public string? Mode { get; set; } = "random";
         public int MaxConsecutiveErrors { get; set; } = 3;
-        public string? SuccessNodeType { get; set; } = "save_data";
+        public double DelayBetweenCyclesSeconds { get; set; } = 0;
         public string? LinkConfigId { get; set; }
         public string? ScheduleConfigId { get; set; }
         public string? DefaultWorkflowId { get; set; }

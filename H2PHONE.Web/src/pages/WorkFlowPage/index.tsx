@@ -270,6 +270,19 @@ export default function WorkFlowPage() {
   ) => {
     setNodes((prevNodes) => {
       return prevNodes.map((node) => {
+        if (node.id !== nodeId && values.config?.isCycleCompletionNode && node.data.config?.isCycleCompletionNode) {
+          return {
+            ...node,
+            data: {
+              ...node.data,
+              config: {
+                ...node.data.config,
+                isCycleCompletionNode: false,
+              },
+            },
+          }
+        }
+
         if (node.id !== nodeId) return node
 
         const nextData: AdbFlowNodeData = {

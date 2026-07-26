@@ -1,5 +1,6 @@
 using H2PHONE.Core.Database;
 using H2PHONE.Core.Models.RandomInfo;
+using H2PHONE.Core.Services.Notifications;
 using H2PHONE.Core.Services.WorkFlow;
 using H2PHONE.Server.Hubs;
 using H2PHONE.Server.Services.Config;
@@ -81,9 +82,13 @@ builder.Services.AddSingleton<ConfigManagerService>();
 builder.Services.AddSingleton<WorkflowVariableService>();
 builder.Services.AddSingleton<LinkQuotaService>();
 builder.Services.AddSingleton<WorkflowCancellationService>();
+builder.Services.AddSingleton(new TelegramNotificationService(
+    new HttpClient { Timeout = TimeSpan.FromSeconds(10) }
+));
 builder.Services.AddSingleton<WorkflowNodeExecutor>();
 builder.Services.AddSingleton<CoreWorkflowSqliteService>();
 builder.Services.AddSingleton<CoreWorkflowEngineService>();
+builder.Services.AddSingleton<WorkflowLogService>();
 builder.Services.AddSingleton<WorkFlowManagerService>();
 
 

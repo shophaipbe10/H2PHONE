@@ -2,6 +2,7 @@
 using H2PHONE.Core.Requests.WorkFlow;
 using H2PHONE.Core.Services.WorkFlow;
 using H2PHONE.Server.Services.Devices;
+using H2PHONE.Server.Models;
 
 using CoreWorkflowService =
     H2PHONE.Core.Services.WorkFlow.WorkflowService;
@@ -15,13 +16,15 @@ namespace H2PHONE.Server.Services.WorkFlow
         private readonly DeviceManagerService _deviceManagerService;
         private readonly DeviceRealtimeService _deviceRealtimeService;
         private readonly WorkflowCancellationService _workflowCancellationService;
+        private readonly WorkflowLogService _workflowLogService;
 
         public WorkFlowManagerService(
             ILogger<WorkFlowManagerService> logger,
             CoreWorkflowService workflowService,
             DeviceManagerService deviceManagerService,
             DeviceRealtimeService deviceRealtimeService,
-            WorkflowCancellationService workflowCancellationService
+            WorkflowCancellationService workflowCancellationService,
+            WorkflowLogService workflowLogService
         )
         {
             _logger = logger;
@@ -29,6 +32,7 @@ namespace H2PHONE.Server.Services.WorkFlow
             _deviceManagerService = deviceManagerService;
             _deviceRealtimeService = deviceRealtimeService;
             _workflowCancellationService = workflowCancellationService;
+            _workflowLogService = workflowLogService;
         }
 
         public Task<List<WorkflowFileItem>> GetAllAsync()
@@ -57,6 +61,15 @@ namespace H2PHONE.Server.Services.WorkFlow
             RunWorkflowRequest request
         )
         {
+            string runId = Guid.NewGuid().ToString("N");
+            string? workflowName = null;
+
+            if (!string.IsNullOrWhiteSpace(request.WorkflowId))
+            {
+                WorkflowFileItem? workflow = await _workflowService.GetByIdAsync(request.WorkflowId.Trim());
+                workflowName = workflow?.Name;
+            }
+
             List<string> deviceIds = request.DeviceIds?
                 .Where(deviceId => !string.IsNullOrWhiteSpace(deviceId))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -102,11 +115,36 @@ namespace H2PHONE.Server.Services.WorkFlow
                     errorMessage
                 ) =>
                 {
-                    return _deviceRealtimeService.SendDeviceStatusChangedAsync(
+                    H2PHONE.Core.Requests.WorkFlow.WorkflowNodeRequest? node = request.Nodes?
+                        .Where(item => !string.IsNullOrWhiteSpace(item.ActionText))
+                        .OrderByDescending(item => item.ActionText.Length)
+                        .FirstOrDefault(item => descriptionStatus.StartsWith(
+                            item.ActionText.Trim(),
+                            StringComparison.OrdinalIgnoreCase
+                        ));
+
+                    string status = ResolveLogStatus(descriptionStatus, errorMessage);
+                    Task deviceStatusTask = _deviceRealtimeService.SendDeviceStatusChangedAsync(
                             deviceId,
                             descriptionStatus,
                             errorMessage
                         );
+
+                    Task workflowLogTask = _workflowLogService.AddAsync(new WorkflowLogItem
+                    {
+                        RunId = runId,
+                        WorkflowId = request.WorkflowId,
+                        WorkflowName = workflowName,
+                        DeviceId = deviceId,
+                        NodeId = node?.Id,
+                        NodeType = node?.Type,
+                        ActionText = node?.ActionText?.Trim() ?? descriptionStatus,
+                        Status = status,
+                        Message = descriptionStatus,
+                        ErrorMessage = errorMessage
+                    });
+
+                    return Task.WhenAll(deviceStatusTask, workflowLogTask);
                 }
                 );
             }
@@ -120,6 +158,36 @@ namespace H2PHONE.Server.Services.WorkFlow
         public bool Stop(string deviceId)
         {
             return _workflowCancellationService.Stop(deviceId);
+        }
+
+        public IReadOnlyList<string> GetRunningDeviceIds()
+        {
+            return _workflowCancellationService.GetRunningDeviceIds();
+        }
+
+        public IReadOnlyList<WorkflowLogItem> GetLogs()
+        {
+            return _workflowLogService.GetRecent();
+        }
+
+        public void ClearLogs()
+        {
+            _workflowLogService.Clear();
+        }
+
+        private static string ResolveLogStatus(string message, string? errorMessage)
+        {
+            if (!string.IsNullOrWhiteSpace(errorMessage) ||
+                message.Contains("thất bại", StringComparison.OrdinalIgnoreCase))
+                return "failed";
+
+            if (message.Contains("thành công", StringComparison.OrdinalIgnoreCase))
+                return "success";
+
+            if (message.Contains("Đã dừng", StringComparison.OrdinalIgnoreCase))
+                return "stopped";
+
+            return "running";
         }
     }
 }

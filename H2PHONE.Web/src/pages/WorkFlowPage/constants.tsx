@@ -223,7 +223,7 @@ export const DEFAULT_NODE_CONFIG: Record<AdbNodeType, any> = {
     workflowCycle: {
       mode: 'random',
       maxConsecutiveErrors: 3,
-      successNodeType: 'save_data',
+      delayBetweenCyclesSeconds: 0,
       linkConfigId: '',
       scheduleConfigId: '',
       defaultWorkflowId: '',

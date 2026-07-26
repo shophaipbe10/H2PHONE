@@ -2,8 +2,8 @@ import { ROUTES } from '@/constants/routes'
 import {
   ApiOutlined,
   AppstoreOutlined,
+  BarChartOutlined,
   CloudServerOutlined,
-  DatabaseOutlined,
   PlayCircleOutlined,
   SettingOutlined,
 } from '@ant-design/icons'
@@ -34,9 +34,9 @@ const menuItems = [
     label: <Link to={ROUTES.CONFIG}>Cấu hình</Link>,
   },
   {
-    key: ROUTES.LOGS,
-    icon: <DatabaseOutlined />,
-    label: <Link to={ROUTES.LOGS}>Logs</Link>,
+    key: ROUTES.STATISTICS,
+    icon: <BarChartOutlined />,
+    label: <Link to={ROUTES.STATISTICS}>Thống kê</Link>,
   },
   {
     key: ROUTES.API,

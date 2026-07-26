@@ -63,6 +63,23 @@ namespace H2PHONE.Server.Services.Devices
                 cancellationToken
             );
         }
+
+        public Task SendDeviceModelChangedAsync(
+            string deviceId,
+            string? model,
+            CancellationToken cancellationToken = default)
+        {
+            return _hubContext.Clients.All.SendAsync(
+                "OnChangeModel",
+                new
+                {
+                    deviceId,
+                    model,
+                    updatedAt = DateTime.Now
+                },
+                cancellationToken
+            );
+        }
         public Task SendDeviceConnectionChangedAsync(
              string deviceId,
              string deviceStatus,

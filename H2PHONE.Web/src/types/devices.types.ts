@@ -194,6 +194,12 @@ export type DeviceConnectionPayload = {
   updatedAt: string
 }
 
+export type DeviceModelChangedPayload = {
+  deviceId: string
+  model?: string | null
+  updatedAt: string
+}
+
 export type DeviceModelWithRealtime = DeviceModel & {
   deviceStatus?: string
   descriptionStatus?: string
