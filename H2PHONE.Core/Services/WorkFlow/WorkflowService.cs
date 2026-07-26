@@ -483,7 +483,7 @@ namespace H2PHONE.Core.Services.WorkFlow
 
                 List<WorkflowCycleRule> rules = ResolveScheduleRules(config.Rules, schedule);
                 List<WorkflowCycleRule> afterRules = ResolveScheduleRules(config.AfterRules, schedule);
-                configuredLinks = linkSet.Links.Select(item => new WorkflowCycleLink
+                configuredLinks = linkSet.Links.Where(item => item.Enabled).Select(item => new WorkflowCycleLink
                 {
                     Url = item.Value,
                     Target = item.Quota,

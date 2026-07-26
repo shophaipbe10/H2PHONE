@@ -112,6 +112,12 @@ export const normalizeConfig = (config?: ProviderConfig): ProviderConfig => ({
       }
     }),
   },
-  linkConfigs: config?.linkConfigs ?? [],
+  linkConfigs: (config?.linkConfigs ?? []).map((linkConfig) => ({
+    ...linkConfig,
+    links: linkConfig.links.map((link) => ({
+      ...link,
+      enabled: link.enabled ?? true,
+    })),
+  })),
   scheduleConfigs: config?.scheduleConfigs ?? [],
 })

@@ -1,6 +1,6 @@
 export type ConfigTabKey = 'proxy' | 'gmail' | 'phone'
 
-export type LinkSetItem = { value: string; quota: number }
+export type LinkSetItem = { value: string; quota: number; enabled: boolean }
 export type LinkSetConfig = { id: string; name: string; links: LinkSetItem[] }
 export type ScheduleGroup = { id: string; name: string; positions: string }
 export type ScheduleConfig = { id: string; name: string; cycleLength: number; groups: ScheduleGroup[] }

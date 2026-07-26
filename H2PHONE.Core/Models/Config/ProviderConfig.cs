@@ -24,6 +24,7 @@ public sealed class LinkSetItem
 {
     public string Value { get; set; } = string.Empty;
     public int Quota { get; set; } = 1;
+    public bool Enabled { get; set; } = true;
 }
 
 public sealed class ScheduleConfig

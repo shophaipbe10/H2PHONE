@@ -664,6 +664,35 @@ namespace H2PHONE.Core.Services.ADB
                 );
             }
         }
+
+        public static void DeleteTempFile(string deviceSerial, string fileName)
+        {
+            try
+            {
+                string deviceFolder = Path.Combine(
+                    AppContext.BaseDirectory,
+                    deviceSerial
+                );
+                string filePath = Path.GetFullPath(
+                    Path.Combine(deviceFolder, fileName)
+                );
+                string expectedFolder = Path.GetFullPath(deviceFolder) + Path.DirectorySeparatorChar;
+
+                if (
+                    filePath.StartsWith(expectedFolder, StringComparison.OrdinalIgnoreCase) &&
+                    File.Exists(filePath)
+                )
+                {
+                    File.Delete(filePath);
+                }
+            }
+            catch (Exception exception)
+            {
+                Console.WriteLine(
+                    $"Delete temp file failed: {exception.Message}"
+                );
+            }
+        }
      
 
         private static bool ChangeBuildPropFile(

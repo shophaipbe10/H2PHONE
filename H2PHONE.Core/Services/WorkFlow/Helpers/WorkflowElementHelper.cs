@@ -163,43 +163,70 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
         {
             const string dumpFilePath =
                 "/sdcard/window_dump.xml";
-
-            ADBService.ShellNoReturn(
+            ADBService.CreateTempFolder(deviceId);
+            string localDumpFilePath = Path.Combine(
+                AppContext.BaseDirectory,
                 deviceId,
-                $"rm -f {dumpFilePath}"
+                "window_dump.xml"
             );
 
-            ADBService.ShellNoReturn(
-                deviceId,
-                $"uiautomator dump {dumpFilePath}"
-            );
-
-            for (
-                int retry = 0;
-                retry < DumpReadRetryCount;
-                retry++
-            )
+            try
             {
-                await Task.Delay(
-                    DumpReadRetryDelayMilliseconds
-                );
-
-                string output = ADBService.Shell(
+                ADBService.ShellNoReturn(
                     deviceId,
-                    $"cat {dumpFilePath}"
+                    $"rm -f {dumpFilePath}"
                 );
 
-                string xml = ExtractHierarchyXml(
-                    output
+                ADBService.ShellNoReturn(
+                    deviceId,
+                    $"uiautomator dump {dumpFilePath}"
                 );
 
-                if (!string.IsNullOrWhiteSpace(xml))
+                for (
+                    int retry = 0;
+                    retry < DumpReadRetryCount;
+                    retry++
+                )
                 {
-                    return xml;
-                }
-            }
+                    await Task.Delay(
+                        DumpReadRetryDelayMilliseconds
+                    );
 
-            return string.Empty;
+                    string output = ADBService.Shell(
+                        deviceId,
+                        $"cat {dumpFilePath}"
+                    );
+
+                    string xml = ExtractHierarchyXml(
+                        output
+                    );
+
+                    if (!string.IsNullOrWhiteSpace(xml))
+                    {
+                        await File.WriteAllTextAsync(
+                            localDumpFilePath,
+                            xml
+                        );
+
+                        return await File.ReadAllTextAsync(
+                            localDumpFilePath
+                        );
+                    }
+                }
+
+                return string.Empty;
+            }
+            finally
+            {
+                ADBService.ShellNoReturn(
+                    deviceId,
+                    $"rm -f {dumpFilePath}"
+                );
+                ADBService.DeleteTempFile(
+                    deviceId,
+                    "window_dump.xml"
+                );
+            }
         }
 
         private static string ExtractHierarchyXml(
