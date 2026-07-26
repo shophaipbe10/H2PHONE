@@ -1,4 +1,4 @@
-﻿using Newtonsoft.Json;
+﻿using System.Text.Json;
 using H2PHONE.Core.Models.Devices;
 using System;
 using System.Collections.Generic;
@@ -13,14 +13,23 @@ namespace H2PHONE.Core.Services.Devices
     {
         public static List<DeviceModel> GetAllDevice()
         {
-            string path = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "devices\\device.json");
+            string baseDirectory = Path.GetDirectoryName(
+                Assembly.GetExecutingAssembly().Location
+            ) ?? AppContext.BaseDirectory;
+            string path = Path.Combine(baseDirectory, "devices\\device.json");
             List<DeviceModel> result = new List<DeviceModel>();
             bool flag = File.Exists(path);
             if (flag)
             {
                 try
                 {
-                    result = JsonConvert.DeserializeObject<List<DeviceModel>>(File.ReadAllText(path));
+                    result = JsonSerializer.Deserialize<List<DeviceModel>>(
+                        File.ReadAllText(path),
+                        new JsonSerializerOptions
+                        {
+                            PropertyNameCaseInsensitive = true
+                        }
+                    ) ?? new List<DeviceModel>();
                 }
                 catch
                 {

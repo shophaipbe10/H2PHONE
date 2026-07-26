@@ -1,4 +1,4 @@
-﻿using Newtonsoft.Json;
+﻿using System.Text.Json.Serialization;
 using H2PHONE.Core.Enums;
 using H2PHONE.Core.Models.RandomInfo;
 using System;
@@ -215,11 +215,11 @@ namespace H2PHONE.Core.Models.Devices
         public string Tags { get; set; } = "release-keys";
 
     
-        [JsonProperty("is_uninstall")]
+        [JsonPropertyName("is_uninstall")]
         public bool IsUnInstallOnChanger { get; set; }
 
     
-        [JsonProperty("uninstall_packages")]
+        [JsonPropertyName("uninstall_packages")]
         public string[] Uninstall_Packages { get; set; } = new string[0];
 
         public int Index { get; set; }

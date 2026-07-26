@@ -1,4 +1,4 @@
-﻿using Newtonsoft.Json;
+﻿using System.Text.Json;
 using H2PHONE.Core.Models.RandomInfo;
 using H2PHONE.Core.Services.Files;
 
@@ -10,8 +10,14 @@ namespace H2PHONE.Core.Services.RandomInfo
         {
             string json = EmbeddedResourceService.ReadText("carriers.json");
 
-            return JsonConvert.DeserializeObject<List<SimCarrier>>(json)
-                   ?? new List<SimCarrier>();
+            return JsonSerializer.Deserialize<List<SimCarrier>>(
+                json,
+                new JsonSerializerOptions
+                {
+                    PropertyNameCaseInsensitive = true
+                }
+            )
+                ?? new List<SimCarrier>();
         }
 
         public static List<CountryOptionResponse> GetCountries()

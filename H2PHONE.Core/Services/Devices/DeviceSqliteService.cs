@@ -1,6 +1,6 @@
 ﻿using H2PHONE.Core.Database;
 using H2PHONE.Core.Models.Devices;
-using Newtonsoft.Json;
+using System.Text.Json;
 using System.Data.SQLite;
 using System.Text;
 
@@ -144,8 +144,12 @@ namespace H2PHONE.Core.Services.Devices
             }
 
             DeviceModel result =
-                JsonConvert.DeserializeObject<DeviceModel>(
-                    json
+                JsonSerializer.Deserialize<DeviceModel>(
+                    json,
+                    new JsonSerializerOptions
+                    {
+                        PropertyNameCaseInsensitive = true
+                    }
                 )
                 ?? new DeviceModel();
 

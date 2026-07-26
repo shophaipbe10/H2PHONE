@@ -1,5 +1,4 @@
-﻿using Newtonsoft.Json;
-using Newtonsoft.Json.Serialization;
+﻿using System.Text.Json;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -11,17 +10,25 @@ namespace H2PHONE.Core.Services.Files
 {
     public class JsonService<T>
     {
+        private static readonly JsonSerializerOptions ReadOptions = new()
+        {
+            PropertyNameCaseInsensitive = true
+        };
+
         public static List<T> LoadConfiguration(string path)
         {
             List<T> result;
             try
             {
                 LocalFileService.CreateFileIfNotExist(path, "[]");
-                result = JsonConvert.DeserializeObject<List<T>>(File.ReadAllText(path));
+                result = JsonSerializer.Deserialize<List<T>>(
+                    File.ReadAllText(path),
+                    ReadOptions
+                ) ?? new List<T>();
             }
             catch (Exception)
             {
-                result = null;
+                result = new List<T>();
             }
             return result;
         }
@@ -30,7 +37,10 @@ namespace H2PHONE.Core.Services.Files
             try
             {
                 LocalFileService.CreateFileIfNotExist(path, "[]");
-                LocalFileService.WriteTextFile(path, JsonConvert.SerializeObject(listObj, Formatting.None));
+                LocalFileService.WriteTextFile(
+                    path,
+                    JsonSerializer.Serialize(listObj)
+                );
             }
             catch (Exception)
             {
@@ -39,9 +49,17 @@ namespace H2PHONE.Core.Services.Files
         public static List<T> LoadConfigurationFromResource(string resourceFullName)
         {
             List<T> result;
-            using (Stream manifestResourceStream = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault((Assembly assembly) => assembly.GetName().Name.Contains("POCO")).GetManifestResourceStream("POCO.Resources." + resourceFullName))
+            using (Stream? manifestResourceStream = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault((Assembly assembly) => assembly.GetName().Name.Contains("POCO"))?.GetManifestResourceStream("POCO.Resources." + resourceFullName))
             {
-                result = JsonConvert.DeserializeObject<List<T>>(new StreamReader(manifestResourceStream).ReadToEnd());
+                if (manifestResourceStream == null)
+                {
+                    return new List<T>();
+                }
+
+                result = JsonSerializer.Deserialize<List<T>>(
+                    new StreamReader(manifestResourceStream).ReadToEnd(),
+                    ReadOptions
+                ) ?? new List<T>();
             }
             return result;
         }
@@ -49,54 +67,52 @@ namespace H2PHONE.Core.Services.Files
         {
             try
             {
-                string directoryName = Path.GetDirectoryName(path);
+                string? directoryName = Path.GetDirectoryName(path);
                 bool flag = !Directory.Exists(directoryName);
                 if (flag)
                 {
-                    Directory.CreateDirectory(directoryName);
+                    Directory.CreateDirectory(directoryName!);
                 }
-                using (StreamWriter streamWriter = File.CreateText(path))
+                JsonSerializerOptions options = new()
                 {
-                    bool flag2 = !camelCaseConverted;
-                    if (flag2)
-                    {
-                        new JsonSerializer().Serialize(streamWriter, obj);
-                    }
-                    else
-                    {
-                        DefaultContractResolver contractResolver = new DefaultContractResolver
-                        {
-                            NamingStrategy = new CamelCaseNamingStrategy()
-                        };
-                        streamWriter.Write(JsonConvert.SerializeObject(obj, new JsonSerializerSettings
-                        {
-                            ContractResolver = contractResolver,
-                            Formatting = Formatting.Indented
-                        }));
-                    }
-                }
+                    PropertyNamingPolicy = camelCaseConverted
+                        ? JsonNamingPolicy.CamelCase
+                        : null,
+                    WriteIndented = camelCaseConverted
+                };
+
+                File.WriteAllText(
+                    path,
+                    JsonSerializer.Serialize(obj, options)
+                );
             }
-            catch (Exception ex)
+            catch
             {
-                throw ex;
+                throw;
             }
         }
-        public static T LoadSingleConfiguration(string path)
+        public static T? LoadSingleConfiguration(string path)
         {
-            T result;
+            T? result;
             try
             {
-                result = JsonConvert.DeserializeObject<T>(File.ReadAllText(path));
+                result = JsonSerializer.Deserialize<T>(
+                    File.ReadAllText(path),
+                    ReadOptions
+                );
             }
             catch (Exception)
             {
-                result = default(T);
+                result = default;
             }
             return result;
         }
         public static T TextToJsonObject(string rawText)
         {
-            return JsonConvert.DeserializeObject<T>(rawText);
+            return JsonSerializer.Deserialize<T>(
+                rawText,
+                ReadOptions
+            ) ?? throw new JsonException("JSON không thể chuyển thành đối tượng hợp lệ");
         }
     }
 }

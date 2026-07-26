@@ -1,4 +1,6 @@
-﻿namespace H2PHONE.Core.Models.Config
+﻿using System.Text.Json.Serialization;
+
+namespace H2PHONE.Core.Models.Config
 {
     public sealed class ProviderConfig
 {
@@ -96,8 +98,8 @@ public sealed class GmailProvider : BaseProvider
 {
     public string ApiKey { get; set; } = string.Empty;
 
-    [System.Text.Json.Serialization.JsonPropertyName("apiKeys")]
-    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("apiKeys")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<ProviderApiKey>? LegacyApiKeys { get; set; }
 
     public string ServiceCode { get; set; } = string.Empty;
@@ -125,8 +127,8 @@ public sealed class PhoneProvider : BaseProvider
 {
     public string ApiKey { get; set; } = string.Empty;
 
-    [System.Text.Json.Serialization.JsonPropertyName("apiKeys")]
-    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("apiKeys")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<ProviderApiKey>? LegacyApiKeys { get; set; }
 
     public string ServiceCode { get; set; } = string.Empty;

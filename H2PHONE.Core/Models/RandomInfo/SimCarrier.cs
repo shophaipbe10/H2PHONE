@@ -3,30 +3,30 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using Newtonsoft.Json;
+using System.Text.Json.Serialization;
 
 namespace H2PHONE.Core.Models.RandomInfo
 {
     public class SimCarrier
     {
      
-        [JsonProperty("carrier_name")]
+        [JsonPropertyName("carrier_name")]
         public string Name { get; set; } = string.Empty;
 
 
-        [JsonProperty("country_code")]
+        [JsonPropertyName("country_code")]
         public string CountryCode { get; set; } = string.Empty;
 
    
-        [JsonProperty("country_name")]
+        [JsonPropertyName("country_name")]
         public string CountryName { get; set; } = string.Empty;
 
      
-        [JsonProperty("country_iso")]
+        [JsonPropertyName("country_iso")]
         public string CountryIso { get; set; } = string.Empty;
 
    
-        [JsonProperty("carrier_attribute")]
+        [JsonPropertyName("carrier_attribute")]
         public CarrierAttribute? Attribute { get; set; }
     }
 }

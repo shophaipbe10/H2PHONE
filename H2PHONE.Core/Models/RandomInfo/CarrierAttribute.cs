@@ -1,13 +1,13 @@
-﻿using Newtonsoft.Json;
+﻿using System.Text.Json.Serialization;
 
 namespace H2PHONE.Core.Models.RandomInfo
 {
     public class CarrierAttribute
     {
-        [JsonProperty("mcc")]
+        [JsonPropertyName("mcc")]
         public string Mcc { get; set; } = string.Empty;
 
-        [JsonProperty("mnc")]
+        [JsonPropertyName("mnc")]
         public string Mnc { get; set; } = string.Empty;
     }
 }

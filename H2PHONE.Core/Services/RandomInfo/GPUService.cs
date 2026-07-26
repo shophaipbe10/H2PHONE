@@ -1,4 +1,4 @@
-﻿using Newtonsoft.Json;
+﻿using System.Text.Json;
 using H2PHONE.Core.Models.RandomInfo;
 using H2PHONE.Core.Services.Files;
 using H2PHONE.Core.Utils;
@@ -56,7 +56,13 @@ namespace H2PHONE.Core.Services.RandomInfo
                 string json = EmbeddedResourceService.ReadText("gpu.json");
 
                 _manufacturerGpu =
-                    JsonConvert.DeserializeObject<List<ManufacturerGpu>>(json)
+                    JsonSerializer.Deserialize<List<ManufacturerGpu>>(
+                        json,
+                        new JsonSerializerOptions
+                        {
+                            PropertyNameCaseInsensitive = true
+                        }
+                    )
                     ?? new List<ManufacturerGpu>();
             }
             catch
