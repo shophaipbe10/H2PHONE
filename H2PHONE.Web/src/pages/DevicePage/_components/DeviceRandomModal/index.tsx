@@ -128,6 +128,7 @@ export default function DeviceRandomModal({
       isChangeTimeZone: savedConfig?.isChangeTimeZone ?? true,
       isFakeLocation: savedConfig?.isFakeLocation ?? true,
       isUseManualWifiName: savedConfig?.isUseManualWifiName ?? false,
+      isAutoRandom: false,
 
       brand: selectedDevice.brand || '',
       model: selectedDevice.model || '',
@@ -216,6 +217,7 @@ export default function DeviceRandomModal({
       isChangeTimeZone: !!values.isChangeTimeZone,
       isFakeLocation: !!values.isFakeLocation,
       isUseManualWifiName: !!values.isUseManualWifiName,
+      isAutoRandom: !!values.isAutoRandom,
 
       wifiName: values.wifiName,
     }
@@ -573,6 +575,10 @@ export default function DeviceRandomModal({
                 </div>
 
                 <div className="grid grid-cols-1 gap-3">
+                  <Form.Item name="isAutoRandom" valuePropName="checked" className="!mb-2">
+                    <Checkbox className={checkboxClass}>Tự random (không dùng DB)</Checkbox>
+                  </Form.Item>
+
                   <Form.Item name="selectPassSafetyNetDevice" valuePropName="checked" className="!mb-2">
                     <Checkbox className={checkboxClass}>Pass SafetyNet Device</Checkbox>
                   </Form.Item>

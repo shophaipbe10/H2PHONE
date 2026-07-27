@@ -132,6 +132,7 @@ export type RandomFormValues = {
   isChangeTimeZone: boolean
   isFakeLocation: boolean
   isUseManualWifiName: boolean
+  isAutoRandom: boolean
 
   wifiName?: string
 
@@ -171,6 +172,7 @@ export type RandomDeviceInfoOptions = {
   isChangeTimeZone: boolean
   isFakeLocation: boolean
   isUseManualWifiName: boolean
+  isAutoRandom: boolean
 
   wifiName?: string
 }

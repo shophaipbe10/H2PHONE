@@ -1,737 +1,251 @@
-﻿using H2PHONE.Core.Models.RandomInfo;
+using H2PHONE.Core.Models.RandomInfo;
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
-namespace H2PHONE.Core.Services.RandomInfo
+namespace H2PHONE.Core.Services.RandomInfo;
+
+public static class RandomService
 {
-    public class RandomService
+    private const string HexCharacters = "0123456789ABCDEF";
+
+    private static readonly string[] SsidPrefixes =
+    [
+        "Tecenco152", "BuffalloAKA", "CISCO_KOA", "Tenda_5GHZ", "FAST_JC_AK",
+        "Qualcom_AKC", "Aruba_BOC", "MICRO_JSC", "Tenda_JKX", "", "DrayTek_JKK",
+        "TOTOLINK_MOX", "TECHI_AIDA", "CISCO_57A", "Cambium_JUI", "Fortinet_10A", "Ubiquiti_MOX"
+    ];
+
+    private static readonly string[] SsidSuffixes =
+    ["_MCA", "_X1", "X2", "_Tollouse", "_MiA", "_Snap", "_JNEY", "_KAM", "_MCK", "", "_LCU", "_AKO", "", "_JUO"];
+
+    private static readonly string[] WifiMacOuiPrefixes =
+    ["38:e6:0a", "48:2c:a0", "50:8f:4c", "7c:03:5e", "50:a0:09", "64:09:80", "74:23:44", "b4:3a:28", "80:18:a7", "88:83:a2", "c8:19:f7"];
+
+    private static readonly string[] RadioVersions =
+    ["J410FXXS2ATF1", "A260FJVU6ATF1", "G610FDDS1CTE2", "J610GUBS4BTF2", "A260GDDS7ATH2", "J701FXXU6BRI2", "G935FXXS8ETC2", "J260MUBU4ASF1", "A307FNXXU1ASI1", "A015MUBU1ASLC"];
+
+    private static readonly string[] RadioVersionSuffixes = ["X", "Y", "Z", "T", "W"];
+    private static readonly string[] DefaultImeiTacPrefixes = ["35584011", "35249411"];
+    private static readonly string[] LastNames = ["nguyen", "tran", "le", "pham", "hoang", "huynh", "phan", "vu", "vo", "dang", "bui", "do"];
+    private static readonly string[] MiddleNames = ["van", "duc", "minh", "quang", "hoang", "gia", "thanh", "tuan", "anh", "huu"];
+    private static readonly string[] FirstNames = ["an", "bao", "huy", "khang", "long", "nam", "phong", "quan", "son", "dat", "hai", "duy"];
+
+    private static readonly IReadOnlyDictionary<string, int> PhoneNumberLengths = BuildPhoneNumberLengths();
+
+    public static int RandomInRange(int min, int max) => Random.Shared.Next(min, max);
+
+    public static string GenerateSSID() => $"{Pick(SsidPrefixes)}{Pick(SsidSuffixes)}{RandomInRange(10, 200)}";
+
+    public static string RandomHexCharacters(int length = 1)
     {
-        public static int randomInRange(int min, int max)
+        ArgumentOutOfRangeException.ThrowIfNegative(length);
+
+        var characters = new char[length];
+        for (var i = 0; i < characters.Length; i++)
         {
-            return Random.Shared.Next(min, max);
+            characters[i] = HexCharacters[Random.Shared.Next(HexCharacters.Length)];
         }
 
-       
+        return new string(characters);
+    }
 
-        public static string generateSSID()
+    public static string GenerateBase64String()
+    {
+        string value;
+        do
         {
-            string[] array = new string[]
-            {
-                "Tecenco152",
-                "BuffalloAKA",
-                "CISCO_KOA",
-                "Tenda_5GHZ",
-                "FAST_JC_AK",
-                "Qualcom_AKC",
-                "Aruba_BOC",
-                "MICRO_JSC",
-                "Tenda_JKX",
-                "",
-                "DrayTek_JKK",
-                "TOTOLINK_MOX",
-                "TECHI_AIDA",
-                "CISCO_57A",
-                "Cambium_JUI",
-                "Fortinet_10A",
-                "Ubiquiti_MOX"
-            };
+            var bytes = new byte[16];
+            Random.Shared.NextBytes(bytes);
+            value = Convert.ToBase64String(bytes);
+        }
+        while (value.Contains('/') || value.Contains('+'));
 
-            string[] array2 = new string[]
-            {
-                "_MCA",
-                "_X1",
-                "X2",
-                "_Tollouse",
-                "_MiA",
-                "_Snap",
-                "_JNEY",
-                "_KAM",
-                "_MCK",
-                "",
-                "_LCU",
-                "_AKO",
-                "",
-                "_JUO"
-            };
+        return value;
+    }
 
-            return array[Random.Shared.Next(array.Length)]
-                + array2[Random.Shared.Next(array2.Length)]
-                + RandomService.randomInRange(10, 200).ToString();
+    public static string RandomAndroidId() => RandomHex64Id();
+    public static string RandomGAID() => Guid.NewGuid().ToString();
+    public static string RandomGSF() => RandomHex64Id();
+
+    public static string RandomHex64Id() => $"{Random.Shared.NextInt64(0, 1L << 32):x8}{Random.Shared.NextInt64(0, 1L << 32):x8}";
+
+    public static string GenerateWifiMacAddress() => GenerateMacAddress(Pick(WifiMacOuiPrefixes), 3);
+
+    public static string GenerateMacAddress() => GenerateMacAddress(null, 6);
+
+    public static string GenerateRadioVersion() => $"{Pick(RadioVersions)}{Pick(RadioVersionSuffixes)}";
+
+    public static string GenerateIMSI(string MCC, string MNC)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(MCC);
+        ArgumentException.ThrowIfNullOrEmpty(MNC);
+
+        var randomLength = MCC.Length + MNC.Length == 6 ? 9 : 10;
+        return $"{MCC}{MNC}{RandomDigits(randomLength)}";
+    }
+
+    public static string GenerateICCID(string countryCode)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(countryCode);
+
+        var value = $"89{countryCode}01{RandomDigits(12)}";
+        return value + GenerateICCIDCheckSum(value);
+    }
+
+    public static string GenerateEID(string countryCode)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(countryCode);
+
+        var value = $"89{countryCode}01{RandomDigits(12)}";
+        var eid = value + GenerateICCIDCheckSum(value);
+        return eid + RandomDigits(32 - eid.Length);
+    }
+
+    public static string GeneratePhoneNumber(SimCarrier? simCarrier = null)
+    {
+        ArgumentNullException.ThrowIfNull(simCarrier);
+
+        var value = $"+{simCarrier.CountryCode}{RandomDigits(18)}";
+        var length = PhoneNumberLengths.TryGetValue(simCarrier.CountryName, out var configuredLength)
+            ? configuredLength
+            : simCarrier.CountryCode.Length + 11;
+
+        return value[..length];
+    }
+
+    public static int RandomInRangeButExclude(int min, int max, int minExclude, int maxExclude)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(min, max);
+
+        var excludedStart = Math.Max(min, minExclude);
+        var excludedEnd = Math.Min(max, maxExclude == int.MaxValue ? int.MaxValue : maxExclude + 1);
+
+        if (excludedStart >= excludedEnd)
+        {
+            return RandomInRange(min, max);
         }
 
-        public static string randomHexCharacters(int length = 1)
+        var availableCount = (long)excludedStart - min + max - excludedEnd;
+        if (availableCount <= 0)
         {
-            return new string(
-                (
-                    from s in Enumerable.Repeat<string>("0123456789ABCDEF", length)
-                    select s[Random.Shared.Next(s.Length)]
-                ).ToArray<char>()
-            );
+            throw new ArgumentException("The excluded range covers every possible value.");
         }
 
-        public static string generateBase64String()
+        var offset = Random.Shared.NextInt64(availableCount);
+        return offset < excludedStart - min ? (int)(min + offset) : (int)(excludedEnd + offset - (excludedStart - min));
+    }
+
+    public static string RandomImei(string begin = "")
+    {
+        var value = string.IsNullOrEmpty(begin) ? Pick(DefaultImeiTacPrefixes) : begin;
+        value += RandomDigits(Math.Max(0, 14 - value.Length));
+        return value + LuhnCheckDigit(value);
+    }
+
+    public static string GeneratePasswordText(string mode = "fullNameNumber", int minYear = 1990, int maxYear = 2005, int numberLength = 4)
+    {
+        mode = string.IsNullOrWhiteSpace(mode) ? "fullNameNumber" : mode;
+        minYear = minYear <= 0 ? 1990 : minYear;
+        maxYear = maxYear <= 0 ? 2005 : Math.Max(maxYear, minYear);
+        numberLength = numberLength <= 0 ? 4 : numberLength;
+
+        var lastName = Pick(LastNames);
+        var middleName = Pick(MiddleNames);
+        var firstName = Pick(FirstNames);
+        var year = RandomInRange(minYear, maxYear + 1);
+        var number = RandomDigits(numberLength);
+
+        return mode switch
         {
-            string text = "/+";
+            "fullNameYear" => $"{lastName}{middleName}{firstName}{year}",
+            "nameNumber" => $"{firstName}{number}",
+            _ => $"{lastName}{middleName}{firstName}{number}"
+        };
+    }
 
-            while (text.Contains('/') || text.Contains('+'))
-            {
-                byte[] array = new byte[16];
-                Random.Shared.NextBytes(array);
-                text = Convert.ToBase64String(array);
-            }
+    private static T Pick<T>(IReadOnlyList<T> values) => values[Random.Shared.Next(values.Count)];
 
-            return text;
+    private static string RandomDigits(int length)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(length);
+
+        var digits = new char[length];
+        for (var i = 0; i < digits.Length; i++)
+        {
+            digits[i] = (char)('0' + Random.Shared.Next(10));
         }
 
-        public static string getRandomStringHex16Digit()
-        {
-            int num = Random.Shared.Next(0, int.MaxValue);
-            int num2 = Random.Shared.Next(0, int.MaxValue);
+        return new string(digits);
+    }
 
-            return num.ToString("x") + num2.ToString("x");
+    private static string GenerateMacAddress(string? prefix, int randomOctetCount)
+    {
+        var octets = new string[randomOctetCount + (prefix is null ? 0 : 3)];
+        var offset = 0;
+
+        if (prefix is not null)
+        {
+            prefix.Split(':').CopyTo(octets, 0);
+            offset = 3;
         }
 
-        public static string generateWifiMacAddress()
+        for (var i = offset; i < octets.Length; i++)
         {
-            List<string> list = new List<string>();
-            List<string[]> list2 = new List<string[]>();
-
-            list2.Add(new string[]
-            {
-                "38",
-                "e6",
-                "0a"
-            });
-
-            list2.Add(new string[]
-            {
-                "48",
-                "2c",
-                "a0"
-            });
-
-            list2.Add(new string[]
-            {
-                "50",
-                "8f",
-                "4c"
-            });
-
-            list2.Add(new string[]
-            {
-                "7c",
-                "03",
-                "5e"
-            });
-
-            list2.Add(new string[]
-            {
-                "50",
-                "a0",
-                "09"
-            });
-
-            list2.Add(new string[]
-            {
-                "64",
-                "09",
-                "80"
-            });
-
-            list2.Add(new string[]
-            {
-                "74",
-                "23",
-                "44"
-            });
-
-            list2.Add(new string[]
-            {
-                "b4",
-                "3a",
-                "28"
-            });
-
-            list2.Add(new string[]
-            {
-                "80",
-                "18",
-                "a7"
-            });
-
-            list2.Add(new string[]
-            {
-                "88",
-                "83",
-                "a2"
-            });
-
-            list2.Add(new string[]
-            {
-                "c8",
-                "19",
-                "f7"
-            });
-
-            list.AddRange(list2[Random.Shared.Next(list2.Count)]);
-
-            for (int i = 0; i < 3; i++)
-            {
-                list.Add(Random.Shared.Next(0, 253).ToString("x2"));
-            }
-
-            return string.Join(":", list);
+            octets[i] = Random.Shared.Next(256).ToString("x2");
         }
 
-        public static string generateMacAddress()
+        return string.Join(':', octets);
+    }
+
+    private static int GenerateICCIDCheckSum(string value)
+    {
+        var sum = 0;
+        for (var i = 0; i < value.Length; i++)
         {
-            List<string> list = new List<string>();
-
-            for (int i = 0; i < 6; i++)
-            {
-                list.Add(Random.Shared.Next(0, 256).ToString("x2"));
-            }
-
-            return string.Join(":", list);
+            var digit = value[i] - '0';
+            var doubled = i % 2 != 0 ? digit * 2 : digit;
+            sum += doubled > 9 ? doubled - 9 : doubled;
         }
 
-        public static string generateRadioVersion()
+        return sum * 9 % 10;
+    }
+
+    private static string LuhnCheckDigit(string value)
+    {
+        var sum = 0;
+        for (var i = 0; i < value.Length; i++)
         {
-            string[] array = new string[]
-            {
-                "J410FXXS2ATF1",
-                "A260FJVU6ATF1",
-                "G610FDDS1CTE2",
-                "J610GUBS4BTF2",
-                "A260GDDS7ATH2",
-                "J701FXXU6BRI2",
-                "G935FXXS8ETC2",
-                "J260MUBU4ASF1",
-                "A307FNXXU1ASI1",
-                "A015MUBU1ASLC"
-            };
-
-            string[] array2 = new string[]
-            {
-                "X",
-                "Y",
-                "Z",
-                "T",
-                "W"
-            };
-
-            return array[RandomService.randomInRange(0, array.Length)]
-                + array2[RandomService.randomInRange(0, array2.Length)];
+            var digit = value[i] - '0';
+            var doubled = i % 2 != 0 ? digit * 2 : digit;
+            sum += doubled > 9 ? doubled - 9 : doubled;
         }
 
-        public static string GenerateIMSI(string MCC, string MNC)
+        return ((10 - sum % 10) % 10).ToString();
+    }
+
+    private static IReadOnlyDictionary<string, int> BuildPhoneNumberLengths()
+    {
+        var lengths = new Dictionary<string, int>(StringComparer.Ordinal)
         {
-            return MCC
-                + MNC
-                + Random.Shared
-                    .NextDouble()
-                    .ToString()
-                    .Substring(2, (MCC.Length + MNC.Length == 6) ? 9 : 10);
-        }
+            ["Niue"] = 8,
+            ["Guadeloupe"] = 16
+        };
 
-        private static uint generateCheckSumICCID(object number)
+        AddPhoneNumberLengths(lengths, 9, "Faroe Islands", "Armenia", "Andorra", "Tonga", "Cook Islands", "Kiribati");
+        AddPhoneNumberLengths(lengths, 10, "Guinea Bissau", "Greenland", "Sweden", "Saint-Pierre and Miquelon", "Venezuela", "New Caledonia", "French Polynesia", "Sri Lanka");
+        AddPhoneNumberLengths(lengths, 11, "Gambia", "Liberia", "Cape Verde", "Gabon", "Seychelles", "Madagascar", "Comoros", "Eritrea", "Iceland", "Finland", "Liechtenstein", "Denmark", "Norway", "Belize", "Argentina", "Suriname", "Singapore", "Brunei", "Solomon Islands", "Vanuatu", "Fiji", "Palau", "Samoa", "Micronesia", "Maldives", "Bhutan", "Turkmenistan");
+        AddPhoneNumberLengths(lengths, 12, "Kazakhstan", "Tunisia", "Mauritania", "Mali", "Ivory Coast", "Burkina Faso", "Niger", "Togo", "Benin", "Mauritius", "Sierra Leone", "Nigeria", "Chad", "Burundi", "Mozambique", "Central African Republic", "Djibouti", "Lesotho", "Botswana", "Swaziland", "South Africa", "Monaco", "Netherlands", "Belgium", "France", "Spain", "Gibraltar", "Albania", "Malta", "Cyprus", "Hungary", "Lithuania", "Latvia", "Estonia", "Moldova", "Montenegro", "Bosnia and Herzegovina", "Macedonia", "Romania", "Switzerland", "Poland", "Guatemala", "Honduras", "Nicaragua", "Costa Rica", "Panama", "Haiti", "Peru", "Cuba", "Chile", "Colombia", "Paraguay", "Uruguay", "Malaysia", "Australia", "New Zealand", "Thailand", "East Timor", "Papua New Guinea", "Viet Nam", "Hongkong", "Macao", "Afghanistan", "Lebanon", "Kuwait", "Oman", "Bahrain", "Qatar", "Mongolia");
+        AddPhoneNumberLengths(lengths, 13, "Morocco", "Algeria", "Senegal", "Guinea", "Ghana", "Cameroon", "Equatorial Guinea", "Republic of Congo", "Democratic Republic of Congo", "Angola", "Zambia", "Sudan", "Rwanda", "Somalia", "Kenya", "Tanzania", "Uganda", "Reunion", "Zimbabwe", "Belarus", "Namibia", "Malawi", "Portugal", "Luxembourg", "Ireland", "Bulgaria", "Ukraine", "Serbia", "Croatia", "Slovenia", "Czech Republic", "Slovakia", "El Salvador", "Bolivia", "Ecuador", "Jordan", "Saudi Arabia", "Yemen", "United Arab Emirates", "Israel", "Tajikistan", "Azerbaijan", "Georgia", "Kyrgyzstan", "Uzbekistan");
+        AddPhoneNumberLengths(lengths, 14, "China", "Bangladesh", "Taiwan", "Turkey");
+
+        return lengths;
+    }
+
+    private static void AddPhoneNumberLengths(IDictionary<string, int> lengths, int length, params string[] countries)
+    {
+        foreach (var country in countries)
         {
-            int num = 0;
-
-            for (int i = 0; i < ((string)number).Length; i++)
-            {
-                bool flag = i % 2 != 0 && (int)char.GetNumericValue(((string)number)[i]) * 2 >= 10;
-
-                if (flag)
-                {
-                    int num2 = (int)char.GetNumericValue(((string)number)[i]) * 2;
-                    num += (int)char.GetNumericValue(num2.ToString()[0])
-                        + (int)char.GetNumericValue(num2.ToString()[1]);
-                }
-                else
-                {
-                    num += (int)char.GetNumericValue(((string)number)[i]);
-                }
-            }
-
-            return (uint)(num * 9 % 10);
-        }
-
-        public static string generateICCID(string countryCode)
-        {
-            string text = "89"
-                + countryCode
-                + "01"
-                + Random.Shared.NextDouble().ToString().Substring(2, 12);
-
-            return text + ((int)RandomService.generateCheckSumICCID(text)).ToString();
-        }
-
-        public static string generateEID(string countryCode)
-        {
-            string text = "89"
-                + countryCode
-                + "01"
-                + Random.Shared.NextDouble().ToString().Substring(2, 12);
-
-            string text2 = text + ((int)RandomService.generateCheckSumICCID(text)).ToString();
-
-            while (text2.Length < 32)
-            {
-                text2 += Random.Shared.Next(0, 9).ToString();
-            }
-
-            return text2;
-        }
-
-        public static string generatePhoneNumber(SimCarrier simCarrier = null)
-        {
-            string text = string.Empty;
-
-            string text2 = RandomService.randomInRange(100000, 999999).ToString();
-            Thread.Sleep(100);
-
-            string text3 = RandomService.randomInRange(100000, 999999).ToString();
-            Thread.Sleep(100);
-
-            string text4 = RandomService.randomInRange(100000, 999999).ToString();
-
-            text = string.Concat(new string[]
-            {
-                "+",
-                simCarrier.CountryCode,
-                text2,
-                text3,
-                text4
-            });
-
-            string[] source = new string[]
-            {
-                "Niue"
-            };
-
-            string[] source2 = new string[]
-            {
-                "Faroe Islands",
-                "Armenia",
-                "Andorra",
-                "Tonga",
-                "Cook Islands",
-                "Kiribati"
-            };
-
-            string[] source3 = new string[]
-            {
-                "Guinea Bissau",
-                "Greenland",
-                "Sweden",
-                "Saint-Pierre and Miquelon",
-                "Venezuela",
-                "New Caledonia",
-                "French Polynesia",
-                "Sri Lanka"
-            };
-
-            string[] source4 = new string[]
-            {
-                "Gambia",
-                "Liberia",
-                "Cape Verde",
-                "Gabon",
-                "Seychelles",
-                "Madagascar",
-                "Comoros",
-                "Eritrea",
-                "Iceland",
-                "Finland",
-                "Liechtenstein",
-                "Denmark",
-                "Norway",
-                "Belize",
-                "Argentina",
-                "Suriname",
-                "Singapore",
-                "Brunei",
-                "Solomon Islands",
-                "Vanuatu",
-                "Fiji",
-                "Palau",
-                "Samoa",
-                "Micronesia",
-                "Maldives",
-                "Bhutan",
-                "Turkmenistan"
-            };
-
-            string[] source5 = new string[]
-            {
-                "Kazakhstan",
-                "Tunisia",
-                "Mauritania",
-                "Mali",
-                "Ivory Coast",
-                "Burkina Faso",
-                "Niger",
-                "Togo",
-                "Benin",
-                "Mauritius",
-                "Sierra Leone",
-                "Nigeria",
-                "Chad",
-                "Burundi",
-                "Mozambique",
-                "Central African Republic",
-                "Djibouti",
-                "Lesotho",
-                "Botswana",
-                "Swaziland",
-                "South Africa",
-                "Monaco",
-                "Netherlands",
-                "Belgium",
-                "France",
-                "Spain",
-                "Gibraltar",
-                "Albania",
-                "Malta",
-                "Cyprus",
-                "Hungary",
-                "Lithuania",
-                "Latvia",
-                "Estonia",
-                "Moldova",
-                "Montenegro",
-                "Bosnia and Herzegovina",
-                "Macedonia",
-                "Romania",
-                "Switzerland",
-                "Poland",
-                "Guatemala",
-                "Honduras",
-                "Nicaragua",
-                "Costa Rica",
-                "Panama",
-                "Haiti",
-                "Peru",
-                "Cuba",
-                "Chile",
-                "Colombia",
-                "Paraguay",
-                "Uruguay",
-                "Malaysia",
-                "Australia",
-                "New Zealand",
-                "Thailand",
-                "East Timor",
-                "Papua New Guinea",
-                "Viet Nam",
-                "Hongkong",
-                "Macao",
-                "Afghanistan",
-                "Lebanon",
-                "Kuwait",
-                "Oman",
-                "Bahrain",
-                "Qatar",
-                "Mongolia"
-            };
-
-            string[] source6 = new string[]
-            {
-                "Morocco",
-                "Algeria",
-                "Senegal",
-                "Guinea",
-                "Ghana",
-                "Cameroon",
-                "Equatorial Guinea",
-                "Republic of Congo",
-                "Democratic Republic of Congo",
-                "Angola",
-                "Zambia",
-                "Sudan",
-                "Rwanda",
-                "Somalia",
-                "Kenya",
-                "Tanzania",
-                "Uganda",
-                "Reunion",
-                "Zimbabwe",
-                "Belarus",
-                "Namibia",
-                "Malawi",
-                "Portugal",
-                "Luxembourg",
-                "Ireland",
-                "Bulgaria",
-                "Ukraine",
-                "Serbia",
-                "Croatia",
-                "Slovenia",
-                "Czech Republic",
-                "Slovakia",
-                "El Salvador",
-                "Bolivia",
-                "Ecuador",
-                "Jordan",
-                "Saudi Arabia",
-                "Yemen",
-                "United Arab Emirates",
-                "Israel",
-                "Tajikistan",
-                "Azerbaijan",
-                "Georgia",
-                "Kyrgyzstan",
-                "Uzbekistan"
-            };
-
-            string[] source7 = new string[]
-            {
-                "China",
-                "Bangladesh",
-                "Taiwan",
-                "Turkey"
-            };
-
-            string[] source8 = new string[0];
-
-            string[] source9 = new string[]
-            {
-                "Guadeloupe"
-            };
-
-            bool flag = simCarrier != null && source.Contains(simCarrier.CountryName);
-            string result;
-
-            if (flag)
-            {
-                result = text.Substring(0, 8);
-            }
-            else
-            {
-                bool flag2 = simCarrier != null && source2.Contains(simCarrier.CountryName);
-
-                if (flag2)
-                {
-                    result = text.Substring(0, 9);
-                }
-                else
-                {
-                    bool flag3 = simCarrier != null && source3.Contains(simCarrier.CountryName);
-
-                    if (flag3)
-                    {
-                        result = text.Substring(0, 10);
-                    }
-                    else
-                    {
-                        bool flag4 = simCarrier != null && source4.Contains(simCarrier.CountryName);
-
-                        if (flag4)
-                        {
-                            result = text.Substring(0, 11);
-                        }
-                        else
-                        {
-                            bool flag5 = simCarrier != null && source5.Contains(simCarrier.CountryName);
-
-                            if (flag5)
-                            {
-                                result = text.Substring(0, 12);
-                            }
-                            else
-                            {
-                                bool flag6 = simCarrier != null && source6.Contains(simCarrier.CountryName);
-
-                                if (flag6)
-                                {
-                                    result = text.Substring(0, 13);
-                                }
-                                else
-                                {
-                                    bool flag7 = simCarrier != null && source7.Contains(simCarrier.CountryName);
-
-                                    if (flag7)
-                                    {
-                                        result = text.Substring(0, 14);
-                                    }
-                                    else
-                                    {
-                                        bool flag8 = simCarrier != null && source8.Contains(simCarrier.CountryName);
-
-                                        if (flag8)
-                                        {
-                                            result = text.Substring(0, 15);
-                                        }
-                                        else
-                                        {
-                                            bool flag9 = simCarrier != null && source9.Contains(simCarrier.CountryName);
-
-                                            if (flag9)
-                                            {
-                                                result = text.Substring(0, 16);
-                                            }
-                                            else
-                                            {
-                                                result = text.Substring(0, simCarrier.CountryCode.Length + 10 + 1);
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            return result;
-        }
-
-        public static int randomInRangeButExclude(int min, int max, int minExclude, int maxExclude)
-        {
-            int num = Random.Shared.Next(min, max);
-
-            while (num <= maxExclude && num >= minExclude)
-            {
-                num = Random.Shared.Next(min, max);
-            }
-
-            return num;
-        }
-
-        public static string RandomImei(string begin = "")
-        {
-            string[] array = new string[]
-            {
-                "35584011",
-                "35249411"
-            };
-
-            int[] array2 = new int[]
-            {
-                0,
-                1,
-                2,
-                3,
-                4,
-                5,
-                6,
-                7,
-                8,
-                9
-            };
-
-            string text = (!string.IsNullOrEmpty(begin))
-                ? begin
-                : array[Random.Shared.Next(0, array.Length)];
-
-            while (text.Length < 14)
-            {
-                text += array2[Random.Shared.Next(0, array2.Length)].ToString();
-                Thread.Sleep(5);
-            }
-
-            return text + (string)RandomService.LuhnCheckDigit(text);
-        }
-
-        private static object LuhnCheckDigit(object str)
-        {
-            int num = 0;
-
-            for (int i = 0; i < ((string)str).Length; i++)
-            {
-                bool flag = i % 2 == 0;
-
-                if (flag)
-                {
-                    num += int.Parse(((string)str).Substring(i, 1));
-                }
-                else
-                {
-                    int num2 = int.Parse(((string)str).Substring(i, 1)) * 2;
-                    num = ((num2 > 9) ? (num + (1 + num2 % 10)) : (num + num2));
-                }
-            }
-
-            return ((num % 10 != 0) ? (10 - num % 10) : 0).ToString();
-        }
-
-        public static string GeneratePasswordText(
-            string mode = "fullNameNumber",
-            int minYear = 1990,
-            int maxYear = 2005,
-            int numberLength = 4)
-        {
-            string[] lastNames =
-            {
-                "nguyen", "tran", "le", "pham", "hoang", "huynh", "phan", "vu", "vo", "dang", "bui", "do"
-            };
-
-            string[] middleNames =
-            {
-                "van", "duc", "minh", "quang", "hoang", "gia", "thanh", "tuan", "anh", "huu"
-            };
-
-            string[] firstNames =
-            {
-                "an", "bao", "huy", "khang", "long", "nam", "phong", "quan", "son", "dat", "hai", "duy"
-            };
-
-            if (string.IsNullOrWhiteSpace(mode))
-            {
-                mode = "fullNameNumber";
-            }
-
-            if (minYear <= 0)
-            {
-                minYear = 1990;
-            }
-
-            if (maxYear <= 0)
-            {
-                maxYear = 2005;
-            }
-
-            if (maxYear < minYear)
-            {
-                maxYear = minYear;
-            }
-
-            if (numberLength <= 0)
-            {
-                numberLength = 4;
-            }
-
-            string lastName = lastNames[randomInRange(0, lastNames.Length)];
-            string middleName = middleNames[randomInRange(0, middleNames.Length)];
-            string firstName = firstNames[randomInRange(0, firstNames.Length)];
-
-            int year = randomInRange(minYear, maxYear + 1);
-            string number = GenerateNumberText(numberLength);
-
-            string result = mode switch
-            {
-                "fullNameYear" => $"{lastName}{middleName}{firstName}{year}",
-                "nameNumber" => $"{firstName}{number}",
-                _ => $"{lastName}{middleName}{firstName}{number}",
-            };
-
-            return result.ToLowerInvariant();
-        }
-
-        private static string GenerateNumberText(int length)
-        {
-            string result = string.Empty;
-
-            for (int i = 0; i < length; i++)
-            {
-                result += randomInRange(0, 10).ToString();
-            }
-
-            return result;
+            lengths[country] = length;
         }
     }
 }

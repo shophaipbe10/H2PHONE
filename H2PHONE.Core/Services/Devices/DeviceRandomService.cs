@@ -100,9 +100,9 @@ namespace H2PHONE.Core.Services.Devices
 
                 randomInfo.SimOperatorNumeric = finalSimCode;
                 randomInfo.IMSI = RandomService.GenerateIMSI(finalMcc, finalMnc);
-                randomInfo.ICCID = RandomService.generateICCID(simCarrier.CountryCode);
-                randomInfo.SimPhoneNumber = RandomService.generatePhoneNumber(simCarrier);
-                randomInfo.EID = RandomService.generateEID(simCarrier.CountryCode);
+                randomInfo.ICCID = RandomService.GenerateICCID(simCarrier.CountryCode);
+                randomInfo.SimPhoneNumber = RandomService.GeneratePhoneNumber(simCarrier);
+                randomInfo.EID = RandomService.GenerateEID(simCarrier.CountryCode);
                 randomInfo.SimOperatorCountry = simCarrier.CountryIso;
                 randomInfo.SimOperatorName = simCarrier.Name;
             }
@@ -136,14 +136,14 @@ namespace H2PHONE.Core.Services.Devices
 
             randomInfo.WifiSSID = request.IsUseManualWifiName
                 ? request.WifiName?.Trim() ?? string.Empty
-                : RandomService.generateSSID();
+                : RandomService.GenerateSSID();
 
-            randomInfo.AndroidId = RandomService.getRandomStringHex16Digit();
+            randomInfo.AndroidId = RandomService.RandomAndroidId();
 
             if (request.IsFakeWifiMacAddress)
             {
-                randomInfo.WifiMacAddress = RandomService.generateWifiMacAddress();
-                randomInfo.BSSID = RandomService.generateWifiMacAddress();
+                randomInfo.WifiMacAddress = RandomService.GenerateWifiMacAddress();
+                randomInfo.BSSID = RandomService.GenerateWifiMacAddress();
             }
             else
             {
@@ -153,8 +153,8 @@ namespace H2PHONE.Core.Services.Devices
 
             if (request.IsFakeDeviceMacAddress)
             {
-                randomInfo.PhoneMacAddress = RandomService.generateWifiMacAddress();
-                randomInfo.BlueToothMacAddress = RandomService.generateMacAddress();
+                randomInfo.PhoneMacAddress = RandomService.GenerateWifiMacAddress();
+                randomInfo.BlueToothMacAddress = RandomService.GenerateMacAddress();
             }
             else
             {
@@ -190,20 +190,20 @@ namespace H2PHONE.Core.Services.Devices
 
             ApplyGpuInfo(randomInfo, true);
 
-            randomInfo.RadioVersion = RandomService.generateRadioVersion();
+            randomInfo.RadioVersion = RandomService.GenerateRadioVersion();
 
             randomInfo.Gaid = StringUtils.NormalizeEmpty(randomInfo.Gaid);
 
             if (string.IsNullOrEmpty(randomInfo.Gaid))
             {
-                randomInfo.Gaid = Guid.NewGuid().ToString();
+                randomInfo.Gaid = RandomService.RandomGAID();
             }
 
             randomInfo.Gsf = StringUtils.NormalizeEmpty(randomInfo.Gsf);
 
             if (string.IsNullOrEmpty(randomInfo.Gsf))
             {
-                randomInfo.Gsf = RandomService.getRandomStringHex16Digit();
+                randomInfo.Gsf = RandomService.RandomGSF();
             }
         }
 

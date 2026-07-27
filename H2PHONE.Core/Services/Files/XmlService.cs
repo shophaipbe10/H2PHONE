@@ -210,8 +210,8 @@ namespace H2PHONE.Core.Services.Files
                         ']',
                         ','
                     }, StringSplitOptions.RemoveEmptyEntries);
-                    int value = RandomService.randomInRange(Convert.ToInt32(array[0]) + 20, Convert.ToInt32(array[2]) - 20);
-                    int value2 = RandomService.randomInRange(Convert.ToInt32(array[1]) + 20, Convert.ToInt32(array[3]) - 20);
+                    int value = RandomService.RandomInRange(Convert.ToInt32(array[0]) + 20, Convert.ToInt32(array[2]) - 20);
+                    int value2 = RandomService.RandomInRange(Convert.ToInt32(array[1]) + 20, Convert.ToInt32(array[3]) - 20);
                     dictionary.Add("x", value);
                     dictionary.Add("y", value2);
                 }
@@ -249,8 +249,8 @@ namespace H2PHONE.Core.Services.Files
                             ']',
                             ','
                         }, StringSplitOptions.RemoveEmptyEntries);
-                        int value = RandomService.randomInRange(Convert.ToInt32(array[0]) + 20, Convert.ToInt32(array[2]) - 20);
-                        int value2 = RandomService.randomInRange(Convert.ToInt32(array[1]) + 20, Convert.ToInt32(array[3]) - 20);
+                        int value = RandomService.RandomInRange(Convert.ToInt32(array[0]) + 20, Convert.ToInt32(array[2]) - 20);
+                        int value2 = RandomService.RandomInRange(Convert.ToInt32(array[1]) + 20, Convert.ToInt32(array[3]) - 20);
                         dictionary.Add("x", value);
                         dictionary.Add("y", value2);
                         list.Add(dictionary);

@@ -23,6 +23,7 @@
         public bool IsChangeTimeZone { get; set; }
         public bool IsFakeLocation { get; set; }
         public bool IsUseManualWifiName { get; set; }
+        public bool IsAutoRandom { get; set; }
 
         public string? WifiName { get; set; }
     }

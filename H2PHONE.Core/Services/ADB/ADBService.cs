@@ -1570,7 +1570,7 @@ namespace H2PHONE.Core.Services.ADB
             string[] array = packages;
             foreach (string text2 in array)
             {
-                string text3 = RandomService.generateBase64String();
+                string text3 = RandomService.GenerateBase64String();
                 string destination = string.Concat(new string[]
                 {
                     "/data/app/",
@@ -1592,7 +1592,7 @@ namespace H2PHONE.Core.Services.ADB
             }
             ADBService.pullOrPushFile(FileTransferAction.PUSH, text, "/data/system/", deviceId);
             ADBService.updateFileDateTimeModification("./etc/security/otacerts.zip", deviceId);
-            ADBService.putSetting(Constants.GlobalAndroidSettings.ANDROID_ID, RandomService.getRandomStringHex16Digit(), deviceId, "global");
+            ADBService.putSetting(Constants.GlobalAndroidSettings.ANDROID_ID, RandomService.RandomAndroidId(), deviceId, "global");
             File.Delete(text);
             Directory.Delete(Path.Combine(AppContext.BaseDirectory, deviceId), true);
         }
@@ -1665,7 +1665,7 @@ namespace H2PHONE.Core.Services.ADB
         {
             try
             {
-                deviceModel.SerialNo = RandomService.randomHexCharacters(16).ToLower();
+                deviceModel.SerialNo = RandomService.RandomHexCharacters(16).ToLower();
                 ADBService.CreateTempFolder(deviceId);
                 BuildProp10 buildProp = new BuildProp10(deviceModel);
                 RemoveBuildProp10 removeBuildProp = new RemoveBuildProp10();
@@ -1698,7 +1698,7 @@ namespace H2PHONE.Core.Services.ADB
         {
             try
             {
-                deviceModel.SerialNo = RandomService.randomHexCharacters(16).ToLower();
+                deviceModel.SerialNo = RandomService.RandomHexCharacters(16).ToLower();
                 ADBService.CreateTempFolder(deviceId);
                 BuildProp10A1 buildProp10A = new BuildProp10A1(deviceModel);
                 string[] array = new string[]
@@ -1734,7 +1734,7 @@ namespace H2PHONE.Core.Services.ADB
         {
             try
             {
-                deviceModel.SerialNo = RandomService.randomHexCharacters(16).ToLower();
+                deviceModel.SerialNo = RandomService.RandomHexCharacters(16).ToLower();
                 ADBService.CreateTempFolder(deviceId);
                 BuildProp11S7 buildProp11S = new BuildProp11S7(deviceModel);
                 string[] array = new string[]
@@ -1764,7 +1764,7 @@ namespace H2PHONE.Core.Services.ADB
         {
             try
             {
-                deviceModel.SerialNo = RandomService.randomHexCharacters(16).ToLower();
+                deviceModel.SerialNo = RandomService.RandomHexCharacters(16).ToLower();
                 ADBService.CreateTempFolder(deviceId);
                 BuildProp12 buildProp = new BuildProp12(deviceModel);
                 RemoveBuildProp10 removeBuildProp = new RemoveBuildProp10();
@@ -1887,7 +1887,7 @@ namespace H2PHONE.Core.Services.ADB
         {
             try
             {
-                deviceModel.SerialNo = RandomService.randomHexCharacters(16).ToLower();
+                deviceModel.SerialNo = RandomService.RandomHexCharacters(16).ToLower();
                 ADBService.CreateTempFolder(deviceId);
                 BuildProp11 buildProp = new BuildProp11(deviceModel);
                 string[] array = new string[]
@@ -1915,7 +1915,7 @@ namespace H2PHONE.Core.Services.ADB
         {
             try
             {
-                deviceModel.SerialNo = RandomService.randomHexCharacters(16).ToLower();
+                deviceModel.SerialNo = RandomService.RandomHexCharacters(16).ToLower();
                 ADBService.CreateTempFolder(deviceId);
                 BuildProp11 buildProp = new BuildProp11(deviceModel);
                 string[] array = new string[]
@@ -1945,7 +1945,7 @@ namespace H2PHONE.Core.Services.ADB
         {
             try
             {
-                deviceModel.SerialNo = RandomService.randomHexCharacters(RandomService.randomInRange(8, 13)).ToLower();
+                deviceModel.SerialNo = RandomService.RandomHexCharacters(RandomService.RandomInRange(8, 13)).ToLower();
                 ADBService.CreateTempFolder(deviceId);
                 BuildProp9 buildProp = new BuildProp9(deviceModel);
                 string[] array = new string[]

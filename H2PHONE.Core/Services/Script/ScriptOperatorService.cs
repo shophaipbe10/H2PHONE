@@ -59,7 +59,7 @@ namespace H2PHONE.Core.Services.Script
                     for (int i = 0; i < array.Length; i++)
                     {
                         ADBService.inputTextEvent(array[i], deviceId, 0);
-                        Thread.Sleep(RandomService.randomInRange(200, 500));
+                        Thread.Sleep(RandomService.RandomInRange(200, 500));
                         bool flag2 = i != array.Length - 1;
                         if (flag2)
                         {
@@ -74,7 +74,7 @@ namespace H2PHONE.Core.Services.Script
                     {
                         string empty = string.Empty;
                         ADBService.inputTextEvent((j == 2) ? text.Substring(j * num) : text.Substring(j * num, num), deviceId, 0);
-                        Thread.Sleep(RandomService.randomInRange(300, 600));
+                        Thread.Sleep(RandomService.RandomInRange(300, 600));
                     }
                 }
             }
@@ -83,7 +83,7 @@ namespace H2PHONE.Core.Services.Script
                 for (int k = 0; k < text.Length; k++)
                 {
                     ADBService.inputCharEvent(text[k], deviceId);
-                    Thread.Sleep(RandomService.randomInRange(11, 111));
+                    Thread.Sleep(RandomService.RandomInRange(11, 111));
                 }
             }
         }
@@ -91,7 +91,7 @@ namespace H2PHONE.Core.Services.Script
         {
             for (int i = 0; i < numOfSwipe; i++)
             {
-                ADBService.inputSwipeEvent(RandomService.randomInRange(500, 700), RandomService.randomInRange(1000, 1400), RandomService.randomInRange(850, 950), RandomService.randomInRange(500, 750), RandomService.randomInRange(minSpeed, maxSpeed), deviceId);
+                ADBService.inputSwipeEvent(RandomService.RandomInRange(500, 700), RandomService.RandomInRange(1000, 1400), RandomService.RandomInRange(850, 950), RandomService.RandomInRange(500, 750), RandomService.RandomInRange(minSpeed, maxSpeed), deviceId);
             }
         }
         public static void swipe(int x1, int y1, int x2, int y2, int duration, string deviceId)
@@ -400,128 +400,128 @@ namespace H2PHONE.Core.Services.Script
             switch (control)
             {
                 case ControlCoordinator.GooglePlaySigninButton:
-                    num = RandomService.randomInRange(550, 880);
-                    num2 = RandomService.randomInRange(1920, 2000);
+                    num = RandomService.RandomInRange(550, 880);
+                    num2 = RandomService.RandomInRange(1920, 2000);
                     break;
                 case ControlCoordinator.CreateAccountButton:
-                    num = RandomService.randomInRange(120, 360);
-                    num2 = RandomService.randomInRange(2610, 2670);
+                    num = RandomService.RandomInRange(120, 360);
+                    num2 = RandomService.RandomInRange(2610, 2670);
                     break;
                 case ControlCoordinator.ForMySelfButton:
-                    num = RandomService.randomInRange(123, 333);
-                    num2 = RandomService.randomInRange(2085, 2165);
+                    num = RandomService.RandomInRange(123, 333);
+                    num2 = RandomService.RandomInRange(2085, 2165);
                     break;
                 case ControlCoordinator.ForMySelfButtonNew:
-                    num = RandomService.randomInRange(123, 333);
-                    num2 = RandomService.randomInRange(2250, 2330);
+                    num = RandomService.RandomInRange(123, 333);
+                    num2 = RandomService.RandomInRange(2250, 2330);
                     break;
                 case ControlCoordinator.NextButton:
-                    num = RandomService.randomInRange(1100, 1250);
-                    num2 = RandomService.randomInRange(2620, 2670);
+                    num = RandomService.RandomInRange(1100, 1250);
+                    num2 = RandomService.RandomInRange(2620, 2670);
                     break;
                 case ControlCoordinator.FirstNameTextBox:
-                    num = RandomService.randomInRange(200, 1200);
-                    num2 = RandomService.randomInRange(790, 910);
+                    num = RandomService.RandomInRange(200, 1200);
+                    num2 = RandomService.RandomInRange(790, 910);
                     break;
                 case ControlCoordinator.LastNameTextBox:
-                    num = RandomService.randomInRange(200, 1200);
-                    num2 = RandomService.randomInRange(1080, 1200);
+                    num = RandomService.RandomInRange(200, 1200);
+                    num2 = RandomService.RandomInRange(1080, 1200);
                     break;
                 case ControlCoordinator.MonthDropdownlist:
-                    num = RandomService.randomInRange(160, 420);
-                    num2 = RandomService.randomInRange(800, 920);
+                    num = RandomService.RandomInRange(160, 420);
+                    num2 = RandomService.RandomInRange(800, 920);
                     break;
                 case ControlCoordinator.MonthListMenu:
-                    num = RandomService.randomInRange(200, 1200);
-                    num2 = RandomService.randomInRange(275, 2600);
+                    num = RandomService.RandomInRange(200, 1200);
+                    num2 = RandomService.RandomInRange(275, 2600);
                     break;
                 case ControlCoordinator.DayTextBox:
-                    num = RandomService.randomInRange(600, 850);
-                    num2 = RandomService.randomInRange(800, 920);
+                    num = RandomService.RandomInRange(600, 850);
+                    num2 = RandomService.RandomInRange(800, 920);
                     break;
                 case ControlCoordinator.YearTextBox:
-                    num = RandomService.randomInRange(1020, 1300);
-                    num2 = RandomService.randomInRange(800, 920);
+                    num = RandomService.RandomInRange(1020, 1300);
+                    num2 = RandomService.RandomInRange(800, 920);
                     break;
                 case ControlCoordinator.GenderDropdownlist:
-                    num = RandomService.randomInRange(300, 1000);
-                    num2 = RandomService.randomInRange(1050, 1165);
+                    num = RandomService.RandomInRange(300, 1000);
+                    num2 = RandomService.RandomInRange(1050, 1165);
                     break;
                 case ControlCoordinator.GenderListMenu:
-                    num = RandomService.randomInRange(250, 1200);
-                    num2 = RandomService.randomInRangeButExclude(1070, 1410, 1200, 1265);
+                    num = RandomService.RandomInRange(250, 1200);
+                    num2 = RandomService.RandomInRangeButExclude(1070, 1410, 1200, 1265);
                     break;
                 case ControlCoordinator.TheFirstEmailOpion:
-                    num = RandomService.randomInRange(180, 555);
-                    num2 = RandomService.randomInRangeButExclude(770, 1100, 900, 950);
+                    num = RandomService.RandomInRange(180, 555);
+                    num2 = RandomService.RandomInRangeButExclude(770, 1100, 900, 950);
                     break;
                 case ControlCoordinator.TheThirdEmailOption:
-                    num = RandomService.randomInRange(300, 850);
-                    num2 = RandomService.randomInRange(1150, 1280);
+                    num = RandomService.RandomInRange(300, 850);
+                    num2 = RandomService.RandomInRange(1150, 1280);
                     break;
                 case ControlCoordinator.DesiredEmailOption:
-                    num = RandomService.randomInRange(300, 850);
-                    num2 = RandomService.randomInRange(1430, 1530);
+                    num = RandomService.RandomInRange(300, 850);
+                    num2 = RandomService.RandomInRange(1430, 1530);
                     break;
                 case ControlCoordinator.CustomEmailTextBox:
-                    num = RandomService.randomInRange(300, 850);
-                    num2 = RandomService.randomInRange(875, 1000);
+                    num = RandomService.RandomInRange(300, 850);
+                    num2 = RandomService.RandomInRange(875, 1000);
                     break;
                 case ControlCoordinator.RepasswordTextBox:
-                    num = RandomService.randomInRange(125, 250);
-                    num2 = RandomService.randomInRange(970, 1070);
+                    num = RandomService.RandomInRange(125, 250);
+                    num2 = RandomService.RandomInRange(970, 1070);
                     break;
                 case ControlCoordinator.ShowPasswordCheckBox:
-                    num = RandomService.randomInRange(120, 450);
-                    num2 = RandomService.randomInRange(1090, 1125);
+                    num = RandomService.RandomInRange(120, 450);
+                    num2 = RandomService.RandomInRange(1090, 1125);
                     break;
                 case ControlCoordinator.HeaderLogoGoogleSquare:
-                    num = RandomService.randomInRange(660, 1000);
-                    num2 = RandomService.randomInRange(200, 500);
+                    num = RandomService.RandomInRange(660, 1000);
+                    num2 = RandomService.RandomInRange(200, 500);
                     break;
                 case ControlCoordinator.SkipButton:
-                    num = RandomService.randomInRange(100, 180);
-                    num2 = RandomService.randomInRange(2620, 2670);
+                    num = RandomService.RandomInRange(100, 180);
+                    num2 = RandomService.RandomInRange(2620, 2670);
                     break;
                 case ControlCoordinator.AgreeButton:
-                    num = RandomService.randomInRange(1100, 1250);
-                    num2 = RandomService.randomInRange(2620, 2670);
+                    num = RandomService.RandomInRange(1100, 1250);
+                    num2 = RandomService.RandomInRange(2620, 2670);
                     break;
                 case ControlCoordinator.SelectTheFirstEmailFromAccounts:
-                    num = RandomService.randomInRange(150, 500);
-                    num2 = RandomService.randomInRange(450, 550);
+                    num = RandomService.RandomInRange(150, 500);
+                    num2 = RandomService.RandomInRange(450, 550);
                     break;
                 case ControlCoordinator.GoogleAccountButton:
-                    num = RandomService.randomInRange(230, 780);
-                    num2 = RandomService.randomInRange(560, 700);
+                    num = RandomService.RandomInRange(230, 780);
+                    num2 = RandomService.RandomInRange(560, 700);
                     break;
                 case ControlCoordinator.GetStartedButton:
-                    num = RandomService.randomInRange(550, 900);
-                    num2 = RandomService.randomInRange(2525, 2600);
+                    num = RandomService.RandomInRange(550, 900);
+                    num2 = RandomService.RandomInRange(2525, 2600);
                     break;
                 case ControlCoordinator.GoogleAccountMenuButton:
-                    num = RandomService.randomInRange(850, 1000);
-                    num2 = RandomService.randomInRange(1800, 1900);
+                    num = RandomService.RandomInRange(850, 1000);
+                    num2 = RandomService.RandomInRange(1800, 1900);
                     break;
                 case ControlCoordinator.SecurityMenuButton:
-                    num = RandomService.randomInRange(220, 700);
-                    num2 = RandomService.randomInRange(1510, 1580);
+                    num = RandomService.RandomInRange(220, 700);
+                    num2 = RandomService.RandomInRange(1510, 1580);
                     break;
                 case ControlCoordinator.AddRecoveryEmailButton:
-                    num = RandomService.randomInRange(100, 700);
-                    num2 = RandomService.randomInRange(1555, 1666);
+                    num = RandomService.RandomInRange(100, 700);
+                    num2 = RandomService.RandomInRange(1555, 1666);
                     break;
                 case ControlCoordinator.PasswordRecoveryTextBox:
-                    num = RandomService.randomInRange(250, 1200);
-                    num2 = RandomService.randomInRange(1020, 1140);
+                    num = RandomService.RandomInRange(250, 1200);
+                    num2 = RandomService.RandomInRange(1020, 1140);
                     break;
                 case ControlCoordinator.EmailOrPhone:
-                    num = RandomService.randomInRange(200, 800);
-                    num2 = RandomService.randomInRange(640, 770);
+                    num = RandomService.RandomInRange(200, 800);
+                    num2 = RandomService.RandomInRange(640, 770);
                     break;
                 case ControlCoordinator.Password:
-                    num = RandomService.randomInRange(200, 800);
-                    num2 = RandomService.randomInRange(700, 810);
+                    num = RandomService.RandomInRange(200, 800);
+                    num2 = RandomService.RandomInRange(700, 810);
                     break;
             }
             bool flag = customX != 0 && customY != 0;
@@ -532,7 +532,7 @@ namespace H2PHONE.Core.Services.Script
             }
             Console.WriteLine("Touch control {0} at ({1},{2})", control.ToString(), num, num2);
             ADBService.inputTapEvent(num, num2, deviceId);
-            Thread.Sleep(RandomService.randomInRange(111, 555));
+            Thread.Sleep(RandomService.RandomInRange(111, 555));
             return new Point(num, num2);
         }
         public static Point findBoundOfSpecificControl(string textOfControl, string deviceId, int retryTimes = 5)
