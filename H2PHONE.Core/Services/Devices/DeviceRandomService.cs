@@ -242,33 +242,12 @@ namespace H2PHONE.Core.Services.Devices
 
         private static void RandomizeImei(DeviceModel randomInfo)
         {
-            string imeiSource = StringUtils.NormalizeEmpty(randomInfo.Imei);
-
-            if (string.IsNullOrEmpty(imeiSource))
+            randomInfo.Imei = BrandIMEIService.RandomImeiFromBrand(randomInfo.Brand);
+            do
             {
-                imeiSource = BrandIMEIService.GetIMEIFromBrand(randomInfo.Brand);
+                randomInfo.Imei1 = BrandIMEIService.RandomImeiFromBrand(randomInfo.Brand);
             }
-
-            string imeiBase = imeiSource
-                .Split('|', StringSplitOptions.RemoveEmptyEntries)
-                .OrderBy(_ => Guid.NewGuid().ToString())
-                .FirstOrDefault() ?? string.Empty;
-
-            if (string.IsNullOrWhiteSpace(imeiBase) || imeiBase.Length < 8)
-            {
-                randomInfo.Imei = string.Empty;
-                randomInfo.Imei1 = string.Empty;
-                return;
-            }
-
-            randomInfo.Imei = RandomService.RandomImei(imeiBase.Substring(0, 8));
-
-            if (!string.IsNullOrEmpty(randomInfo.Imei) && randomInfo.Imei.Length > 3)
-            {
-                randomInfo.Imei1 = RandomService.RandomImei(
-                    randomInfo.Imei.Substring(0, randomInfo.Imei.Length - 3)
-                );
-            }
+            while (randomInfo.Imei1 == randomInfo.Imei);
         }
 
         private static void ApplyGpuInfo(DeviceModel randomInfo, bool isRandom = false)

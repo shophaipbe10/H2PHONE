@@ -137,7 +137,7 @@ public static class RandomService
 
     public static string RandomImei(string begin = "")
     {
-        var value = string.IsNullOrEmpty(begin) ? Pick(DefaultImeiTacPrefixes) : begin;
+        string value = string.IsNullOrEmpty(begin) ? Pick(DefaultImeiTacPrefixes) : begin;
         value += RandomDigits(Math.Max(0, 14 - value.Length));
         return value + LuhnCheckDigit(value);
     }

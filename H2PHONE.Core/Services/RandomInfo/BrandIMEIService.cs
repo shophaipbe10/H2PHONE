@@ -453,5 +453,15 @@ namespace H2PHONE.Core.Services.RandomInfo
                 .First()
                 .IMEI;
         }
+
+        public static string RandomImeiFromBrand(string brand)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(brand);
+
+            string source = GetIMEIFromBrand(brand);
+            string tac = source.Length >= 8 ? source[..8] : string.Empty;
+
+            return RandomService.RandomImei(tac);
+        }
     }
 }
