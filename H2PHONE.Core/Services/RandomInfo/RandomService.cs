@@ -81,6 +81,8 @@ public static class RandomService
 
     private static readonly IReadOnlyDictionary<string, int> PhoneNumberLengths = BuildPhoneNumberLengths();
 
+    #region Common and network identifiers
+
     public static int RandomInRange(int min, int max) => Random.Shared.Next(min, max);
 
     public static string GenerateSSID() => $"{Pick(SsidPrefixes)}{Pick(SsidSuffixes)}{RandomInRange(10, 200)}";
@@ -126,25 +128,9 @@ public static class RandomService
 
     public static string GenerateBluetoothMacAddress() => GenerateMacAddress(null, 6);
 
-    public static string GenerateRadioVersion(string brand, string model, string baseband)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(model);
-        ArgumentException.ThrowIfNullOrWhiteSpace(baseband);
+    #endregion
 
-        return NormalizeBrand(brand) switch
-        {
-            "samsung" => $"{model.Replace("SM-", string.Empty, StringComparison.OrdinalIgnoreCase)}" +
-                $"{Pick(["XXU", "XXS", "BXX", "DXU"])}{Random.Shared.Next(1, 10)}{RandomAlphaNumeric(4)}",
-            "google" => baseband,
-            "xiaomi" => baseband,
-            "huawei" => $"{baseband}-HISI-{RandomDigits(4)}",
-            "oneplus" => $"{baseband}-OP-{RandomDigits(3)}",
-            "oppo" => $"{baseband}-OPLUS-{RandomDigits(3)}",
-            "realme" => $"{baseband}-RMX-{RandomDigits(3)}",
-            "vivo" => $"{baseband}-BBK-{RandomDigits(3)}",
-            _ => baseband
-        };
-    }
+    #region SIM and device identifiers
 
     public static string GenerateIMSI(string MCC, string MNC)
     {
@@ -242,6 +228,10 @@ public static class RandomService
     }
 
    
+    #endregion
+
+    #region Account data
+
     public static string GeneratePasswordText(string mode = "fullNameNumber", int minYear = 1990, int maxYear = 2005, int numberLength = 4)
     {
         mode = string.IsNullOrWhiteSpace(mode) ? "fullNameNumber" : mode;
@@ -266,6 +256,10 @@ public static class RandomService
     public static string GenerateNote() => "null";
 
     public static string GenerateSafetyNet() => "a19,s910,s912";
+    #endregion
+
+    #region Android device and build data
+
     public static string RandomBrand(DeviceModel currentDevice)
     {
         ArgumentNullException.ThrowIfNull(currentDevice);
@@ -295,7 +289,7 @@ public static class RandomService
         return ListManufacturer[index];
     }
 
-  public static string RandomModel(string brand)
+    public static string RandomModel(string brand)
     {
         return NormalizeBrand(brand) switch
         {
@@ -357,6 +351,26 @@ public static class RandomService
             3 => $"MPSS.AT.4.0.c2-{Random.Shared.Next(99_999)}",
             4 => $"MPSS.DE.4.0.1.c1-{Random.Shared.Next(99_999)}",
             _ => $"MPSS.HI.4.0.c8-{Random.Shared.Next(99_999)}"
+        };
+    }
+
+    public static string GenerateRadioVersion(string brand, string model, string baseband)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(model);
+        ArgumentException.ThrowIfNullOrWhiteSpace(baseband);
+
+        return NormalizeBrand(brand) switch
+        {
+            "samsung" => $"{model.Replace("SM-", string.Empty, StringComparison.OrdinalIgnoreCase)}" +
+                $"{Pick(["XXU", "XXS", "BXX", "DXU"])}{Random.Shared.Next(1, 10)}{RandomAlphaNumeric(4)}",
+            "google" => baseband,
+            "xiaomi" => baseband,
+            "huawei" => $"{baseband}-HISI-{RandomDigits(4)}",
+            "oneplus" => $"{baseband}-OP-{RandomDigits(3)}",
+            "oppo" => $"{baseband}-OPLUS-{RandomDigits(3)}",
+            "realme" => $"{baseband}-RMX-{RandomDigits(3)}",
+            "vivo" => $"{baseband}-BBK-{RandomDigits(3)}",
+            _ => baseband
         };
     }
 
@@ -505,7 +519,7 @@ public static class RandomService
         };
     }
 
-   public static string RandomProduct(string brand, string code)
+    public static string RandomProduct(string brand, string code)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(brand);
         ArgumentException.ThrowIfNullOrWhiteSpace(code);
@@ -555,7 +569,7 @@ public static class RandomService
         return board;
     }
 
-  public static string RandomPlatform(string brand, string board)
+    public static string RandomPlatform(string brand, string board)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(brand);
         ArgumentException.ThrowIfNullOrWhiteSpace(board);
@@ -623,7 +637,7 @@ public static class RandomService
         _ => throw new ArgumentException("SDK không được hỗ trợ.", nameof(sdk))
     };
 
-   public static string RandomSecurityPath(string sdk)
+    public static string RandomSecurityPath(string sdk)
     {
         int releaseYear = sdk switch
         {
@@ -670,6 +684,10 @@ public static class RandomService
                 .ToString("ddd MMM dd HH:mm:ss 'UTC' yyyy", CultureInfo.InvariantCulture);
         }
     }
+
+    #endregion
+
+    #region Internal helpers
 
     private static T Pick<T>(IReadOnlyList<T> values) => values[Random.Shared.Next(values.Count)];
 
@@ -799,4 +817,6 @@ public static class RandomService
             lengths[country] = length;
         }
     }
+
+    #endregion
 }
