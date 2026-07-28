@@ -200,11 +200,10 @@ namespace H2PHONE.Core.Services.Devices
 
             RandomService.NormalizeBuildDate(randomInfo);
 
-            (string imei, string imei1) =
-                BrandIMEIService.RandomImeiPairFromBrand(randomInfo.Brand);
+           
 
-            randomInfo.Imei = imei;
-            randomInfo.Imei1 = imei1;
+            (randomInfo.Imei, randomInfo.Imei1) =
+                RandomService.GenerateImeiPair(randomInfo.Brand);
 
             GPU? gpuInfo = GPUService.RandomGpu(randomInfo.Manufacturer);
             if (gpuInfo != null)
@@ -214,7 +213,11 @@ namespace H2PHONE.Core.Services.Devices
                 randomInfo.GLRenderer = gpuInfo.GLRenderer;
             }
 
-            randomInfo.RadioVersion = RandomService.GenerateRadioVersion();
+            randomInfo.RadioVersion = RandomService.GenerateRadioVersion(
+                randomInfo.Brand,
+                randomInfo.Model,
+                randomInfo.Baseband
+            );
 
             randomInfo.Gaid = StringUtils.NormalizeEmpty(randomInfo.Gaid);
 
