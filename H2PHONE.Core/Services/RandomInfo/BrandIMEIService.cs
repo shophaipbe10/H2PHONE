@@ -463,5 +463,18 @@ namespace H2PHONE.Core.Services.RandomInfo
 
             return RandomService.RandomImei(tac);
         }
+
+        public static (string Imei, string Imei1) RandomImeiPairFromBrand(string brand)
+        {
+            string imei = RandomImeiFromBrand(brand);
+            string imei1;
+            do
+            {
+                imei1 = RandomImeiFromBrand(brand);
+            }
+            while (imei1 == imei);
+
+            return (imei, imei1);
+        }
     }
 }

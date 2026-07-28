@@ -1,5 +1,6 @@
 ﻿using System.Text.Json;
 using H2PHONE.Core.Models.RandomInfo;
+using H2PHONE.Core.Requests.Devices;
 using H2PHONE.Core.Services.Files;
 
 namespace H2PHONE.Core.Services.RandomInfo
@@ -58,20 +59,48 @@ namespace H2PHONE.Core.Services.RandomInfo
                 .OrderBy(x => x.Name)
                 .ToList();
         }
+
+        public static SimCarrier? FindCarrier(RandomDeviceRequest request)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+
+            List<SimCarrier> carriers = GetCarriers()
+                .Where(carrier => carrier.Attribute != null)
+                .ToList();
+
+            if (carriers.Count == 0)
+            {
+                return null;
+            }
+
+            List<SimCarrier> candidates = string.IsNullOrWhiteSpace(request.CountryCode)
+                ? carriers
+                : carriers.Where(carrier => carrier.CountryIso.Equals(
+                    request.CountryCode,
+                    StringComparison.OrdinalIgnoreCase
+                )).ToList();
+
+            if (candidates.Count == 0)
+            {
+                candidates = carriers;
+            }
+
+            if (request.IsRandomCarrier)
+            {
+                return candidates[Random.Shared.Next(candidates.Count)];
+            }
+
+            return candidates.FirstOrDefault(carrier =>
+                (
+                    string.IsNullOrEmpty(request.CarrierName) ||
+                    carrier.Name.Equals(request.CarrierName, StringComparison.OrdinalIgnoreCase)
+                ) &&
+                (
+                    string.IsNullOrEmpty(request.CarrierMnc) ||
+                    carrier.Attribute!.Mnc.Equals(request.CarrierMnc, StringComparison.OrdinalIgnoreCase)
+                )
+            ) ?? candidates[0];
+        }
     }
 
-    public class CountryOptionResponse
-    {
-        public string CountryName { get; set; } = string.Empty;
-        public string CountryCode { get; set; } = string.Empty;
-    }
-
-    public class CarrierOptionResponse
-    {
-        public string Name { get; set; } = string.Empty;
-        public string Mcc { get; set; } = string.Empty;
-        public string Mnc { get; set; } = string.Empty;
-        public string CountryCode { get; set; } = string.Empty;
-        public string CountryName { get; set; } = string.Empty;
-    }
 }

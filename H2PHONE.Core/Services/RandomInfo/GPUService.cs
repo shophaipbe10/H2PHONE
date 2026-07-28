@@ -8,6 +8,9 @@ namespace H2PHONE.Core.Services.RandomInfo
     {
         private static List<ManufacturerGpu>? _manufacturerGpu;
 
+        public static GPU? RandomGpu(string? manufacturer) =>
+            ListGPUInfo(manufacturer);
+
         public static GPU? ListGPUInfo(string? manufacturer)
         {
             List<ManufacturerGpu> configs = GetManufacturerGpu();

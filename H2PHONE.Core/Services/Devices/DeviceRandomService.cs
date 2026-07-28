@@ -35,20 +35,42 @@ namespace H2PHONE.Core.Services.Devices
             string deviceId = currentDevice.DeviceId;
             string safetyNetStr = currentDevice.PassSafetyNetStr ?? string.Empty;
 
-            DeviceModel? randomInfo = await _phoneDataOffline.GetRandomSamsungDeviceV2New(
-                deviceId,
-                request.Brand?.Trim() ?? string.Empty,
-                request.Model?.Trim() ?? string.Empty,
-                request.Release?.Trim() ?? string.Empty,
-                safetyNetStr
-            );
+            DeviceModel? randomInfo;
+
+            if (request.IsAutoRandom)
+            {
+                string? targetBrand = RandomService.ListBrand.Any(brand => brand.Equals(
+                    request.Brand?.Trim(),
+                    StringComparison.OrdinalIgnoreCase
+                ))
+                    ? request.Brand!.Trim()
+                    : null;
+
+                randomInfo = DeviceBuildRandomService.BuildFullRandomDevice(
+                    currentDevice,
+                    targetBrand
+                );
+            }
+            else
+            {
+                randomInfo = await _phoneDataOffline.GetRandomSamsungDeviceV2New(
+                    deviceId,
+                    request.Brand?.Trim() ?? string.Empty,
+                    request.Model?.Trim() ?? string.Empty,
+                    request.Release?.Trim() ?? string.Empty,
+                    safetyNetStr
+                );
+            }
 
             if (randomInfo == null)
             {
+                string errorMessage = request.IsAutoRandom 
+                ? "Random tự động lỗi (không thể tự động sinh dữ liệu)"     
+                : "Không tìm thấy dữ liệu mẫu trong DB";
                 await StatusNotifier.NotifyAsync(
                     onStatusChanged,
                     DeviceActionStatus.RandomInfoFail,
-                    "Không tìm thấy dữ liệu mẫu trong DB"
+                   errorMessage
                 );
 
                 return null;
@@ -57,18 +79,10 @@ namespace H2PHONE.Core.Services.Devices
             randomInfo.DeviceId = currentDevice.DeviceId;
             randomInfo.PhoneType = currentDevice.PhoneType;
             randomInfo.OriginOS = currentDevice.OriginOS;
-            randomInfo.PassSafetyNetStr = currentDevice.PassSafetyNetStr;
+            randomInfo.PassSafetyNetStr = safetyNetStr;
+            randomInfo.SerialNo = RandomService.GenerateSerialNo();
 
-            ApplyRandomOptions(randomInfo, request);
-
-            await StatusNotifier.NotifyAsync(onStatusChanged, DeviceActionStatus.RandomInfoSuccess);
-
-            return randomInfo;
-        }
-
-        private void ApplyRandomOptions(DeviceModel randomInfo, RandomDeviceRequest request)
-        {
-            SimCarrier? simCarrier = FindCarrier(request);
+            SimCarrier? simCarrier = CarrierOptionService.FindCarrier(request);
 
             string countryIso = simCarrier?.CountryIso
                 ?? request.CountryCode?.Trim().ToLower()
@@ -78,10 +92,10 @@ namespace H2PHONE.Core.Services.Devices
                 ? CultureService.GetByCountryCode(countryIso)
                 : null;
 
-            if (request.IsFakeSim && simCarrier != null)
+            if (request.IsFakeSim && simCarrier?.Attribute is CarrierAttribute attribute)
             {
-                string mcc = simCarrier.Attribute.Mcc;
-                string mnc = simCarrier.Attribute.Mnc;
+                string mcc = attribute.Mcc;
+                string mnc = attribute.Mnc;
 
                 string finalMcc = mcc;
                 string finalMnc = mnc;
@@ -143,7 +157,7 @@ namespace H2PHONE.Core.Services.Devices
             if (request.IsFakeWifiMacAddress)
             {
                 randomInfo.WifiMacAddress = RandomService.GenerateWifiMacAddress();
-                randomInfo.BSSID = RandomService.GenerateWifiMacAddress();
+                randomInfo.BSSID = RandomService.GenerateBSSID();
             }
             else
             {
@@ -153,8 +167,8 @@ namespace H2PHONE.Core.Services.Devices
 
             if (request.IsFakeDeviceMacAddress)
             {
-                randomInfo.PhoneMacAddress = RandomService.GenerateWifiMacAddress();
-                randomInfo.BlueToothMacAddress = RandomService.GenerateMacAddress();
+                randomInfo.PhoneMacAddress = RandomService.GeneratePhoneMacAddress();
+                randomInfo.BlueToothMacAddress = RandomService.GenerateBluetoothMacAddress();
             }
             else
             {
@@ -184,11 +198,21 @@ namespace H2PHONE.Core.Services.Devices
                 randomInfo.Longitude = string.Empty;
             }
 
-            NormalizeBuildDate(randomInfo);
+            RandomService.NormalizeBuildDate(randomInfo);
 
-            RandomizeImei(randomInfo);
+            (string imei, string imei1) =
+                BrandIMEIService.RandomImeiPairFromBrand(randomInfo.Brand);
 
-            ApplyGpuInfo(randomInfo, true);
+            randomInfo.Imei = imei;
+            randomInfo.Imei1 = imei1;
+
+            GPU? gpuInfo = GPUService.RandomGpu(randomInfo.Manufacturer);
+            if (gpuInfo != null)
+            {
+                randomInfo.Gpu = $"{gpuInfo.GLVendor}|{gpuInfo.GLRenderer}";
+                randomInfo.GLVendor = gpuInfo.GLVendor;
+                randomInfo.GLRenderer = gpuInfo.GLRenderer;
+            }
 
             randomInfo.RadioVersion = RandomService.GenerateRadioVersion();
 
@@ -205,137 +229,10 @@ namespace H2PHONE.Core.Services.Devices
             {
                 randomInfo.Gsf = RandomService.RandomGSF();
             }
-        }
 
-        private static void NormalizeBuildDate(DeviceModel randomInfo)
-        {
-            randomInfo.BuildDateUtc = StringUtils.NormalizeEmpty(randomInfo.BuildDateUtc);
-            randomInfo.BuildDate = StringUtils.NormalizeEmpty(randomInfo.BuildDate);
+            await StatusNotifier.NotifyAsync(onStatusChanged, DeviceActionStatus.RandomInfoSuccess);
 
-            if (string.IsNullOrEmpty(randomInfo.BuildDateUtc))
-            {
-                return;
-            }
-
-            if (randomInfo.BuildDateUtc.Length > 10)
-            {
-                randomInfo.BuildDateUtc = randomInfo.BuildDateUtc.Substring(0, 10);
-            }
-            else if (randomInfo.BuildDateUtc.Length < 10)
-            {
-                randomInfo.BuildDateUtc = randomInfo.BuildDateUtc.PadRight(10, '0');
-            }
-
-            if (!string.IsNullOrEmpty(randomInfo.BuildDate))
-            {
-                return;
-            }
-
-            if (long.TryParse(randomInfo.BuildDateUtc, out long buildDateUtc))
-            {
-                randomInfo.BuildDate = DateTimeOffset
-                    .FromUnixTimeSeconds(buildDateUtc)
-                    .DateTime
-                    .ToString("ddd MMM dd HH:mm:ss UTC yyyy");
-            }
-        }
-
-        private static void RandomizeImei(DeviceModel randomInfo)
-        {
-            randomInfo.Imei = BrandIMEIService.RandomImeiFromBrand(randomInfo.Brand);
-            do
-            {
-                randomInfo.Imei1 = BrandIMEIService.RandomImeiFromBrand(randomInfo.Brand);
-            }
-            while (randomInfo.Imei1 == randomInfo.Imei);
-        }
-
-        private static void ApplyGpuInfo(DeviceModel randomInfo, bool isRandom = false)
-        {
-            if (!isRandom)
-            {
-                string gpu = StringUtils.NormalizeEmpty(randomInfo.Gpu);
-
-                if (!string.IsNullOrEmpty(gpu))
-                {
-                    string[] parts = gpu.Split('|', StringSplitOptions.RemoveEmptyEntries);
-
-                    if (parts.Length == 2)
-                    {
-                        randomInfo.GLVendor = parts[0].Trim();
-                        randomInfo.GLRenderer = parts[1].Trim();
-                        return;
-                    }
-                }
-            }
-
-            GPU? gpuInfo = GPUService.ListGPUInfo(randomInfo.Manufacturer);
-
-            if (gpuInfo != null)
-            {
-                randomInfo.GLVendor = gpuInfo.GLVendor;
-                randomInfo.GLRenderer = gpuInfo.GLRenderer;
-            }
-        }
-
-        private static SimCarrier? FindCarrier(RandomDeviceRequest request)
-        {
-            List<SimCarrier> carriers = CarrierOptionService
-                .GetCarriers()
-                .Where(x => x.Attribute != null)
-                .ToList();
-
-            if (carriers.Count == 0)
-            {
-                return null;
-            }
-
-            if (!string.IsNullOrWhiteSpace(request.CountryCode))
-            {
-                List<SimCarrier> byCountry = carriers
-                    .Where(x => x.CountryIso.Equals(
-                        request.CountryCode,
-                        StringComparison.OrdinalIgnoreCase
-                    ))
-                    .ToList();
-
-                if (byCountry.Count > 0)
-                {
-                    if (request.IsRandomCarrier)
-                    {
-                        return byCountry[Random.Shared.Next(byCountry.Count)];
-                    }
-
-                    SimCarrier? selectedCarrier = byCountry.FirstOrDefault(x =>
-                        (
-                            string.IsNullOrEmpty(request.CarrierName) ||
-                            x.Name.Equals(request.CarrierName, StringComparison.OrdinalIgnoreCase)
-                        ) &&
-                        (
-                            string.IsNullOrEmpty(request.CarrierMnc) ||
-                            x.Attribute!.Mnc.Equals(request.CarrierMnc, StringComparison.OrdinalIgnoreCase)
-                        )
-                    );
-
-                    return selectedCarrier ?? byCountry[0];
-                }
-            }
-
-            if (request.IsRandomCarrier)
-            {
-                return carriers[Random.Shared.Next(carriers.Count)];
-            }
-
-            return carriers.FirstOrDefault(x =>
-                (
-                    string.IsNullOrEmpty(request.CarrierName) ||
-                    x.Name.Equals(request.CarrierName, StringComparison.OrdinalIgnoreCase)
-                ) &&
-                (
-                    string.IsNullOrEmpty(request.CarrierMnc) ||
-                    x.Attribute!.Mnc.Equals(request.CarrierMnc, StringComparison.OrdinalIgnoreCase)
-                )
-            );
+            return randomInfo;
         }
 
       
