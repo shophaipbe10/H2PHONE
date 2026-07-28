@@ -39,7 +39,6 @@ export type ApiRequestConfig = {
 
 export type ChangePhoneConfig = {
   resetFactory?: boolean
-  changeDeviceInfo?: boolean
 
   countryCode?: string
   countryName?: string
@@ -48,6 +47,7 @@ export type ChangePhoneConfig = {
   carrierMnc?: string
   fixedSimCode?: string
 
+  isAutoRandom?: boolean
   isFakeSim?: boolean
   selectPassSafetyNetDevice?: boolean
   isFakeDeviceMacAddress?: boolean

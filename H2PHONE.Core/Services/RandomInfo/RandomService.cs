@@ -34,19 +34,19 @@ public static class RandomService
     private static readonly string[] SsidPrefixes =
     [
         "Tecenco152", "BuffalloAKA", "CISCO_KOA", "Tenda_5GHZ", "FAST_JC_AK",
-        "Qualcom_AKC", "Aruba_BOC", "MICRO_JSC", "Tenda_JKX", "", "DrayTek_JKK",
+        "Qualcom_AKC", "Aruba_BOC", "MICRO_JSC", "Tenda_JKX", "WiFi", "DrayTek_JKK",
         "TOTOLINK_MOX", "TECHI_AIDA", "CISCO_57A", "Cambium_JUI", "Fortinet_10A", "Ubiquiti_MOX",
-        "TP-Link_", "Archer_", "ASUS_", "NETGEAR_", "Linksys_", "D-Link_", "Tenda_",
-        "Mercusys_", "Xiaomi_", "HUAWEI_", "HONOR_", "OPPO_", "vivo_", "Galaxy_",
-        "Pixel_", "FRITZ!Box_", "Synology_", "UniFi_", "MikroTik_", "ZTE_", "FPT_",
-        "Viettel_", "VNPT_", "HomeWifi_", "OfficeWifi_", "CafeWifi_", "Guest_", "AndroidAP_"
+        "TP-Link", "Archer", "ASUS", "NETGEAR", "Linksys", "D-Link", "Tenda",
+        "Mercusys", "Xiaomi", "HUAWEI", "HONOR", "OPPO", "vivo", "Galaxy",
+        "Pixel", "FRITZ!Box", "Synology", "UniFi", "MikroTik", "ZTE", "FPT",
+        "Viettel", "VNPT", "HomeWifi", "OfficeWifi", "CafeWifi", "Guest", "AndroidAP"
     ];
 
     private static readonly string[] SsidSuffixes =
     [
-        "_MCA", "_X1", "X2", "_Tollouse", "_MiA", "_Snap", "_JNEY", "_KAM", "_MCK",
+        "_MCA", "_X1", "_X2", "_Tollouse", "_MiA", "_Snap", "_JNEY", "_KAM", "_MCK",
         "_LCU", "_AKO", "_JUO", "_2.4G", "_5G", "_5GHz", "_6G", "_Home", "_Guest",
-        "_Plus", "_Pro", "_Mesh", "_WiFi", "_EXT", "_AP", "_01", "_02", "_A", "_B", "", ""
+        "_Plus", "_Pro", "_Mesh", "_WiFi", "_EXT", "_AP", "_01", "_02", "_A", "_B",
     ];
 
     private static readonly string[] WifiMacOuiPrefixes =
@@ -85,7 +85,7 @@ public static class RandomService
 
     public static int RandomInRange(int min, int max) => Random.Shared.Next(min, max);
 
-    public static string GenerateSSID() => $"{Pick(SsidPrefixes)}{Pick(SsidSuffixes)}{RandomInRange(10, 200)}";
+    public static string GenerateSSID() => $"{Pick(SsidPrefixes)}{Pick(SsidSuffixes)}{(Random.Shared.Next(2) == 0 ? string.Empty : RandomInRange(10, 200))}";
 
     public static string RandomHexCharacters(int length = 1)
     {

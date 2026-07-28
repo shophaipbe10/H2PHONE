@@ -1192,6 +1192,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 CarrierMnc = config.CarrierMnc,
                 FixedSimCode = config.FixedSimCode,
 
+                IsAutoRandom = config.IsAutoRandom,
                 IsFakeSim = config.IsFakeSim,
 
                 SelectPassSafetyNetDevice =

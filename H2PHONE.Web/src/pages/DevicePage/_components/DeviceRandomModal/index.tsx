@@ -129,8 +129,10 @@ export default function DeviceRandomModal({
       isFakeLocation: savedConfig?.isFakeLocation ?? true,
       isUseManualWifiName: savedConfig?.isUseManualWifiName ?? false,
       isAutoRandom: false,
+      resetFactory: false,
 
       brand: selectedDevice.brand || '',
+      manufacturer: selectedDevice.manufacturer || '',
       model: selectedDevice.model || '',
       release: selectedDevice.release || '',
       androidId: selectedDevice.androidId || '',
@@ -142,7 +144,8 @@ export default function DeviceRandomModal({
       simPhoneNumber: selectedDevice.simPhoneNumber || '',
       latitude: selectedDevice.latitude || '',
       longitude: selectedDevice.longitude || '',
-      wifiName: savedConfig?.wifiName || selectedDevice.wifiSSID || '',
+      wifiName: savedConfig?.wifiName || '',
+      wifiSSID: selectedDevice.wifiSSID || '',
     })
 
     if (initialCountryCode) {
@@ -252,6 +255,7 @@ export default function DeviceRandomModal({
         ...values,
 
         brand: info.brand ?? values.brand,
+        manufacturer: info.manufacturer ?? values.manufacturer,
         model: info.model ?? values.model,
         release: info.release ?? values.release,
         androidId: info.androidId ?? values.androidId,
@@ -263,7 +267,7 @@ export default function DeviceRandomModal({
         simPhoneNumber: info.simPhoneNumber ?? values.simPhoneNumber,
         latitude: info.latitude ?? values.latitude,
         longitude: info.longitude ?? values.longitude,
-        wifiName: info.wifiSSID ?? values.wifiName,
+        wifiSSID: info.wifiSSID ?? values.wifiSSID,
       })
 
       message.success('Random info thành công')
@@ -309,6 +313,9 @@ export default function DeviceRandomModal({
         brand: values.brand,
         Brand: values.brand,
 
+        manufacturer: values.manufacturer,
+        Manufacturer: values.manufacturer,
+
         model: values.model,
         Model: values.model,
 
@@ -342,8 +349,8 @@ export default function DeviceRandomModal({
         longitude: values.longitude,
         Longitude: values.longitude,
 
-        wifiSSID: values.wifiName,
-        WifiSSID: values.wifiName,
+        wifiSSID: values.wifiSSID,
+        WifiSSID: values.wifiSSID,
       }
 
       await changeDeviceInfo({
@@ -351,7 +358,7 @@ export default function DeviceRandomModal({
         body: {
           tempInfo,
           options,
-          resetFactory: false,
+          resetFactory: !!values.resetFactory,
         },
       }).unwrap()
 
@@ -579,6 +586,10 @@ export default function DeviceRandomModal({
                     <Checkbox className={checkboxClass}>Tự random (không dùng DB)</Checkbox>
                   </Form.Item>
 
+                  <Form.Item name="resetFactory" valuePropName="checked" className="!mb-2">
+                    <Checkbox className={checkboxClass}>Reset factory sau khi đổi</Checkbox>
+                  </Form.Item>
+
                   <Form.Item name="selectPassSafetyNetDevice" valuePropName="checked" className="!mb-2">
                     <Checkbox className={checkboxClass}>Pass SafetyNet Device</Checkbox>
                   </Form.Item>
@@ -655,15 +666,18 @@ export default function DeviceRandomModal({
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
                   <FloatingField name="brand" label="Brand" style={STYLES.DEFAULT} />
 
+                  <FloatingField name="manufacturer" label="Manufacturer" style={STYLES.DEFAULT} />
+
                   <FloatingField name="model" label="Model" style={STYLES.DEFAULT} />
+
+                  <FloatingField name="release" label="Android Release" style={STYLES.DEFAULT} />
 
                   <div className="col-span-full">
                     <FloatingField name="androidId" label="Android ID" style={STYLES.DEFAULT} />
                   </div>
-
-                  <FloatingField name="release" label="Android Release" style={STYLES.DEFAULT} />
-
-                  <FloatingField name="simPhoneNumber" label="Phone Number" style={STYLES.DEFAULT} />
+                  <div className="col-span-full">
+                    <FloatingField name="simPhoneNumber" label="Phone Number" style={STYLES.DEFAULT} />
+                  </div>
 
                   <div className="col-span-full">
                     <FloatingField name="imei" label="IMEI" style={STYLES.DEFAULT} />
@@ -674,7 +688,7 @@ export default function DeviceRandomModal({
                   </div>
 
                   <div className="col-span-full">
-                    <FloatingField name="wifiName" label="Wifi SSID" style={STYLES.DEFAULT} />
+                    <FloatingField name="wifiSSID" label="Wifi SSID" style={STYLES.DEFAULT} />
                   </div>
 
                   <div className="col-span-full">

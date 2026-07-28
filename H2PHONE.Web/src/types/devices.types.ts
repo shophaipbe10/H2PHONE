@@ -98,6 +98,7 @@ export type DeviceModel = {
   // BE đôi khi trả PascalCase, giữ lại để tránh mất field khi merge
   DeviceId?: string
   Brand?: string
+  Manufacturer?: string
   Model?: string
   Release?: string
   AndroidId?: string
@@ -133,10 +134,13 @@ export type RandomFormValues = {
   isFakeLocation: boolean
   isUseManualWifiName: boolean
   isAutoRandom: boolean
+  resetFactory: boolean
 
   wifiName?: string
+  wifiSSID?: string
 
   brand?: string
+  manufacturer?: string
   model?: string
   release?: string
   androidId?: string

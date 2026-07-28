@@ -229,7 +229,6 @@
     public class ChangePhoneConfig
     {
         public bool ResetFactory { get; set; }
-        public bool ChangeDeviceInfo { get; set; } = true;
 
         public string? CountryCode { get; set; }
         public string? CountryName { get; set; }
@@ -238,6 +237,7 @@
         public string? CarrierValue { get; set; }
         public string? FixedSimCode { get; set; }
 
+        public bool IsAutoRandom { get; set; }
         public bool IsFakeSim { get; set; }
         public bool SelectPassSafetyNetDevice { get; set; }
 

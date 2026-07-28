@@ -19,9 +19,9 @@ const defaultChangePhoneConfig: ChangePhoneConfigType = {
   carrierName: '',
   carrierMnc: '',
 
-  changeDeviceInfo: true,
   resetFactory: false,
 
+  isAutoRandom: false,
   isFakeSim: true,
   selectPassSafetyNetDevice: true,
   isFakeDeviceMacAddress: true,
@@ -118,8 +118,8 @@ export default function ChangePhoneConfig({ value, onChange }: Props) {
         <div className="mb-3 text-sm font-bold text-[var(--text-primary)]">Cấu hình chính</div>
 
         <div className="flex flex-col gap-4">
-          <Form.Item name="changeDeviceInfo" valuePropName="checked" className={checkboxItemClassName}>
-            <Checkbox>Đổi thông tin thiết bị</Checkbox>
+          <Form.Item name="isAutoRandom" valuePropName="checked" className={checkboxItemClassName}>
+            <Checkbox>Tự random (không dùng DB)</Checkbox>
           </Form.Item>
 
           <Form.Item name="resetFactory" valuePropName="checked" className={checkboxItemClassName}>
