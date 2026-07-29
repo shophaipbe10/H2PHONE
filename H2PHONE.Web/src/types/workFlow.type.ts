@@ -159,6 +159,8 @@ export type AdbNodeConfig = {
   by?: 'text' | 'textContains' | 'resourceId' | 'contentDesc' | 'contentDescContains' | 'xpath' | 'class'
   value?: string
   timeoutSeconds?: number
+  autoScroll?: boolean
+  maxScrollAttempts?: number
 
   /** Extract Element Text */
   sampleInput?: string

@@ -354,7 +354,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
 
               <FloatingField
                 name="timeoutSeconds"
-                label="Timeout tìm phần tử (giây)"
+                label="Thời gian thử tìm mỗi vị trí (giây)"
                 type="number"
                 rules={[
                   {
@@ -363,6 +363,25 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                     message: 'Timeout phải lớn hơn hoặc bằng 1 giây',
                   },
                 ]}
+                style={STYLES.DEFAULT}
+              />
+
+              <Form.Item name="autoScroll" valuePropName="checked" initialValue={false}>
+                <Checkbox>
+                  <span className="inline-flex items-center gap-2">
+                    Tự cuộn xuống khi chưa tìm thấy
+                    <Tooltip title="Hệ thống thử tìm hết thời gian ở vị trí hiện tại, sau đó mới cuộn một lượt và thử tìm lại.">
+                      <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
+                    </Tooltip>
+                  </span>
+                </Checkbox>
+              </Form.Item>
+
+              <FloatingField
+                name="maxScrollAttempts"
+                label="Số lần cuộn tối đa"
+                type="number"
+                rules={[{ type: 'number', min: 1, max: 20, message: 'Số lần cuộn phải từ 1 đến 20' }]}
                 style={STYLES.DEFAULT}
               />
             </div>

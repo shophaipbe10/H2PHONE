@@ -67,6 +67,8 @@
         public string? By { get; set; }
         public string? Value { get; set; }
         public double TimeoutSeconds { get; set; } = 5;
+        public bool AutoScroll { get; set; }
+        public int MaxScrollAttempts { get; set; } = 5;
     }
 
     public class RandomQuotaLinkConfigWrapper : NodeBaseConfig

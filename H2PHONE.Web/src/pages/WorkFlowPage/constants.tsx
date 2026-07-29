@@ -212,6 +212,8 @@ export const DEFAULT_NODE_CONFIG: Record<AdbNodeType, any> = {
     by: 'text',
     value: '',
     timeoutSeconds: 5,
+    autoScroll: false,
+    maxScrollAttempts: 5,
   },
 
   random_link: {

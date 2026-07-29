@@ -456,7 +456,9 @@ namespace H2PHONE.Core.Services.WorkFlow
                         deviceId,
                         by,
                         value,
-                        config.TimeoutSeconds
+                        config.TimeoutSeconds,
+                        config.AutoScroll,
+                        config.MaxScrollAttempts
                     );
 
             if (bounds == null)
@@ -1206,7 +1208,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                     ? config.TimeLimitSeconds
                     : 10;
 
-            AudioTranscriptionResult result =
+            AudioTranscription result =
                 await ScrcpyService.RecordAndTranscribeEnglishAsync(
                     deviceId,
                     timeLimitSeconds
