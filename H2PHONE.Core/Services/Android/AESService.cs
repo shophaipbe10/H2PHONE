@@ -114,19 +114,19 @@ namespace H2PHONE.Core.Services.Android
 
         private static byte[] GetBytes(string input, int length)
         {
-            byte[] array = new byte[length];
+            byte[] repeatedBytes = new byte[length];
             byte[] bytes = Encoding.UTF8.GetBytes(input);
-            int num = 0;
+            int sourceIndex = 0;
             for (int i = 0; i < length; i++)
             {
-                array[i] = bytes[num];
-                num++;
-                                if (num >= bytes.Length)
+                repeatedBytes[i] = bytes[sourceIndex];
+                sourceIndex++;
+                                if (sourceIndex >= bytes.Length)
                 {
-                    num = 0;
+                    sourceIndex = 0;
                 }
             }
-            return array;
+            return repeatedBytes;
         }
 
         private static string KEY = "project.cpidng_2021";

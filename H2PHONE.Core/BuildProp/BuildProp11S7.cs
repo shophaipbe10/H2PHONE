@@ -9,6 +9,7 @@ namespace H2PHONE.Core.BuildProp
 {
     public class BuildProp11S7
     {
+        public Dictionary<string, string> info;
         public BuildProp11S7(DeviceModel deviceModel)
         {
             info = new Dictionary<string, string>();
@@ -115,6 +116,6 @@ namespace H2PHONE.Core.BuildProp
             info.Add(BuildKeys.PixelExperience.DEVICE, deviceModel.Code);
             info.Add(BuildKeys.PixelExperience.VERSION_DISPLAY, deviceModel.BuildDisplayId);
         }
-        public Dictionary<string, string> info;
+        
     }
 }

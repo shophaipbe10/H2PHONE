@@ -13,11 +13,11 @@ namespace H2PHONE.Core.Utils
         {
             PropertyInfo[] properties = parent.GetType().GetProperties();
             PropertyInfo[] properties2 = child.GetType().GetProperties();
-            PropertyInfo[] array = properties;
-            foreach (PropertyInfo propertyInfo in array)
+            PropertyInfo[] parentProperties = properties;
+            foreach (PropertyInfo propertyInfo in parentProperties)
             {
-                PropertyInfo[] array3 = properties2;
-                foreach (PropertyInfo propertyInfo2 in array3)
+                PropertyInfo[] childProperties = properties2;
+                foreach (PropertyInfo propertyInfo2 in childProperties)
                 {
                                         if (propertyInfo.Name == propertyInfo2.Name && propertyInfo.PropertyType == propertyInfo2.PropertyType)
                     {

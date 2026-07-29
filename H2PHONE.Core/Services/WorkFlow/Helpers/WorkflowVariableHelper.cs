@@ -3,16 +3,16 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
     public static class WorkflowVariableHelper
     {
         public static string ReplaceVariables(
-            string? text,
+            string? template,
             IReadOnlyDictionary<string, object?> variables
         )
         {
-            if (string.IsNullOrEmpty(text))
+            if (string.IsNullOrEmpty(template))
             {
                 return string.Empty;
             }
 
-            string result = text;
+            string result = template;
 
             foreach (KeyValuePair<string, object?> item in variables)
             {
@@ -39,11 +39,11 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
                 )
             )
             {
-                string text = value?.ToString()?.Trim() ?? string.Empty;
+                string variableValue = value?.ToString()?.Trim() ?? string.Empty;
 
-                if (!string.IsNullOrWhiteSpace(text))
+                if (!string.IsNullOrWhiteSpace(variableValue))
                 {
-                    return text;
+                    return variableValue;
                 }
             }
 

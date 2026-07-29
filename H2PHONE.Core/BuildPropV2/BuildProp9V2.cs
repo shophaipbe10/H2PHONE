@@ -9,11 +9,10 @@ namespace H2PHONE.Core.BuildProp.V2
 {
     public class BuildProp9V2
     {
-        // Token: 0x06000130 RID: 304 RVA: 0x000105CC File Offset: 0x0000E7CC
         public BuildProp9V2(DeviceModel deviceModel)
         {
             this.info = new Dictionary<string, string>();
-            string str = (string)this.generateLineageOsVersion();
+            string lineageOsVersion = (string)this.generateLineageOsVersion();
             this.info.Add("ro.debuggable", "0");
             this.info.Add("ro.com.google.clientidbase", "android-" + deviceModel.Manufacturer);
             this.info.Add("ro.product.brand", deviceModel.Manufacturer);
@@ -78,8 +77,8 @@ namespace H2PHONE.Core.BuildProp.V2
             this.info.Add("ro.system.build.version.incremental", deviceModel.BuildIncremental);
             this.info.Add("ro.system.build.version.release", deviceModel.Release);
             this.info.Add("ro.product.system.name", deviceModel.Product);
-            this.info.Add("ro.lineage.version", str + "-" + deviceModel.Code);
-            this.info.Add("ro.lineage.display.version", str + "-" + deviceModel.Code);
+            this.info.Add("ro.lineage.version", lineageOsVersion + "-" + deviceModel.Code);
+            this.info.Add("ro.lineage.display.version", lineageOsVersion + "-" + deviceModel.Code);
             this.info.Add("ro.lineage.releasetype", "OFFICIAL");
             this.info.Add("ro.lineage.bootloader", deviceModel.Bootloader);
             this.info.Add("ro.lineage.gsm.version.baseband", deviceModel.Baseband);
@@ -110,16 +109,13 @@ namespace H2PHONE.Core.BuildProp.V2
             }
         }
 
-        // Token: 0x06000131 RID: 305 RVA: 0x00010E28 File Offset: 0x0000F028
         private object generateLineageOsVersion()
         {
             return string.Format("16.0-{0}-OFFICIAL", new DateTime(2020, 1, 1).Add(new TimeSpan(((Random)this.random).Next(0, 300), ((Random)this.random).Next(0, 24), ((Random)this.random).Next(0, 60), ((Random)this.random).Next(0, 40))).ToString("yyyyMMdd"));
         }
 
-        // Token: 0x0400006B RID: 107
         private object random = new Random();
 
-        // Token: 0x0400006C RID: 108
         public Dictionary<string, string> info;
     }
 }

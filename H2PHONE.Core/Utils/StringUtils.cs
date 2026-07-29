@@ -15,15 +15,15 @@ namespace H2PHONE.Core.Utils
                 return string.Empty;
             }
 
-            string text = value.Trim();
+            string normalizedValue = value.Trim();
 
-            if (text.Equals("null", StringComparison.OrdinalIgnoreCase) ||
-                text.Equals("undefined", StringComparison.OrdinalIgnoreCase))
+            if (normalizedValue.Equals("null", StringComparison.OrdinalIgnoreCase) ||
+                normalizedValue.Equals("undefined", StringComparison.OrdinalIgnoreCase))
             {
                 return string.Empty;
             }
 
-            return text;
+            return normalizedValue;
         }
 
         public static string NormalizeKey(string? value)

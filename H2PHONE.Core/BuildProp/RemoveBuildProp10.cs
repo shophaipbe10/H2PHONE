@@ -9,12 +9,13 @@ namespace H2PHONE.BuildProp
 {
     public class RemoveBuildProp10
     {
+        public List<string> info;
         public RemoveBuildProp10()
         {
             info = new List<string>();
             info.Add(BuildKeys.Common.HARDWARE_KEYSTORE);
             info.Add(BuildKeys.Common.HARDWARE_EGL);
         }
-        public List<string> info;
+      
     }
 }

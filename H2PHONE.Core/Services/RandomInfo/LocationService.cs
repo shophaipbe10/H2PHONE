@@ -16,75 +16,75 @@ namespace H2PHONE.Core.Services.RandomInfo
     {
         public static List<Location> GetLocations()
         {
-            List<Location> list = new List<Location>();
+            List<Location> locations = new List<Location>();
             AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault((Assembly assembly) => assembly.GetName().Name?.Contains("POCO") == true);
-            string[] array = EmbeddedResourceService
+            string[] locationLines = EmbeddedResourceService
              .ReadText("location.txt")
              .Split(new char[]
              {
                 '\n'
              });
-            foreach (string text in array)
+            foreach (string locationLine in locationLines)
             {
-                list.Add(new Location
+                locations.Add(new Location
                 {
-                    CountryCode = text.Split(new char[]
+                    CountryCode = locationLine.Split(new char[]
                     {
                         '|'
                     })[1].Trim(),
-                    Region = text.Split(new char[]
+                    Region = locationLine.Split(new char[]
                     {
                         '|'
                     })[3].Trim(),
-                    Latitude = text.Split(new char[]
+                    Latitude = locationLine.Split(new char[]
                     {
                         '|'
                     })[4].Trim(),
-                    Longitude = text.Split(new char[]
+                    Longitude = locationLine.Split(new char[]
                     {
                         '|'
                     })[5].Trim()
                 });
             }
-            return list;
+            return locations;
         }
 
         public static List<Location> GetCustomLocations()
         {
-            List<Location> list = new List<Location>();
+            List<Location> locations = new List<Location>();
             try
             {
                 string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "MiChanger", "config", "locations.txt");
-                string text = string.Empty;
+                string fileContent = string.Empty;
                                 if (File.Exists(path))
                 {
                     using (StreamReader streamReader = new StreamReader(path))
                     {
-                        text = streamReader.ReadToEnd();
+                        fileContent = streamReader.ReadToEnd();
                     }
-                    string[] array = text.Split(new char[]
+                    string[] locationLines = fileContent.Split(new char[]
                     {
                         '\n'
                     });
-                    foreach (string text2 in array)
+                    foreach (string locationLine in locationLines)
                     {
                         try
                         {
-                            bool hasValidCoordinates = !string.IsNullOrEmpty(text2) && text2.Split(new char[]
+                            bool hasValidCoordinates = !string.IsNullOrEmpty(locationLine) && locationLine.Split(new char[]
                             {
                                 '|',
                                 ','
                             }).Length == 2;
                             if (hasValidCoordinates)
                             {
-                                list.Add(new Location
+                                locations.Add(new Location
                                 {
-                                    Latitude = text2.Split(new char[]
+                                    Latitude = locationLine.Split(new char[]
                                     {
                                         '|',
                                         ','
                                     })[0].Trim(),
-                                    Longitude = text2.Split(new char[]
+                                    Longitude = locationLine.Split(new char[]
                                     {
                                         '|',
                                         ','
@@ -101,19 +101,19 @@ namespace H2PHONE.Core.Services.RandomInfo
             catch
             {
             }
-            return list;
+            return locations;
         }
 
         public static Location GetByCountry(string countryCode, List<Location> locationInfos)
         {
-            List<Location> list = (from x in locationInfos
+            List<Location> matchingLocations = (from x in locationInfos
                                        where x.CountryCode.ToLower().Equals(countryCode.ToLower())
                                        select x).ToList<Location>();
-            bool hasLocations = list != null && list.Count > 0;
+            bool hasLocations = matchingLocations != null && matchingLocations.Count > 0;
             Location result;
             if (hasLocations)
             {
-                Location locationInfo = (from l in list
+                Location locationInfo = (from l in matchingLocations
                                              orderby Guid.NewGuid().ToString()
                                         select l).FirstOrDefault<Location>()!;
                 LocationService.RandomAroundLocation(locationInfo);

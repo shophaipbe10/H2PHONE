@@ -102,10 +102,10 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
                 XElement? element = FindElement(DumpDocument(await DumpUiXmlAsync(deviceId)), normalizedBy, normalizedValue);
                 if (element != null)
                 {
-                    string text = element.Attribute("text")?.Value ?? string.Empty;
-                    return string.IsNullOrWhiteSpace(text)
+                    string elementText = element.Attribute("text")?.Value ?? string.Empty;
+                    return string.IsNullOrWhiteSpace(elementText)
                         ? element.Attribute("content-desc")?.Value ?? string.Empty
-                        : text;
+                        : elementText;
                 }
 
                 await Task.Delay(FindRetryDelayMilliseconds);
@@ -134,11 +134,11 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
                 catch { }
 
                 string resourceId = ExtractXPathAttribute(value, "resource-id");
-                string text = ExtractXPathAttribute(value, "text");
+                string textSelector = ExtractXPathAttribute(value, "text");
                 string contentDesc = ExtractXPathAttribute(value, "content-desc");
                 string className = ExtractXPathClass(value);
 
-                if (string.IsNullOrWhiteSpace(resourceId) && string.IsNullOrWhiteSpace(text) &&
+                if (string.IsNullOrWhiteSpace(resourceId) && string.IsNullOrWhiteSpace(textSelector) &&
                     string.IsNullOrWhiteSpace(contentDesc) && string.IsNullOrWhiteSpace(className))
                 {
                     return null;
@@ -147,7 +147,7 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
                 return document.Descendants("node").FirstOrDefault(item =>
                     IsElementEnabled(item) &&
                     (string.IsNullOrWhiteSpace(resourceId) || NormalizeSelector(item.Attribute("resource-id")?.Value).Equals(resourceId, StringComparison.OrdinalIgnoreCase)) &&
-                    (string.IsNullOrWhiteSpace(text) || NormalizeSelector(item.Attribute("text")?.Value).Equals(text, StringComparison.OrdinalIgnoreCase)) &&
+                    (string.IsNullOrWhiteSpace(textSelector) || NormalizeSelector(item.Attribute("text")?.Value).Equals(textSelector, StringComparison.OrdinalIgnoreCase)) &&
                     (string.IsNullOrWhiteSpace(contentDesc) || NormalizeSelector(item.Attribute("content-desc")?.Value).Equals(contentDesc, StringComparison.OrdinalIgnoreCase)) &&
                     (string.IsNullOrWhiteSpace(className) || NormalizeSelector(item.Attribute("class")?.Value).Equals(className, StringComparison.OrdinalIgnoreCase))
                 );
@@ -356,7 +356,7 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
             string value
         )
         {
-            string text = NormalizeSelector(
+            string elementText = NormalizeSelector(
                 item.Attribute("text")?.Value
             );
 
@@ -379,13 +379,13 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
             return by switch
             {
                 "text" =>
-                    text.Equals(
+                    elementText.Equals(
                         value,
                         StringComparison.OrdinalIgnoreCase
                     ),
 
                 "textContains" =>
-                    text.Contains(
+                    elementText.Contains(
                         value,
                         StringComparison.OrdinalIgnoreCase
                     ),
@@ -488,7 +488,7 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
                     "resource-id"
                 );
 
-            string text =
+            string textSelector =
                 ExtractXPathAttribute(
                     xpath,
                     "text"
@@ -505,7 +505,7 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
 
             bool hasSelector =
                 !string.IsNullOrWhiteSpace(resourceId) ||
-                !string.IsNullOrWhiteSpace(text) ||
+                !string.IsNullOrWhiteSpace(textSelector) ||
                 !string.IsNullOrWhiteSpace(contentDesc) ||
                 !string.IsNullOrWhiteSpace(className);
 
@@ -564,9 +564,9 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
                 }
 
                 if (
-                    !string.IsNullOrWhiteSpace(text) &&
+                    !string.IsNullOrWhiteSpace(textSelector) &&
                     !nodeText.Equals(
-                        text,
+                        textSelector,
                         StringComparison.OrdinalIgnoreCase
                     )
                 )

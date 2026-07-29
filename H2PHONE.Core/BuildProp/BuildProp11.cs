@@ -8,7 +8,8 @@ using System.Threading.Tasks;
 namespace H2PHONE.Core.BuildProp
 {
     public class BuildProp11
-    {
+    { 
+        public Dictionary<string, string> info;
         public BuildProp11(DeviceModel deviceModel)
         {
             info = new Dictionary<string, string>();
@@ -104,6 +105,6 @@ namespace H2PHONE.Core.BuildProp
             info.Add(BuildKeys.Product.BUILD_TYPE, "user");
             info.Add(BuildKeys.Product.BUILD_VERSION_INCREMENTAL, deviceModel.BuildIncremental);
         }
-        public Dictionary<string, string> info;
+       
     }
 }

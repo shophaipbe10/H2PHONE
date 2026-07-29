@@ -9,10 +9,12 @@ namespace H2PHONE.Core.BuildProp
 {
     public class BuildProp9
     {
+        private object random = new Random();
+        public Dictionary<string, string> info;
         public BuildProp9(DeviceModel deviceModel)
         {
             info = new Dictionary<string, string>();
-            string str = (string)this.generateLineageOsVersion();
+            string lineageOsVersion = (string)this.generateLineageOsVersion();
             info.Add(BuildKeys.Common.DEBUGGABLE, "0");
             info.Add(BuildKeys.Common.COM_GOOGLE_CLIENTIDBASE, "android-" + deviceModel.Manufacturer);
             info.Add(BuildKeys.Common.PRODUCT_BRAND, deviceModel.Manufacturer);
@@ -77,8 +79,8 @@ namespace H2PHONE.Core.BuildProp
             info.Add(BuildKeys.System.BUILD_VERSION_INCREMENTAL, deviceModel.BuildIncremental);
             info.Add(BuildKeys.System.BUILD_VERSION_RELEASE, deviceModel.Release);
             info.Add(BuildKeys.System.NAME, deviceModel.Product);
-            info.Add(BuildKeys.Common.LINEAGE_VERSION, str + "-" + deviceModel.Code);
-            info.Add(BuildKeys.Common.LINEAGE_DISPLAY_VERSION, str + "-" + deviceModel.Code);
+            info.Add(BuildKeys.Common.LINEAGE_VERSION, lineageOsVersion + "-" + deviceModel.Code);
+            info.Add(BuildKeys.Common.LINEAGE_DISPLAY_VERSION, lineageOsVersion + "-" + deviceModel.Code);
             info.Add(BuildKeys.Common.LINEAGE_RELEASETYPE, "OFFICIAL");
             info.Add(BuildKeys.Common.LINEAGE_BOOTLOADER, deviceModel.Bootloader);
             info.Add(BuildKeys.Common.LINEAGE_GSM_VERSION_BASEBAND, deviceModel.Baseband);
@@ -112,7 +114,6 @@ namespace H2PHONE.Core.BuildProp
         {
             return string.Format("16.0-{0}-OFFICIAL", new DateTime(2020, 1, 1).Add(new TimeSpan(((Random)this.random).Next(0, 300), ((Random)this.random).Next(0, 24), ((Random)this.random).Next(0, 60), ((Random)this.random).Next(0, 40))).ToString("yyyyMMdd"));
         }
-        private object random = new Random();
-        public Dictionary<string, string> info;
+      
     }
 }

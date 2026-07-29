@@ -838,18 +838,18 @@ namespace H2PHONE.Core.Services.WorkFlow
                     responsePath
                 );
 
-            string text =
+            string extractedValue =
                 value?.ToString()?.Trim()
                 ?? string.Empty;
 
-            if (string.IsNullOrWhiteSpace(text))
+            if (string.IsNullOrWhiteSpace(extractedValue))
             {
                 throw new Exception(
                     $"Không tìm thấy {title} tại path: {responsePath}"
                 );
             }
 
-            return text;
+            return extractedValue;
         }
 
         private static (

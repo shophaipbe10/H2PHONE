@@ -1,4 +1,4 @@
-﻿
+
 using H2PHONE.Core.Enums;
 using H2PHONE.Core.Services.Android;
 using H2PHONE.Core.Services.Files;
@@ -18,14 +18,14 @@ namespace H2PHONE.Core.Services.Script
         public static string normalizeCode(string[] linesOfCode)
         {
             StringBuilder stringBuilder = new StringBuilder();
-            foreach (string text in from c in linesOfCode
+            foreach (string codeLine in from c in linesOfCode
                                     where !string.IsNullOrEmpty(c)
                                     select c)
             {
-                int num = text.Trim().IndexOf('#');
-                                if (num != 0)
+                int commentIndex = codeLine.Trim().IndexOf('#');
+                                if (commentIndex != 0)
                 {
-                    stringBuilder.AppendFormat("{0};", ((num <= 0) ? text : text.Remove(num)).Trim());
+                    stringBuilder.AppendFormat("{0};", ((commentIndex <= 0) ? codeLine : codeLine.Remove(commentIndex)).Trim());
                 }
             }
             return stringBuilder.ToString();
@@ -45,21 +45,21 @@ namespace H2PHONE.Core.Services.Script
         {
             ADBService.inputKeyEvent(keyCode, deviceId);
         }
-        public static void send(string text, string deviceId, bool sendTextInBlock = true)
+        public static void send(string inputText, string deviceId, bool sendTextInBlock = true)
         {
             if (sendTextInBlock)
             {
-                                if (text.Contains(' '))
+                                if (inputText.Contains(' '))
                 {
-                    string[] array = text.Split(new char[]
+                    string[] words = inputText.Split(new char[]
                     {
                         ' '
                     });
-                    for (int i = 0; i < array.Length; i++)
+                    for (int i = 0; i < words.Length; i++)
                     {
-                        ADBService.inputTextEvent(array[i], deviceId, 0);
+                        ADBService.inputTextEvent(words[i], deviceId, 0);
                         Thread.Sleep(RandomService.RandomInRange(200, 500));
-                                                if (i != array.Length - 1)
+                                                if (i != words.Length - 1)
                         {
                             ADBService.inputTextEvent(" ", deviceId, 0);
                         }
@@ -67,20 +67,20 @@ namespace H2PHONE.Core.Services.Script
                 }
                 else
                 {
-                    int num = text.Length / 3;
+                    int chunkLength = inputText.Length / 3;
                     for (int j = 0; j < 3; j++)
                     {
                         string empty = string.Empty;
-                        ADBService.inputTextEvent((j == 2) ? text.Substring(j * num) : text.Substring(j * num, num), deviceId, 0);
+                        ADBService.inputTextEvent((j == 2) ? inputText.Substring(j * chunkLength) : inputText.Substring(j * chunkLength, chunkLength), deviceId, 0);
                         Thread.Sleep(RandomService.RandomInRange(300, 600));
                     }
                 }
             }
             else
             {
-                for (int k = 0; k < text.Length; k++)
+                for (int k = 0; k < inputText.Length; k++)
                 {
-                    ADBService.inputCharEvent(text[k], deviceId);
+                    ADBService.inputCharEvent(inputText[k], deviceId);
                     Thread.Sleep(RandomService.RandomInRange(11, 111));
                 }
             }
@@ -96,14 +96,14 @@ namespace H2PHONE.Core.Services.Script
         {
             ADBService.inputSwipeEvent(x1, y1, x2, y2, duration, deviceId);
         }
-        public static bool touchByText(string text, string deviceId)
+        public static bool touchByText(string targetText, string deviceId)
         {
-            Dictionary<string, int> dictionary = ScriptOperatorService.findViewLocation(text, deviceId);
-            bool isTextFound = dictionary != null;
+            Dictionary<string, int> coordinates = ScriptOperatorService.findViewLocation(targetText, deviceId);
+            bool isTextFound = coordinates != null;
             bool result;
             if (isTextFound)
             {
-                ADBService.inputTapEvent(dictionary!["x"], dictionary!["y"], deviceId);
+                ADBService.inputTapEvent(coordinates!["x"], coordinates!["y"], deviceId);
                 result = true;
             }
             else
@@ -112,14 +112,14 @@ namespace H2PHONE.Core.Services.Script
             }
             return result;
         }
-        public static bool touchByTextOnlyOne(string text, string deviceId)
+        public static bool touchByTextOnlyOne(string targetText, string deviceId)
         {
-            Dictionary<string, int> dictionary = ScriptOperatorService.findViewLocationOnlyOne(text, deviceId);
-            bool isTextFound = dictionary != null;
+            Dictionary<string, int> coordinates = ScriptOperatorService.findViewLocationOnlyOne(targetText, deviceId);
+            bool isTextFound = coordinates != null;
             bool result;
             if (isTextFound)
             {
-                ADBService.inputTapEvent(dictionary!["x"], dictionary!["y"], deviceId);
+                ADBService.inputTapEvent(coordinates!["x"], coordinates!["y"], deviceId);
                 result = true;
             }
             else
@@ -130,12 +130,12 @@ namespace H2PHONE.Core.Services.Script
         }
         public static bool touchByText(List<string> text_list, string deviceId)
         {
-            Dictionary<string, int> dictionary = ScriptOperatorService.findViewLocation(text_list, deviceId);
-            bool isTextFound = dictionary != null;
+            Dictionary<string, int> coordinates = ScriptOperatorService.findViewLocation(text_list, deviceId);
+            bool isTextFound = coordinates != null;
             bool result;
             if (isTextFound)
             {
-                ADBService.inputTapEvent(dictionary!["x"], dictionary!["y"], deviceId);
+                ADBService.inputTapEvent(coordinates!["x"], coordinates!["y"], deviceId);
                 result = true;
             }
             else
@@ -144,7 +144,7 @@ namespace H2PHONE.Core.Services.Script
             }
             return result;
         }
-        public static bool waitByText(string text, string deviceId, int retryTimes = 5, int delayTime = 1000)
+        public static bool waitByText(string targetText, string deviceId, int retryTimes = 5, int delayTime = 1000)
         {
             bool isTextFound = false;
             retryTimes++;
@@ -153,12 +153,12 @@ namespace H2PHONE.Core.Services.Script
                 Thread.Sleep(delayTime);
                                 if (ADBService.checkUIDumpSuccess(deviceId))
                 {
-                    isTextFound = ADBService.readFromFile("/sdcard/window_dump.xml", deviceId).ToLower().Contains(text.ToLower());
+                    isTextFound = ADBService.readFromFile("/sdcard/window_dump.xml", deviceId).ToLower().Contains(targetText.ToLower());
                 }
             }
             return isTextFound;
         }
-        public static string findByText(string[] text, string deviceId, int retryTimes = 5, int delayTime = 1000)
+        public static string findByText(string[] candidateTexts, string deviceId, int retryTimes = 5, int delayTime = 1000)
         {
             bool isTextFound = false;
             retryTimes++;
@@ -170,16 +170,16 @@ namespace H2PHONE.Core.Services.Script
                 {
                     string dumpXml = ADBService.readFromFile("/sdcard/window_dump.xml", deviceId);
                     bool isCurrentTextFound;
-                    isTextFound = (isCurrentTextFound = Array.Exists<string>(text, (string c) => dumpXml.Contains(c)));
+                    isTextFound = (isCurrentTextFound = Array.Exists<string>(candidateTexts, (string c) => dumpXml.Contains(c)));
                     if (isCurrentTextFound)
                     {
-                        result = text[Array.FindIndex<string>(text, (string c) => dumpXml.Contains(c))];
+                        result = candidateTexts[Array.FindIndex<string>(candidateTexts, (string c) => dumpXml.Contains(c))];
                     }
                 }
             }
             return result;
         }
-        public static bool waitByTextEx(string text, string deviceId, int retryTimes = 5, int delayTime = 1000)
+        public static bool waitByTextEx(string targetText, string deviceId, int retryTimes = 5, int delayTime = 1000)
         {
             bool isTextFound = false;
             retryTimes++;
@@ -188,7 +188,7 @@ namespace H2PHONE.Core.Services.Script
                 Thread.Sleep(delayTime);
                                 if (ADBService.checkUIDumpSuccess(deviceId))
                 {
-                    isTextFound = ADBService.readFromFile("/sdcard/window_dump.xml", deviceId).ToLower().Contains(text.ToLower());
+                    isTextFound = ADBService.readFromFile("/sdcard/window_dump.xml", deviceId).ToLower().Contains(targetText.ToLower());
                 }
             }
             return isTextFound;
@@ -203,14 +203,14 @@ namespace H2PHONE.Core.Services.Script
                 Thread.Sleep(delayTime);
                                 if (!(!ADBService.checkUIDumpSuccess(deviceId)))
                 {
-                    string text = ADBService.readFromFile("/sdcard/window_dump.xml", deviceId);
-                    foreach (string text2 in text_list)
+                    string uiDumpXml = ADBService.readFromFile("/sdcard/window_dump.xml", deviceId);
+                    foreach (string expectedText in text_list)
                     {
                         bool isCurrentTextFound;
-                        isTextFound = (isCurrentTextFound = text.ToLower().Contains(text2.ToLower()));
+                        isTextFound = (isCurrentTextFound = uiDumpXml.ToLower().Contains(expectedText.ToLower()));
                         if (isCurrentTextFound)
                         {
-                            result = text2;
+                            result = expectedText;
                             break;
                         }
                     }
@@ -245,10 +245,10 @@ namespace H2PHONE.Core.Services.Script
         }
         public static string GetDumpScreen(string deviceId)
         {
-            int num = 10;
+            int remainingAttempts = 10;
             for (; ; )
             {
-                                if (!(num-- > 0))
+                                if (!(remainingAttempts-- > 0))
                 {
                     goto IL_2E;
                 }
@@ -265,46 +265,46 @@ namespace H2PHONE.Core.Services.Script
         public static string FindByMultipleText(List<string> text_list, string dump)
         {
             string result = string.Empty;
-            foreach (string text in text_list)
+            foreach (string expectedText in text_list)
             {
-                                if (dump.ToLower().Contains(text.ToLower()))
+                                if (dump.ToLower().Contains(expectedText.ToLower()))
                 {
-                    result = text;
+                    result = expectedText;
                     break;
                 }
             }
             return result;
         }
-        public static List<Dictionary<string, int>> FindListViewLocation(string dump, string text)
+        public static List<Dictionary<string, int>> FindListViewLocation(string dump, string targetText)
         {
-            List<Dictionary<string, int>> allCoordinateDumpNodeByAttr = XmlService.GetAllCoordinateDumpNodeByAttr(dump, "text", text)!;
+            List<Dictionary<string, int>> allCoordinateDumpNodeByAttr = XmlService.GetAllCoordinateDumpNodeByAttr(dump, "text", targetText)!;
                         if (allCoordinateDumpNodeByAttr == null)
             {
-                allCoordinateDumpNodeByAttr = XmlService.GetAllCoordinateDumpNodeByAttr(dump, "content-desc", text)!;
+                allCoordinateDumpNodeByAttr = XmlService.GetAllCoordinateDumpNodeByAttr(dump, "content-desc", targetText)!;
             }
                         if (allCoordinateDumpNodeByAttr == null)
             {
-                allCoordinateDumpNodeByAttr = XmlService.GetAllCoordinateDumpNodeByAttr(dump, "resource-id", text)!;
+                allCoordinateDumpNodeByAttr = XmlService.GetAllCoordinateDumpNodeByAttr(dump, "resource-id", targetText)!;
             }
             return allCoordinateDumpNodeByAttr;
         }
         public static Dictionary<string, int> findViewLocation(string attrValue, string deviceId)
         {
-            int num = 8;
-            Dictionary<string, int> dictionary = null!;
-            while (dictionary == null && num-- > 0)
+            int remainingAttempts = 8;
+            Dictionary<string, int> coordinates = null!;
+            while (coordinates == null && remainingAttempts-- > 0)
             {
                                 if (ADBService.checkUIDumpSuccess(deviceId))
                 {
                     string rawXml = ADBService.readFromFile("/sdcard/window_dump.xml", deviceId);
-                    dictionary = XmlService.getCoordinateDumpNodeByAttr(rawXml, "text", attrValue)!;
-                                        if (dictionary == null)
+                    coordinates = XmlService.getCoordinateDumpNodeByAttr(rawXml, "text", attrValue)!;
+                                        if (coordinates == null)
                     {
-                        dictionary = XmlService.getCoordinateDumpNodeByAttr(rawXml, "content-desc", attrValue)!;
+                        coordinates = XmlService.getCoordinateDumpNodeByAttr(rawXml, "content-desc", attrValue)!;
                     }
-                                        if (dictionary == null)
+                                        if (coordinates == null)
                     {
-                        dictionary = XmlService.getCoordinateDumpNodeByAttr(rawXml, "resource-id", attrValue)!;
+                        coordinates = XmlService.getCoordinateDumpNodeByAttr(rawXml, "resource-id", attrValue)!;
                     }
                 }
                 else
@@ -312,52 +312,52 @@ namespace H2PHONE.Core.Services.Script
                     Thread.Sleep(500);
                 }
             }
-            return dictionary!;
+            return coordinates!;
         }
         public static Dictionary<string, int> findViewLocationOnlyOne(string attrValue, string deviceId)
         {
             int i = 8;
-            Dictionary<string, int> dictionary = null!;
+            Dictionary<string, int> coordinates = null!;
             while (i > 0)
             {
                                 if (ADBService.checkUIDumpSuccess(deviceId))
                 {
                     string rawXml = ADBService.readFromFile("/sdcard/window_dump.xml", deviceId);
-                    dictionary = XmlService.getCoordinateDumpNodeByAttr(rawXml, "text", attrValue)!;
-                                        if (dictionary == null)
+                    coordinates = XmlService.getCoordinateDumpNodeByAttr(rawXml, "text", attrValue)!;
+                                        if (coordinates == null)
                     {
-                        dictionary = XmlService.getCoordinateDumpNodeByAttr(rawXml, "content-desc", attrValue)!;
+                        coordinates = XmlService.getCoordinateDumpNodeByAttr(rawXml, "content-desc", attrValue)!;
                     }
-                                        if (dictionary == null)
+                                        if (coordinates == null)
                     {
-                        dictionary = XmlService.getCoordinateDumpNodeByAttr(rawXml, "resource-id", attrValue)!;
+                        coordinates = XmlService.getCoordinateDumpNodeByAttr(rawXml, "resource-id", attrValue)!;
                     }
                     break;
                 }
             }
-            return dictionary!;
+            return coordinates!;
         }
         public static Dictionary<string, int> findViewLocation(List<string> text_list, string deviceId)
         {
-            int num = 8;
-            Dictionary<string, int> dictionary = null!;
-            while (dictionary == null && num-- > 0)
+            int remainingAttempts = 8;
+            Dictionary<string, int> coordinates = null!;
+            while (coordinates == null && remainingAttempts-- > 0)
             {
                                 if (ADBService.checkUIDumpSuccess(deviceId))
                 {
                     string rawXml = ADBService.readFromFile("/sdcard/window_dump.xml", deviceId);
                     foreach (string attrValue in text_list)
                     {
-                        dictionary = XmlService.getCoordinateDumpNodeByAttr(rawXml, "text", attrValue)!;
-                                                if (dictionary == null)
+                        coordinates = XmlService.getCoordinateDumpNodeByAttr(rawXml, "text", attrValue)!;
+                                                if (coordinates == null)
                         {
-                            dictionary = XmlService.getCoordinateDumpNodeByAttr(rawXml, "content-desc", attrValue)!;
+                            coordinates = XmlService.getCoordinateDumpNodeByAttr(rawXml, "content-desc", attrValue)!;
                         }
-                                                if (dictionary == null)
+                                                if (coordinates == null)
                         {
-                            dictionary = XmlService.getCoordinateDumpNodeByAttr(rawXml, "resource-id", attrValue)!;
+                            coordinates = XmlService.getCoordinateDumpNodeByAttr(rawXml, "resource-id", attrValue)!;
                         }
-                                                if (dictionary != null)
+                                                if (coordinates != null)
                         {
                             break;
                         }
@@ -368,174 +368,174 @@ namespace H2PHONE.Core.Services.Script
                     Thread.Sleep(500);
                 }
             }
-            return dictionary!;
+            return coordinates!;
         }
         public static Point touchSpecificControlS9(ControlCoordinator control, string deviceId, int customX = 0, int customY = 0)
         {
-            int num = 0;
-            int num2 = 0;
+            int tapX = 0;
+            int tapY = 0;
             switch (control)
             {
                 case ControlCoordinator.GooglePlaySigninButton:
-                    num = RandomService.RandomInRange(550, 880);
-                    num2 = RandomService.RandomInRange(1920, 2000);
+                    tapX = RandomService.RandomInRange(550, 880);
+                    tapY = RandomService.RandomInRange(1920, 2000);
                     break;
                 case ControlCoordinator.CreateAccountButton:
-                    num = RandomService.RandomInRange(120, 360);
-                    num2 = RandomService.RandomInRange(2610, 2670);
+                    tapX = RandomService.RandomInRange(120, 360);
+                    tapY = RandomService.RandomInRange(2610, 2670);
                     break;
                 case ControlCoordinator.ForMySelfButton:
-                    num = RandomService.RandomInRange(123, 333);
-                    num2 = RandomService.RandomInRange(2085, 2165);
+                    tapX = RandomService.RandomInRange(123, 333);
+                    tapY = RandomService.RandomInRange(2085, 2165);
                     break;
                 case ControlCoordinator.ForMySelfButtonNew:
-                    num = RandomService.RandomInRange(123, 333);
-                    num2 = RandomService.RandomInRange(2250, 2330);
+                    tapX = RandomService.RandomInRange(123, 333);
+                    tapY = RandomService.RandomInRange(2250, 2330);
                     break;
                 case ControlCoordinator.NextButton:
-                    num = RandomService.RandomInRange(1100, 1250);
-                    num2 = RandomService.RandomInRange(2620, 2670);
+                    tapX = RandomService.RandomInRange(1100, 1250);
+                    tapY = RandomService.RandomInRange(2620, 2670);
                     break;
                 case ControlCoordinator.FirstNameTextBox:
-                    num = RandomService.RandomInRange(200, 1200);
-                    num2 = RandomService.RandomInRange(790, 910);
+                    tapX = RandomService.RandomInRange(200, 1200);
+                    tapY = RandomService.RandomInRange(790, 910);
                     break;
                 case ControlCoordinator.LastNameTextBox:
-                    num = RandomService.RandomInRange(200, 1200);
-                    num2 = RandomService.RandomInRange(1080, 1200);
+                    tapX = RandomService.RandomInRange(200, 1200);
+                    tapY = RandomService.RandomInRange(1080, 1200);
                     break;
                 case ControlCoordinator.MonthDropdownlist:
-                    num = RandomService.RandomInRange(160, 420);
-                    num2 = RandomService.RandomInRange(800, 920);
+                    tapX = RandomService.RandomInRange(160, 420);
+                    tapY = RandomService.RandomInRange(800, 920);
                     break;
                 case ControlCoordinator.MonthListMenu:
-                    num = RandomService.RandomInRange(200, 1200);
-                    num2 = RandomService.RandomInRange(275, 2600);
+                    tapX = RandomService.RandomInRange(200, 1200);
+                    tapY = RandomService.RandomInRange(275, 2600);
                     break;
                 case ControlCoordinator.DayTextBox:
-                    num = RandomService.RandomInRange(600, 850);
-                    num2 = RandomService.RandomInRange(800, 920);
+                    tapX = RandomService.RandomInRange(600, 850);
+                    tapY = RandomService.RandomInRange(800, 920);
                     break;
                 case ControlCoordinator.YearTextBox:
-                    num = RandomService.RandomInRange(1020, 1300);
-                    num2 = RandomService.RandomInRange(800, 920);
+                    tapX = RandomService.RandomInRange(1020, 1300);
+                    tapY = RandomService.RandomInRange(800, 920);
                     break;
                 case ControlCoordinator.GenderDropdownlist:
-                    num = RandomService.RandomInRange(300, 1000);
-                    num2 = RandomService.RandomInRange(1050, 1165);
+                    tapX = RandomService.RandomInRange(300, 1000);
+                    tapY = RandomService.RandomInRange(1050, 1165);
                     break;
                 case ControlCoordinator.GenderListMenu:
-                    num = RandomService.RandomInRange(250, 1200);
-                    num2 = RandomService.RandomInRangeButExclude(1070, 1410, 1200, 1265);
+                    tapX = RandomService.RandomInRange(250, 1200);
+                    tapY = RandomService.RandomInRangeButExclude(1070, 1410, 1200, 1265);
                     break;
                 case ControlCoordinator.TheFirstEmailOpion:
-                    num = RandomService.RandomInRange(180, 555);
-                    num2 = RandomService.RandomInRangeButExclude(770, 1100, 900, 950);
+                    tapX = RandomService.RandomInRange(180, 555);
+                    tapY = RandomService.RandomInRangeButExclude(770, 1100, 900, 950);
                     break;
                 case ControlCoordinator.TheThirdEmailOption:
-                    num = RandomService.RandomInRange(300, 850);
-                    num2 = RandomService.RandomInRange(1150, 1280);
+                    tapX = RandomService.RandomInRange(300, 850);
+                    tapY = RandomService.RandomInRange(1150, 1280);
                     break;
                 case ControlCoordinator.DesiredEmailOption:
-                    num = RandomService.RandomInRange(300, 850);
-                    num2 = RandomService.RandomInRange(1430, 1530);
+                    tapX = RandomService.RandomInRange(300, 850);
+                    tapY = RandomService.RandomInRange(1430, 1530);
                     break;
                 case ControlCoordinator.CustomEmailTextBox:
-                    num = RandomService.RandomInRange(300, 850);
-                    num2 = RandomService.RandomInRange(875, 1000);
+                    tapX = RandomService.RandomInRange(300, 850);
+                    tapY = RandomService.RandomInRange(875, 1000);
                     break;
                 case ControlCoordinator.RepasswordTextBox:
-                    num = RandomService.RandomInRange(125, 250);
-                    num2 = RandomService.RandomInRange(970, 1070);
+                    tapX = RandomService.RandomInRange(125, 250);
+                    tapY = RandomService.RandomInRange(970, 1070);
                     break;
                 case ControlCoordinator.ShowPasswordCheckBox:
-                    num = RandomService.RandomInRange(120, 450);
-                    num2 = RandomService.RandomInRange(1090, 1125);
+                    tapX = RandomService.RandomInRange(120, 450);
+                    tapY = RandomService.RandomInRange(1090, 1125);
                     break;
                 case ControlCoordinator.HeaderLogoGoogleSquare:
-                    num = RandomService.RandomInRange(660, 1000);
-                    num2 = RandomService.RandomInRange(200, 500);
+                    tapX = RandomService.RandomInRange(660, 1000);
+                    tapY = RandomService.RandomInRange(200, 500);
                     break;
                 case ControlCoordinator.SkipButton:
-                    num = RandomService.RandomInRange(100, 180);
-                    num2 = RandomService.RandomInRange(2620, 2670);
+                    tapX = RandomService.RandomInRange(100, 180);
+                    tapY = RandomService.RandomInRange(2620, 2670);
                     break;
                 case ControlCoordinator.AgreeButton:
-                    num = RandomService.RandomInRange(1100, 1250);
-                    num2 = RandomService.RandomInRange(2620, 2670);
+                    tapX = RandomService.RandomInRange(1100, 1250);
+                    tapY = RandomService.RandomInRange(2620, 2670);
                     break;
                 case ControlCoordinator.SelectTheFirstEmailFromAccounts:
-                    num = RandomService.RandomInRange(150, 500);
-                    num2 = RandomService.RandomInRange(450, 550);
+                    tapX = RandomService.RandomInRange(150, 500);
+                    tapY = RandomService.RandomInRange(450, 550);
                     break;
                 case ControlCoordinator.GoogleAccountButton:
-                    num = RandomService.RandomInRange(230, 780);
-                    num2 = RandomService.RandomInRange(560, 700);
+                    tapX = RandomService.RandomInRange(230, 780);
+                    tapY = RandomService.RandomInRange(560, 700);
                     break;
                 case ControlCoordinator.GetStartedButton:
-                    num = RandomService.RandomInRange(550, 900);
-                    num2 = RandomService.RandomInRange(2525, 2600);
+                    tapX = RandomService.RandomInRange(550, 900);
+                    tapY = RandomService.RandomInRange(2525, 2600);
                     break;
                 case ControlCoordinator.GoogleAccountMenuButton:
-                    num = RandomService.RandomInRange(850, 1000);
-                    num2 = RandomService.RandomInRange(1800, 1900);
+                    tapX = RandomService.RandomInRange(850, 1000);
+                    tapY = RandomService.RandomInRange(1800, 1900);
                     break;
                 case ControlCoordinator.SecurityMenuButton:
-                    num = RandomService.RandomInRange(220, 700);
-                    num2 = RandomService.RandomInRange(1510, 1580);
+                    tapX = RandomService.RandomInRange(220, 700);
+                    tapY = RandomService.RandomInRange(1510, 1580);
                     break;
                 case ControlCoordinator.AddRecoveryEmailButton:
-                    num = RandomService.RandomInRange(100, 700);
-                    num2 = RandomService.RandomInRange(1555, 1666);
+                    tapX = RandomService.RandomInRange(100, 700);
+                    tapY = RandomService.RandomInRange(1555, 1666);
                     break;
                 case ControlCoordinator.PasswordRecoveryTextBox:
-                    num = RandomService.RandomInRange(250, 1200);
-                    num2 = RandomService.RandomInRange(1020, 1140);
+                    tapX = RandomService.RandomInRange(250, 1200);
+                    tapY = RandomService.RandomInRange(1020, 1140);
                     break;
                 case ControlCoordinator.EmailOrPhone:
-                    num = RandomService.RandomInRange(200, 800);
-                    num2 = RandomService.RandomInRange(640, 770);
+                    tapX = RandomService.RandomInRange(200, 800);
+                    tapY = RandomService.RandomInRange(640, 770);
                     break;
                 case ControlCoordinator.Password:
-                    num = RandomService.RandomInRange(200, 800);
-                    num2 = RandomService.RandomInRange(700, 810);
+                    tapX = RandomService.RandomInRange(200, 800);
+                    tapY = RandomService.RandomInRange(700, 810);
                     break;
             }
                         if (customX != 0 && customY != 0)
             {
-                num = customX;
-                num2 = customY;
+                tapX = customX;
+                tapY = customY;
             }
-            Console.WriteLine("Touch control {0} at ({1},{2})", control.ToString(), num, num2);
-            ADBService.inputTapEvent(num, num2, deviceId);
+            Console.WriteLine("Touch control {0} at ({1},{2})", control.ToString(), tapX, tapY);
+            ADBService.inputTapEvent(tapX, tapY, deviceId);
             Thread.Sleep(RandomService.RandomInRange(111, 555));
-            return new Point(num, num2);
+            return new Point(tapX, tapY);
         }
         public static Point findBoundOfSpecificControl(string textOfControl, string deviceId, int retryTimes = 5)
         {
-            int num = -1;
+            int controlIndex = -1;
             Point point = new Point(0, 0);
             Point point2 = new Point(0, 0);
             retryTimes++;
-            while (num < 0 && retryTimes-- > 0)
+            while (controlIndex < 0 && retryTimes-- > 0)
             {
                                 if (ADBService.checkUIDumpSuccess(deviceId))
                 {
-                    string text = ADBService.readFromFile("/sdcard/window_dump.xml", deviceId);
-                    num = text.IndexOf(textOfControl);
-                                        if (num > 0)
+                    string uiDumpXml = ADBService.readFromFile("/sdcard/window_dump.xml", deviceId);
+                    controlIndex = uiDumpXml.IndexOf(textOfControl);
+                                        if (controlIndex > 0)
                     {
                         string value = "[";
                         string value2 = " />";
-                        int num2 = text.IndexOf(value, num);
-                        string[] array = text.Substring(num2, text.IndexOf(value2, num) - 1 - num2).Replace("][", ",").Replace("[", string.Empty).Replace("]", string.Empty).Split(new char[]
+                        int boundsStartIndex = uiDumpXml.IndexOf(value, controlIndex);
+                        string[] boundsCoordinates = uiDumpXml.Substring(boundsStartIndex, uiDumpXml.IndexOf(value2, controlIndex) - 1 - boundsStartIndex).Replace("][", ",").Replace("[", string.Empty).Replace("]", string.Empty).Split(new char[]
                         {
                             ','
                         });
-                        point.X = int.Parse(array[0]);
-                        point.Y = int.Parse(array[1]);
-                        point2.X = int.Parse(array[2]);
-                        point2.Y = int.Parse(array[3]);
+                        point.X = int.Parse(boundsCoordinates[0]);
+                        point.Y = int.Parse(boundsCoordinates[1]);
+                        point2.X = int.Parse(boundsCoordinates[2]);
+                        point2.Y = int.Parse(boundsCoordinates[3]);
                     }
                 }
             }

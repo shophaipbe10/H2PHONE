@@ -138,8 +138,8 @@ namespace H2PHONE.Core.Services.Android
                 p.BeginErrorReadLine();
                                 if (p.WaitForExit(timeout) && outputWaitHandle.WaitOne(timeout) && errorWaitHandle.WaitOne(timeout))
                 {
-                    string text = error.ToString().Trim();
-                    result = ((!string.IsNullOrEmpty(text) && !forceRegular) ? text : output.ToString().Trim());
+                    string errorMessage = error.ToString().Trim();
+                    result = ((!string.IsNullOrEmpty(errorMessage) && !forceRegular) ? errorMessage : output.ToString().Trim());
                 }
                 else
                 {

@@ -32,9 +32,9 @@ namespace H2PHONE.Core.Services.Devices
 
             try
             {
-                List<DeviceConfigModel> list = LoadConfigList(path);
+                List<DeviceConfigModel> configurations = LoadConfigList(path);
 
-                DeviceConfigModel? deviceConfigModel = list.FirstOrDefault(device =>
+                DeviceConfigModel? deviceConfigModel = configurations.FirstOrDefault(device =>
                     string.Equals(
                         device.Serial,
                         serial,
@@ -44,7 +44,7 @@ namespace H2PHONE.Core.Services.Devices
 
                 if (deviceConfigModel != null)
                 {
-                    CleanEmptyPackages(deviceConfigModel, list, path);
+                    CleanEmptyPackages(deviceConfigModel, configurations, path);
                 }
 
                 return deviceConfigModel ?? new DeviceConfigModel
@@ -72,9 +72,9 @@ namespace H2PHONE.Core.Services.Devices
                 throw new Exception("Serial không được để trống");
             }
 
-            List<DeviceConfigModel> list = LoadConfigList(path);
+            List<DeviceConfigModel> configurations = LoadConfigList(path);
 
-            DeviceConfigModel? existing = list.FirstOrDefault(x =>
+            DeviceConfigModel? existing = configurations.FirstOrDefault(x =>
                 string.Equals(
                     x.Serial,
                     config.Serial,
@@ -84,15 +84,15 @@ namespace H2PHONE.Core.Services.Devices
 
             if (existing == null)
             {
-                list.Add(config);
+                configurations.Add(config);
             }
             else
             {
-                int index = list.IndexOf(existing);
-                list[index] = config;
+                int index = configurations.IndexOf(existing);
+                configurations[index] = config;
             }
 
-            JsonService<DeviceConfigModel>.SaveConfiguration(path, list);
+            JsonService<DeviceConfigModel>.SaveConfiguration(path, configurations);
         }
 
         public List<DeviceConfigModel> LoadAllConfigs()
@@ -116,10 +116,10 @@ namespace H2PHONE.Core.Services.Devices
         {
             try
             {
-                List<DeviceConfigModel>? list = JsonService<DeviceConfigModel>
+            List<DeviceConfigModel>? configurations = JsonService<DeviceConfigModel>
                     .LoadConfiguration(path);
 
-                return list ?? new List<DeviceConfigModel>();
+                return configurations ?? new List<DeviceConfigModel>();
             }
             catch
             {
@@ -129,7 +129,7 @@ namespace H2PHONE.Core.Services.Devices
 
         private static void CleanEmptyPackages(
             DeviceConfigModel deviceConfigModel,
-            List<DeviceConfigModel> list,
+            List<DeviceConfigModel> configurations,
             string path
         )
         {
@@ -157,7 +157,7 @@ namespace H2PHONE.Core.Services.Devices
             deviceConfigModel.Backup_Packages = CleanPackages(deviceConfigModel.Backup_Packages);
             deviceConfigModel.Uninstall_Packages = CleanPackages(deviceConfigModel.Uninstall_Packages);
 
-            JsonService<DeviceConfigModel>.SaveConfiguration(path, list);
+            JsonService<DeviceConfigModel>.SaveConfiguration(path, configurations);
         }
 
         private static string[] CleanPackages(string[]? packages)

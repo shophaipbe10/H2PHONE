@@ -9,7 +9,6 @@ namespace H2PHONE.Core.BuildProp.V2
 {
     public class BuildPropDevV2
     {
-        // Token: 0x06000132 RID: 306 RVA: 0x00010EBC File Offset: 0x0000F0BC
         public BuildPropDevV2(DeviceModel deviceModel)
         {
             this.info = new Dictionary<string, string>();
@@ -138,7 +137,6 @@ namespace H2PHONE.Core.BuildProp.V2
             this.info.Add("ro.odm_dlkm.build.version.release", deviceModel.Release);
         }
 
-        // Token: 0x0400006D RID: 109
         public Dictionary<string, string> info;
     }
 }

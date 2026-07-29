@@ -483,21 +483,21 @@ namespace H2PHONE.Core.Services.WorkFlow
                 WorkflowNodeConfigParser
                     .Parse<TypeTextConfig>(node);
 
-            string text =
+            string inputText =
                 WorkflowVariableHelper
                     .ReplaceVariables(
                         config?.Text,
                         variables
                     );
 
-            if (string.IsNullOrWhiteSpace(text))
+            if (string.IsNullOrWhiteSpace(inputText))
             {
                 return;
             }
 
             ADBService.TypeText(
                 deviceId,
-                text
+                inputText
             );
         }
 

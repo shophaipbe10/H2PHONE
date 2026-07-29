@@ -11,8 +11,8 @@ namespace H2PHONE.Core.Enums
     {
         public static string GetEnumDescription(this Enum enumValue)
         {
-            DescriptionAttribute[] array = (DescriptionAttribute[])enumValue.GetType().GetField(enumValue.ToString())!.GetCustomAttributes(typeof(DescriptionAttribute), false);
-            bool hasNoDescription = array.Length == 0;
+            DescriptionAttribute[] descriptionAttributes = (DescriptionAttribute[])enumValue.GetType().GetField(enumValue.ToString())!.GetCustomAttributes(typeof(DescriptionAttribute), false);
+            bool hasNoDescription = descriptionAttributes.Length == 0;
             string result;
             if (hasNoDescription)
             {
@@ -20,7 +20,7 @@ namespace H2PHONE.Core.Enums
             }
             else
             {
-                result = array[0].Description;
+                result = descriptionAttributes[0].Description;
             }
             return result;
         }

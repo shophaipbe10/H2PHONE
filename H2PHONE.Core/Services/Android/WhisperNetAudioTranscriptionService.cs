@@ -56,7 +56,7 @@ namespace H2PHONE.Core.Services.Android
                 .Build();
 
             using Stream audioStream = CreateWhisperAudioStream(audioPath);
-            StringBuilder text = new();
+            StringBuilder transcriptionBuilder = new();
 
             await foreach (
                 SegmentData segment in processor.ProcessAsync(
@@ -65,10 +65,10 @@ namespace H2PHONE.Core.Services.Android
                 )
             )
             {
-                text.Append(segment.Text);
+                transcriptionBuilder.Append(segment.Text);
             }
 
-            return text.ToString().Trim();
+            return transcriptionBuilder.ToString().Trim();
         }
 
         private static Stream CreateWhisperAudioStream(string audioPath)

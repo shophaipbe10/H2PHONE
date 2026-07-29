@@ -9,6 +9,7 @@ namespace H2PHONE.Core.BuildProp
 {
     public class BuildPropDev
     {
+        public Dictionary<string, string> info;
         public BuildPropDev(DeviceModel deviceModel)
         {
             info = new Dictionary<string, string>();
@@ -136,6 +137,6 @@ namespace H2PHONE.Core.BuildProp
             info.Add(BuildKeys.VendorDlkm.BUILD_VERSION_RELEASE, deviceModel.Release);
             info.Add(BuildKeys.OdmDlkm.BUILD_VERSION_RELEASE, deviceModel.Release);
         }
-        public Dictionary<string, string> info;
+       
     }
 }

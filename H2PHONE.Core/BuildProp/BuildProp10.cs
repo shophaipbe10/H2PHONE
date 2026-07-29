@@ -9,6 +9,7 @@ namespace H2PHONE.Core.BuildProp
 {
     public class BuildProp10
     {
+        public Dictionary<string, string> info;
         public BuildProp10(DeviceModel deviceModel)
         {
             info = new Dictionary<string, string>();
@@ -97,6 +98,6 @@ namespace H2PHONE.Core.BuildProp
             info.Add(BuildKeys.Common.INIT_SVC_VAULTKEEPER_HAL, "running");
             info.Add(BuildKeys.Common.RIL_ICC_TYPE0, "0");
         }
-        public Dictionary<string, string> info;
+        
     }
 }

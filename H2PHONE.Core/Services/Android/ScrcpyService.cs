@@ -126,7 +126,7 @@ namespace H2PHONE.Core.Services.Android
 
             cancellationToken.ThrowIfCancellationRequested();
 
-            string text = await transcriptionService.TranscribeEnglishAsync(
+            string transcriptionText = await transcriptionService.TranscribeEnglishAsync(
                 audioPath,
                 cancellationToken
             );
@@ -134,7 +134,7 @@ namespace H2PHONE.Core.Services.Android
             return new AudioTranscriptionResult
             {
                 AudioPath = audioPath,
-                Text = text?.Trim() ?? string.Empty,
+                Text = transcriptionText?.Trim() ?? string.Empty,
                 TimeLimitSeconds = timeLimitSeconds
             };
         }

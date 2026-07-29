@@ -33,15 +33,15 @@ namespace H2PHONE.Core.Services.Files
         }
         public static string editPackagesInfo(string xmlPath, string base64StringRandom = "", string userId = "", params string[] packageNameList)
         {
-            string text = string.Empty;
+            string previousCodePath = string.Empty;
             try
             {
                 XDocument xdocument = XDocument.Load(xmlPath);
-                foreach (string text2 in packageNameList)
+                foreach (string packageName in packageNameList)
                 {
-                                        if (!(string.IsNullOrEmpty(text2.Replace(" ", ""))))
+                                        if (!(string.IsNullOrEmpty(packageName.Replace(" ", ""))))
                     {
-                        XElement? xelement = xdocument.XPathSelectElement("//package[@name='" + text2 + "']");
+                        XElement? xelement = xdocument.XPathSelectElement("//package[@name='" + packageName + "']");
                                                 if (!(xelement == null))
                         {
                             string value = xelement.Attribute("it")!.Value;
@@ -49,14 +49,14 @@ namespace H2PHONE.Core.Services.Files
                             xelement.Attribute("it")!.Value = (xelement.Attribute("ft")!.Value = (xelement.Attribute("ut")!.Value = value2));
                                                         if (!string.IsNullOrEmpty(base64StringRandom))
                             {
-                                text = xelement.Attribute("codePath")!.Value;
-                                                                if (text.StartsWith("/data/app/"))
+                                previousCodePath = xelement.Attribute("codePath")!.Value;
+                                                                if (previousCodePath.StartsWith("/data/app/"))
                                 {
-                                    xelement.Attribute("codePath")!.Value = "/data/app/" + text2 + "-" + base64StringRandom;
+                                    xelement.Attribute("codePath")!.Value = "/data/app/" + packageName + "-" + base64StringRandom;
                                     xelement.Attribute("nativeLibraryPath")!.Value = string.Concat(new string[]
                                     {
                                         "/data/app/",
-                                        text2,
+                                        packageName,
                                         "-",
                                         base64StringRandom,
                                         "/lib"
@@ -64,7 +64,7 @@ namespace H2PHONE.Core.Services.Files
                                 }
                                 else
                                 {
-                                    text = string.Empty;
+                                    previousCodePath = string.Empty;
                                 }
                             }
                                                         if (!string.IsNullOrEmpty(userId))
@@ -80,7 +80,7 @@ namespace H2PHONE.Core.Services.Files
             {
                 Console.WriteLine("Edit Attribute exception: " + ex.Message);
             }
-            return text;
+            return previousCodePath;
         }
         public static void editDateTimeInstallGooglePackages(string xmlPath, params string[] packageNameList)
         {
@@ -105,10 +105,10 @@ namespace H2PHONE.Core.Services.Files
         {
             try
             {
-                string text = File.ReadAllText(xmlPath);
-                                if (text.Contains("<namespaceHashes />"))
+                string xmlContent = File.ReadAllText(xmlPath);
+                                if (xmlContent.Contains("<namespaceHashes />"))
                 {
-                    File.WriteAllText(xmlPath, text.Replace("<namespaceHashes />", string.Empty));
+                    File.WriteAllText(xmlPath, xmlContent.Replace("<namespaceHashes />", string.Empty));
                 }
                 XDocument xdocument = XDocument.Load(xmlPath);
                 xdocument.XPathSelectElement("//setting[@name='" + name + "']")!.Attribute(attr)!.Value = value;
@@ -148,17 +148,17 @@ namespace H2PHONE.Core.Services.Files
         }
         private static uint GetAvaiableId(object doc)
         {
-            List<XElement> list = ((XNode)doc).XPathSelectElements("//setting").ToList<XElement>();
-            int num = 0;
-            foreach (XElement xelement in list)
+            List<XElement> settings = ((XNode)doc).XPathSelectElements("//setting").ToList<XElement>();
+            int highestId = 0;
+            foreach (XElement xelement in settings)
             {
-                int num2 = Convert.ToInt32(xelement.Attribute("id")!.Value);
-                                if (num2 > num)
+                int settingId = Convert.ToInt32(xelement.Attribute("id")!.Value);
+                                if (settingId > highestId)
                 {
-                    num = num2;
+                    highestId = settingId;
                 }
             }
-            return (uint)(num + 1);
+            return (uint)(highestId + 1);
         }
         public static void deleteSettingsByName(string xmlPath, string name)
         {
@@ -179,7 +179,7 @@ namespace H2PHONE.Core.Services.Files
         }
         public static Dictionary<string, int>? getCoordinateDumpNodeByAttr(string rawXml, string attr, string attrValue)
         {
-            Dictionary<string, int>? dictionary = null;
+            Dictionary<string, int>? coordinates = null;
             XmlDocument xmlDocument = new XmlDocument();
             try
             {
@@ -194,28 +194,28 @@ namespace H2PHONE.Core.Services.Files
                 }))!.Item(0);
                                 if (xmlNode != null)
                 {
-                    dictionary = new Dictionary<string, int>();
-                    string[] array = xmlNode.Attributes!["bounds"]!.Value.Split(new char[]
+                    coordinates = new Dictionary<string, int>();
+                    string[] bounds = xmlNode.Attributes!["bounds"]!.Value.Split(new char[]
                     {
                         '[',
                         ']',
                         ','
                     }, StringSplitOptions.RemoveEmptyEntries);
-                    int value = RandomService.RandomInRange(Convert.ToInt32(array[0]) + 20, Convert.ToInt32(array[2]) - 20);
-                    int value2 = RandomService.RandomInRange(Convert.ToInt32(array[1]) + 20, Convert.ToInt32(array[3]) - 20);
-                    dictionary.Add("x", value);
-                    dictionary.Add("y", value2);
+                    int value = RandomService.RandomInRange(Convert.ToInt32(bounds[0]) + 20, Convert.ToInt32(bounds[2]) - 20);
+                    int value2 = RandomService.RandomInRange(Convert.ToInt32(bounds[1]) + 20, Convert.ToInt32(bounds[3]) - 20);
+                    coordinates.Add("x", value);
+                    coordinates.Add("y", value2);
                 }
             }
             catch (Exception)
             {
-                dictionary = null;
+                coordinates = null;
             }
-            return dictionary;
+            return coordinates;
         }
         public static List<Dictionary<string, int>>? GetAllCoordinateDumpNodeByAttr(string rawXml, string attr, string attrValue)
         {
-            List<Dictionary<string, int>>? list = new List<Dictionary<string, int>>();
+            List<Dictionary<string, int>>? coordinateList = new List<Dictionary<string, int>>();
             XmlDocument xmlDocument = new XmlDocument();
             try
             {
@@ -232,26 +232,26 @@ namespace H2PHONE.Core.Services.Files
                     XmlNode xmlNode = (XmlNode)obj;
                                         if (xmlNode != null)
                     {
-                        Dictionary<string, int> dictionary = new Dictionary<string, int>();
-                        string[] array = xmlNode.Attributes!["bounds"]!.Value.Split(new char[]
+                        Dictionary<string, int> coordinates = new Dictionary<string, int>();
+                        string[] bounds = xmlNode.Attributes!["bounds"]!.Value.Split(new char[]
                         {
                             '[',
                             ']',
                             ','
                         }, StringSplitOptions.RemoveEmptyEntries);
-                        int value = RandomService.RandomInRange(Convert.ToInt32(array[0]) + 20, Convert.ToInt32(array[2]) - 20);
-                        int value2 = RandomService.RandomInRange(Convert.ToInt32(array[1]) + 20, Convert.ToInt32(array[3]) - 20);
-                        dictionary.Add("x", value);
-                        dictionary.Add("y", value2);
-                        list.Add(dictionary);
+                        int value = RandomService.RandomInRange(Convert.ToInt32(bounds[0]) + 20, Convert.ToInt32(bounds[2]) - 20);
+                        int value2 = RandomService.RandomInRange(Convert.ToInt32(bounds[1]) + 20, Convert.ToInt32(bounds[3]) - 20);
+                        coordinates.Add("x", value);
+                        coordinates.Add("y", value2);
+                        coordinateList.Add(coordinates);
                     }
                 }
             }
             catch (Exception)
             {
-                list = null;
+                coordinateList = null;
             }
-            return list;
+            return coordinateList;
         }
         public static string getGAID(string rawXML)
         {

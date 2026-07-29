@@ -378,11 +378,11 @@ namespace H2PHONE.Core.Services.Devices
 
             string country = ADBService.GetCountry(deviceId);
 
-            string text = country.ToUpper().Equals("VN")
+            string accountsMenuLabel = country.ToUpper().Equals("VN")
                 ? "Tài khoản"
                 : "Accounts";
 
-            string text2 = country.ToUpper().Equals("VN")
+            string removeAccountLabel = country.ToUpper().Equals("VN")
                 ? "Xóa tài khoản"
                 : "Remove account";
 
@@ -398,7 +398,7 @@ namespace H2PHONE.Core.Services.Devices
                 ADBService.inputSwipeEvent(555, 1755, 555, 855, 80, deviceId);
                 ADBService.inputSwipeEvent(555, 1755, 555, 855, 80, deviceId);
 
-                ScriptOperatorService.touchByText(text, deviceId);
+                ScriptOperatorService.touchByText(accountsMenuLabel, deviceId);
 
                 await Task.Delay(500);
 
@@ -406,11 +406,11 @@ namespace H2PHONE.Core.Services.Devices
                 {
                     if (ScriptOperatorService.touchByText(account, deviceId))
                     {
-                        ScriptOperatorService.touchByText(text2, deviceId);
+                        ScriptOperatorService.touchByText(removeAccountLabel, deviceId);
 
                         await Task.Delay(500);
 
-                        ScriptOperatorService.touchByText(text2, deviceId);
+                        ScriptOperatorService.touchByText(removeAccountLabel, deviceId);
 
                         await Task.Delay(2000);
                     }
