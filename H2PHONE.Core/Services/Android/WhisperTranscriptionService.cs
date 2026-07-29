@@ -3,22 +3,13 @@ using Whisper.net;
 
 namespace H2PHONE.Core.Services.Android
 {
-    public interface IAudioTranscriptionService
-    {
-        Task<string> TranscribeEnglishAsync(
-            string audioPath,
-            CancellationToken cancellationToken = default
-        );
-    }
-
-    public sealed class WhisperNetAudioTranscriptionService :
-        IAudioTranscriptionService,
+    public sealed class WhisperTranscriptionService :
         IDisposable
     {
         private readonly WhisperFactory _factory;
         private bool _disposed;
 
-        public WhisperNetAudioTranscriptionService(string? modelPath = null)
+        public WhisperTranscriptionService(string? modelPath = null)
         {
             string resolvedModelPath = modelPath ?? Path.Combine(
                 AppContext.BaseDirectory,

@@ -1,6 +1,6 @@
-namespace H2PHONE.Core.Models.Devices
+namespace H2PHONE.Core.Models.Audio
 {
-    public sealed class AudioTranscriptionResult
+    public sealed class AudioTranscription
     {
         public string AudioPath { get; init; } = string.Empty;
 

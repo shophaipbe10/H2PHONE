@@ -67,7 +67,7 @@ namespace H2PHONE.Core.Services.Android
                     process.StartInfo.CreateNoWindow = true;
                     process.StartInfo.Arguments = argument;
                     process.Start();
-                                        if (timeout == -1)
+                    if (timeout == -1)
                     {
                         process.WaitForExit();
                     }
@@ -91,7 +91,7 @@ namespace H2PHONE.Core.Services.Android
             {
                 p.OutputDataReceived += delegate (object sender, DataReceivedEventArgs e)
                 {
-                                        if (e.Data == null)
+                    if (e.Data == null)
                     {
                         try
                         {
@@ -113,7 +113,7 @@ namespace H2PHONE.Core.Services.Android
                 };
                 p.ErrorDataReceived += delegate (object sender, DataReceivedEventArgs e)
                 {
-                                        if (e.Data == null)
+                    if (e.Data == null)
                     {
                         try
                         {

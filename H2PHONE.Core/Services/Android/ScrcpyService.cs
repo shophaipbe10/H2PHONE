@@ -1,5 +1,5 @@
 ﻿using System.Diagnostics;
-using H2PHONE.Core.Models.Devices;
+using H2PHONE.Core.Models.Audio;
 
 namespace H2PHONE.Core.Services.Android
 {
@@ -108,9 +108,9 @@ namespace H2PHONE.Core.Services.Android
             return audioPath;
         }
 
-        public static async Task<AudioTranscriptionResult> RecordAndTranscribeEnglishAsync(
+        public static async Task<AudioTranscription> RecordAndTranscribeEnglishAsync(
             string deviceId,
-            IAudioTranscriptionService transcriptionService,
+            WhisperTranscriptionService transcriptionService,
             int timeLimitSeconds = DefaultAudioTimeLimitSeconds,
             CancellationToken cancellationToken = default
         )
@@ -131,7 +131,7 @@ namespace H2PHONE.Core.Services.Android
                 cancellationToken
             );
 
-            return new AudioTranscriptionResult
+            return new AudioTranscription
             {
                 AudioPath = audioPath,
                 Text = transcriptionText?.Trim() ?? string.Empty,
@@ -139,13 +139,13 @@ namespace H2PHONE.Core.Services.Android
             };
         }
 
-        public static async Task<AudioTranscriptionResult> RecordAndTranscribeEnglishAsync(
+        public static async Task<AudioTranscription> RecordAndTranscribeEnglishAsync(
             string deviceId,
             int timeLimitSeconds = DefaultAudioTimeLimitSeconds,
             CancellationToken cancellationToken = default
         )
         {
-            using WhisperNetAudioTranscriptionService transcriptionService = new();
+            using WhisperTranscriptionService transcriptionService = new();
 
             return await RecordAndTranscribeEnglishAsync(
                 deviceId,

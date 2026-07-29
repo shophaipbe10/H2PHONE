@@ -1,4 +1,5 @@
 ﻿using H2PHONE.Core.Models.Devices;
+using H2PHONE.Core.Models.Audio;
 using H2PHONE.Core.Models.WorkFlow;
 using H2PHONE.Core.Requests.Devices;
 using H2PHONE.Core.Requests.WorkFlow;
