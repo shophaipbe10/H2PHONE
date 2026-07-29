@@ -13,6 +13,7 @@ import {
   type Node,
   type NodeChange,
   type NodeTypes,
+  type ReactFlowInstance,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { Form, message, Modal, Tooltip } from 'antd'
@@ -22,7 +23,7 @@ import './workflow.css'
 import AdbFlowNode from './_components/AdbFlowNode'
 import NodePalette from './_components/NodePalette'
 import NodeConfigPanel from './_components/NodeConfigPanel'
-import FlowToolbar from './_components/FlowToolbar'
+import FlowToolbar, { type ArrangeColumnCount } from './_components/FlowToolbar'
 import WorkflowRunModal from './_components/WorkflowRunModal'
 import WorkflowSaveModal from './_components/WorkflowSaveModal'
 import { DEFAULT_NODE_CONFIG, getNodeLabel } from './constants'
@@ -90,6 +91,70 @@ const normalizeEdge = (edge: Edge): Edge => {
   }
 }
 
+const arrangeNodes = (nodes: WorkflowNode[], edges: Edge[], columnCount: ArrangeColumnCount): WorkflowNode[] => {
+  const nodeById = new Map(nodes.map((node) => [node.id, node]))
+  const targetsBySource = new Map<string, string[]>()
+
+  edges.forEach((edge) => {
+    if (!nodeById.has(edge.source) || !nodeById.has(edge.target)) return
+    targetsBySource.set(edge.source, [...(targetsBySource.get(edge.source) || []), edge.target])
+  })
+
+  const orderedNodes: WorkflowNode[] = []
+  const visited = new Set<string>()
+  const visit = (nodeId: string) => {
+    if (visited.has(nodeId)) return
+    const node = nodeById.get(nodeId)
+    if (!node) return
+
+    visited.add(nodeId)
+    orderedNodes.push(node)
+    ;(targetsBySource.get(nodeId) || []).forEach(visit)
+  }
+
+  const startNode = nodes.find((node) => node.data.type === 'start')
+  if (startNode) visit(startNode.id)
+  nodes.forEach((node) => visit(node.id))
+
+  const rows: WorkflowNode[][] = []
+  let normalRow: WorkflowNode[] = []
+  const flushNormalRow = () => {
+    if (normalRow.length > 0) rows.push(normalRow)
+    normalRow = []
+  }
+
+  orderedNodes.forEach((node) => {
+    if (node.data.type === 'start' || node.data.type === 'end') {
+      flushNormalRow()
+      rows.push([node])
+      return
+    }
+
+    normalRow.push(node)
+    if (normalRow.length === columnCount) flushNormalRow()
+  })
+  flushNormalRow()
+
+  const canvasCenterX = 400
+  const horizontalGap = 80
+  const positions = new Map<string, { x: number; y: number }>()
+
+  rows.forEach((row, rowIndex) => {
+    const widths = row.map(
+      (node) => node.measured?.width || (node.data.type === 'start' || node.data.type === 'end' ? 74 : 190),
+    )
+    const totalWidth = widths.reduce((sum, width) => sum + width, 0) + horizontalGap * (row.length - 1)
+    let x = canvasCenterX - totalWidth / 2
+
+    row.forEach((node, nodeIndex) => {
+      positions.set(node.id, { x, y: 120 + rowIndex * 140 })
+      x += widths[nodeIndex] + horizontalGap
+    })
+  })
+
+  return nodes.map((node) => ({ ...node, position: positions.get(node.id) || node.position }))
+}
+
 const isRemovedNodeType = (type?: string) => {
   return type === 'delay'
 }
@@ -139,6 +204,7 @@ export default function WorkFlowPage() {
   const nodesRef = useRef<WorkflowNode[]>(initialNodes)
   const edgesRef = useRef<Edge[]>(initialEdges)
   const importInputRef = useRef<HTMLInputElement | null>(null)
+  const reactFlowRef = useRef<ReactFlowInstance<WorkflowNode, Edge> | null>(null)
 
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null)
 
@@ -236,6 +302,14 @@ export default function WorkFlowPage() {
       })
     },
     [setEdges],
+  )
+
+  const handleArrangeNodes = useCallback(
+    (columnCount: ArrangeColumnCount) => {
+      setNodes(arrangeNodes(nodesRef.current, edgesRef.current, columnCount))
+      window.requestAnimationFrame(() => reactFlowRef.current?.fitView({ padding: 0.15, duration: 300 }))
+    },
+    [setNodes],
   )
 
   const handleAddNode = (type: AdbNodeType, optionLabel?: string, optionConfig?: AdbNodeConfig) => {
@@ -677,6 +751,7 @@ export default function WorkFlowPage() {
           onSave={handleSave}
           onExport={handleExport}
           onImport={() => importInputRef.current?.click()}
+          onArrange={handleArrangeNodes}
           runLoading={isRunning}
           saveLoading={saveLoading}
         />
@@ -728,6 +803,9 @@ export default function WorkFlowPage() {
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
           onConnect={onConnect}
+          onInit={(instance) => {
+            reactFlowRef.current = instance
+          }}
           fitView
           onNodeClick={(_, node) => setSelectedNodeId(node.id)}
           onPaneClick={() => setSelectedNodeId(null)}
