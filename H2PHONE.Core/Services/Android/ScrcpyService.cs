@@ -65,6 +65,7 @@ namespace H2PHONE.Core.Services.Android
                     WorkingDirectory = Path.GetDirectoryName(scrcpyPath)!,
                     UseShellExecute = false,
                     CreateNoWindow = true,
+                    WindowStyle = ProcessWindowStyle.Hidden,
                     RedirectStandardOutput = true,
                     RedirectStandardError = true
                 }
@@ -74,8 +75,10 @@ namespace H2PHONE.Core.Services.Android
             process.StartInfo.ArgumentList.Add(deviceId);
             process.StartInfo.ArgumentList.Add("--audio-source=output");
             process.StartInfo.ArgumentList.Add("--no-video");
+            process.StartInfo.ArgumentList.Add("--no-window");
             process.StartInfo.ArgumentList.Add("--no-playback");
             process.StartInfo.ArgumentList.Add("--require-audio");
+            process.StartInfo.ArgumentList.Add("--audio-codec=raw");
             process.StartInfo.ArgumentList.Add($"--record={audioPath}");
             process.StartInfo.ArgumentList.Add("--record-format=wav");
             process.StartInfo.ArgumentList.Add($"--time-limit={timeLimitSeconds}");
