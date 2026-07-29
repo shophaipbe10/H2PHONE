@@ -1,6 +1,6 @@
-﻿using System.Text.Json.Serialization;
+using System.Text.Json.Serialization;
 
-namespace H2PHONE.Core.Models.Config
+namespace H2PHONE.Core.Models.ProviderConfig
 {
     public sealed class ProviderConfig
 {
@@ -78,7 +78,7 @@ public abstract class BaseProvider
 
     public int Priority { get; set; }
 
-    public bool SwitchProviderWhenAllDevicesFailed { get; set; } = true;
+    public bool SwitchProviderWhenFailed { get; set; } = true;
 }
 
 public sealed class ProxyProvider : BaseProvider

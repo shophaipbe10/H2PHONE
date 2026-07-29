@@ -1,11 +1,11 @@
-﻿using H2PHONE.Core.Database;
-using H2PHONE.Core.Models.Config;
+using H2PHONE.Core.Database;
+using H2PHONE.Core.Models.ProviderConfig;
 using System.Data.SQLite;
 using System.Text.Json;
 
-namespace H2PHONE.Core.Services.Config
+namespace H2PHONE.Core.Services.ProviderConfig
 {
-    public sealed class ConfigSqliteService
+    public sealed class ProviderConfigSqliteService
     {
         private const string ConfigType = "provider";
 
@@ -18,7 +18,7 @@ namespace H2PHONE.Core.Services.Config
             PropertyNameCaseInsensitive = true
         };
 
-        public async Task<ProviderConfig> GetAsync()
+        public async Task<global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig> GetProviderConfigAsync()
         {
             await _lock.WaitAsync();
 
@@ -32,8 +32,8 @@ namespace H2PHONE.Core.Services.Config
             }
         }
 
-        public async Task<ProviderConfig> SaveAllAsync(
-            ProviderConfig request
+        public async Task<global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig> SaveProviderConfigAsync(
+            global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig request
         )
         {
             ArgumentNullException.ThrowIfNull(request);
@@ -42,7 +42,7 @@ namespace H2PHONE.Core.Services.Config
 
             try
             {
-                ProviderConfig config =
+                global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config =
                     NormalizeState(request);
 
                 NormalizeConfig(config);
@@ -72,7 +72,7 @@ namespace H2PHONE.Core.Services.Config
                 NormalizeProxyProvider(request);
                 ValidateProxyProvider(request);
 
-                ProviderConfig config =
+                global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config =
                     GetInternal();
 
                 UpsertProvider(
@@ -105,7 +105,7 @@ namespace H2PHONE.Core.Services.Config
                 NormalizeGmailProvider(request);
                 ValidateGmailProvider(request);
 
-                ProviderConfig config =
+                global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config =
                     GetInternal();
 
                 UpsertProvider(
@@ -138,7 +138,7 @@ namespace H2PHONE.Core.Services.Config
                 NormalizePhoneProvider(request);
                 ValidatePhoneProvider(request);
 
-                ProviderConfig config =
+                global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config =
                     GetInternal();
 
                 UpsertProvider(
@@ -187,7 +187,7 @@ namespace H2PHONE.Core.Services.Config
                     return false;
                 }
 
-                ProviderConfig config =
+                global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config =
                     GetInternal();
 
                 bool deleted =
@@ -243,7 +243,7 @@ namespace H2PHONE.Core.Services.Config
             }
         }
 
-        private ProviderConfig GetInternal()
+        private global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig GetInternal()
         {
             using SQLiteConnection connection =
                 SqliteProcess.GetH2PHONEDBConnection();
@@ -295,8 +295,8 @@ namespace H2PHONE.Core.Services.Config
 
             try
             {
-                ProviderConfig? config =
-                    JsonSerializer.Deserialize<ProviderConfig>(
+                global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig? config =
+                    JsonSerializer.Deserialize<global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig>(
                         configJson,
                         _jsonOptions
                     );
@@ -310,7 +310,7 @@ namespace H2PHONE.Core.Services.Config
         }
 
         private void SaveInternal(
-            ProviderConfig config
+            global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config
         )
         {
             using SQLiteConnection connection =
@@ -584,13 +584,13 @@ namespace H2PHONE.Core.Services.Config
             }
         }
 
-        private static ProviderConfig CreateEmptyConfig()
+        private static global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig CreateEmptyConfig()
         {
-            return new ProviderConfig();
+            return new global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig();
         }
 
-        private static ProviderConfig NormalizeState(
-            ProviderConfig? config
+        private static global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig NormalizeState(
+            global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig? config
         )
         {
             config ??= CreateEmptyConfig();
@@ -616,7 +616,7 @@ namespace H2PHONE.Core.Services.Config
         }
 
         private static void NormalizeConfig(
-            ProviderConfig config
+            global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config
         )
         {
             foreach (LinkSetConfig linkConfig in config.LinkConfigs)
@@ -785,7 +785,7 @@ namespace H2PHONE.Core.Services.Config
         }
 
         private static void ValidateConfig(
-            ProviderConfig config
+            global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config
         )
         {
             ValidateWorkflowConfigs(config);
@@ -872,7 +872,7 @@ namespace H2PHONE.Core.Services.Config
 
         }
 
-        private static void ValidateWorkflowConfigs(ProviderConfig config)
+        private static void ValidateWorkflowConfigs(global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config)
         {
             if (config.LinkConfigs.GroupBy(item => item.Id, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1))
                 throw new Exception("ID bộ link bị trùng");
@@ -1091,7 +1091,7 @@ namespace H2PHONE.Core.Services.Config
         }
 
         private static void SortProviders(
-            ProviderConfig config
+            global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config
         )
         {
             config.Proxy.Providers =

@@ -1,12 +1,12 @@
 import type {
   BaseProvider,
   ProviderConfig,
-  ConfigTabKey,
+  ProviderConfigTabKey,
   GmailProvider,
   PhoneProvider,
   ProviderApiKey,
   ProxyProvider,
-} from '@/types/config.type'
+} from '@/types/providerConfig.type'
 
 export const createProviderApiKey = (name = ''): ProviderApiKey => ({
   id: crypto.randomUUID(),
@@ -18,7 +18,7 @@ export const createBaseProvider = (name = ''): BaseProvider => ({
   name,
   enabled: true,
   priority: 0,
-  switchProviderWhenAllDevicesFailed: true,
+  switchProviderWhenFailed: true,
 })
 
 export const createProxyProvider = (name = ''): ProxyProvider => ({
@@ -60,7 +60,7 @@ export const createPhoneProvider = (name = ''): PhoneProvider => ({
   getOtpDelaySeconds: 5,
 })
 
-export const createProviderByType = (type: ConfigTabKey, index: number) => {
+export const createProviderByType = (type: ProviderConfigTabKey, index: number) => {
   if (type === 'proxy') {
     return createProxyProvider(`Proxy Provider ${index + 1}`)
   }
@@ -72,7 +72,7 @@ export const createProviderByType = (type: ConfigTabKey, index: number) => {
   return createPhoneProvider(`Phone Provider ${index + 1}`)
 }
 
-export const createInitialConfig = (): ProviderConfig => ({
+export const createInitialProviderConfig = (): ProviderConfig => ({
   proxy: {
     providers: [],
   },
@@ -86,7 +86,7 @@ export const createInitialConfig = (): ProviderConfig => ({
   scheduleConfigs: [],
 })
 
-export const normalizeConfig = (config?: ProviderConfig): ProviderConfig => ({
+export const normalizeProviderConfig = (config?: ProviderConfig): ProviderConfig => ({
   proxy: {
     providers: config?.proxy?.providers ?? [],
   },

@@ -1,8 +1,8 @@
-using H2PHONE.Core.Models.Config;
+using H2PHONE.Core.Models.ProviderConfig;
 using H2PHONE.Core.Models.Proxy;
 using H2PHONE.Core.Models.WorkFlow;
 using H2PHONE.Core.Requests.WorkFlow;
-using H2PHONE.Core.Services.Config;
+using H2PHONE.Core.Services.ProviderConfig;
 using H2PHONE.Core.Services.Proxy;
 using H2PHONE.Core.Services.WorkFlow.Helpers;
 using System.Net.Http;
@@ -13,15 +13,15 @@ namespace H2PHONE.Core.Services.WorkFlow
     {
         private static readonly HttpClient HttpClient = new();
 
-        private readonly ConfigService _configService;
+        private readonly ProviderConfigService _providerConfigService;
         private readonly ProxyService _proxyService;
 
         public WorkflowVariableService(
-            ConfigService configService,
+            ProviderConfigService providerConfigService,
             ProxyService proxyService
         )
         {
-            _configService = configService;
+            _providerConfigService = providerConfigService;
             _proxyService = proxyService;
         }
 
@@ -158,7 +158,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             }
 
             List<ProxyProvider> providers =
-                await _configService
+                await _providerConfigService
                     .GetEnabledProxyProvidersAsync();
 
             providers = PrioritizeProvider(
@@ -252,7 +252,7 @@ namespace H2PHONE.Core.Services.WorkFlow
         )
         {
             List<PhoneProvider> providers =
-                await _configService
+                await _providerConfigService
                     .GetEnabledPhoneProvidersAsync();
 
             (
@@ -337,7 +337,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 );
 
             List<PhoneProvider> providers =
-                await _configService
+                await _providerConfigService
                     .GetEnabledPhoneProvidersAsync();
 
             providers = PrioritizeProvider(
@@ -402,7 +402,7 @@ namespace H2PHONE.Core.Services.WorkFlow
         )
         {
             List<GmailProvider> providers =
-                await _configService
+                await _providerConfigService
                     .GetEnabledGmailProvidersAsync();
 
             (
@@ -495,7 +495,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 );
 
             List<GmailProvider> providers =
-                await _configService
+                await _providerConfigService
                     .GetEnabledGmailProvidersAsync();
 
             providers = PrioritizeProvider(
@@ -700,10 +700,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                         $"{provider.Name}: {ex.Message}"
                     );
 
-                    if (
-                        !provider
-                            .SwitchProviderWhenAllDevicesFailed
-                    )
+                    if (!provider.SwitchProviderWhenFailed)
                     {
                         break;
                     }

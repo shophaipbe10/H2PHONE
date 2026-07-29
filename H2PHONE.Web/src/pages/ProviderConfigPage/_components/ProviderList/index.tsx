@@ -4,10 +4,10 @@ import GradientButton from '@/components/GradientButton'
 import Badge from '@/components/Badge'
 import FloatingField from '@/components/FloatingField'
 import { STYLES } from '@/components/FloatingField/floating-presets'
-import type { ProviderConfig, ConfigTabKey, GmailProvider, PhoneProvider, ProxyProvider } from '@/types/config.type'
+import type { ProviderConfig, ProviderConfigTabKey, GmailProvider, PhoneProvider, ProxyProvider } from '@/types/providerConfig.type'
 import { DeleteOutlined, PlusOutlined, SettingOutlined } from '@ant-design/icons'
 import { Button, Card, Divider, Form, Input, Switch } from 'antd'
-import { createProviderApiKey, createProviderByType } from '../../config.factory'
+import { createProviderApiKey, createProviderByType } from '../../providerConfig.factory'
 import type { ReactNode } from 'react'
 
 type Provider = ProxyProvider | GmailProvider | PhoneProvider
@@ -15,11 +15,11 @@ type Provider = ProxyProvider | GmailProvider | PhoneProvider
 type Props = {
   title: string
   description: string
-  type: ConfigTabKey
+  type: ProviderConfigTabKey
 }
 
 type ProviderFieldsProps = {
-  type: ConfigTabKey
+  type: ProviderConfigTabKey
   fieldName: number
   index: number
   onRemove: () => void
@@ -146,8 +146,8 @@ function ProviderFields({ type, fieldName, index, onRemove }: ProviderFieldsProp
           <ConfigSection title="Điều kiện chuyển provider">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <Form.Item
-                name={[fieldName, 'switchProviderWhenAllDevicesFailed']}
-                label={<Label text="Đổi provider khi tất cả máy lỗi" />}
+                name={[fieldName, 'switchProviderWhenFailed']}
+                label={<Label text="Đổi provider khi hết số lần retry" />}
                 valuePropName="checked"
               >
                 <Switch />
@@ -176,7 +176,7 @@ function ProviderFields({ type, fieldName, index, onRemove }: ProviderFieldsProp
   )
 }
 
-function ProviderApiKeys({ type, fieldName }: { type: ConfigTabKey; fieldName: number }) {
+function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fieldName: number }) {
   const handleRemoveKey = (keyFieldName: number, remove: RemoveListItem) => {
     remove(keyFieldName)
   }
@@ -229,7 +229,7 @@ function ProviderApiKeys({ type, fieldName }: { type: ConfigTabKey; fieldName: n
   )
 }
 
-function SingleProviderApiKey({ type, fieldName }: { type: ConfigTabKey; fieldName: number }) {
+function SingleProviderApiKey({ type, fieldName }: { type: ProviderConfigTabKey; fieldName: number }) {
   return (
     <ConfigSection title="API key">
       <FloatingField
@@ -417,7 +417,7 @@ function PhoneProviderFields({ fieldName }: { fieldName: number }) {
 }
 
 type RetryFieldsProps = {
-  providerType: ConfigTabKey
+  providerType: ProviderConfigTabKey
   fieldName: number
   retryName: string
   retryLabel: string

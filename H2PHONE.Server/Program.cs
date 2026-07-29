@@ -3,13 +3,13 @@ using H2PHONE.Core.Models.RandomInfo;
 using H2PHONE.Core.Services.Notifications;
 using H2PHONE.Core.Services.WorkFlow;
 using H2PHONE.Server.Hubs;
-using H2PHONE.Server.Services.Config;
+using H2PHONE.Server.Services.ProviderConfig;
 using H2PHONE.Server.Services.Devices;
 using H2PHONE.Server.Services.Proxy;
 using H2PHONE.Server.Services.WorkFlow;
 
-using CoreConfigService = H2PHONE.Core.Services.Config.ConfigService;
-using CoreConfigSqliteService = H2PHONE.Core.Services.Config.ConfigSqliteService;
+using CoreProviderConfigService = H2PHONE.Core.Services.ProviderConfig.ProviderConfigService;
+using CoreProviderConfigSqliteService = H2PHONE.Core.Services.ProviderConfig.ProviderConfigSqliteService;
 using CoreDeviceChangeService = H2PHONE.Core.Services.Devices.DeviceChangeService;
 using CoreDeviceConfigService = H2PHONE.Core.Services.Devices.DeviceConfigService;
 using CoreDeviceListService = H2PHONE.Core.Services.Devices.DeviceListService;
@@ -53,8 +53,8 @@ builder.Services.AddHostedService<DeviceStatusMonitorService>();
 // CONFIG PROVIDER
 // ================================
 
-builder.Services.AddSingleton<CoreConfigSqliteService>();
-builder.Services.AddSingleton<CoreConfigService>();
+builder.Services.AddSingleton<CoreProviderConfigSqliteService>();
+builder.Services.AddSingleton<CoreProviderConfigService>();
 
 
 // ================================
@@ -66,10 +66,10 @@ builder.Services.AddSingleton<CoreProxyService>();
 builder.Services.AddSingleton<ProxyManagerService>();
 
 
-// ConfigManagerService cần CoreConfigService
+// ProviderConfigManagerService cần CoreProviderConfigService
 // và CoreProxyService để xóa cấu hình thiết bị
 // khi Proxy Provider bị xóa.
-builder.Services.AddSingleton<ConfigManagerService>();
+builder.Services.AddSingleton<ProviderConfigManagerService>();
 
 
 // ================================
@@ -77,7 +77,7 @@ builder.Services.AddSingleton<ConfigManagerService>();
 // ================================
 
 // WorkflowVariableService cần:
-// - CoreConfigService
+// - CoreProviderConfigService
 // - CoreProxyService
 builder.Services.AddSingleton<WorkflowVariableService>();
 builder.Services.AddSingleton<LinkQuotaService>();

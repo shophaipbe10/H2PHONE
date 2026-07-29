@@ -1,32 +1,32 @@
-﻿using H2PHONE.Core.Models.Config;
-using H2PHONE.Server.Services.Config;
+using H2PHONE.Core.Models.ProviderConfig;
+using H2PHONE.Server.Services.ProviderConfig;
 using Microsoft.AspNetCore.Mvc;
 
 namespace H2PHONE.Server.Controllers
 {
     [ApiController]
-    [Route("api/config")]
-    public sealed class ConfigController : ControllerBase
+    [Route("api/provider-config")]
+    public sealed class ProviderConfigController : ControllerBase
     {
-        private readonly ConfigManagerService
-            _configManagerService;
+        private readonly ProviderConfigManagerService
+            _providerConfigManagerService;
 
-        public ConfigController(
-            ConfigManagerService configManagerService
+        public ProviderConfigController(
+            ProviderConfigManagerService providerConfigManagerService
         )
         {
-            _configManagerService =
-                configManagerService;
+            _providerConfigManagerService =
+                providerConfigManagerService;
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetConfig()
+        public async Task<IActionResult> GetProviderConfig()
         {
             try
             {
                 ProviderConfig config =
-                    await _configManagerService
-                        .GetConfigAsync();
+                    await _providerConfigManagerService
+                        .GetProviderConfigAsync();
 
                 return Ok(new
                 {
@@ -45,21 +45,21 @@ namespace H2PHONE.Server.Controllers
         }
 
         [HttpPut]
-        public async Task<IActionResult> SaveConfig(
+        public async Task<IActionResult> SaveProviderConfig(
             [FromBody] ProviderConfig request
         )
         {
             try
             {
                 ProviderConfig config =
-                    await _configManagerService
-                        .SaveConfigAsync(request);
+                    await _providerConfigManagerService
+                        .SaveProviderConfigAsync(request);
 
                 return Ok(new
                 {
                     success = true,
                     message =
-                        "Lưu cấu hình thành công",
+                        "Lưu cấu hình Provider thành công",
                     data = config
                 });
             }
@@ -82,7 +82,7 @@ namespace H2PHONE.Server.Controllers
             try
             {
                 ProxyProvider provider =
-                    await _configManagerService
+                    await _providerConfigManagerService
                         .SaveProxyProviderAsync(request);
 
                 return Ok(new
@@ -112,7 +112,7 @@ namespace H2PHONE.Server.Controllers
             try
             {
                 GmailProvider provider =
-                    await _configManagerService
+                    await _providerConfigManagerService
                         .SaveGmailProviderAsync(request);
 
                 return Ok(new
@@ -142,7 +142,7 @@ namespace H2PHONE.Server.Controllers
             try
             {
                 PhoneProvider provider =
-                    await _configManagerService
+                    await _providerConfigManagerService
                         .SavePhoneProviderAsync(request);
 
                 return Ok(new
@@ -174,7 +174,7 @@ namespace H2PHONE.Server.Controllers
             try
             {
                 bool deleted =
-                    await _configManagerService
+                    await _providerConfigManagerService
                         .DeleteProviderAsync(
                             configType,
                             providerId

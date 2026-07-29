@@ -1,42 +1,42 @@
-﻿using H2PHONE.Core.Models.Config;
+using H2PHONE.Core.Models.ProviderConfig;
 using H2PHONE.Core.Services.Proxy;
 
-using CoreConfigService =
-    H2PHONE.Core.Services.Config.ConfigService;
+using CoreProviderConfigService =
+    H2PHONE.Core.Services.ProviderConfig.ProviderConfigService;
 
-namespace H2PHONE.Server.Services.Config
+namespace H2PHONE.Server.Services.ProviderConfig
 {
-    public sealed class ConfigManagerService
+    public sealed class ProviderConfigManagerService
     {
-        private readonly CoreConfigService _configService;
+        private readonly CoreProviderConfigService _providerConfigService;
         private readonly ProxyService _proxyService;
 
-        public ConfigManagerService(
-            CoreConfigService configService,
+        public ProviderConfigManagerService(
+            CoreProviderConfigService providerConfigService,
             ProxyService proxyService
         )
         {
-            _configService = configService;
+            _providerConfigService = providerConfigService;
             _proxyService = proxyService;
         }
 
-        public Task<ProviderConfig> GetConfigAsync()
+        public Task<global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig> GetProviderConfigAsync()
         {
-            return _configService.GetConfigAsync();
+            return _providerConfigService.GetProviderConfigAsync();
         }
 
-        public Task<ProviderConfig> SaveConfigAsync(
-            ProviderConfig request
+        public Task<global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig> SaveProviderConfigAsync(
+            global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig request
         )
         {
-            return _configService.SaveConfigAsync(request);
+            return _providerConfigService.SaveProviderConfigAsync(request);
         }
 
         public Task<ProxyProvider> SaveProxyProviderAsync(
             ProxyProvider request
         )
         {
-            return _configService
+            return _providerConfigService
                 .SaveProxyProviderAsync(request);
         }
 
@@ -44,7 +44,7 @@ namespace H2PHONE.Server.Services.Config
             GmailProvider request
         )
         {
-            return _configService
+            return _providerConfigService
                 .SaveGmailProviderAsync(request);
         }
 
@@ -52,7 +52,7 @@ namespace H2PHONE.Server.Services.Config
             PhoneProvider request
         )
         {
-            return _configService
+            return _providerConfigService
                 .SavePhoneProviderAsync(request);
         }
 
@@ -62,7 +62,7 @@ namespace H2PHONE.Server.Services.Config
         )
         {
             bool deleted =
-                await _configService
+                await _providerConfigService
                     .DeleteProviderAsync(
                         configType,
                         providerId
@@ -89,21 +89,21 @@ namespace H2PHONE.Server.Services.Config
         public Task<List<ProxyProvider>>
             GetEnabledProxyProvidersAsync()
         {
-            return _configService
+            return _providerConfigService
                 .GetEnabledProxyProvidersAsync();
         }
 
         public Task<List<GmailProvider>>
             GetEnabledGmailProvidersAsync()
         {
-            return _configService
+            return _providerConfigService
                 .GetEnabledGmailProvidersAsync();
         }
 
         public Task<List<PhoneProvider>>
             GetEnabledPhoneProvidersAsync()
         {
-            return _configService
+            return _providerConfigService
                 .GetEnabledPhoneProvidersAsync();
         }
 
@@ -112,7 +112,7 @@ namespace H2PHONE.Server.Services.Config
                 string providerId
             )
         {
-            return _configService
+            return _providerConfigService
                 .GetProxyProviderByIdAsync(
                     providerId
                 );
@@ -123,7 +123,7 @@ namespace H2PHONE.Server.Services.Config
                 string providerId
             )
         {
-            return _configService
+            return _providerConfigService
                 .GetGmailProviderByIdAsync(
                     providerId
                 );
@@ -134,7 +134,7 @@ namespace H2PHONE.Server.Services.Config
                 string providerId
             )
         {
-            return _configService
+            return _providerConfigService
                 .GetPhoneProviderByIdAsync(
                     providerId
                 );
@@ -143,21 +143,21 @@ namespace H2PHONE.Server.Services.Config
         public Task<ProxyProvider?>
             GetFirstProxyProviderAsync()
         {
-            return _configService
+            return _providerConfigService
                 .GetFirstProxyProviderAsync();
         }
 
         public Task<GmailProvider?>
             GetFirstGmailProviderAsync()
         {
-            return _configService
+            return _providerConfigService
                 .GetFirstGmailProviderAsync();
         }
 
         public Task<PhoneProvider?>
             GetFirstPhoneProviderAsync()
         {
-            return _configService
+            return _providerConfigService
                 .GetFirstPhoneProviderAsync();
         }
 
@@ -166,7 +166,7 @@ namespace H2PHONE.Server.Services.Config
                 string currentProviderId
             )
         {
-            return _configService
+            return _providerConfigService
                 .GetNextProxyProviderAsync(
                     currentProviderId
                 );

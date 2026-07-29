@@ -1,15 +1,15 @@
 import { createApi } from '@reduxjs/toolkit/query/react'
 import type { ApiResponse } from '@/types/apiResponse.type'
-import type { ProviderConfig } from '@/types/config.type'
+import type { ProviderConfig } from '@/types/providerConfig.type'
 import { axiosBaseQuery } from '@/utils/baseQuery'
 
-export const configApi = createApi({
-  reducerPath: 'configApi',
-  baseQuery: axiosBaseQuery({ baseUrl: '/api/config' }),
-  tagTypes: ['Config'],
+export const providerConfigApi = createApi({
+  reducerPath: 'providerConfigApi',
+  baseQuery: axiosBaseQuery({ baseUrl: '/api/provider-config' }),
+  tagTypes: ['ProviderConfig'],
 
   endpoints: (builder) => ({
-    getConfig: builder.query<ProviderConfig, void>({
+    getProviderConfig: builder.query<ProviderConfig, void>({
       query: () => ({
         url: '',
         method: 'GET',
@@ -19,10 +19,10 @@ export const configApi = createApi({
         return response.data
       },
 
-      providesTags: ['Config'],
+      providesTags: ['ProviderConfig'],
     }),
 
-    saveConfig: builder.mutation<ProviderConfig, ProviderConfig>({
+    saveProviderConfig: builder.mutation<ProviderConfig, ProviderConfig>({
       query: (data) => ({
         url: '',
         method: 'PUT',
@@ -33,10 +33,13 @@ export const configApi = createApi({
         return response.data
       },
 
-      invalidatesTags: ['Config'],
+      invalidatesTags: ['ProviderConfig'],
     }),
 
   }),
 })
 
-export const { useGetConfigQuery, useSaveConfigMutation } = configApi
+export const {
+  useGetProviderConfigQuery,
+  useSaveProviderConfigMutation,
+} = providerConfigApi

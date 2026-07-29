@@ -1,21 +1,21 @@
-﻿using H2PHONE.Core.Models.Config;
+using H2PHONE.Core.Models.ProviderConfig;
 using H2PHONE.Core.Models.Proxy;
 using H2PHONE.Core.Requests.Proxy;
-using H2PHONE.Core.Services.Config;
+using H2PHONE.Core.Services.ProviderConfig;
 
 namespace H2PHONE.Core.Services.Proxy
 {
     public sealed class ProxyService
     {
-        private readonly ConfigService _configService;
+        private readonly ProviderConfigService _providerConfigService;
         private readonly ProxySqliteService _proxySqliteService;
 
         public ProxyService(
-            ConfigService configService,
+            ProviderConfigService providerConfigService,
             ProxySqliteService proxySqliteService
         )
         {
-            _configService = configService;
+            _providerConfigService = providerConfigService;
             _proxySqliteService = proxySqliteService;
         }
 
@@ -95,8 +95,8 @@ namespace H2PHONE.Core.Services.Proxy
                 );
             }
 
-            ProviderConfig providerConfig =
-                await _configService.GetConfigAsync();
+            global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig providerConfig =
+                await _providerConfigService.GetProviderConfigAsync();
 
             ProxyProvider? provider =
                 providerConfig.Proxy.Providers

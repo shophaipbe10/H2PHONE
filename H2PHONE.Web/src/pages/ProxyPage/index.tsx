@@ -5,7 +5,7 @@ import {
   useGetProxyDeviceConfigsQuery,
   useSaveProxyDeviceConfigMutation,
 } from '@/services/proxy.service'
-import { useGetConfigQuery } from '@/services/config.service'
+import { useGetProviderConfigQuery } from '@/services/providerConfig.service'
 import { useGetDevicesQuery } from '@/services/devices.service'
 import { getDeviceKey } from '@/pages/DevicePage/helper'
 import type { ProxyDeviceConfigsState } from '@/types/proxy.type'
@@ -18,7 +18,12 @@ import { isFormValidateError, scrollToFirstError } from '@/utils/formScrollToErr
 
 export default function ProxyPage() {
   const [form] = Form.useForm<ProxyDeviceConfigsState>()
-  const { data: config, isFetching: isFetchingConfig, isError: isConfigError, error: configError } = useGetConfigQuery()
+  const {
+    data: providerConfig,
+    isFetching: isFetchingProviderConfig,
+    isError: isProviderConfigError,
+    error: providerConfigError,
+  } = useGetProviderConfigQuery()
   const {
     data: devices = [],
     isFetching: isFetchingDevices,
@@ -34,7 +39,7 @@ export default function ProxyPage() {
   const [saveProxyDeviceConfig, { isLoading: isSaving }] = useSaveProxyDeviceConfigMutation()
   const [deleteProxyDeviceConfig] = useDeleteProxyDeviceConfigMutation()
   const deviceConfigs = Form.useWatch('deviceConfigs', form) ?? []
-  const isFetching = isFetchingConfig || isFetchingDeviceConfigs
+  const isFetching = isFetchingProviderConfig || isFetchingDeviceConfigs
   const deviceOptions = useMemo(
     () =>
       devices
@@ -49,8 +54,8 @@ export default function ProxyPage() {
   }, [form, proxyDeviceConfigs])
 
   useEffect(() => {
-    if (isConfigError) notiError(configError, 'Không tải được danh sách provider')
-  }, [configError, isConfigError])
+    if (isProviderConfigError) notiError(providerConfigError, 'Không tải được danh sách provider')
+  }, [providerConfigError, isProviderConfigError])
 
   useEffect(() => {
     if (isDeviceConfigsError) notiError(deviceConfigsError, 'Không tải được cấu hình proxy theo máy')
@@ -112,11 +117,11 @@ export default function ProxyPage() {
           </div>
         </header>
 
-        {isFetching && (!config || isFetchingDeviceConfigs) ? (
+        {isFetching && (!providerConfig || isFetchingDeviceConfigs) ? (
           <Skeleton active />
         ) : (
           <ProxyDeviceConfigs
-            providers={config?.proxy.providers ?? []}
+            providers={providerConfig?.proxy.providers ?? []}
             deviceOptions={deviceOptions}
             devicesLoading={isFetchingDevices}
             onDelete={handleDelete}

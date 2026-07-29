@@ -29,9 +29,9 @@ const menuItems = [
     label: <Link to={ROUTES.PROXY}>Proxy</Link>,
   },
   {
-    key: ROUTES.CONFIG,
+    key: ROUTES.PROVIDER_CONFIG,
     icon: <SettingOutlined />,
-    label: <Link to={ROUTES.CONFIG}>Cấu hình</Link>,
+    label: <Link to={ROUTES.PROVIDER_CONFIG}>Cấu hình Provider</Link>,
   },
   {
     key: ROUTES.STATISTICS,

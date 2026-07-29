@@ -4,7 +4,7 @@ import FloatingField from '@/components/FloatingField'
 import { STYLES } from '@/components/FloatingField/floating-presets'
 import GradientButton from '@/components/GradientButton'
 import Badge from '@/components/Badge'
-import type { ProviderConfig } from '@/types/config.type'
+import type { ProviderConfig } from '@/types/providerConfig.type'
 
 export default function LinkConfigTab() {
   const form = Form.useFormInstance<ProviderConfig>()

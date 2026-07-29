@@ -8,7 +8,7 @@ import GradientButton from '@/components/GradientButton'
 import type { AdbFlowNodeData, AdbNodeConfig } from '../../../../types/workFlow.type'
 import ChangePhoneConfig from './ChangePhoneConfig'
 import { ADB_NODE_OPTIONS, GET_VARIABLE_OPTIONS } from '../../constants'
-import { useGetConfigQuery } from '@/services/config.service'
+import { useGetProviderConfigQuery } from '@/services/providerConfig.service'
 
 type WorkflowNode = Node<AdbFlowNodeData, 'adbNode'>
 
@@ -147,7 +147,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
   const sampleOutput = Form.useWatch('sampleOutput', form)
   const selectedBy = Form.useWatch('by', form)
   const selectedScheduleId = Form.useWatch(['workflowCycle', 'scheduleConfigId'], form)
-  const { data: providerConfig } = useGetConfigQuery()
+  const { data: providerConfig } = useGetProviderConfigQuery()
   const linkConfigOptions = (providerConfig?.linkConfigs ?? []).map((item) => ({
     label: `${item.name} (${item.links.length} code)`,
     value: item.id,
@@ -668,7 +668,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                 <div>
                   <div className="text-sm font-bold text-[var(--text-primary)]">Nguồn code và lịch lượt</div>
                   <div className="mt-1 text-xs text-[var(--text-tertiary)]">
-                    Code/quota và tên lượt lấy từ ConfigPage; node này chỉ chọn cấu hình và gán workflow.
+                    Code/quota và tên lượt lấy từ ProviderConfigPage; node này chỉ chọn cấu hình và gán workflow.
                   </div>
                 </div>
                 <FloatingField

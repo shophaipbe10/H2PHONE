@@ -1,25 +1,25 @@
-﻿using H2PHONE.Core.Models.Config;
+using H2PHONE.Core.Models.ProviderConfig;
 
-namespace H2PHONE.Core.Services.Config
+namespace H2PHONE.Core.Services.ProviderConfig
 {
-    public sealed class ConfigService
+    public sealed class ProviderConfigService
     {
-        private readonly ConfigSqliteService _configSqliteService;
+        private readonly ProviderConfigSqliteService _providerConfigSqliteService;
 
-        public ConfigService(
-            ConfigSqliteService configSqliteService
+        public ProviderConfigService(
+            ProviderConfigSqliteService providerConfigSqliteService
         )
         {
-            _configSqliteService = configSqliteService;
+            _providerConfigSqliteService = providerConfigSqliteService;
         }
 
-        public Task<ProviderConfig> GetConfigAsync()
+        public Task<global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig> GetProviderConfigAsync()
         {
-            return _configSqliteService.GetAsync();
+            return _providerConfigSqliteService.GetProviderConfigAsync();
         }
 
-        public Task<ProviderConfig> SaveConfigAsync(
-            ProviderConfig request
+        public Task<global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig> SaveProviderConfigAsync(
+            global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig request
         )
         {
             ArgumentNullException.ThrowIfNull(request);
@@ -39,8 +39,8 @@ namespace H2PHONE.Core.Services.Config
             request.Phone.Providers ??=
                 new List<PhoneProvider>();
 
-            return _configSqliteService
-                .SaveAllAsync(request);
+            return _providerConfigSqliteService
+                .SaveProviderConfigAsync(request);
         }
 
         public Task<ProxyProvider> SaveProxyProviderAsync(
@@ -49,7 +49,7 @@ namespace H2PHONE.Core.Services.Config
         {
             ArgumentNullException.ThrowIfNull(request);
 
-            return _configSqliteService
+            return _providerConfigSqliteService
                 .SaveProxyProviderAsync(request);
         }
 
@@ -59,7 +59,7 @@ namespace H2PHONE.Core.Services.Config
         {
             ArgumentNullException.ThrowIfNull(request);
 
-            return _configSqliteService
+            return _providerConfigSqliteService
                 .SaveGmailProviderAsync(request);
         }
 
@@ -69,7 +69,7 @@ namespace H2PHONE.Core.Services.Config
         {
             ArgumentNullException.ThrowIfNull(request);
 
-            return _configSqliteService
+            return _providerConfigSqliteService
                 .SavePhoneProviderAsync(request);
         }
 
@@ -92,7 +92,7 @@ namespace H2PHONE.Core.Services.Config
                 );
             }
 
-            return _configSqliteService
+            return _providerConfigSqliteService
                 .DeleteProviderAsync(
                     configType.Trim(),
                     providerId.Trim()
@@ -102,8 +102,8 @@ namespace H2PHONE.Core.Services.Config
         public async Task<List<ProxyProvider>>
             GetEnabledProxyProvidersAsync()
         {
-            ProviderConfig config =
-                await _configSqliteService.GetAsync();
+            global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config =
+                await _providerConfigSqliteService.GetProviderConfigAsync();
 
             return config.Proxy.Providers
                 .Where(item => item.Enabled)
@@ -115,8 +115,8 @@ namespace H2PHONE.Core.Services.Config
         public async Task<List<GmailProvider>>
             GetEnabledGmailProvidersAsync()
         {
-            ProviderConfig config =
-                await _configSqliteService.GetAsync();
+            global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config =
+                await _providerConfigSqliteService.GetProviderConfigAsync();
 
             return config.Gmail.Providers
                 .Where(item => item.Enabled)
@@ -128,8 +128,8 @@ namespace H2PHONE.Core.Services.Config
         public async Task<List<PhoneProvider>>
             GetEnabledPhoneProvidersAsync()
         {
-            ProviderConfig config =
-                await _configSqliteService.GetAsync();
+            global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config =
+                await _providerConfigSqliteService.GetProviderConfigAsync();
 
             return config.Phone.Providers
                 .Where(item => item.Enabled)
@@ -148,8 +148,8 @@ namespace H2PHONE.Core.Services.Config
                 return null;
             }
 
-            ProviderConfig config =
-                await _configSqliteService.GetAsync();
+            global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config =
+                await _providerConfigSqliteService.GetProviderConfigAsync();
 
             return config.Proxy.Providers
                 .FirstOrDefault(
@@ -172,8 +172,8 @@ namespace H2PHONE.Core.Services.Config
                 return null;
             }
 
-            ProviderConfig config =
-                await _configSqliteService.GetAsync();
+            global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config =
+                await _providerConfigSqliteService.GetProviderConfigAsync();
 
             return config.Gmail.Providers
                 .FirstOrDefault(
@@ -196,8 +196,8 @@ namespace H2PHONE.Core.Services.Config
                 return null;
             }
 
-            ProviderConfig config =
-                await _configSqliteService.GetAsync();
+            global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config =
+                await _providerConfigSqliteService.GetProviderConfigAsync();
 
             return config.Phone.Providers
                 .FirstOrDefault(
@@ -268,10 +268,7 @@ namespace H2PHONE.Core.Services.Config
             ProxyProvider currentProvider =
                 providers[currentIndex];
 
-            if (
-                !currentProvider
-                    .SwitchProviderWhenAllDevicesFailed
-            )
+            if (!currentProvider.SwitchProviderWhenFailed)
             {
                 return null;
             }

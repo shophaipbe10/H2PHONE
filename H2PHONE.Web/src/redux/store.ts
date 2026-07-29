@@ -1,4 +1,4 @@
-import { configApi } from '@/services/config.service'
+import { providerConfigApi } from '@/services/providerConfig.service'
 import { devicesApi } from '@/services/devices.service'
 import { optionsApi } from '@/services/options.service'
 import { proxyApi } from '@/services/proxy.service'
@@ -11,7 +11,7 @@ export const store = configureStore({
     [devicesApi.reducerPath]: devicesApi.reducer,
     [optionsApi.reducerPath]: optionsApi.reducer,
     [workFlowApi.reducerPath]: workFlowApi.reducer,
-    [configApi.reducerPath]: configApi.reducer,
+    [providerConfigApi.reducerPath]: providerConfigApi.reducer,
     [proxyApi.reducerPath]: proxyApi.reducer,
     [linkQuotaApi.reducerPath]: linkQuotaApi.reducer,
   },
@@ -21,7 +21,7 @@ export const store = configureStore({
       devicesApi.middleware,
       optionsApi.middleware,
       workFlowApi.middleware,
-      configApi.middleware,
+      providerConfigApi.middleware,
       proxyApi.middleware,
       linkQuotaApi.middleware,
     ),

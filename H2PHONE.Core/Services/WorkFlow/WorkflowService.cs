@@ -1,11 +1,11 @@
 using H2PHONE.Core.Helpers;
 using H2PHONE.Core.Models.Devices;
-using H2PHONE.Core.Models.Config;
+using H2PHONE.Core.Models.ProviderConfig;
 using H2PHONE.Core.Models.WorkFlow;
 using H2PHONE.Core.Requests.Devices;
 using H2PHONE.Core.Requests.WorkFlow;
 using H2PHONE.Core.Services.WorkFlow.Helpers;
-using H2PHONE.Core.Services.Config;
+using H2PHONE.Core.Services.ProviderConfig;
 using H2PHONE.Core.Services.Notifications;
 
 namespace H2PHONE.Core.Services.WorkFlow
@@ -15,7 +15,7 @@ namespace H2PHONE.Core.Services.WorkFlow
         private readonly WorkflowSqliteService _workflowSqliteService;
         private readonly WorkflowNodeExecutor _workflowNodeExecutor;
         private readonly LinkQuotaService _linkQuotaService;
-        private readonly ConfigService _configService;
+        private readonly ProviderConfigService _providerConfigService;
         private readonly WorkflowCancellationService _workflowCancellationService;
         private readonly TelegramNotificationService _telegramNotificationService;
 
@@ -23,7 +23,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             WorkflowSqliteService workflowSqliteService,
             WorkflowNodeExecutor workflowNodeExecutor,
             LinkQuotaService linkQuotaService,
-            ConfigService configService,
+            ProviderConfigService providerConfigService,
             WorkflowCancellationService workflowCancellationService,
             TelegramNotificationService telegramNotificationService
         )
@@ -31,7 +31,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             _workflowSqliteService = workflowSqliteService;
             _workflowNodeExecutor = workflowNodeExecutor;
             _linkQuotaService = linkQuotaService;
-            _configService = configService;
+            _providerConfigService = providerConfigService;
             _workflowCancellationService = workflowCancellationService;
             _telegramNotificationService = telegramNotificationService;
         }
@@ -473,7 +473,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             List<WorkflowCycleLink> configuredLinks = config.Links;
             if (!string.IsNullOrWhiteSpace(config.LinkConfigId) || !string.IsNullOrWhiteSpace(config.ScheduleConfigId))
             {
-                ProviderConfig savedConfig = await _configService.GetConfigAsync();
+                global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig savedConfig = await _providerConfigService.GetProviderConfigAsync();
                 LinkSetConfig? linkSet = savedConfig.LinkConfigs.FirstOrDefault(item =>
                     string.Equals(item.Id, config.LinkConfigId, StringComparison.OrdinalIgnoreCase));
                 ScheduleConfig? schedule = savedConfig.ScheduleConfigs.FirstOrDefault(item =>

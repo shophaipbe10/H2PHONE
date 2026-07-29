@@ -1,4 +1,4 @@
-export type ConfigTabKey = 'proxy' | 'gmail' | 'phone'
+export type ProviderConfigTabKey = 'proxy' | 'gmail' | 'phone'
 
 export type LinkSetItem = { value: string; quota: number; enabled: boolean }
 export type LinkSetConfig = { id: string; name: string; links: LinkSetItem[] }
@@ -16,7 +16,7 @@ export type BaseProvider = {
   name: string
   enabled: boolean
   priority: number
-  switchProviderWhenAllDevicesFailed: boolean
+  switchProviderWhenFailed: boolean
 }
 
 export type ProxyProvider = BaseProvider & {

@@ -2,7 +2,7 @@ export const ROUTES = {
   DEVICES: '/devices',
   WORKFLOW: '/workflow',
   PROXY: '/proxy',
-  CONFIG: '/config',
+  PROVIDER_CONFIG: '/provider-config',
   STATISTICS: '/statistics',
   LOGS: '/logs',
   API: '/api',

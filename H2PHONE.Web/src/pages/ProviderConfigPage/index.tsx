@@ -2,8 +2,8 @@
 
 import GradientButton from '@/components/GradientButton'
 import Badge from '@/components/Badge'
-import { useGetConfigQuery, useSaveConfigMutation } from '@/services/config.service'
-import type { ProviderConfig, ConfigTabKey } from '@/types/config.type'
+import { useGetProviderConfigQuery, useSaveProviderConfigMutation } from '@/services/providerConfig.service'
+import type { ProviderConfig, ProviderConfigTabKey } from '@/types/providerConfig.type'
 import { ApiOutlined, LinkOutlined, MailOutlined, MobileOutlined, OrderedListOutlined, SaveOutlined, SettingOutlined } from '@ant-design/icons'
 import { Form, Skeleton, Tabs, message } from 'antd'
 import { useEffect, useState } from 'react'
@@ -12,21 +12,21 @@ import PhoneConfigTab from './_components/PhoneConfigTab'
 import ProxyConfigTab from './_components/ProxyConfigTab'
 import LinkConfigTab from './_components/LinkConfigTab'
 import ScheduleConfigTab from './_components/ScheduleConfigTab'
-import { createInitialConfig, normalizeConfig } from './config.factory'
+import { createInitialProviderConfig, normalizeProviderConfig } from './providerConfig.factory'
 import { notiError } from '@/utils/notiError'
 import { isFormValidateError, scrollToFirstError } from '@/utils/formScrollToError'
 
-const initialConfig = createInitialConfig()
-type ConfigPageTabKey = ConfigTabKey | 'links' | 'schedules'
+const initialProviderConfig = createInitialProviderConfig()
+type ProviderConfigPageTabKey = ProviderConfigTabKey | 'links' | 'schedules'
 
-export default function ConfigPage() {
+export default function ProviderConfigPage() {
   const [form] = Form.useForm<ProviderConfig>()
 
-  const [activeTab, setActiveTab] = useState<ConfigPageTabKey>('proxy')
+  const [activeTab, setActiveTab] = useState<ProviderConfigPageTabKey>('proxy')
 
-  const { data: configResponse, isFetching, isError, error } = useGetConfigQuery()
+  const { data: providerConfigResponse, isFetching, isError, error } = useGetProviderConfigQuery()
 
-  const [saveConfig, { isLoading: isSaving }] = useSaveConfigMutation()
+  const [saveProviderConfig, { isLoading: isSaving }] = useSaveProviderConfigMutation()
 
   const proxyProviders = Form.useWatch(['proxy', 'providers'], form) ?? []
 
@@ -37,12 +37,12 @@ export default function ConfigPage() {
   const scheduleConfigs = Form.useWatch('scheduleConfigs', form) ?? []
 
   useEffect(() => {
-    if (!configResponse) {
+    if (!providerConfigResponse) {
       return
     }
 
-    form.setFieldsValue(normalizeConfig(configResponse))
-  }, [configResponse, form])
+    form.setFieldsValue(normalizeProviderConfig(providerConfigResponse))
+  }, [providerConfigResponse, form])
 
   useEffect(() => {
     if (!isError) {
@@ -56,9 +56,9 @@ export default function ConfigPage() {
     try {
       await form.validateFields()
       const payload = form.getFieldsValue(true) as ProviderConfig
-      const savedConfig = await saveConfig(payload).unwrap()
+      const savedConfig = await saveProviderConfig(payload).unwrap()
 
-      form.setFieldsValue(normalizeConfig(savedConfig))
+      form.setFieldsValue(normalizeProviderConfig(savedConfig))
 
       message.success('Lưu cấu hình thành công')
     } catch (error: any) {
@@ -79,7 +79,7 @@ export default function ConfigPage() {
   }
 
   return (
-    <Form<ProviderConfig> form={form} layout="vertical" initialValues={initialConfig}>
+    <Form<ProviderConfig> form={form} layout="vertical" initialValues={initialProviderConfig}>
       <div className="flex flex-col gap-6">
         <div className="rounded-3xl border border-[#AAD6FF] bg-[linear-gradient(135deg,var(--theme-gradient-from),var(--theme-gradient-to)),var(--bg-card)] p-5 shadow-[0px_4px_4px_0px_#ACC9FF99]">
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
@@ -101,7 +101,7 @@ export default function ConfigPage() {
           </div>
         </div>
 
-        {isFetching && !configResponse ? (
+        {isFetching && !providerConfigResponse ? (
           <Skeleton active />
         ) : (
           <Tabs
@@ -121,7 +121,7 @@ export default function ConfigPage() {
               [&_.ant-tabs-ink-bar]:!bg-[var(--theme-primary)]
             "
             activeKey={activeTab}
-            onChange={(key) => setActiveTab(key as ConfigPageTabKey)}
+            onChange={(key) => setActiveTab(key as ProviderConfigPageTabKey)}
             items={[
               {
                 key: 'proxy',
