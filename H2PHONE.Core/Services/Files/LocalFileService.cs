@@ -1,4 +1,5 @@
-﻿using System;
+﻿
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -12,10 +13,9 @@ namespace H2PHONE.Core.Services.Files
         {
             try
             {
-                bool flag = File.Exists(path);
-                if (!flag)
+                                if (!(File.Exists(path)))
                 {
-                    Directory.CreateDirectory(Path.GetDirectoryName(path));
+                    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                     using (FileStream fileStream = File.Create(path))
                     {
                         bool canWrite = fileStream.CanWrite;

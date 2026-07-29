@@ -1,4 +1,5 @@
-﻿using H2PHONE.Core.Enums;
+﻿
+using H2PHONE.Core.Enums;
 using H2PHONE.Core.Services.ADB;
 using H2PHONE.Core.Services.Files;
 using H2PHONE.Core.Services.RandomInfo;
@@ -22,8 +23,7 @@ namespace H2PHONE.Core.Services.Script
                                     select c)
             {
                 int num = text.Trim().IndexOf('#');
-                bool flag = num != 0;
-                if (flag)
+                                if (num != 0)
                 {
                     stringBuilder.AppendFormat("{0};", ((num <= 0) ? text : text.Remove(num)).Trim());
                 }
@@ -49,8 +49,7 @@ namespace H2PHONE.Core.Services.Script
         {
             if (sendTextInBlock)
             {
-                bool flag = text.Contains(' ');
-                if (flag)
+                                if (text.Contains(' '))
                 {
                     string[] array = text.Split(new char[]
                     {
@@ -60,8 +59,7 @@ namespace H2PHONE.Core.Services.Script
                     {
                         ADBService.inputTextEvent(array[i], deviceId, 0);
                         Thread.Sleep(RandomService.RandomInRange(200, 500));
-                        bool flag2 = i != array.Length - 1;
-                        if (flag2)
+                                                if (i != array.Length - 1)
                         {
                             ADBService.inputTextEvent(" ", deviceId, 0);
                         }
@@ -101,11 +99,11 @@ namespace H2PHONE.Core.Services.Script
         public static bool touchByText(string text, string deviceId)
         {
             Dictionary<string, int> dictionary = ScriptOperatorService.findViewLocation(text, deviceId);
-            bool flag = dictionary != null;
+            bool isTextFound = dictionary != null;
             bool result;
-            if (flag)
+            if (isTextFound)
             {
-                ADBService.inputTapEvent(dictionary["x"], dictionary["y"], deviceId);
+                ADBService.inputTapEvent(dictionary!["x"], dictionary!["y"], deviceId);
                 result = true;
             }
             else
@@ -117,11 +115,11 @@ namespace H2PHONE.Core.Services.Script
         public static bool touchByTextOnlyOne(string text, string deviceId)
         {
             Dictionary<string, int> dictionary = ScriptOperatorService.findViewLocationOnlyOne(text, deviceId);
-            bool flag = dictionary != null;
+            bool isTextFound = dictionary != null;
             bool result;
-            if (flag)
+            if (isTextFound)
             {
-                ADBService.inputTapEvent(dictionary["x"], dictionary["y"], deviceId);
+                ADBService.inputTapEvent(dictionary!["x"], dictionary!["y"], deviceId);
                 result = true;
             }
             else
@@ -133,11 +131,11 @@ namespace H2PHONE.Core.Services.Script
         public static bool touchByText(List<string> text_list, string deviceId)
         {
             Dictionary<string, int> dictionary = ScriptOperatorService.findViewLocation(text_list, deviceId);
-            bool flag = dictionary != null;
+            bool isTextFound = dictionary != null;
             bool result;
-            if (flag)
+            if (isTextFound)
             {
-                ADBService.inputTapEvent(dictionary["x"], dictionary["y"], deviceId);
+                ADBService.inputTapEvent(dictionary!["x"], dictionary!["y"], deviceId);
                 result = true;
             }
             else
@@ -148,34 +146,32 @@ namespace H2PHONE.Core.Services.Script
         }
         public static bool waitByText(string text, string deviceId, int retryTimes = 5, int delayTime = 1000)
         {
-            bool flag = false;
+            bool isTextFound = false;
             retryTimes++;
-            while (!flag && retryTimes-- > 0)
+            while (!isTextFound && retryTimes-- > 0)
             {
                 Thread.Sleep(delayTime);
-                bool flag2 = ADBService.checkUIDumpSuccess(deviceId);
-                if (flag2)
+                                if (ADBService.checkUIDumpSuccess(deviceId))
                 {
-                    flag = ADBService.readFromFile("/sdcard/window_dump.xml", deviceId).ToLower().Contains(text.ToLower());
+                    isTextFound = ADBService.readFromFile("/sdcard/window_dump.xml", deviceId).ToLower().Contains(text.ToLower());
                 }
             }
-            return flag;
+            return isTextFound;
         }
         public static string findByText(string[] text, string deviceId, int retryTimes = 5, int delayTime = 1000)
         {
-            bool flag = false;
+            bool isTextFound = false;
             retryTimes++;
             string result = "";
-            while (!flag && retryTimes-- > 0)
+            while (!isTextFound && retryTimes-- > 0)
             {
                 Thread.Sleep(delayTime);
-                bool flag2 = !ADBService.checkUIDumpSuccess(deviceId);
-                if (!flag2)
+                                if (!(!ADBService.checkUIDumpSuccess(deviceId)))
                 {
                     string dumpXml = ADBService.readFromFile("/sdcard/window_dump.xml", deviceId);
-                    bool flag3;
-                    flag = (flag3 = Array.Exists<string>(text, (string c) => dumpXml.Contains(c)));
-                    if (flag3)
+                    bool isCurrentTextFound;
+                    isTextFound = (isCurrentTextFound = Array.Exists<string>(text, (string c) => dumpXml.Contains(c)));
+                    if (isCurrentTextFound)
                     {
                         result = text[Array.FindIndex<string>(text, (string c) => dumpXml.Contains(c))];
                     }
@@ -185,36 +181,34 @@ namespace H2PHONE.Core.Services.Script
         }
         public static bool waitByTextEx(string text, string deviceId, int retryTimes = 5, int delayTime = 1000)
         {
-            bool flag = false;
+            bool isTextFound = false;
             retryTimes++;
-            while (!flag && retryTimes-- > 0)
+            while (!isTextFound && retryTimes-- > 0)
             {
                 Thread.Sleep(delayTime);
-                bool flag2 = ADBService.checkUIDumpSuccess(deviceId);
-                if (flag2)
+                                if (ADBService.checkUIDumpSuccess(deviceId))
                 {
-                    flag = ADBService.readFromFile("/sdcard/window_dump.xml", deviceId).ToLower().Contains(text.ToLower());
+                    isTextFound = ADBService.readFromFile("/sdcard/window_dump.xml", deviceId).ToLower().Contains(text.ToLower());
                 }
             }
-            return flag;
+            return isTextFound;
         }
         public static string waitByMultipleText(List<string> text_list, string deviceId, int retryTimes = 5, int delayTime = 1000)
         {
             string result = string.Empty;
-            bool flag = false;
+            bool isTextFound = false;
             retryTimes++;
-            while (!flag && retryTimes-- > 0)
+            while (!isTextFound && retryTimes-- > 0)
             {
                 Thread.Sleep(delayTime);
-                bool flag2 = !ADBService.checkUIDumpSuccess(deviceId);
-                if (!flag2)
+                                if (!(!ADBService.checkUIDumpSuccess(deviceId)))
                 {
                     string text = ADBService.readFromFile("/sdcard/window_dump.xml", deviceId);
                     foreach (string text2 in text_list)
                     {
-                        bool flag3;
-                        flag = (flag3 = text.ToLower().Contains(text2.ToLower()));
-                        if (flag3)
+                        bool isCurrentTextFound;
+                        isTextFound = (isCurrentTextFound = text.ToLower().Contains(text2.ToLower()));
+                        if (isCurrentTextFound)
                         {
                             result = text2;
                             break;
@@ -227,18 +221,16 @@ namespace H2PHONE.Core.Services.Script
         public static string getGmailFromScreen(string deviceId, int retryTimes = 5, int delayTime = 1000)
         {
             string result = string.Empty;
-            bool flag = false;
+            bool isTextFound = false;
             retryTimes++;
-            while (!flag && retryTimes-- > 0)
+            while (!isTextFound && retryTimes-- > 0)
             {
                 Thread.Sleep(delayTime);
-                bool flag2 = ADBService.checkUIDumpSuccess(deviceId);
-                if (flag2)
+                                if (ADBService.checkUIDumpSuccess(deviceId))
                 {
                     string input = ADBService.readFromFile("/sdcard/window_dump.xml", deviceId);
                     Match match = new Regex("[a-z0-9]*@gmail.com").Match(input);
-                    bool flag3 = match != null && match.Success;
-                    if (flag3)
+                                        if (match != null && match.Success)
                     {
                         result = match.Value;
                         break;
@@ -256,13 +248,11 @@ namespace H2PHONE.Core.Services.Script
             int num = 10;
             for (; ; )
             {
-                bool flag = num-- > 0;
-                if (!flag)
+                                if (!(num-- > 0))
                 {
                     goto IL_2E;
                 }
-                bool flag2 = ADBService.checkUIDumpSuccess(deviceId);
-                if (flag2)
+                                if (ADBService.checkUIDumpSuccess(deviceId))
                 {
                     break;
                 }
@@ -277,8 +267,7 @@ namespace H2PHONE.Core.Services.Script
             string result = string.Empty;
             foreach (string text in text_list)
             {
-                bool flag = dump.ToLower().Contains(text.ToLower());
-                if (flag)
+                                if (dump.ToLower().Contains(text.ToLower()))
                 {
                     result = text;
                     break;
@@ -288,39 +277,34 @@ namespace H2PHONE.Core.Services.Script
         }
         public static List<Dictionary<string, int>> FindListViewLocation(string dump, string text)
         {
-            List<Dictionary<string, int>> allCoordinateDumpNodeByAttr = XmlService.GetAllCoordinateDumpNodeByAttr(dump, "text", text);
-            bool flag = allCoordinateDumpNodeByAttr == null;
-            if (flag)
+            List<Dictionary<string, int>> allCoordinateDumpNodeByAttr = XmlService.GetAllCoordinateDumpNodeByAttr(dump, "text", text)!;
+                        if (allCoordinateDumpNodeByAttr == null)
             {
-                allCoordinateDumpNodeByAttr = XmlService.GetAllCoordinateDumpNodeByAttr(dump, "content-desc", text);
+                allCoordinateDumpNodeByAttr = XmlService.GetAllCoordinateDumpNodeByAttr(dump, "content-desc", text)!;
             }
-            bool flag2 = allCoordinateDumpNodeByAttr == null;
-            if (flag2)
+                        if (allCoordinateDumpNodeByAttr == null)
             {
-                allCoordinateDumpNodeByAttr = XmlService.GetAllCoordinateDumpNodeByAttr(dump, "resource-id", text);
+                allCoordinateDumpNodeByAttr = XmlService.GetAllCoordinateDumpNodeByAttr(dump, "resource-id", text)!;
             }
             return allCoordinateDumpNodeByAttr;
         }
         public static Dictionary<string, int> findViewLocation(string attrValue, string deviceId)
         {
             int num = 8;
-            Dictionary<string, int> dictionary = null;
+            Dictionary<string, int> dictionary = null!;
             while (dictionary == null && num-- > 0)
             {
-                bool flag = ADBService.checkUIDumpSuccess(deviceId);
-                if (flag)
+                                if (ADBService.checkUIDumpSuccess(deviceId))
                 {
                     string rawXml = ADBService.readFromFile("/sdcard/window_dump.xml", deviceId);
-                    dictionary = XmlService.getCoordinateDumpNodeByAttr(rawXml, "text", attrValue);
-                    bool flag2 = dictionary == null;
-                    if (flag2)
+                    dictionary = XmlService.getCoordinateDumpNodeByAttr(rawXml, "text", attrValue)!;
+                                        if (dictionary == null)
                     {
-                        dictionary = XmlService.getCoordinateDumpNodeByAttr(rawXml, "content-desc", attrValue);
+                        dictionary = XmlService.getCoordinateDumpNodeByAttr(rawXml, "content-desc", attrValue)!;
                     }
-                    bool flag3 = dictionary == null;
-                    if (flag3)
+                                        if (dictionary == null)
                     {
-                        dictionary = XmlService.getCoordinateDumpNodeByAttr(rawXml, "resource-id", attrValue);
+                        dictionary = XmlService.getCoordinateDumpNodeByAttr(rawXml, "resource-id", attrValue)!;
                     }
                 }
                 else
@@ -328,59 +312,52 @@ namespace H2PHONE.Core.Services.Script
                     Thread.Sleep(500);
                 }
             }
-            return dictionary;
+            return dictionary!;
         }
         public static Dictionary<string, int> findViewLocationOnlyOne(string attrValue, string deviceId)
         {
             int i = 8;
-            Dictionary<string, int> dictionary = null;
+            Dictionary<string, int> dictionary = null!;
             while (i > 0)
             {
-                bool flag = ADBService.checkUIDumpSuccess(deviceId);
-                if (flag)
+                                if (ADBService.checkUIDumpSuccess(deviceId))
                 {
                     string rawXml = ADBService.readFromFile("/sdcard/window_dump.xml", deviceId);
-                    dictionary = XmlService.getCoordinateDumpNodeByAttr(rawXml, "text", attrValue);
-                    bool flag2 = dictionary == null;
-                    if (flag2)
+                    dictionary = XmlService.getCoordinateDumpNodeByAttr(rawXml, "text", attrValue)!;
+                                        if (dictionary == null)
                     {
-                        dictionary = XmlService.getCoordinateDumpNodeByAttr(rawXml, "content-desc", attrValue);
+                        dictionary = XmlService.getCoordinateDumpNodeByAttr(rawXml, "content-desc", attrValue)!;
                     }
-                    bool flag3 = dictionary == null;
-                    if (flag3)
+                                        if (dictionary == null)
                     {
-                        dictionary = XmlService.getCoordinateDumpNodeByAttr(rawXml, "resource-id", attrValue);
+                        dictionary = XmlService.getCoordinateDumpNodeByAttr(rawXml, "resource-id", attrValue)!;
                     }
                     break;
                 }
             }
-            return dictionary;
+            return dictionary!;
         }
         public static Dictionary<string, int> findViewLocation(List<string> text_list, string deviceId)
         {
             int num = 8;
-            Dictionary<string, int> dictionary = null;
+            Dictionary<string, int> dictionary = null!;
             while (dictionary == null && num-- > 0)
             {
-                bool flag = ADBService.checkUIDumpSuccess(deviceId);
-                if (flag)
+                                if (ADBService.checkUIDumpSuccess(deviceId))
                 {
                     string rawXml = ADBService.readFromFile("/sdcard/window_dump.xml", deviceId);
                     foreach (string attrValue in text_list)
                     {
-                        dictionary = XmlService.getCoordinateDumpNodeByAttr(rawXml, "text", attrValue);
-                        bool flag2 = dictionary == null;
-                        if (flag2)
+                        dictionary = XmlService.getCoordinateDumpNodeByAttr(rawXml, "text", attrValue)!;
+                                                if (dictionary == null)
                         {
-                            dictionary = XmlService.getCoordinateDumpNodeByAttr(rawXml, "content-desc", attrValue);
+                            dictionary = XmlService.getCoordinateDumpNodeByAttr(rawXml, "content-desc", attrValue)!;
                         }
-                        bool flag3 = dictionary == null;
-                        if (flag3)
+                                                if (dictionary == null)
                         {
-                            dictionary = XmlService.getCoordinateDumpNodeByAttr(rawXml, "resource-id", attrValue);
+                            dictionary = XmlService.getCoordinateDumpNodeByAttr(rawXml, "resource-id", attrValue)!;
                         }
-                        bool flag4 = dictionary != null;
-                        if (flag4)
+                                                if (dictionary != null)
                         {
                             break;
                         }
@@ -391,7 +368,7 @@ namespace H2PHONE.Core.Services.Script
                     Thread.Sleep(500);
                 }
             }
-            return dictionary;
+            return dictionary!;
         }
         public static Point touchSpecificControlS9(ControlCoordinator control, string deviceId, int customX = 0, int customY = 0)
         {
@@ -524,8 +501,7 @@ namespace H2PHONE.Core.Services.Script
                     num2 = RandomService.RandomInRange(700, 810);
                     break;
             }
-            bool flag = customX != 0 && customY != 0;
-            if (flag)
+                        if (customX != 0 && customY != 0)
             {
                 num = customX;
                 num2 = customY;
@@ -543,13 +519,11 @@ namespace H2PHONE.Core.Services.Script
             retryTimes++;
             while (num < 0 && retryTimes-- > 0)
             {
-                bool flag = ADBService.checkUIDumpSuccess(deviceId);
-                if (flag)
+                                if (ADBService.checkUIDumpSuccess(deviceId))
                 {
                     string text = ADBService.readFromFile("/sdcard/window_dump.xml", deviceId);
                     num = text.IndexOf(textOfControl);
-                    bool flag2 = num > 0;
-                    if (flag2)
+                                        if (num > 0)
                     {
                         string value = "[";
                         string value2 = " />";

@@ -83,24 +83,21 @@ namespace H2PHONE.Core.Models.RandomInfo
             });
         }
 
-        public async Task<LicensesModel> GetActiveLicensesBySerialNo(string serialNo = "")
+        public async Task<List<LicenseDevice>> GetActiveLicensesBySerialNo(string serialNo = "")
         {
             return await Task.Run(() =>
             {
-                return new LicensesModel
+                return new List<LicenseDevice>
                 {
-                    Licenses = new List<License>
+                    new LicenseDevice
                     {
-                        new License
-                        {
-                            SerialNo = serialNo,
-                            Email = "H2PHONE@haidev.com",
-                            Type = "DEV",
-                            DurationInDay = 7,
-                            DateStart = DateTimeOffset.Now.ToUnixTimeMilliseconds(),
-                            DateEnd = DateTimeOffset.Now.AddDays(7).ToUnixTimeMilliseconds(),
-                            Model = "H2PHONE"
-                        }
+                        SerialNo = serialNo,
+                        Email = "H2PHONE@haidev.com",
+                        Type = "DEV",
+                        DurationInDay = 7,
+                        DateStart = DateTimeOffset.Now.ToUnixTimeMilliseconds(),
+                        DateEnd = DateTimeOffset.Now.AddDays(7).ToUnixTimeMilliseconds(),
+                        Model = "H2PHONE"
                     }
                 };
             });

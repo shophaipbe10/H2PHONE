@@ -1,4 +1,5 @@
-﻿using System.Text.Json.Serialization;
+﻿
+using System.Text.Json.Serialization;
 using H2PHONE.Core.Enums;
 using H2PHONE.Core.Models.RandomInfo;
 using System;
@@ -16,7 +17,7 @@ namespace H2PHONE.Core.Models.Devices
         public bool IsCloseRequired { get; set; }
 
    
-        public string BackupNote { get; set; }
+        public string BackupNote { get; set; } = string.Empty;
 
    
         public bool HasSimCardInserted { get; set; }
@@ -28,7 +29,7 @@ namespace H2PHONE.Core.Models.Devices
         public DeviceActionStatus ActionStatus { get; set; }
 
      
-        public string DeviceId { get; set; }
+        public string DeviceId { get; set; } = string.Empty;
 
 
         public bool IsChecked { get; set; } = true;
@@ -44,153 +45,153 @@ namespace H2PHONE.Core.Models.Devices
  
         public List<string> BackupPackges { get; set; } = new List<string>();
 
-        public Dictionary<string, string> SystemProperties { get; set; }
+        public Dictionary<string, string> SystemProperties { get; set; } = new();
 
-        public Dictionary<string, string> GmailInfo { get; set; }
+        public Dictionary<string, string>? GmailInfo { get; set; } = new();
 
     
-        public TopUpInfo TopUpInfo { get; set; }
+        public TopUpInfo TopUpInfo { get; set; } = new();
 
    
         public SimProperty SimProperty { get; set; } = new SimProperty();
 
      
-        public string GoogleEmail { get; set; }
+        public string GoogleEmail { get; set; } = string.Empty;
 
-        public string Packages { get; set; }
+        public string Packages { get; set; } = string.Empty;
 
-        public string SerialNo { get; set; }
-
-      
-        public string Imei { get; set; }
+        public string SerialNo { get; set; } = string.Empty;
 
       
-        public LicensesModel Licenses { get; set; }
+        public string Imei { get; set; } = string.Empty;
+
+      
+        public List<LicenseDevice>? Licenses { get; set; }
 
  
         public string Note { get; set; } = "";
 
      
-        public string WifiSSID { get; set; }
+        public string WifiSSID { get; set; } = string.Empty;
 
    
-        public string Name { get; set; }
+        public string Name { get; set; } = string.Empty;
 
 
-        public string Baseband { get; set; }
+        public string Baseband { get; set; } = string.Empty;
 
     
-        public string Bootloader { get; set; }
+        public string Bootloader { get; set; } = string.Empty;
 
 
-        public string Model { get; set; }
+        public string Model { get; set; } = string.Empty;
 
   
-        public string Board { get; set; }
+        public string Board { get; set; } = string.Empty;
 
-        public string Hardware { get; set; }
+        public string Hardware { get; set; } = string.Empty;
 
      
-        public string Manufacturer { get; set; }
+        public string Manufacturer { get; set; } = string.Empty;
 
     
-        public string Brand { get; set; }
+        public string Brand { get; set; } = string.Empty;
 
         public string Product { get; set; } = "lineage_tissot";
 
         public string Platform { get; set; } = "msm8953";
 
      
-        public string Imei1 { get; set; }
+        public string Imei1 { get; set; } = string.Empty;
 
-        public string Code { get; set; }
+        public string Code { get; set; } = string.Empty;
 
  
-        public string PhoneMacAddress { get; set; }
+        public string PhoneMacAddress { get; set; } = string.Empty;
 
     
-        public string WifiMacAddress { get; set; }
+        public string WifiMacAddress { get; set; } = string.Empty;
 
-        public string BSSID { get; set; }
+        public string BSSID { get; set; } = string.Empty;
 
      
-        public string Latitude { get; set; }
+        public string Latitude { get; set; } = string.Empty;
 
       
-        public string Longitude { get; set; }
+        public string Longitude { get; set; } = string.Empty;
 
      
-        public string Altitude { get; set; }
+        public string Altitude { get; set; } = string.Empty;
 
-        public string Timezone { get; set; }
+        public string Timezone { get; set; } = string.Empty;
 
    
-        public string CountryCode { get; set; }
+        public string CountryCode { get; set; } = string.Empty;
 
-        public string Language { get; set; } 
+        public string Language { get; set; } = string.Empty;
 
-        public string LocaleLanguage { get; set; }
+        public string LocaleLanguage { get; set; } = string.Empty;
 
-        public string LocaleCountry { get; set; } 
-        public string BlueToothMacAddress { get; set; }
+        public string LocaleCountry { get; set; } = string.Empty;
+        public string BlueToothMacAddress { get; set; } = string.Empty;
 
      
-        public string RadioVersion { get; set; }
+        public string RadioVersion { get; set; } = string.Empty;
 
       
-        public string AndroidId { get; set; }
+        public string AndroidId { get; set; } = string.Empty;
 
     
-        public string Fingerprint { get; set; }
+        public string Fingerprint { get; set; } = string.Empty;
 
        
-        public string Release { get; set; }
+        public string Release { get; set; } = string.Empty;
 
      
         public string SDK { get; set; } = "28";
 
-        public string SecurityPath { get; set; }
+        public string SecurityPath { get; set; } = string.Empty;
 
    
-        public string BuildHost { get; set; }
+        public string BuildHost { get; set; } = string.Empty;
 
     
-        public string BuildId { get; set; }
+        public string BuildId { get; set; } = string.Empty;
 
   
-        public string BuildDisplayId { get; set; }
+        public string BuildDisplayId { get; set; } = string.Empty;
 
-        public string BuildIncremental { get; set; }
+        public string BuildIncremental { get; set; } = string.Empty;
 
    
-        public string BuildDescription { get; set; }
+        public string BuildDescription { get; set; } = string.Empty;
 
-        public string BuildDate { get; set; }
+        public string BuildDate { get; set; } = string.Empty;
 
-        public string BuildDateUtc { get; set; }
+        public string BuildDateUtc { get; set; } = string.Empty;
 
       
-        public string BuildFlavor { get; set; }
+        public string BuildFlavor { get; set; } = string.Empty;
 
       
-        public string ICCID { get; set; }
+        public string ICCID { get; set; } = string.Empty;
 
    
-        public string EID { get; set; }
+        public string EID { get; set; } = string.Empty;
 
-        public string IMSI { get; set; }
+        public string IMSI { get; set; } = string.Empty;
 
    
-        public string SimPhoneNumber { get; set; }
+        public string SimPhoneNumber { get; set; } = string.Empty;
 
 
-        public string SimOperatorNumeric { get; set; }
+        public string SimOperatorNumeric { get; set; } = string.Empty;
 
     
-        public string SimOperatorCountry { get; set; }
+        public string SimOperatorCountry { get; set; } = string.Empty;
 
       
-        public string SimOperatorName { get; set; }
+        public string SimOperatorName { get; set; } = string.Empty;
 
   
         public string GLVendor { get; set; } = "ARM";
@@ -230,36 +231,6 @@ namespace H2PHONE.Core.Models.Devices
         
         public string CurrentSocks { get; set; } = string.Empty;
 
-        public bool IsActive()
-        {
-            bool flag = this.Status != DeviceStatus.Offline && this.Licenses != null;
-            bool result;
-            if (flag)
-            {
-                result = this.Licenses.Licenses.Exists((License lic) => !string.IsNullOrEmpty(lic.Type));
-            }
-            else
-            {
-                result = false;
-            }
-            return result;
-        }
-
-        public bool IsHasLiscense()
-        {
-            bool flag = this.Licenses != null;
-            bool result;
-            if (flag)
-            {
-                result = this.Licenses.Licenses.Exists((License lic) => !string.IsNullOrEmpty(lic.Type));
-            }
-            else
-            {
-                result = false;
-            }
-            return result;
-        }
-
         public object Clone()
         {
             return base.MemberwiseClone();
@@ -268,10 +239,10 @@ namespace H2PHONE.Core.Models.Devices
         public class UID3rdPackage
         {
 
-            public string PackageName { get; set; }
+            public string PackageName { get; set; } = string.Empty;
 
 
-            public string UID { get; set; }
+            public string UID { get; set; } = string.Empty;
         }
     }
 }

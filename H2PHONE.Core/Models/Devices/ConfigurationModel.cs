@@ -1,4 +1,5 @@
-﻿using System;
+﻿
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -31,10 +32,10 @@ namespace H2PHONE.Core.Models.Devices
     
         public bool IsDeepCleanGoogleData { get; set; }
 
-        public string CustomLatitude { get; set; }
+        public string CustomLatitude { get; set; } = string.Empty;
 
 
-        public string CustomLongitude { get; set; }
+        public string CustomLongitude { get; set; } = string.Empty;
 
   
         public int ScreenLock { get; set; } = 1;

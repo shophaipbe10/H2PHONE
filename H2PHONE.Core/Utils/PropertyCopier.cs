@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -19,8 +19,7 @@ namespace H2PHONE.Core.Utils
                 PropertyInfo[] array3 = properties2;
                 foreach (PropertyInfo propertyInfo2 in array3)
                 {
-                    bool flag = propertyInfo.Name == propertyInfo2.Name && propertyInfo.PropertyType == propertyInfo2.PropertyType;
-                    if (flag)
+                                        if (propertyInfo.Name == propertyInfo2.Name && propertyInfo.PropertyType == propertyInfo2.PropertyType)
                     {
                         propertyInfo2.SetValue(child, propertyInfo.GetValue(parent));
                         break;

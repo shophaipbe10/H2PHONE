@@ -1,4 +1,4 @@
-﻿using H2PHONE.Core.Models.Devices;
+using H2PHONE.Core.Models.Devices;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -98,14 +98,12 @@ namespace H2PHONE.Core.BuildProp.V2
             this.info.Add("ro.product.vendor.name", deviceModel.Product);
             this.info.Add("ro.vendor.build.security_patch", deviceModel.SecurityPath);
             this.info.Add("ro.product.board", deviceModel.Board);
-            bool flag = !string.IsNullOrEmpty(deviceModel.WifiMacAddress);
-            if (flag)
+                        if (!string.IsNullOrEmpty(deviceModel.WifiMacAddress))
             {
                 this.info.Add("ro.lineage.wifi", deviceModel.WifiMacAddress);
                 this.info.Add("ro.lineage.bluetooth", deviceModel.BlueToothMacAddress);
             }
-            bool flag2 = !string.IsNullOrEmpty(deviceModel.WifiSSID);
-            if (flag2)
+                        if (!string.IsNullOrEmpty(deviceModel.WifiSSID))
             {
                 this.info.Add("ro.lineage.SSID", deviceModel.WifiSSID);
                 this.info.Add("ro.lineage.BSSID", deviceModel.WifiMacAddress);

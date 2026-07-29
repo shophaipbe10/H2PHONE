@@ -146,7 +146,7 @@ namespace H2PHONE.Core.Services.Devices
             ADBService.runCMD("shell twrp mount /system", deviceModel.DeviceId);
             ADBService.runCMD("shell twrp mount /data", deviceModel.DeviceId);
 
-            DeviceModel deviceInfo = ADBService.GetDeviceModelFromMiInfoFolder(deviceModel.DeviceId);
+            DeviceModel? deviceInfo = ADBService.GetDeviceModelFromMiInfoFolder(deviceModel.DeviceId);
 
             if (deviceInfo == null)
             {
@@ -217,7 +217,7 @@ namespace H2PHONE.Core.Services.Devices
 
             SimCarrier? carrier = carriers.FirstOrDefault(x =>
                 deviceModel.SimOperatorNumeric.Equals(
-                    x.Attribute.Mcc + x.Attribute.Mnc,
+                    x.Attribute!.Mcc + x.Attribute.Mnc,
                     StringComparison.OrdinalIgnoreCase
                 )
             );
@@ -226,7 +226,7 @@ namespace H2PHONE.Core.Services.Devices
             {
                 carrier = carriers.FirstOrDefault(x =>
                     deviceModel.SimOperatorNumeric.EndsWith(
-                        x.Attribute.Mnc,
+                        x.Attribute!.Mnc,
                         StringComparison.OrdinalIgnoreCase
                     )
                 );

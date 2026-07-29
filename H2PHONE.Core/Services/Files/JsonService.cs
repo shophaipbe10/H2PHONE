@@ -49,7 +49,7 @@ namespace H2PHONE.Core.Services.Files
         public static List<T> LoadConfigurationFromResource(string resourceFullName)
         {
             List<T> result;
-            using (Stream? manifestResourceStream = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault((Assembly assembly) => assembly.GetName().Name.Contains("POCO"))?.GetManifestResourceStream("POCO.Resources." + resourceFullName))
+            using (Stream? manifestResourceStream = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault((Assembly assembly) => assembly.GetName().Name?.Contains("POCO") == true)?.GetManifestResourceStream("POCO.Resources." + resourceFullName))
             {
                 if (manifestResourceStream == null)
                 {
@@ -68,8 +68,7 @@ namespace H2PHONE.Core.Services.Files
             try
             {
                 string? directoryName = Path.GetDirectoryName(path);
-                bool flag = !Directory.Exists(directoryName);
-                if (flag)
+                                if (!Directory.Exists(directoryName))
                 {
                     Directory.CreateDirectory(directoryName!);
                 }

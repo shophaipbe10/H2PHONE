@@ -12,7 +12,7 @@ public static class RandomService
     private const string HexCharacters = "0123456789ABCDEF";
     private const string AlphaNumericCharacters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 
- public static readonly IReadOnlyList<string> ListBrand =
+    public static readonly IReadOnlyList<string> ListBrand =
     ["samsung", "xiaomi", "oppo", "vivo", "google", "oneplus", "realme", "huawei"];
 
     public static readonly IReadOnlyList<string> ListManufacturer =

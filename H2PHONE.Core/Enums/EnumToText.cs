@@ -11,10 +11,10 @@ namespace H2PHONE.Core.Enums
     {
         public static string GetEnumDescription(this Enum enumValue)
         {
-            DescriptionAttribute[] array = (DescriptionAttribute[])enumValue.GetType().GetField(enumValue.ToString()).GetCustomAttributes(typeof(DescriptionAttribute), false);
-            bool flag = array.Length == 0;
+            DescriptionAttribute[] array = (DescriptionAttribute[])enumValue.GetType().GetField(enumValue.ToString())!.GetCustomAttributes(typeof(DescriptionAttribute), false);
+            bool hasNoDescription = array.Length == 0;
             string result;
-            if (flag)
+            if (hasNoDescription)
             {
                 result = enumValue.ToString();
             }

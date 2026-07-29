@@ -1,4 +1,4 @@
-﻿using Microsoft.VisualBasic;
+using Microsoft.VisualBasic;
 using H2PHONE.BuildProp;
 using H2PHONE.Core.BuildProp;
 using H2PHONE.Core.Enums;
@@ -13,7 +13,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Net;
-using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -63,7 +62,7 @@ namespace H2PHONE.Core.Services.ADB
             string deviceId,
             string folderPath,
             string fileName,
-            string value,
+            string? value,
             bool encrypt = true
         )
         {
@@ -74,7 +73,7 @@ namespace H2PHONE.Core.Services.ADB
 
             string finalValue = encrypt ? AESService.Encrypt(value ?? string.Empty) : value ?? string.Empty;
 
-            ADBService.RunCMDNoReturn(
+            RunCMDNoReturn(
                 $"shell \"printf '{finalValue}' > {folderPath}/{fileName}\"",
                 deviceId,
                 5000
@@ -85,11 +84,13 @@ namespace H2PHONE.Core.Services.ADB
         {
             foreach (string path in paths)
             {
-                ADBService.RunCMDNoReturn($"shell rm -rf {path}", deviceId, timeout);
+                RunCMDNoReturn($"shell rm -rf {path}", deviceId, timeout);
             }
         }
 
-        private static readonly List<string> SystemStatsPaths = new List<string>
+        private static readonly string[] LineSeparators = { "\r\n", "\n" };
+
+        private static readonly string[] SystemStatsPaths =
         {
             "/data/system/graphicsstats/*",
             "/data/system/dropbox/*",
@@ -99,7 +100,7 @@ namespace H2PHONE.Core.Services.ADB
             "/data/system/syncmanager-log/*"
         };
 
-        private static readonly List<string> SystemCleanPaths = new List<string>
+        private static readonly string[] SystemCleanPaths =
         {
             "/data/system/log-files.xml",
             "/data/system/last-header.txt",
@@ -123,26 +124,28 @@ namespace H2PHONE.Core.Services.ADB
 
         public static string getTWRPVersion(string deviceId)
         {
-            string commandline = "shell twrp --version";
-            string text = string.Empty;
-            int num = 10;
-            while (string.IsNullOrEmpty(text) && num-- > 0)
+            const string commandline = "shell twrp --version";
+            const string versionPrefix = "twrp version";
+
+            for (int retries = 10; retries > 0; retries--)
             {
-                string text2 = ADBService.runCMD(commandline, deviceId);
-                string text3 = "twrp version";
-                bool flag = text2.ToLower().Contains(text3);
-                if (flag)
+                string output = runCMD(commandline, deviceId);
+                int versionIndex = output.IndexOf(versionPrefix, StringComparison.OrdinalIgnoreCase);
+                if (versionIndex >= 0)
                 {
-                    text2 = text2.Replace("\n", string.Empty).Replace("\r", string.Empty);
-                    text = text2.Substring(text2.ToLower().IndexOf(text3) + text3.Length + 1);
+                    output = output.Replace("\n", string.Empty).Replace("\r", string.Empty);
+                    versionIndex = output.IndexOf(versionPrefix, StringComparison.OrdinalIgnoreCase);
+                    string version = output.Substring(versionIndex + versionPrefix.Length + 1);
+                    if (!string.IsNullOrEmpty(version))
+                    {
+                        return version;
+                    }
                 }
-                bool flag2 = string.IsNullOrEmpty(text);
-                if (flag2)
-                {
-                    Thread.Sleep(500);
-                }
+
+                Thread.Sleep(500);
             }
-            return text;
+
+            return string.Empty;
         }
 
         public static string runCMD(string commandline, string deviceId)
@@ -180,20 +183,16 @@ namespace H2PHONE.Core.Services.ADB
             int num = 0;
             while (list.Count == 0 && num++ < 5)
             {
-                string[] array = ADBService.runCMD("devices", 0).Replace("List of devices attached\r\n", string.Empty).Split(new string[]
-                {
-                    "\n",
-                    "\r\n"
-                }, StringSplitOptions.RemoveEmptyEntries);
-                bool flag = array == null || array.Length == 0;
-                if (!flag)
+                string[] array = runCMD("devices", 0)
+                    .Replace("List of devices attached\r\n", string.Empty)
+                    .Split(LineSeparators, StringSplitOptions.RemoveEmptyEntries);
+                if (array.Length != 0)
                 {
                     string[] array2 = array;
                     foreach (string text in array2)
                     {
                         DeviceStatus deviceStatus = (!text.Contains("device")) ? ((!text.Contains("recovery")) ? DeviceStatus.Offline : DeviceStatus.Recovery) : DeviceStatus.Online;
-                        bool flag2 = deviceStatus == DeviceStatus.Online || deviceStatus == DeviceStatus.Recovery;
-                        if (flag2)
+                                                if (deviceStatus == DeviceStatus.Online || deviceStatus == DeviceStatus.Recovery)
                         {
                             string deviceId = text.Split(new char[]
                             {
@@ -214,16 +213,13 @@ namespace H2PHONE.Core.Services.ADB
         public static List<DeviceModel> getCurrentDevices()
         {
             List<DeviceModel> list = new List<DeviceModel>();
-            string[] array = ADBService.runCMD("devices", 0).Replace("List of devices attached\r\n", string.Empty).Split(new string[]
-            {
-                "\n",
-                "\r\n"
-            }, StringSplitOptions.RemoveEmptyEntries);
+            string[] array = runCMD("devices", 0)
+                .Replace("List of devices attached\r\n", string.Empty)
+                .Split(LineSeparators, StringSplitOptions.RemoveEmptyEntries);
             foreach (string text in array)
             {
                 DeviceStatus deviceStatus = (!text.Contains("device")) ? ((!text.Contains("recovery")) ? DeviceStatus.Offline : DeviceStatus.Recovery) : DeviceStatus.Online;
-                bool flag = deviceStatus == DeviceStatus.Online || deviceStatus == DeviceStatus.Recovery;
-                if (flag)
+                                if (deviceStatus == DeviceStatus.Online || deviceStatus == DeviceStatus.Recovery)
                 {
                     string deviceId = text.Split(new char[]
                     {
@@ -233,11 +229,10 @@ namespace H2PHONE.Core.Services.ADB
                     if (deviceId.StartsWith("emulator-", StringComparison.OrdinalIgnoreCase))
                         continue;
 
-                    PhoneType phoneTypeV = ADBService.GetPhoneTypeV2(deviceId, deviceStatus);
-                    int originOS = ADBService.GetOriginOS(phoneTypeV);
-                    string passSafetyNetStr = ADBService.GetPassSafetyNetStr(phoneTypeV);
-                    bool flag2 = phoneTypeV > PhoneType.Unknow;
-                    if (flag2)
+                    PhoneType phoneTypeV = GetPhoneTypeV2(deviceId, deviceStatus);
+                    int originOS = GetOriginOS(phoneTypeV);
+                    string passSafetyNetStr = GetPassSafetyNetStr(phoneTypeV);
+                                        if (phoneTypeV > PhoneType.Unknow)
                     {
                         list.Add(new DeviceModel
                         {
@@ -255,9 +250,9 @@ namespace H2PHONE.Core.Services.ADB
 
         public static DeviceStatus getDeviceStatus(string deviceId)
         {
-            bool flag = !ADBService.runCMD("shell getprop", deviceId).Contains("no devices/emulators found");
+            bool isConnected = !runCMD("shell getprop", deviceId).Contains("no devices/emulators found");
             DeviceStatus result;
-            if (flag)
+            if (isConnected)
             {
                 result = DeviceStatus.ReadyToChange;
             }
@@ -270,25 +265,25 @@ namespace H2PHONE.Core.Services.ADB
 
         public static bool isLoadCompleted(string deviceSerial)
         {
-            return ADBService.runCMD("shell getprop sys.boot_completed", deviceSerial).Replace("\r\n", "").Equals("1");
+            return runCMD("shell getprop sys.boot_completed", deviceSerial).Replace("\r\n", "").Equals("1");
         }
 
         public static bool isLoadCompleted2(string deviceSerial)
         {
-            return ADBService.runCMD("shell getprop init.svc.bootanim", deviceSerial).Replace("\r\n", "").Equals("stopped");
+            return runCMD("shell getprop init.svc.bootanim", deviceSerial).Replace("\r\n", "").Equals("stopped");
         }
 
         public static bool hasSimcardInserted(string deviceId)
         {
-            return ADBService.runCMD("shell service call phone 78", deviceId).Contains("1");
+            return runCMD("shell service call phone 78", deviceId).Contains("1");
         }
 
         public static string getOneAccountGoogle(string deviceId)
         {
-            string text = ADBService.runCMD("shell cat /data/system/sync/accounts.xml", deviceId);
-            bool flag = string.IsNullOrEmpty(text);
+            string text = runCMD("shell cat /data/system/sync/accounts.xml", deviceId);
+            bool isAccountDataEmpty = string.IsNullOrEmpty(text);
             string result;
-            if (flag)
+            if (isAccountDataEmpty)
             {
                 result = string.Empty;
             }
@@ -312,12 +307,11 @@ namespace H2PHONE.Core.Services.ADB
             List<string> list = new List<string>();
             try
             {
-                List<string> list2 = ADBService.runCMD("shell \"dumpsys account | grep '@gmail.com, type=com.google}'\"", deviceId).Split(new char[]
+                List<string> list2 = runCMD("shell \"dumpsys account | grep '@gmail.com, type=com.google}'\"", deviceId).Split(new char[]
                 {
                     '\n'
                 }).ToList<string>();
-                bool flag = list2 != null && list2.Count > 0;
-                if (flag)
+                                if (list2.Count > 0)
                 {
                     foreach (string input in list2)
                     {
@@ -339,64 +333,51 @@ namespace H2PHONE.Core.Services.ADB
 
         public static List<string> get3rdPackagesFromDevice(string deviceId)
         {
-            return (from x in ADBService.runCMD("shell pm list packages -3", deviceId).Replace("package:", "").Split(new string[]
-            {
-                "\n",
-                "\r\n"
-            }, StringSplitOptions.RemoveEmptyEntries)
-                    orderby x
-                    select x).ToList<string>();
+            return GetPackages(deviceId, "shell pm list packages -3");
         }
 
         public static List<string> getsystemPackagesFromDevice(string deviceId)
         {
-            return (from x in ADBService.runCMD("shell pm list packages -s", deviceId).Replace("package:", "").Split(new string[]
-            {
-                "\n",
-                "\r\n"
-            }, StringSplitOptions.RemoveEmptyEntries)
-                    orderby x
-                    select x).ToList<string>();
+            return GetPackages(deviceId, "shell pm list packages -s");
         }
 
         public static bool PackageIsInstalled(string package, string deviceId)
         {
-            return (from x in ADBService.runCMD("shell pm list packages", deviceId).Replace("package:", "").Split(new string[]
-            {
-                "\n",
-                "\r\n"
-            }, StringSplitOptions.RemoveEmptyEntries)
-                    orderby x
-                    select x).ToList<string>().Any((string x) => x.Equals(package, StringComparison.OrdinalIgnoreCase));
+            return GetPackageArray(deviceId, "shell pm list packages")
+                .Any(x => x.Equals(package, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static List<string> GetPackages(string deviceId, string command)
+        {
+            string[] packages = GetPackageArray(deviceId, command);
+            Array.Sort(packages, StringComparer.CurrentCulture);
+            return packages.ToList();
+        }
+
+        private static string[] GetPackageArray(string deviceId, string command)
+        {
+            return runCMD(command, deviceId)
+                .Replace("package:", string.Empty)
+                .Split(LineSeparators, StringSplitOptions.RemoveEmptyEntries);
         }
 
         public static Dictionary<string, string> GetSystemProperties(string deviceId)
         {
             Dictionary<string, string> dictionary = new Dictionary<string, string>();
-            string[] array = ADBService.runCMD("shell getprop", deviceId).Trim().Split(new string[]
+            string[] array = runCMD("shell getprop", deviceId).Trim().Split(new string[]
             {
                 "\r\n"
             }, StringSplitOptions.None);
-            Dictionary<string, string> result;
-            try
+            foreach (string text in array)
             {
-                string[] array2 = array;
-                foreach (string text in array2)
+                                if (!string.IsNullOrEmpty(text) && text[0] == '[' && text[text.Length - 1] == ']')
                 {
-                    bool flag = !string.IsNullOrEmpty(text) && text[0] == '[' && text[text.Length - 1] == ']';
-                    if (flag)
-                    {
-                        string text2 = text.Replace("[", string.Empty).Replace("]", string.Empty);
-                        dictionary.Add(text2.Substring(0, text2.IndexOf(":")), text2.Substring(text2.IndexOf(":") + 2));
-                    }
+                    string text2 = text.Replace("[", string.Empty).Replace("]", string.Empty);
+                    dictionary.Add(text2.Substring(0, text2.IndexOf(":")), text2.Substring(text2.IndexOf(":") + 2));
                 }
-                result = dictionary;
             }
-            catch (Exception ex)
-            {
-                throw ex;
-            }
-            return result;
+
+            return dictionary;
         }
 
         private static string convertFromResultParcel(string resultParcel)
@@ -413,23 +394,23 @@ namespace H2PHONE.Core.Services.ADB
 
         public static string getPhoneInfo(string deviceId, int infoType, string optional_param = "")
         {
-            return ADBService.convertFromResultParcel(ADBService.runCMD(string.Format("shell service call iphonesubinfo {0} {1}", infoType, optional_param), deviceId));
+            return convertFromResultParcel(runCMD(string.Format("shell service call iphonesubinfo {0} {1}", infoType, optional_param), deviceId));
         }
 
         public static void DeleteMiInfo(string deviceId)
         {
-            ADBService.RunCMDNoReturn("shell \"rm -rf /data/mi_info\"", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell \"rm -rf /system/system/etc/mi_info\"", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell \"rm -rf /system/etc/mi_info\"", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell \"rm -rf /system_root/system/etc/mi_info\"", deviceId, 5000);
+            RunCMDNoReturn("shell \"rm -rf /data/mi_info\"", deviceId, 5000);
+            RunCMDNoReturn("shell \"rm -rf /system/system/etc/mi_info\"", deviceId, 5000);
+            RunCMDNoReturn("shell \"rm -rf /system/etc/mi_info\"", deviceId, 5000);
+            RunCMDNoReturn("shell \"rm -rf /system_root/system/etc/mi_info\"", deviceId, 5000);
         }
 
         public static string CreateMiInfo(string deviceId)
         {
-            ADBService.DeleteMiInfo(deviceId);
-            ADBService.RunCMDNoReturn("shell \"mkdir /system/etc/mi_info\"", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell \"mkdir /system_root/system/etc/mi_info\"", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell \"mkdir /system/system/etc/mi_info\"", deviceId, 5000);
+            DeleteMiInfo(deviceId);
+            RunCMDNoReturn("shell \"mkdir /system/etc/mi_info\"", deviceId, 5000);
+            RunCMDNoReturn("shell \"mkdir /system_root/system/etc/mi_info\"", deviceId, 5000);
+            RunCMDNoReturn("shell \"mkdir /system/system/etc/mi_info\"", deviceId, 5000);
             return "/system/system/etc/mi_info";
         }
 
@@ -437,20 +418,20 @@ namespace H2PHONE.Core.Services.ADB
         {
             if (delete)
             {
-                ADBService.DeleteMiInfo(device.DeviceId);
+                DeleteMiInfo(device.DeviceId);
             }
             string result;
             switch (device.PhoneType)
             {
                 case PhoneType.XiaoMiA1:
-                    ADBService.RunCMDNoReturn("shell \"mkdir /system/system/etc/mi_info\"", device.DeviceId, 5000);
+                    RunCMDNoReturn("shell \"mkdir /system/system/etc/mi_info\"", device.DeviceId, 5000);
                     result = "/system/system/etc/mi_info";
                     break;
                 case PhoneType.SamsungS7:
                 case PhoneType.SamsungS9:
                 case PhoneType.SamsungS9New:
                 case PhoneType.XiaoMiA1New:
-                    ADBService.RunCMDNoReturn("shell \"mkdir /system/etc/mi_info\"", device.DeviceId, 5000);
+                    RunCMDNoReturn("shell \"mkdir /system/etc/mi_info\"", device.DeviceId, 5000);
                     result = "/system/etc/mi_info";
                     break;
                 case PhoneType.Pixel3a:
@@ -459,7 +440,7 @@ namespace H2PHONE.Core.Services.ADB
                 case PhoneType.Pixel3XL:
                 case PhoneType.Pixel4:
                 case PhoneType.Pixel4XL:
-                    ADBService.RunCMDNoReturn("shell \"mkdir /system_root/system/etc/mi_info\"", device.DeviceId, 5000);
+                    RunCMDNoReturn("shell \"mkdir /system_root/system/etc/mi_info\"", device.DeviceId, 5000);
                     result = "/system_root/system/etc/mi_info";
                     break;
                 default:
@@ -471,7 +452,7 @@ namespace H2PHONE.Core.Services.ADB
 
         public static void FakeInfoROM(string deviceId, DeviceModel device, bool isFakeSIM, bool isFakeWifiMacAddr, bool isFakeDeviceMacAddr)
         {
-            string text = ADBService.CreateMiInfo(device, true);
+            string text = CreateMiInfo(device, true);
 
             if (!string.IsNullOrEmpty(device.WifiSSID))
             {
@@ -518,8 +499,7 @@ namespace H2PHONE.Core.Services.ADB
             WriteMiInfo(deviceId, text, "sdk", device.SDK);
             WriteMiInfo(deviceId, text, "timezone", device.Timezone);
 
-            bool flag2 = isFakeDeviceMacAddr && isFakeWifiMacAddr;
-            if (flag2)
+                        if (isFakeDeviceMacAddr && isFakeWifiMacAddr)
             {
                 WriteMiInfo(deviceId, text, "mac_address", device.PhoneMacAddress);
             }
@@ -530,15 +510,13 @@ namespace H2PHONE.Core.Services.ADB
                 WriteMiInfo(deviceId, text, "bssid", device.BSSID);
             }
 
-            bool flag3 = device.PhoneType == PhoneType.XiaoMiA1;
-            if (flag3)
+                        if (device.PhoneType == PhoneType.XiaoMiA1)
             {
                 device.Latitude = "";
                 device.Longitude = "";
             }
 
-            bool flag4 = !string.IsNullOrEmpty(device.Latitude) && !string.IsNullOrEmpty(device.Longitude) && device.PhoneType != PhoneType.XiaoMiA1;
-            if (flag4)
+                        if (!string.IsNullOrEmpty(device.Latitude) && !string.IsNullOrEmpty(device.Longitude) && device.PhoneType != PhoneType.XiaoMiA1)
             {
                 WriteMiInfo(deviceId, text, "latitude", device.Latitude);
                 WriteMiInfo(deviceId, text, "longitude", device.Longitude);
@@ -558,8 +536,8 @@ namespace H2PHONE.Core.Services.ADB
 
         public static void RemoveLockScreenAndroid10Only(string deviceId)
         {
-            ADBService.RemoveFile("/data/system/locksettings*", deviceId);
-            ADBService.RemoveFile("/data/misc/keystore/user_0/*", deviceId);
+            RemoveFile("/data/system/locksettings*", deviceId);
+            RemoveFile("/data/misc/keystore/user_0/*", deviceId);
         }
 
         public static bool IsSystemMounted(DeviceModel device)
@@ -568,13 +546,13 @@ namespace H2PHONE.Core.Services.ADB
             switch (device.PhoneType)
             {
                 case PhoneType.XiaoMiA1:
-                    result = ADBService.isPathExists(device.DeviceId, "/system/system/etc");
+                    result = isPathExists(device.DeviceId, "/system/system/etc");
                     break;
                 case PhoneType.SamsungS7:
                 case PhoneType.SamsungS9:
                 case PhoneType.SamsungS9New:
                 case PhoneType.XiaoMiA1New:
-                    result = ADBService.isPathExists(device.DeviceId, "/system/etc");
+                    result = isPathExists(device.DeviceId, "/system/etc");
                     break;
                 case PhoneType.Pixel3a:
                 case PhoneType.Pixel3aXL:
@@ -582,7 +560,7 @@ namespace H2PHONE.Core.Services.ADB
                 case PhoneType.Pixel3XL:
                 case PhoneType.Pixel4:
                 case PhoneType.Pixel4XL:
-                    result = ADBService.isPathExists(device.DeviceId, "/system_root/system/etc");
+                    result = isPathExists(device.DeviceId, "/system_root/system/etc");
                     break;
                 default:
                     result = false;
@@ -593,9 +571,8 @@ namespace H2PHONE.Core.Services.ADB
 
         public static void FakeLocationOnly(string deviceId, DeviceModel device, string lat, string lon)
         {
-            string text = ADBService.CreateMiInfo(device, false);
-            bool flag = !string.IsNullOrEmpty(lat) && !string.IsNullOrEmpty(lon);
-            if (flag)
+            string text = CreateMiInfo(device, false);
+                        if (!string.IsNullOrEmpty(lat) && !string.IsNullOrEmpty(lon))
             {
                 WriteMiInfo(deviceId, text, "latitude", lat);
                 WriteMiInfo(deviceId, text, "longitude", lon);
@@ -604,16 +581,16 @@ namespace H2PHONE.Core.Services.ADB
 
         public static void SetAdbRoot(string deviceSerial)
         {
-            ADBService.RunCMDNoReturn("root", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("remount", deviceSerial, 5000);
+            RunCMDNoReturn("root", deviceSerial, 5000);
+            RunCMDNoReturn("remount", deviceSerial, 5000);
         }
 
         public static void pullOrPushFile(FileTransferAction action, string sourcePath, string destinationPath, string deviceSerial)
         {
-            ADBService.CreateTempFolder(deviceSerial);
-            ADBService.runCMD(string.Concat(new string[]
+            CreateTempFolder(deviceSerial);
+            runCMD(string.Concat(new string[]
             {
-                Enum.GetName(typeof(FileTransferAction), action).ToLower(),
+                (Enum.GetName(typeof(FileTransferAction), action) ?? string.Empty).ToLower(),
                 " \"",
                 sourcePath,
                 "\" \"",
@@ -629,8 +606,7 @@ namespace H2PHONE.Core.Services.ADB
             try
             {
                 string path = Path.Combine(AppContext.BaseDirectory, deviceSerial);
-                bool flag = !Directory.Exists(path);
-                if (flag)
+                                if (!Directory.Exists(path))
                 {
                     Directory.CreateDirectory(path);
                 }
@@ -703,7 +679,7 @@ namespace H2PHONE.Core.Services.ADB
         {
             string localBuildPropPath = Path.Combine(AppContext.BaseDirectory, deviceSerial, "build.prop");
 
-            ADBService.pullOrPushFile(
+            pullOrPushFile(
                 FileTransferAction.PULL,
                 androidBuildPropPath,
                 localBuildPropPath,
@@ -728,7 +704,7 @@ namespace H2PHONE.Core.Services.ADB
 
                 string key = line.Split(new char[] { '=' })[0];
 
-                if (newValues.TryGetValue(key, out string value) && !string.IsNullOrEmpty(value))
+                if (newValues.TryGetValue(key, out string? value) && !string.IsNullOrEmpty(value))
                 {
                     lines[i] = key + "=" + value;
                 }
@@ -736,7 +712,7 @@ namespace H2PHONE.Core.Services.ADB
 
             File.WriteAllLines(localBuildPropPath, lines.ToArray());
 
-            ADBService.pullOrPushFile(
+            pullOrPushFile(
                 FileTransferAction.PUSH,
                 localBuildPropPath,
                 androidBuildPropPath,
@@ -880,7 +856,7 @@ namespace H2PHONE.Core.Services.ADB
         {
             string localBuildPropPath = Path.Combine(AppContext.BaseDirectory, deviceSerial, "build.prop");
 
-            ADBService.pullOrPushFile(FileTransferAction.PULL, androidBuildPropPath, localBuildPropPath, deviceSerial);
+            pullOrPushFile(FileTransferAction.PULL, androidBuildPropPath, localBuildPropPath, deviceSerial);
 
             if (!File.Exists(localBuildPropPath))
             {
@@ -921,7 +897,7 @@ namespace H2PHONE.Core.Services.ADB
             File.WriteAllLines(localBuildPropPath, props.ToArray());
 
             Thread.Sleep(100);
-            ADBService.pullOrPushFile(FileTransferAction.PUSH, localBuildPropPath, androidBuildPropPath, deviceSerial);
+            pullOrPushFile(FileTransferAction.PUSH, localBuildPropPath, androidBuildPropPath, deviceSerial);
             Thread.Sleep(100);
 
             File.Delete(localBuildPropPath);
@@ -933,7 +909,7 @@ namespace H2PHONE.Core.Services.ADB
         {
             string localBuildPropPath = Path.Combine(AppContext.BaseDirectory, deviceSerial, "build.prop");
 
-            ADBService.pullOrPushFile(
+            pullOrPushFile(
                 FileTransferAction.PULL,
                 androidBuildPropPath,
                 localBuildPropPath,
@@ -988,7 +964,7 @@ namespace H2PHONE.Core.Services.ADB
             File.WriteAllLines(localBuildPropPath, props.ToArray());
 
             Thread.Sleep(100);
-            ADBService.pullOrPushFile(FileTransferAction.PUSH, localBuildPropPath, androidBuildPropPath, deviceSerial);
+            pullOrPushFile(FileTransferAction.PUSH, localBuildPropPath, androidBuildPropPath, deviceSerial);
             Thread.Sleep(100);
 
             File.Delete(localBuildPropPath);
@@ -998,54 +974,51 @@ namespace H2PHONE.Core.Services.ADB
 
         public static bool ChangeDefaultBuildPropInTWRP(string deviceSerial, Dictionary<string, string> buildInfo)
         {
-            return ADBService.ReplaceBuildPropInTWRPFile(deviceSerial, "default.prop", buildInfo);
+            return ReplaceBuildPropInTWRPFile(deviceSerial, "default.prop", buildInfo);
         }
 
         public static bool ChangeProductBuildPropInTWRP(string deviceSerial, Dictionary<string, string> buildInfo)
         {
-            return ADBService.ReplaceBuildPropInTWRPFile(deviceSerial, "/system/product/build.prop", buildInfo);
+            return ReplaceBuildPropInTWRPFile(deviceSerial, "/system/product/build.prop", buildInfo);
         }
 
         public static bool ChangeODMBuildPropInTWRP(string deviceSerial, Dictionary<string, string> buildInfo)
         {
-            return ADBService.ReplaceBuildPropInTWRPFile(deviceSerial, "/vendor/odm/etc/build.prop", buildInfo);
+            return ReplaceBuildPropInTWRPFile(deviceSerial, "/vendor/odm/etc/build.prop", buildInfo);
         }
 
         public static bool ChangeSystemBuildPropInTWRP(string deviceSerial, Dictionary<string, string> buildInfo)
         {
-            return ADBService.ReplaceBuildPropInTWRPFile(deviceSerial, "/system/build.prop", buildInfo);
+            return ReplaceBuildPropInTWRPFile(deviceSerial, "/system/build.prop", buildInfo);
         }
 
         public static bool ChangeVendorBuildPropInTWRP(string deviceSerial, Dictionary<string, string> buildInfo)
         {
-            return ADBService.ReplaceBuildPropInTWRPFile(deviceSerial, "/vendor/build.prop", buildInfo);
+            return ReplaceBuildPropInTWRPFile(deviceSerial, "/vendor/build.prop", buildInfo);
         }
 
         public static bool ChangeBuildPropInTWRP(string deviceSerial, string buildPropPath, Dictionary<string, string> buildInfo)
         {
-            return ADBService.ReplaceBuildPropInTWRPFileStrict(deviceSerial, buildPropPath, buildInfo);
+            return ReplaceBuildPropInTWRPFileStrict(deviceSerial, buildPropPath, buildInfo);
         }
 
 
         private static void ReplaceBuildProp(string androidFilePath, Dictionary<string, string> newSettingValues, string deviceId)
         {
-            string text = ADBService.runCMD("shell cat " + androidFilePath, deviceId);
+            string text = runCMD("shell cat " + androidFilePath, deviceId);
             foreach (KeyValuePair<string, string> keyValuePair in newSettingValues)
             {
                 int num = text.IndexOf(keyValuePair.Key);
-                bool flag = keyValuePair.Key == "ro.build.product";
-                if (flag)
+                                if (keyValuePair.Key == "ro.build.product")
                 {
                     num = text.LastIndexOf(keyValuePair.Key);
                 }
-                bool flag2 = num >= 0;
-                if (flag2)
+                                if (num >= 0)
                 {
                     string text2 = text.Substring(num, text.IndexOf('\n', num) - num - 1);
-                    bool flag3 = text2.Contains(keyValuePair.Key + "=");
-                    if (flag3)
+                                        if (text2.Contains(keyValuePair.Key + "="))
                     {
-                        ADBService.RunCMDNoReturn(string.Format("shell \"sed -i 's|{0}|{1}|g' {2}\" ", text2, (keyValuePair.Key + "=" + keyValuePair.Value).Replace("/", "\\/"), androidFilePath), deviceId, 5000);
+                        RunCMDNoReturn(string.Format("shell \"sed -i 's|{0}|{1}|g' {2}\" ", text2, (keyValuePair.Key + "=" + keyValuePair.Value).Replace("/", "\\/"), androidFilePath), deviceId, 5000);
                     }
                     else
                     {
@@ -1057,18 +1030,16 @@ namespace H2PHONE.Core.Services.ADB
 
         private static void RemoveBuildProp(string androidFilePath, List<string> keys, string deviceId)
         {
-            string text = ADBService.runCMD("shell cat " + androidFilePath, deviceId);
+            string text = runCMD("shell cat " + androidFilePath, deviceId);
             foreach (string text2 in keys)
             {
                 int num = text.IndexOf(text2);
-                bool flag = num >= 0;
-                if (flag)
+                                if (num >= 0)
                 {
                     string text3 = text.Substring(num, text.IndexOf('\n', num) - num - 1);
-                    bool flag2 = text3.Contains(text2 + "=");
-                    if (flag2)
+                                        if (text3.Contains(text2 + "="))
                     {
-                        ADBService.RunCMDNoReturn(string.Format("shell \"sed -i 's|{0}|{1}|g' {2}\" ", text3, string.Format("#Removed_By_MiChangerPlus", text2), androidFilePath), deviceId, 5000);
+                        RunCMDNoReturn(string.Format("shell \"sed -i 's|{0}|{1}|g' {2}\" ", text3, string.Format("#Removed_By_MiChangerPlus", text2), androidFilePath), deviceId, 5000);
                     }
                     else
                     {
@@ -1085,32 +1056,29 @@ namespace H2PHONE.Core.Services.ADB
 
         public static void resetFactoryInTWRP(string deviceId, int version)
         {
-            ADBService.RunCMDNoReturn("shell twrp wipe cache", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell twrp wipe dalvik", deviceId, 5000);
+            RunCMDNoReturn("shell twrp wipe cache", deviceId, 5000);
+            RunCMDNoReturn("shell twrp wipe dalvik", deviceId, 5000);
 
             RemovePaths(deviceId, SystemStatsPaths);
             RemovePaths(deviceId, SystemCleanPaths);
 
-            List<string> allFromPath = ADBService.getAllFromPath(deviceId, "/data");
-            bool flag = allFromPath.Count <= 0;
-            if (!flag)
+            List<string> allFromPath = getAllFromPath(deviceId, "/data");
+                        if (!(allFromPath.Count <= 0))
             {
                 allFromPath.Remove("misc");
                 allFromPath.Remove("property");
                 allFromPath.Remove("system");
                 allFromPath.Remove("unencrypted");
-                bool flag2 = allFromPath.Count <= 0;
-                if (!flag2)
+                                if (!(allFromPath.Count <= 0))
                 {
-                    bool flag3 = version == 11;
-                    if (flag3)
+                                        if (version == 11)
                     {
-                        ADBService.RunCMDNoReturn("shell \"find /data/data/*/* | grep -v 'spblob' | xargs rm -rf\"", deviceId, 5000);
+                        RunCMDNoReturn("shell \"find /data/data/*/* | grep -v 'spblob' | xargs rm -rf\"", deviceId, 5000);
                         allFromPath.Remove("data");
                     }
                     foreach (string str in allFromPath)
                     {
-                        ADBService.RemoveFile("/data/" + str, deviceId);
+                        RemoveFile("/data/" + str, deviceId);
                     }
                 }
             }
@@ -1141,95 +1109,92 @@ namespace H2PHONE.Core.Services.ADB
                 "com.google.android.backuptransport"
             })
             {
-                bool flag = version == 11;
-                if (flag)
+                                if (version == 11)
                 {
-                    ADBService.RunCMDNoReturn("shell \"rm -rf /data/data/" + str + "/*\"", deviceSerial, 5000);
-                    ADBService.RunCMDNoReturn("shell \"rm -rf /data/user_de/0/" + str + "/*\"", deviceSerial, 5000);
-                    ADBService.RunCMDNoReturn("shell \"rm -rf /data/user/0/" + str + "/*\"", deviceSerial, 5000);
-                    ADBService.RunCMDNoReturn("shell \"rm -rf /sdcard/Android/data/" + str + "/*\"", deviceSerial, 5000);
-                    ADBService.RunCMDNoReturn("shell \"rm -rf /data/misc/profiles/ref/" + str + "/*\"", deviceSerial, 5000);
-                    ADBService.RunCMDNoReturn("shell \"rm -rf /data/misc/profiles/cur/0/" + str + "/*\"", deviceSerial, 5000);
-                    ADBService.RunCMDNoReturn("shell \"rm -rf /sdcard/Android/data/" + str + "/*\"", deviceSerial, 5000);
+                    RunCMDNoReturn("shell \"rm -rf /data/data/" + str + "/*\"", deviceSerial, 5000);
+                    RunCMDNoReturn("shell \"rm -rf /data/user_de/0/" + str + "/*\"", deviceSerial, 5000);
+                    RunCMDNoReturn("shell \"rm -rf /data/user/0/" + str + "/*\"", deviceSerial, 5000);
+                    RunCMDNoReturn("shell \"rm -rf /sdcard/Android/data/" + str + "/*\"", deviceSerial, 5000);
+                    RunCMDNoReturn("shell \"rm -rf /data/misc/profiles/ref/" + str + "/*\"", deviceSerial, 5000);
+                    RunCMDNoReturn("shell \"rm -rf /data/misc/profiles/cur/0/" + str + "/*\"", deviceSerial, 5000);
+                    RunCMDNoReturn("shell \"rm -rf /sdcard/Android/data/" + str + "/*\"", deviceSerial, 5000);
                 }
                 else
                 {
-                    ADBService.RunCMDNoReturn("shell \"rm -rf /data/data/" + str + "\"", deviceSerial, 5000);
-                    ADBService.RunCMDNoReturn("shell \"rm -rf /data/user_de/0/" + str + "\"", deviceSerial, 5000);
-                    ADBService.RunCMDNoReturn("shell \"rm -rf /data/user/0/" + str + "\"", deviceSerial, 5000);
-                    ADBService.RunCMDNoReturn("shell \"rm -rf /sdcard/Android/data/" + str + "\"", deviceSerial, 5000);
-                    ADBService.RunCMDNoReturn("shell \"rm -rf /data/misc/profiles/ref/" + str + "\"", deviceSerial, 5000);
-                    ADBService.RunCMDNoReturn("shell \"rm -rf /data/misc/profiles/cur/0/" + str + "\"", deviceSerial, 5000);
-                    ADBService.RunCMDNoReturn("shell \"rm -rf /sdcard/Android/data/" + str + "/\"", deviceSerial, 5000);
+                    RunCMDNoReturn("shell \"rm -rf /data/data/" + str + "\"", deviceSerial, 5000);
+                    RunCMDNoReturn("shell \"rm -rf /data/user_de/0/" + str + "\"", deviceSerial, 5000);
+                    RunCMDNoReturn("shell \"rm -rf /data/user/0/" + str + "\"", deviceSerial, 5000);
+                    RunCMDNoReturn("shell \"rm -rf /sdcard/Android/data/" + str + "\"", deviceSerial, 5000);
+                    RunCMDNoReturn("shell \"rm -rf /data/misc/profiles/ref/" + str + "\"", deviceSerial, 5000);
+                    RunCMDNoReturn("shell \"rm -rf /data/misc/profiles/cur/0/" + str + "\"", deviceSerial, 5000);
+                    RunCMDNoReturn("shell \"rm -rf /sdcard/Android/data/" + str + "/\"", deviceSerial, 5000);
                 }
             }
             if (deleteUserApp)
             {
-                ADBService.deleteDataUserApp(deviceSerial, "com.android.vending", version);
-                ADBService.deleteDataUserApp(deviceSerial, "com.google.android.gms", version);
-                ADBService.deleteDataUserApp(deviceSerial, "com.google.android.ims", version);
+                deleteDataUserApp(deviceSerial, "com.android.vending", version);
+                deleteDataUserApp(deviceSerial, "com.google.android.gms", version);
+                deleteDataUserApp(deviceSerial, "com.google.android.ims", version);
             }
-            ADBService.deleteDataUserApp(deviceSerial, "com.google.android.webview", version);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/graphicsstats/*", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/dropbox/*", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/netstats/*", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/procstats/*", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/usagestats/*", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/syncmanager-log/*", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/log-files.xml", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/last-header.txt", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/last-fstrim", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/entropy.dat", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/appops.xml", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/cachequota.xml", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/device_policies.xml", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/diskstats_cache.json", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/job", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/notification_log*", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/profiles.xml", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/recoverablekeystore*", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/slice", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/sync", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/watchlist*", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/uiderrors.txt", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/users/0/registered_services", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/misc/keystore/user_0/*", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/local/*", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/drm", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/anr", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/package_cache", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system_ce/0/launch_params/*", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/backup", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system_ce/0/accounts*", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system_ce/0/recent*", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system_de/0/accounts*", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system_de/0/snapshots*", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/users/0/settings_ssaid.xml", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/tombstones", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system_de/0/persisted_taskIds.txt", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell \"find /data/system_de/0/* | grep -v 'spblob' | xargs rm -rf\"", deviceSerial, 5000);
-            bool flag2 = string.IsNullOrEmpty(packgesXmlPath);
-            if (!flag2)
+            deleteDataUserApp(deviceSerial, "com.google.android.webview", version);
+            RunCMDNoReturn("shell rm -rf /data/system/graphicsstats/*", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/dropbox/*", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/netstats/*", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/procstats/*", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/usagestats/*", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/syncmanager-log/*", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/log-files.xml", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/last-header.txt", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/last-fstrim", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/entropy.dat", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/appops.xml", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/cachequota.xml", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/device_policies.xml", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/diskstats_cache.json", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/job", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/notification_log*", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/profiles.xml", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/recoverablekeystore*", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/slice", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/sync", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/watchlist*", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/uiderrors.txt", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/users/0/registered_services", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/misc/keystore/user_0/*", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/local/*", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/drm", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/anr", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/package_cache", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system_ce/0/launch_params/*", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/backup", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system_ce/0/accounts*", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system_ce/0/recent*", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system_de/0/accounts*", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system_de/0/snapshots*", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/users/0/settings_ssaid.xml", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/tombstones", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system_de/0/persisted_taskIds.txt", deviceSerial, 5000);
+            RunCMDNoReturn("shell \"find /data/system_de/0/* | grep -v 'spblob' | xargs rm -rf\"", deviceSerial, 5000);
+                        if (!(string.IsNullOrEmpty(packgesXmlPath)))
             {
                 try
                 {
-                    bool flag3 = !Directory.Exists(packgesXmlPath);
-                    if (flag3)
+                                        if (!Directory.Exists(packgesXmlPath))
                     {
                         Directory.CreateDirectory(packgesXmlPath);
                     }
                     string text = "/data/system/packages.xml";
                     string text2 = packgesXmlPath + "\\packages.xml";
-                    ADBService.pullOrPushFile(FileTransferAction.PULL, text, text2, deviceSerial);
+                    pullOrPushFile(FileTransferAction.PULL, text, text2, deviceSerial);
                     XmlService.editDateTimeInstallGooglePackages(text2, new string[]
                     {
                         "com.google.android.gms",
                         "com.android.vending"
                     });
-                    ADBService.pullOrPushFile(FileTransferAction.PUSH, text2, text, deviceSerial);
-                    ADBService.updateDateTimeModification("priv-app", "Phonesky", deviceSerial);
-                    ADBService.updateDateTimeModification("priv-app", "PrebuiltGmsCorePi", deviceSerial);
-                    ADBService.updateDateTimeModification("priv-app", "GoogleServicesFramework", deviceSerial);
+                    pullOrPushFile(FileTransferAction.PUSH, text2, text, deviceSerial);
+                    updateDateTimeModification("priv-app", "Phonesky", deviceSerial);
+                    updateDateTimeModification("priv-app", "PrebuiltGmsCorePi", deviceSerial);
+                    updateDateTimeModification("priv-app", "GoogleServicesFramework", deviceSerial);
                     File.Delete(text2);
                 }
                 catch
@@ -1243,7 +1208,7 @@ namespace H2PHONE.Core.Services.ADB
             List<string> list = new List<string>();
             try
             {
-                list.AddRange(ADBService.runCMD("shell ls " + path, deviceId).Replace("\r", string.Empty).Split(new char[]
+                list.AddRange(runCMD("shell ls " + path, deviceId).Replace("\r", string.Empty).Split(new char[]
                 {
                     '\n'
                 }).ToList<string>());
@@ -1281,92 +1246,89 @@ namespace H2PHONE.Core.Services.ADB
                 "com.google.android.backuptransport"
             })
             {
-                bool flag = version == 11;
-                if (flag)
+                                if (version == 11)
                 {
-                    ADBService.RunCMDNoReturn("shell \"rm -rf /data/data/" + str + "/*\"", deviceSerial, 5000);
-                    ADBService.RunCMDNoReturn("shell \"rm -rf /data/user_de/0/" + str + "/*\"", deviceSerial, 5000);
-                    ADBService.RunCMDNoReturn("shell \"rm -rf /data/user/0/" + str + "/*\"", deviceSerial, 5000);
-                    ADBService.RunCMDNoReturn("shell \"rm -rf /sdcard/Android/data/" + str + "/*\"", deviceSerial, 5000);
-                    ADBService.RunCMDNoReturn("shell \"rm -rf /data/misc/profiles/ref/" + str + "/*\"", deviceSerial, 5000);
-                    ADBService.RunCMDNoReturn("shell \"rm -rf /data/misc/profiles/cur/0/" + str + "/*\"", deviceSerial, 5000);
-                    ADBService.RunCMDNoReturn("shell \"rm -rf /sdcard/Android/data/" + str + "/*\"", deviceSerial, 5000);
+                    RunCMDNoReturn("shell \"rm -rf /data/data/" + str + "/*\"", deviceSerial, 5000);
+                    RunCMDNoReturn("shell \"rm -rf /data/user_de/0/" + str + "/*\"", deviceSerial, 5000);
+                    RunCMDNoReturn("shell \"rm -rf /data/user/0/" + str + "/*\"", deviceSerial, 5000);
+                    RunCMDNoReturn("shell \"rm -rf /sdcard/Android/data/" + str + "/*\"", deviceSerial, 5000);
+                    RunCMDNoReturn("shell \"rm -rf /data/misc/profiles/ref/" + str + "/*\"", deviceSerial, 5000);
+                    RunCMDNoReturn("shell \"rm -rf /data/misc/profiles/cur/0/" + str + "/*\"", deviceSerial, 5000);
+                    RunCMDNoReturn("shell \"rm -rf /sdcard/Android/data/" + str + "/*\"", deviceSerial, 5000);
                 }
                 else
                 {
-                    ADBService.RunCMDNoReturn("shell \"rm -rf /data/data/" + str + "\"", deviceSerial, 5000);
-                    ADBService.RunCMDNoReturn("shell \"rm -rf /data/user_de/0/" + str + "\"", deviceSerial, 5000);
-                    ADBService.RunCMDNoReturn("shell \"rm -rf /data/user/0/" + str + "\"", deviceSerial, 5000);
-                    ADBService.RunCMDNoReturn("shell \"rm -rf /sdcard/Android/data/" + str + "\"", deviceSerial, 5000);
-                    ADBService.RunCMDNoReturn("shell \"rm -rf /data/misc/profiles/ref/" + str + "\"", deviceSerial, 5000);
-                    ADBService.RunCMDNoReturn("shell \"rm -rf /data/misc/profiles/cur/0/" + str + "\"", deviceSerial, 5000);
-                    ADBService.RunCMDNoReturn("shell \"rm -rf /sdcard/Android/data/" + str + "\"", deviceSerial, 5000);
+                    RunCMDNoReturn("shell \"rm -rf /data/data/" + str + "\"", deviceSerial, 5000);
+                    RunCMDNoReturn("shell \"rm -rf /data/user_de/0/" + str + "\"", deviceSerial, 5000);
+                    RunCMDNoReturn("shell \"rm -rf /data/user/0/" + str + "\"", deviceSerial, 5000);
+                    RunCMDNoReturn("shell \"rm -rf /sdcard/Android/data/" + str + "\"", deviceSerial, 5000);
+                    RunCMDNoReturn("shell \"rm -rf /data/misc/profiles/ref/" + str + "\"", deviceSerial, 5000);
+                    RunCMDNoReturn("shell \"rm -rf /data/misc/profiles/cur/0/" + str + "\"", deviceSerial, 5000);
+                    RunCMDNoReturn("shell \"rm -rf /sdcard/Android/data/" + str + "\"", deviceSerial, 5000);
                 }
             }
             if (deleteUserApp)
             {
-                ADBService.deleteDataUserApp(deviceSerial, "com.android.vending", version);
-                ADBService.deleteDataUserApp(deviceSerial, "com.google.android.gms", version);
-                ADBService.deleteDataUserApp(deviceSerial, "com.google.android.ims", version);
+                deleteDataUserApp(deviceSerial, "com.android.vending", version);
+                deleteDataUserApp(deviceSerial, "com.google.android.gms", version);
+                deleteDataUserApp(deviceSerial, "com.google.android.ims", version);
             }
-            ADBService.deleteDataUserApp(deviceSerial, "com.google.android.webview", version);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/graphicsstats/*", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/dropbox/*", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/netstats/*", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/procstats/*", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/usagestats/*", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/syncmanager-log/*", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/log-files.xml", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/last-header.txt", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/last-fstrim", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/entropy.dat", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/appops.xml", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/cachequota.xml", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/device_policies.xml", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/diskstats_cache.json", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/job", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/notification_log*", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/profiles.xml", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/recoverablekeystore*", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/slice", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/sync", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/package_cache", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/watchlist*", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/uiderrors.txt", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/users/0/registered_services", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/misc/keystore/user_0/*", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/local/*", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/drm", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/anr", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system_ce/0/launch_params/*", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/backup", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system_ce/0/recent*", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system_de/0/snapshots*", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system/users/0/settings_ssaid.xml", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/tombstones", deviceSerial, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/system_de/0/persisted_taskIds.txt", deviceSerial, 5000);
-            bool flag2 = string.IsNullOrEmpty(packgesXmlPath);
-            if (!flag2)
+            deleteDataUserApp(deviceSerial, "com.google.android.webview", version);
+            RunCMDNoReturn("shell rm -rf /data/system/graphicsstats/*", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/dropbox/*", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/netstats/*", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/procstats/*", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/usagestats/*", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/syncmanager-log/*", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/log-files.xml", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/last-header.txt", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/last-fstrim", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/entropy.dat", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/appops.xml", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/cachequota.xml", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/device_policies.xml", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/diskstats_cache.json", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/job", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/notification_log*", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/profiles.xml", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/recoverablekeystore*", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/slice", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/sync", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/package_cache", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/watchlist*", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/uiderrors.txt", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/users/0/registered_services", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/misc/keystore/user_0/*", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/local/*", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/drm", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/anr", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system_ce/0/launch_params/*", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/backup", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system_ce/0/recent*", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system_de/0/snapshots*", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system/users/0/settings_ssaid.xml", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/tombstones", deviceSerial, 5000);
+            RunCMDNoReturn("shell rm -rf /data/system_de/0/persisted_taskIds.txt", deviceSerial, 5000);
+                        if (!(string.IsNullOrEmpty(packgesXmlPath)))
             {
                 try
                 {
-                    bool flag3 = !Directory.Exists(packgesXmlPath);
-                    if (flag3)
+                                        if (!Directory.Exists(packgesXmlPath))
                     {
                         Directory.CreateDirectory(packgesXmlPath);
                     }
                     string text = "/data/system/packages.xml";
                     string text2 = packgesXmlPath + "\\packages.xml";
-                    ADBService.pullOrPushFile(FileTransferAction.PULL, text, text2, deviceSerial);
+                    pullOrPushFile(FileTransferAction.PULL, text, text2, deviceSerial);
                     XmlService.editDateTimeInstallGooglePackages(text2, new string[]
                     {
                         "com.google.android.gms",
                         "com.android.vending"
                     });
-                    ADBService.pullOrPushFile(FileTransferAction.PUSH, text2, text, deviceSerial);
-                    ADBService.updateDateTimeModification("priv-app", "Phonesky", deviceSerial);
-                    ADBService.updateDateTimeModification("priv-app", "PrebuiltGmsCorePi", deviceSerial);
-                    ADBService.updateDateTimeModification("priv-app", "GoogleServicesFramework", deviceSerial);
+                    pullOrPushFile(FileTransferAction.PUSH, text2, text, deviceSerial);
+                    updateDateTimeModification("priv-app", "Phonesky", deviceSerial);
+                    updateDateTimeModification("priv-app", "PrebuiltGmsCorePi", deviceSerial);
+                    updateDateTimeModification("priv-app", "GoogleServicesFramework", deviceSerial);
                     File.Delete(text2);
                 }
                 catch
@@ -1377,48 +1339,42 @@ namespace H2PHONE.Core.Services.ADB
 
         public static void deleteDataUserApp(string deviceSerial, string package, int version)
         {
-            string userAppPath = ADBService.GetUserAppPath(deviceSerial, package, version);
-            bool flag = !string.IsNullOrEmpty(userAppPath);
-            if (flag)
+            string userAppPath = GetUserAppPath(deviceSerial, package, version);
+                        if (!string.IsNullOrEmpty(userAppPath))
             {
-                ADBService.RunCMDNoReturn("shell rm -rf " + userAppPath, deviceSerial, 5000);
+                RunCMDNoReturn("shell rm -rf " + userAppPath, deviceSerial, 5000);
             }
         }
 
         public static string GetUserAppPath(string deviceSerial, string package, int version)
         {
-            bool flag = version <= 10;
-            if (flag)
+                        if (version <= 10)
             {
-                string text = (from s in ADBService.runCMD("shell ls /data/app/", deviceSerial).Split(new char[]
+                string? text = (from s in runCMD("shell ls /data/app/", deviceSerial).Split(new char[]
                 {
                     '\n'
                 }).ToList<string>()
                                where !string.IsNullOrWhiteSpace(s)
                                select s).Distinct<string>().ToList<string>().FirstOrDefault((string x) => x.Contains(package));
-                bool flag2 = !string.IsNullOrEmpty(text);
-                if (flag2)
+                if (!string.IsNullOrEmpty(text))
                 {
                     string text2 = "/data/app/" + text.Replace("\r", string.Empty).Replace("\n", string.Empty);
-                    bool flag3 = version == 10;
-                    if (flag3)
+                                        if (version == 10)
                     {
                         return text2 + "/*";
                     }
                     return text2;
                 }
             }
-            bool flag4 = version >= 11;
-            if (flag4)
+                        if (version >= 11)
             {
-                string text3 = (from s in ADBService.runCMD("shell ls /data/app/*", deviceSerial).Replace(":\r\n", ":").Replace("\r", string.Empty).Split(new char[]
+                string? text3 = (from s in runCMD("shell ls /data/app/*", deviceSerial).Replace(":\r\n", ":").Replace("\r", string.Empty).Split(new char[]
                 {
                     '\n'
                 }).ToList<string>()
                                 where !string.IsNullOrWhiteSpace(s)
                                 select s).Distinct<string>().ToList<string>().FirstOrDefault((string x) => x.Contains(package));
-                bool flag5 = !string.IsNullOrEmpty(text3);
-                if (flag5)
+                if (!string.IsNullOrEmpty(text3))
                 {
                     return text3.Replace(":", "/") + "/*";
                 }
@@ -1435,23 +1391,23 @@ namespace H2PHONE.Core.Services.ADB
                 "com.google.android.youtube"
             })
             {
-                ADBService.RunCMDNoReturn("shell rm -rf /data/data/" + str, deviceSerial, 5000);
-                ADBService.RunCMDNoReturn("shell rm -rf /data/user_de/0/" + str, deviceSerial, 5000);
-                ADBService.RunCMDNoReturn("shell rm -rf /data/user/0/" + str, deviceSerial, 5000);
-                ADBService.RunCMDNoReturn("shell rm -rf /sdcard/Android/data/" + str, deviceSerial, 5000);
-                ADBService.RunCMDNoReturn("shell rm -rf /data/misc/profiles/ref/" + str, deviceSerial, 5000);
-                ADBService.RunCMDNoReturn("shell rm -rf /data/misc/profiles/cur/0/" + str, deviceSerial, 5000);
+                RunCMDNoReturn("shell rm -rf /data/data/" + str, deviceSerial, 5000);
+                RunCMDNoReturn("shell rm -rf /data/user_de/0/" + str, deviceSerial, 5000);
+                RunCMDNoReturn("shell rm -rf /data/user/0/" + str, deviceSerial, 5000);
+                RunCMDNoReturn("shell rm -rf /sdcard/Android/data/" + str, deviceSerial, 5000);
+                RunCMDNoReturn("shell rm -rf /data/misc/profiles/ref/" + str, deviceSerial, 5000);
+                RunCMDNoReturn("shell rm -rf /data/misc/profiles/cur/0/" + str, deviceSerial, 5000);
             }
         }
 
         public static void ForceStopPackage(string package, string deviceIP)
         {
-            ADBService.RunCMDNoReturn("shell \"am force-stop " + package + "\"", deviceIP, 5000);
+            RunCMDNoReturn("shell \"am force-stop " + package + "\"", deviceIP, 5000);
         }
 
         public static void moveFile(string source, string destination, string deviceIP)
         {
-            ADBService.RunCMDNoReturn(string.Concat(new string[]
+            RunCMDNoReturn(string.Concat(new string[]
             {
                 "shell \"mv ",
                 source,
@@ -1463,31 +1419,30 @@ namespace H2PHONE.Core.Services.ADB
 
         public static void WipePackage(string packageName, string deviceId)
         {
-            bool flag = !string.IsNullOrEmpty(packageName);
-            if (flag)
+                        if (!string.IsNullOrEmpty(packageName))
             {
-                ADBService.RunCMDNoReturn("shell pm clear " + packageName, deviceId, 5000);
+                RunCMDNoReturn("shell pm clear " + packageName, deviceId, 5000);
             }
         }
 
         public static void updateDateTimeModification(string package, string deviceId)
         {
-            ADBService.RunCMDNoReturn("shell \"find ./data/app/" + package + "* -exec touch -m -a {} +\"", deviceId, 5000);
+            RunCMDNoReturn("shell \"find ./data/app/" + package + "* -exec touch -m -a {} +\"", deviceId, 5000);
         }
 
         public static void updateDateTimeModification(string prefix, string appName, string deviceSerial)
         {
-            ADBService.RunCMDNoReturn(string.Format("shell \"find ./system/{1}/{0} -exec touch -m -a {{}} +\"", appName, prefix), deviceSerial, 5000);
-            ADBService.RunCMDNoReturn(string.Format("shell \"find ./system/{1}/{0}/{0}.apk -exec touch -m -a {{}} +\"", appName, prefix), deviceSerial, 5000);
+            RunCMDNoReturn(string.Format("shell \"find ./system/{1}/{0} -exec touch -m -a {{}} +\"", appName, prefix), deviceSerial, 5000);
+            RunCMDNoReturn(string.Format("shell \"find ./system/{1}/{0}/{0}.apk -exec touch -m -a {{}} +\"", appName, prefix), deviceSerial, 5000);
         }
 
         public static void updateFileDateTimeModification(string filePath, string deviceId)
         {
-            ADBService.RunCMDNoReturn("shell \"find " + filePath + " -exec touch -m -a {} +\"", deviceId, 5000);
+            RunCMDNoReturn("shell \"find " + filePath + " -exec touch -m -a {} +\"", deviceId, 5000);
         }
         public static void putSetting(string key, string value, string deviceId, string settingType = "global")
         {
-            ADBService.RunCMDNoReturn(string.Concat(new string[]
+            RunCMDNoReturn(string.Concat(new string[]
             {
                 "shell settings put ",
                 settingType,
@@ -1501,8 +1456,7 @@ namespace H2PHONE.Core.Services.ADB
         public static void WipePackagesBeforeChangeInfo(string[] list3rdPackages, string deviceId, bool isNotClearCHPlay = false)
         {
             string[] first = new string[0];
-            bool flag = !isNotClearCHPlay;
-            if (flag)
+                        if (!isNotClearCHPlay)
             {
                 first = first.Concat(new string[]
                 {
@@ -1530,10 +1484,9 @@ namespace H2PHONE.Core.Services.ADB
             string[] array = first.Concat(list3rdPackages).ToArray<string>();
             foreach (string text in array)
             {
-                bool flag2 = !string.IsNullOrEmpty(text);
-                if (flag2)
+                                if (!string.IsNullOrEmpty(text))
                 {
-                    ADBService.ClearPackage(text, deviceId);
+                    ClearPackage(text, deviceId);
                 }
             }
         }
@@ -1542,17 +1495,16 @@ namespace H2PHONE.Core.Services.ADB
         {
             foreach (string text in list3rdPackages)
             {
-                bool flag = !string.IsNullOrEmpty(text);
-                if (flag)
+                                if (!string.IsNullOrEmpty(text))
                 {
-                    ADBService.RunCMDNoReturn("shell rm -rf /data/data/" + text, deviceId, 5000);
-                    ADBService.RunCMDNoReturn("shell rm -rf /data/user_de/0/" + text, deviceId, 5000);
-                    ADBService.RunCMDNoReturn("shell rm -rf /sdcard/Android/data/" + text, deviceId, 5000);
-                    ADBService.RunCMDNoReturn("shell rm -rf /data/misc/profiles/ref/0/" + text, deviceId, 5000);
-                    ADBService.RunCMDNoReturn("shell rm -rf /data/misc/profiles/ref/" + text, deviceId, 5000);
-                    ADBService.RunCMDNoReturn("shell rm -rf /data/misc/profiles/cur/0/" + text, deviceId, 5000);
-                    ADBService.RunCMDNoReturn("shell rm -rf /data/misc/profiles/cur/" + text, deviceId, 5000);
-                    ADBService.RunCMDNoReturn("shell rm -rf /sdcard/Android/data/" + text, deviceId, 5000);
+                    RunCMDNoReturn("shell rm -rf /data/data/" + text, deviceId, 5000);
+                    RunCMDNoReturn("shell rm -rf /data/user_de/0/" + text, deviceId, 5000);
+                    RunCMDNoReturn("shell rm -rf /sdcard/Android/data/" + text, deviceId, 5000);
+                    RunCMDNoReturn("shell rm -rf /data/misc/profiles/ref/0/" + text, deviceId, 5000);
+                    RunCMDNoReturn("shell rm -rf /data/misc/profiles/ref/" + text, deviceId, 5000);
+                    RunCMDNoReturn("shell rm -rf /data/misc/profiles/cur/0/" + text, deviceId, 5000);
+                    RunCMDNoReturn("shell rm -rf /data/misc/profiles/cur/" + text, deviceId, 5000);
+                    RunCMDNoReturn("shell rm -rf /sdcard/Android/data/" + text, deviceId, 5000);
                 }
             }
         }
@@ -1561,7 +1513,7 @@ namespace H2PHONE.Core.Services.ADB
             string sourcePath = "/data/system/packages.xml";
             Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, deviceId));
             string text = Path.Combine(AppContext.BaseDirectory, deviceId, "packages.xml");
-            ADBService.pullOrPushFile(FileTransferAction.PULL, sourcePath, Path.Combine(AppContext.BaseDirectory, deviceId), deviceId);
+            pullOrPushFile(FileTransferAction.PULL, sourcePath, Path.Combine(AppContext.BaseDirectory, deviceId), deviceId);
             packages = packages.Concat(new string[]
             {
                 "com.google.android.gms",
@@ -1583,74 +1535,73 @@ namespace H2PHONE.Core.Services.ADB
                 {
                     text2
                 });
-                bool flag = !string.IsNullOrEmpty(text4);
-                if (flag)
+                                if (!string.IsNullOrEmpty(text4))
                 {
-                    ADBService.moveFile(text4, destination, deviceId);
+                    moveFile(text4, destination, deviceId);
                 }
-                ADBService.updateDateTimeModification(text2, deviceId);
+                updateDateTimeModification(text2, deviceId);
             }
-            ADBService.pullOrPushFile(FileTransferAction.PUSH, text, "/data/system/", deviceId);
-            ADBService.updateFileDateTimeModification("./etc/security/otacerts.zip", deviceId);
-            ADBService.putSetting(Constants.GlobalAndroidSettings.ANDROID_ID, RandomService.RandomAndroidId(), deviceId, "global");
+            pullOrPushFile(FileTransferAction.PUSH, text, "/data/system/", deviceId);
+            updateFileDateTimeModification("./etc/security/otacerts.zip", deviceId);
+            putSetting(Constants.GlobalAndroidSettings.ANDROID_ID, RandomService.RandomAndroidId(), deviceId, "global");
             File.Delete(text);
             Directory.Delete(Path.Combine(AppContext.BaseDirectory, deviceId), true);
         }
         public static void restartDevice(string deviceId)
         {
-            ADBService.RunCMDNoReturn("reboot", deviceId, 5000);
+            RunCMDNoReturn("reboot", deviceId, 5000);
         }
         public static void ChangeToRecoveryMode(string deviceId)
         {
-            ADBService.RunCMDNoReturn("reboot recovery", deviceId, 5000);
-            ADBService.RunCMDNoReturn("wait-for-recovery", deviceId, 90000);
-            string twrpversion = ADBService.getTWRPVersion(deviceId);
+            RunCMDNoReturn("reboot recovery", deviceId, 5000);
+            RunCMDNoReturn("wait-for-recovery", deviceId, 90000);
+            string twrpversion = getTWRPVersion(deviceId);
             while (string.IsNullOrEmpty(twrpversion))
             {
                 Thread.Sleep(1000);
-                twrpversion = ADBService.getTWRPVersion(deviceId);
+                twrpversion = getTWRPVersion(deviceId);
             }
         }
         public static void MountFolderBeforeChange(string deviceId, bool remountrw = true)
         {
-            ADBService.RunCMDNoReturn("shell twrp mount /system", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell twrp mount /system_ext", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell twrp mount /vendor", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell twrp mount /product", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell twrp mount /odm", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell twrp mount /persist", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell twrp mount /firmware", deviceId, 5000);
+            RunCMDNoReturn("shell twrp mount /system", deviceId, 5000);
+            RunCMDNoReturn("shell twrp mount /system_ext", deviceId, 5000);
+            RunCMDNoReturn("shell twrp mount /vendor", deviceId, 5000);
+            RunCMDNoReturn("shell twrp mount /product", deviceId, 5000);
+            RunCMDNoReturn("shell twrp mount /odm", deviceId, 5000);
+            RunCMDNoReturn("shell twrp mount /persist", deviceId, 5000);
+            RunCMDNoReturn("shell twrp mount /firmware", deviceId, 5000);
             if (remountrw)
             {
-                ADBService.RunCMDNoReturn("shell twrp remountrw /system", deviceId, 5000);
-                ADBService.RunCMDNoReturn("shell twrp remountrw /vendor", deviceId, 5000);
-                ADBService.RunCMDNoReturn("shell twrp remountrw /odm", deviceId, 5000);
+                RunCMDNoReturn("shell twrp remountrw /system", deviceId, 5000);
+                RunCMDNoReturn("shell twrp remountrw /vendor", deviceId, 5000);
+                RunCMDNoReturn("shell twrp remountrw /odm", deviceId, 5000);
             }
-            ADBService.RunCMDNoReturn("shell mount -o remount,rw \"/system_root\"", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell mount -o remount,rw \"/system_ext\"", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell mount -o remount,rw \"/vendor\"", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell mount -o remount,rw \"/product\"", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell mount -o remount,rw \"/odm\"", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell mount -o remount,rw \"/persist\"", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell mount -o remount,rw \"/firmware\"", deviceId, 5000);
+            RunCMDNoReturn("shell mount -o remount,rw \"/system_root\"", deviceId, 5000);
+            RunCMDNoReturn("shell mount -o remount,rw \"/system_ext\"", deviceId, 5000);
+            RunCMDNoReturn("shell mount -o remount,rw \"/vendor\"", deviceId, 5000);
+            RunCMDNoReturn("shell mount -o remount,rw \"/product\"", deviceId, 5000);
+            RunCMDNoReturn("shell mount -o remount,rw \"/odm\"", deviceId, 5000);
+            RunCMDNoReturn("shell mount -o remount,rw \"/persist\"", deviceId, 5000);
+            RunCMDNoReturn("shell mount -o remount,rw \"/firmware\"", deviceId, 5000);
         }
         public static void MountFolderBeforeChangeS9(string deviceId)
         {
-            ADBService.RunCMDNoReturn("shell twrp mount /system", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell twrp mount /vendor", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell twrp mount /odm", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell twrp remountrw /system", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell twrp remountrw /vendor", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell twrp remountrw /odm", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell mount -o remount,rw \"/system_root\"", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell mount -o remount,rw \"/vendor\"", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell mount -o remount,rw \"/odm\"", deviceId, 5000);
+            RunCMDNoReturn("shell twrp mount /system", deviceId, 5000);
+            RunCMDNoReturn("shell twrp mount /vendor", deviceId, 5000);
+            RunCMDNoReturn("shell twrp mount /odm", deviceId, 5000);
+            RunCMDNoReturn("shell twrp remountrw /system", deviceId, 5000);
+            RunCMDNoReturn("shell twrp remountrw /vendor", deviceId, 5000);
+            RunCMDNoReturn("shell twrp remountrw /odm", deviceId, 5000);
+            RunCMDNoReturn("shell mount -o remount,rw \"/system_root\"", deviceId, 5000);
+            RunCMDNoReturn("shell mount -o remount,rw \"/vendor\"", deviceId, 5000);
+            RunCMDNoReturn("shell mount -o remount,rw \"/odm\"", deviceId, 5000);
         }
         private static uint IsPixelDevice(DeviceModel device)
         {
-            bool flag = device.PhoneType - PhoneType.Pixel3a <= 5;
+            bool isPixelDevice = device.PhoneType - PhoneType.Pixel3a <= 5;
             uint result;
-            if (flag)
+            if (isPixelDevice)
             {
                 result = 1U;
             }
@@ -1665,7 +1616,7 @@ namespace H2PHONE.Core.Services.ADB
         {
             try
             {
-                ADBService.CreateTempFolder(deviceId);
+                CreateTempFolder(deviceId);
                 BuildProp10 buildProp = new BuildProp10(deviceModel);
                 RemoveBuildProp10 removeBuildProp = new RemoveBuildProp10();
                 string[] array = new string[]
@@ -1678,13 +1629,13 @@ namespace H2PHONE.Core.Services.ADB
                 };
                 foreach (string text in array)
                 {
-                    ADBService.ChangeBuildPropInTWRP(deviceId, text, buildProp.info);
-                    ADBService.RemoveBuildProp(text, removeBuildProp.info, deviceId);
-                    ADBService.resetSEContext(text, deviceId);
+                    ChangeBuildPropInTWRP(deviceId, text, buildProp.info);
+                    RemoveBuildProp(text, removeBuildProp.info, deviceId);
+                    resetSEContext(text, deviceId);
                 }
-                ADBService.SetS9DeviceMAC(deviceId, isFakeWifiMacAddr && isFakeDeviceMacAddr);
-                ADBService.RemoveLockScreenAndroid10Only(deviceId);
-                ADBService.FakeInfoROM(deviceId, deviceModel, isFakeSim, isFakeWifiMacAddr, isFakeDeviceMacAddr);
+                SetS9DeviceMAC(deviceId, isFakeWifiMacAddr && isFakeDeviceMacAddr);
+                RemoveLockScreenAndroid10Only(deviceId);
+                FakeInfoROM(deviceId, deviceModel, isFakeSim, isFakeWifiMacAddr, isFakeDeviceMacAddr);
             }
             catch (Exception)
             {
@@ -1697,7 +1648,7 @@ namespace H2PHONE.Core.Services.ADB
         {
             try
             {
-                ADBService.CreateTempFolder(deviceId);
+                CreateTempFolder(deviceId);
                 BuildProp10A1 buildProp10A = new BuildProp10A1(deviceModel);
                 string[] array = new string[]
                 {
@@ -1710,16 +1661,16 @@ namespace H2PHONE.Core.Services.ADB
                 };
                 foreach (string text in array)
                 {
-                    ADBService.ChangeBuildPropInTWRP(deviceId, text, buildProp10A.info);
-                    ADBService.resetSEContext(text, deviceId);
+                    ChangeBuildPropInTWRP(deviceId, text, buildProp10A.info);
+                    resetSEContext(text, deviceId);
                 }
-                ADBService.SetS9DeviceMAC(deviceId, isFakeDeviceMacAddr && isFakeWifiMacAddr);
+                SetS9DeviceMAC(deviceId, isFakeDeviceMacAddr && isFakeWifiMacAddr);
                 if (isFakeWifiMacAddr)
                 {
-                    ADBService.FakeWifiMacAddress(deviceModel.PhoneMacAddress, deviceId);
+                    FakeWifiMacAddress(deviceModel.PhoneMacAddress, deviceId);
                 }
-                ADBService.FakeInfoROM(deviceId, deviceModel, isFakeSim, isFakeWifiMacAddr, isFakeDeviceMacAddr);
-                ADBService.RemoveLockScreenAndroid10Only(deviceId);
+                FakeInfoROM(deviceId, deviceModel, isFakeSim, isFakeWifiMacAddr, isFakeDeviceMacAddr);
+                RemoveLockScreenAndroid10Only(deviceId);
             }
             catch (Exception)
             {
@@ -1732,7 +1683,7 @@ namespace H2PHONE.Core.Services.ADB
         {
             try
             {
-                ADBService.CreateTempFolder(deviceId);
+                CreateTempFolder(deviceId);
                 BuildProp11S7 buildProp11S = new BuildProp11S7(deviceModel);
                 string[] array = new string[]
                 {
@@ -1745,10 +1696,10 @@ namespace H2PHONE.Core.Services.ADB
                 };
                 foreach (string text in array)
                 {
-                    ADBService.ChangeBuildPropInTWRP(deviceId, text, buildProp11S.info);
-                    ADBService.resetSEContext(text, deviceId);
+                    ChangeBuildPropInTWRP(deviceId, text, buildProp11S.info);
+                    resetSEContext(text, deviceId);
                 }
-                ADBService.FakeInfoROM(deviceId, deviceModel, isFakeSim, isFakeWifiMacAddr, isFakeDeviceMacAddr);
+                FakeInfoROM(deviceId, deviceModel, isFakeSim, isFakeWifiMacAddr, isFakeDeviceMacAddr);
             }
             catch (Exception)
             {
@@ -1761,7 +1712,7 @@ namespace H2PHONE.Core.Services.ADB
         {
             try
             {
-                ADBService.CreateTempFolder(deviceId);
+                CreateTempFolder(deviceId);
                 BuildProp12 buildProp = new BuildProp12(deviceModel);
                 RemoveBuildProp10 removeBuildProp = new RemoveBuildProp10();
                 string[] array = new string[]
@@ -1778,18 +1729,18 @@ namespace H2PHONE.Core.Services.ADB
                 };
                 foreach (string text in array)
                 {
-                    ADBService.ChangeBuildPropInTWRP(deviceId, text, buildProp.info);
-                    ADBService.RemoveBuildProp(text, removeBuildProp.info, deviceId);
-                    ADBService.resetSEContext(text, deviceId);
+                    ChangeBuildPropInTWRP(deviceId, text, buildProp.info);
+                    RemoveBuildProp(text, removeBuildProp.info, deviceId);
+                    resetSEContext(text, deviceId);
                 }
-                ADBService.FakeInfoROM(deviceId, deviceModel, isFakeSim, isFakeWifiMacAddr, isFakeDeviceMacAddr);
+                FakeInfoROM(deviceId, deviceModel, isFakeSim, isFakeWifiMacAddr, isFakeDeviceMacAddr);
                 if (isChangeTimezone && !string.IsNullOrEmpty(deviceModel.Timezone))
                 {
-                    ADBService.ChangeTimezoneInTWRP(deviceId, deviceModel.Timezone);
+                    ChangeTimezoneInTWRP(deviceId, deviceModel.Timezone);
                   
                 }
-                //ADBService.ChangeLocaleInTWRP(deviceId, "vi-VN");
-                ADBService.RemoveLockScreenAndroid10Only(deviceId);
+                //ChangeLocaleInTWRP(deviceId, "vi-VN");
+                RemoveLockScreenAndroid10Only(deviceId);
             }
             catch (Exception)
             {
@@ -1800,36 +1751,36 @@ namespace H2PHONE.Core.Services.ADB
 
         public static void FixPersistentProp(string deviceId)
         {
-            ADBService.pullOrPushFile(FileTransferAction.PUSH, Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "Resources\\settings"), "/data/property/persistent_properties", deviceId);
-            ADBService.RunCMDNoReturn("shell chmod 600 /data/property/persistent_properties", deviceId, 5000);
+            pullOrPushFile(FileTransferAction.PUSH, Path.Combine(AppContext.BaseDirectory, "Resources\\settings"), "/data/property/persistent_properties", deviceId);
+            RunCMDNoReturn("shell chmod 600 /data/property/persistent_properties", deviceId, 5000);
         }
 
         public static void ChangeTimezoneInTWRP(string deviceId, string newTimezone)
         {
-            string input = (from x in ADBService.runCMD("shell cat /data/property/persistent_properties", deviceId).Split(new char[]
+            string input = (from x in runCMD("shell cat /data/property/persistent_properties", deviceId).Split(new char[]
             {
                 '\n'
             }).ToList<string>()
                             where x.Contains("persist.sys.timezone")
-                            select x).FirstOrDefault<string>().Replace("persist.sys.timezone", string.Empty);
-            ADBService.RunCMDNoReturn(string.Format("shell \"sed -i 's|{0}|{1}|g' {2}\" ", new Regex("[^a-zA-Z0-9/_]").Replace(input, ""), newTimezone, "/data/property/persistent_properties"), deviceId, 5000);
-            ADBService.runCMD("shell cat /data/property/persistent_properties", deviceId);
-            ADBService.RunCMDNoReturn("shell chmod 600 /data/property/persistent_properties", deviceId, 5000);
+                            select x).FirstOrDefault<string>()?.Replace("persist.sys.timezone", string.Empty) ?? string.Empty;
+            RunCMDNoReturn(string.Format("shell \"sed -i 's|{0}|{1}|g' {2}\" ", new Regex("[^a-zA-Z0-9/_]").Replace(input, ""), newTimezone, "/data/property/persistent_properties"), deviceId, 5000);
+            runCMD("shell cat /data/property/persistent_properties", deviceId);
+            RunCMDNoReturn("shell chmod 600 /data/property/persistent_properties", deviceId, 5000);
         }
         public static void ChangeLocaleInTWRP(string deviceId, string locale)
         {
             string filePath = "/data/property/persistent_properties";
 
-            string input = (from x in ADBService.runCMD("shell cat " + filePath, deviceId).Split(new char[]
+            string input = (from x in runCMD("shell cat " + filePath, deviceId).Split(new char[]
             {
         '\n'
             }).ToList<string>()
                             where x.Contains("persist.sys.locale")
-                            select x).FirstOrDefault<string>();
+                            select x).FirstOrDefault<string>() ?? string.Empty;
 
             if (string.IsNullOrEmpty(input))
             {
-                ADBService.RunCMDNoReturn(
+                RunCMDNoReturn(
                     string.Format("shell \"echo 'persist.sys.locale={0}' >> {1}\" ", locale, filePath),
                     deviceId,
                     5000
@@ -1837,7 +1788,7 @@ namespace H2PHONE.Core.Services.ADB
             }
             else
             {
-                ADBService.RunCMDNoReturn(
+                RunCMDNoReturn(
                     string.Format(
                         "shell \"sed -i 's|{0}|persist.sys.locale={1}|g' {2}\" ",
                         new Regex("[^a-zA-Z0-9/_=.:+-]").Replace(input.Trim(), ""),
@@ -1849,14 +1800,14 @@ namespace H2PHONE.Core.Services.ADB
                 );
             }
 
-            ADBService.runCMD("shell cat " + filePath, deviceId);
-            ADBService.RunCMDNoReturn("shell chmod 600 " + filePath, deviceId, 5000);
+            runCMD("shell cat " + filePath, deviceId);
+            RunCMDNoReturn("shell chmod 600 " + filePath, deviceId, 5000);
         }
 
         public static void SetS9DeviceMAC(string deviceId, bool isFakeDeviceMac)
         {
             string text = "/data/misc/wifi/WifiConfigStore.xml";
-            string text2 = ADBService.runCMD("shell cat /data/misc/wifi/WifiConfigStore.xml", deviceId);
+            string text2 = runCMD("shell cat /data/misc/wifi/WifiConfigStore.xml", deviceId);
             string value = string.Format("\"MacRandomizationSetting\" value=\"{0}\"", isFakeDeviceMac ? 1 : 0);
             string text3 = string.Format("\\\"MacRandomizationSetting\\\" value=\\\"{0}\\\"", isFakeDeviceMac ? 1 : 0);
             string text4 = string.Format("\\\"MacRandomizationSetting\\\" value=\\\"{0}\\\"", (!isFakeDeviceMac) ? 1 : 0);
@@ -1864,7 +1815,7 @@ namespace H2PHONE.Core.Services.ADB
             int num2 = 10;
             while (num > 0 && num2-- > 0)
             {
-                ADBService.RunCMDNoReturn(string.Concat(new string[]
+                RunCMDNoReturn(string.Concat(new string[]
                 {
                     "shell \"sed -i 's|",
                     text3,
@@ -1874,16 +1825,16 @@ namespace H2PHONE.Core.Services.ADB
                     text,
                     "\" "
                 }), deviceId, 5000);
-                num = ADBService.runCMD("shell cat /data/misc/wifi/WifiConfigStore.xml", deviceId).IndexOf(value);
+                num = runCMD("shell cat /data/misc/wifi/WifiConfigStore.xml", deviceId).IndexOf(value);
             }
-            ADBService.resetSEContext(text, deviceId);
+            resetSEContext(text, deviceId);
         }
 
         public static bool SavePixelDeviceInfo(string deviceId, DeviceModel deviceModel, bool isFakeSim = false, bool isFakeWifiMacAddr = false, bool isFakeDeviceMacAddr = false)
         {
             try
             {
-                ADBService.CreateTempFolder(deviceId);
+                CreateTempFolder(deviceId);
                 BuildProp11 buildProp = new BuildProp11(deviceModel);
                 string[] array = new string[]
                 {
@@ -1895,9 +1846,9 @@ namespace H2PHONE.Core.Services.ADB
                 };
                 for (int i = 0; i < array.Length; i++)
                 {
-                    ADBService.ReplaceBuildProp(array[i], buildProp.info, deviceId);
+                    ReplaceBuildProp(array[i], buildProp.info, deviceId);
                 }
-                ADBService.FakeInfoROM(deviceId, deviceModel, isFakeSim, isFakeWifiMacAddr, isFakeDeviceMacAddr);
+                FakeInfoROM(deviceId, deviceModel, isFakeSim, isFakeWifiMacAddr, isFakeDeviceMacAddr);
             }
             catch (Exception)
             {
@@ -1910,7 +1861,7 @@ namespace H2PHONE.Core.Services.ADB
         {
             try
             {
-                ADBService.CreateTempFolder(deviceId);
+                CreateTempFolder(deviceId);
                 BuildProp11 buildProp = new BuildProp11(deviceModel);
                 string[] array = new string[]
                 {
@@ -1924,9 +1875,9 @@ namespace H2PHONE.Core.Services.ADB
                 };
                 for (int i = 0; i < array.Length; i++)
                 {
-                    ADBService.ReplaceBuildProp(array[i], buildProp.info, deviceId);
+                    ReplaceBuildProp(array[i], buildProp.info, deviceId);
                 }
-                ADBService.FakeInfoROM(deviceId, deviceModel, isFakeSim, isFakeWifiMacAddr, isFakeDeviceMacAddr);
+                FakeInfoROM(deviceId, deviceModel, isFakeSim, isFakeWifiMacAddr, isFakeDeviceMacAddr);
             }
             catch (Exception)
             {
@@ -1939,7 +1890,7 @@ namespace H2PHONE.Core.Services.ADB
         {
             try
             {
-                ADBService.CreateTempFolder(deviceId);
+                CreateTempFolder(deviceId);
                 BuildProp9 buildProp = new BuildProp9(deviceModel);
                 string[] array = new string[]
                 {
@@ -1952,19 +1903,18 @@ namespace H2PHONE.Core.Services.ADB
                 };
                 foreach (string text in array)
                 {
-                    bool flag = ADBService.isPathExists(deviceId, text);
-                    if (flag)
+                                        if (isPathExists(deviceId, text))
                     {
-                        ADBService.ChangeBuildPropInTWRP(deviceId, text, buildProp.info);
-                        ADBService.resetSEContext(text, deviceId);
+                        ChangeBuildPropInTWRP(deviceId, text, buildProp.info);
+                        resetSEContext(text, deviceId);
                     }
                 }
-                ADBService.FakeInfoROM(deviceId, deviceModel, isFakeSim, isFakeWifiMacAddr, isFakeDeviceMacAddr);
+                FakeInfoROM(deviceId, deviceModel, isFakeSim, isFakeWifiMacAddr, isFakeDeviceMacAddr);
                 if (isFakeWifiMacAddr)
                 {
-                    ADBService.FakeWifiMacAddress(deviceModel.PhoneMacAddress, deviceId);
+                    FakeWifiMacAddress(deviceModel.PhoneMacAddress, deviceId);
                 }
-                ADBService.ChangeDeviceSettingInTWRP(deviceId, deviceModel, isFakeSim);
+                ChangeDeviceSettingInTWRP(deviceId, deviceModel, isFakeSim);
             }
             catch (Exception)
             {
@@ -1976,12 +1926,11 @@ namespace H2PHONE.Core.Services.ADB
         public static void ChangeDeviceSettingInTWRP(string deviceId, DeviceModel device, bool isFakeSim)
         {
            
-            ADBService.CreateTempFolder(deviceId);
+            CreateTempFolder(deviceId);
             string text = "/data/system/users/0/settings_global.xml";
-            string text2 = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), deviceId, "settings_global.xml");
-            ADBService.pullOrPushFile(FileTransferAction.PULL, text, text2, deviceId);
-            bool flag = File.Exists(text2);
-            if (flag)
+            string text2 = Path.Combine(AppContext.BaseDirectory, deviceId, "settings_global.xml");
+            pullOrPushFile(FileTransferAction.PULL, text, text2, deviceId);
+                        if (File.Exists(text2))
             {
                 XmlService.editSettingsValue(text2, "device_name", "value", device.Model);
                 XmlService.editSettingsValue(text2, "device_name", "defaultValue", device.Model);
@@ -1992,28 +1941,26 @@ namespace H2PHONE.Core.Services.ADB
                 XmlService.addOrEditSettingsValue(text2, Constants.GlobalAndroidSettings.ANDROID_ID, "value", device.AndroidId);
                 if (isFakeSim)
                 {
-                    ADBService.FakeSIMInfoAdr9(device, deviceId);
+                    FakeSIMInfoAdr9(device, deviceId);
                 }
                 else
                 {
-                    ADBService.DeleteSIMInfoAdr9(deviceId);
+                    DeleteSIMInfoAdr9(deviceId);
                 }
-                ADBService.pullOrPushFile(FileTransferAction.PUSH, text2, text, deviceId);
+                pullOrPushFile(FileTransferAction.PUSH, text2, text, deviceId);
                 File.Delete(text2);
             }
-            bool flag2 = !string.IsNullOrEmpty(device.AndroidId);
-            if (flag2)
+                        if (!string.IsNullOrEmpty(device.AndroidId))
             {
                 string text3 = "/data/system/users/0/settings_secure.xml";
-                string text4 = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), deviceId, "settings_secure.xml");
-                ADBService.pullOrPushFile(FileTransferAction.PULL, text3, text4, deviceId);
-                bool flag3 = File.Exists(text4);
-                if (flag3)
+                string text4 = Path.Combine(AppContext.BaseDirectory, deviceId, "settings_secure.xml");
+                pullOrPushFile(FileTransferAction.PULL, text3, text4, deviceId);
+                                if (File.Exists(text4))
                 {
                     XmlService.editSettingsValue(text4, "android_id", "value", device.AndroidId);
                     XmlService.editSettingsValue(text4, "android_id", "defaultValue", device.AndroidId);
                     XmlService.editSettingsValue(text4, "android_id", "package", "android");
-                    ADBService.pullOrPushFile(FileTransferAction.PUSH, text4, text3, deviceId);
+                    pullOrPushFile(FileTransferAction.PUSH, text4, text3, deviceId);
                     File.Delete(text4);
                 }
             }
@@ -2022,8 +1969,8 @@ namespace H2PHONE.Core.Services.ADB
 
         public static void FakeSIMInfoAdr9(DeviceModel device, string deviceId)
         {
-            ADBService.FakeSIMInfo(device, deviceId);
-            string xmlPath = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), deviceId, "settings_global.xml");
+            FakeSIMInfo(device, deviceId);
+            string xmlPath = Path.Combine(AppContext.BaseDirectory, deviceId, "settings_global.xml");
             XmlService.addOrEditSettingsValue(xmlPath, Constants.GlobalAndroidSettings.SIM_OPERATOR_NUMERIC, "value", device.SimOperatorNumeric);
             XmlService.addOrEditSettingsValue(xmlPath, Constants.GlobalAndroidSettings.SIM_OPERATOR_COUNTRY, "value", device.SimOperatorCountry);
             XmlService.addOrEditSettingsValue(xmlPath, Constants.GlobalAndroidSettings.SIM_OPERATOR_NAME, "value", device.SimOperatorName);
@@ -2037,13 +1984,12 @@ namespace H2PHONE.Core.Services.ADB
 
         public static void FakeSIMInfo(DeviceModel device, string deviceId)
         {
-            string text = ADBService.FindMiInfoFolder(deviceId);
-            bool flag = !ADBService.isPathExists(deviceId, text);
-            if (flag)
+            string text = FindMiInfoFolder(deviceId);
+                        if (!isPathExists(deviceId, text))
             {
-                text = ADBService.CreateMiInfo(device, true);
+                text = CreateMiInfo(device, true);
             }
-            ADBService.RunCMDNoReturn(string.Concat(new string[]
+            RunCMDNoReturn(string.Concat(new string[]
             {
                 "shell \"printf '",
                 AESService.Encrypt(device.SimPhoneNumber),
@@ -2051,7 +1997,7 @@ namespace H2PHONE.Core.Services.ADB
                 text,
                 "/phone_number\""
             }), deviceId, 5000);
-            ADBService.RunCMDNoReturn(string.Concat(new string[]
+            RunCMDNoReturn(string.Concat(new string[]
             {
                 "shell \"printf '",
                 AESService.Encrypt(device.IMSI),
@@ -2059,7 +2005,7 @@ namespace H2PHONE.Core.Services.ADB
                 text,
                 "/imsi\""
             }), deviceId, 5000);
-            ADBService.RunCMDNoReturn(string.Concat(new string[]
+            RunCMDNoReturn(string.Concat(new string[]
             {
                 "shell \"printf '",
                 AESService.Encrypt(device.ICCID),
@@ -2067,7 +2013,7 @@ namespace H2PHONE.Core.Services.ADB
                 text,
                 "/iccid\""
             }), deviceId, 5000);
-            ADBService.RunCMDNoReturn(string.Concat(new string[]
+            RunCMDNoReturn(string.Concat(new string[]
             {
                 "shell \"printf '",
                 AESService.Encrypt(device.SimOperatorName),
@@ -2075,7 +2021,7 @@ namespace H2PHONE.Core.Services.ADB
                 text,
                 "/network_name\""
             }), deviceId, 5000);
-            ADBService.RunCMDNoReturn(string.Concat(new string[]
+            RunCMDNoReturn(string.Concat(new string[]
             {
                 "shell \"printf '",
                 AESService.Encrypt(device.SimOperatorCountry),
@@ -2083,7 +2029,7 @@ namespace H2PHONE.Core.Services.ADB
                 text,
                 "/network_country\""
             }), deviceId, 5000);
-            ADBService.RunCMDNoReturn(string.Concat(new string[]
+            RunCMDNoReturn(string.Concat(new string[]
             {
                 "shell \"printf '",
                 AESService.Encrypt(device.SimOperatorNumeric),
@@ -2094,9 +2040,8 @@ namespace H2PHONE.Core.Services.ADB
         }
         public static void DeleteSIMInfoAdr9(string deviceId)
         {
-            string text = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), deviceId, "settings_global.xml");
-            bool flag = File.Exists(text);
-            if (flag)
+            string text = Path.Combine(AppContext.BaseDirectory, deviceId, "settings_global.xml");
+                        if (File.Exists(text))
             {
                 XmlService.deleteSettingsByName(text, Constants.GlobalAndroidSettings.SIM_OPERATOR_NUMERIC);
                 XmlService.deleteSettingsByName(text, Constants.GlobalAndroidSettings.SIM_OPERATOR_COUNTRY);
@@ -2139,20 +2084,19 @@ namespace H2PHONE.Core.Services.ADB
         }
         public static void FakeWifiMacAddress(string macAddress, string deviceId)
         {
-            string text = ADBService.GenerateMacAddressToPersistentString(macAddress);
-            bool flag = !string.IsNullOrEmpty(text);
-            if (flag)
+            string text = GenerateMacAddressToPersistentString(macAddress);
+                        if (!string.IsNullOrEmpty(text))
             {
-                ADBService.runCMD("shell \"printf '%b' '" + text + "' > /persist/wlan_mac.bin\"", deviceId);
-                ADBService.runCMD("shell chmod 644 /persist/wlan_mac.bin", deviceId);
+                runCMD("shell \"printf '%b' '" + text + "' > /persist/wlan_mac.bin\"", deviceId);
+                runCMD("shell chmod 644 /persist/wlan_mac.bin", deviceId);
             }
         }
         public static string GetSetting(string key, string deviceId)
         {
-            string text = ADBService.runCMD("shell settings get global " + key, deviceId).Trim();
-            bool flag = text.Equals("null");
+            string text = runCMD("shell settings get global " + key, deviceId).Trim();
+            bool isNullSetting = text.Equals("null");
             string result;
-            if (flag)
+            if (isNullSetting)
             {
                 result = string.Empty;
             }
@@ -2164,10 +2108,10 @@ namespace H2PHONE.Core.Services.ADB
         }
         public static string GetInfoFromMiInfoFolder(string key, string deviceId)
         {
-            string text = ADBService.runCMD("shell cat " + key, deviceId).Trim();
-            bool flag = text.Equals("null");
+            string text = runCMD("shell cat " + key, deviceId).Trim();
+            bool isNullValue = text.Equals("null");
             string result;
-            if (flag)
+            if (isNullValue)
             {
                 result = string.Empty;
             }
@@ -2179,13 +2123,13 @@ namespace H2PHONE.Core.Services.ADB
         }
         public static void RestartZygoteService(string deviceId)
         {
-            ADBService.RunCMDNoReturn("shell setprop ctl.restart zygote", deviceId, 5000);
+            RunCMDNoReturn("shell setprop ctl.restart zygote", deviceId, 5000);
         }
         public static void SetTimezone(string deviceId, string timezone)
         {
-            ADBService.RunCMDNoReturn("shell settings put global auto_time_zone 0", deviceId, 5000);
+            RunCMDNoReturn("shell settings put global auto_time_zone 0", deviceId, 5000);
             Thread.Sleep(1000);
-            ADBService.RunCMDNoReturn("shell service call alarm 3 s16 " + timezone, deviceId, 5000);
+            RunCMDNoReturn("shell service call alarm 3 s16 " + timezone, deviceId, 5000);
         }
         public static void SetLocale(string deviceId,string language,string localeLanguage,string localeCountry)
         {
@@ -2230,43 +2174,42 @@ namespace H2PHONE.Core.Services.ADB
                 ? localeLanguage
                 : $"{localeLanguage}-{localeCountry}";
 
-            ADBService.RunCMDNoReturn($"shell settings put system system_locales {finalLocale}", deviceId, 5000);
-            ADBService.RunCMDNoReturn($"shell settings put system system_locale {finalLocale}", deviceId, 5000);
+            RunCMDNoReturn($"shell settings put system system_locales {finalLocale}", deviceId, 5000);
+            RunCMDNoReturn($"shell settings put system system_locale {finalLocale}", deviceId, 5000);
 
-            ADBService.RunCMDNoReturn($"shell setprop persist.sys.language {localeLanguage}", deviceId, 5000);
+            RunCMDNoReturn($"shell setprop persist.sys.language {localeLanguage}", deviceId, 5000);
 
             if (!string.IsNullOrWhiteSpace(localeCountry))
             {
-                ADBService.RunCMDNoReturn($"shell setprop persist.sys.country {localeCountry}", deviceId, 5000);
+                RunCMDNoReturn($"shell setprop persist.sys.country {localeCountry}", deviceId, 5000);
             }
 
             
-            ADBService.RunCMDNoReturn($"shell setprop persist.sys.locale {finalLocale}", deviceId, 5000);
+            RunCMDNoReturn($"shell setprop persist.sys.locale {finalLocale}", deviceId, 5000);
             
             //thông báo hệ thống locale đã thay đổi, để một số app / service reload lại language
-            ADBService.RunCMDNoReturn("shell am broadcast -a android.intent.action.LOCALE_CHANGED", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell setprop ctl.restart zygote", deviceId, 5000);
+            RunCMDNoReturn("shell am broadcast -a android.intent.action.LOCALE_CHANGED", deviceId, 5000);
+            RunCMDNoReturn("shell setprop ctl.restart zygote", deviceId, 5000);
         }
 
         public static void SetScreenLock(string deviceId, bool unLock)
         {
-            ADBService.RunCMDNoReturn("shell locksettings set-disabled " + unLock.ToString(), deviceId, 5000);
+            RunCMDNoReturn("shell locksettings set-disabled " + unLock.ToString(), deviceId, 5000);
         }
 
         public static bool UninstallPackage(string package, string deviceId)
         {
-            bool flag = !string.IsNullOrEmpty(package);
-            return flag && ADBService.runCMD("shell pm uninstall " + package, deviceId).Contains("Success");
+            bool hasPackageName = !string.IsNullOrEmpty(package);
+            return hasPackageName && runCMD("shell pm uninstall " + package, deviceId).Contains("Success");
         }
 
         public static bool InstallPackages(string[] apkFilePaths, string deviceId)
         {
             foreach (string text in apkFilePaths)
             {
-                bool flag = !string.IsNullOrEmpty(text) && File.Exists(text);
-                if (flag)
+                                if (!string.IsNullOrEmpty(text) && File.Exists(text))
                 {
-                    ADBService.runCMD("install \"" + text + "\"", deviceId);
+                    runCMD("install \"" + text + "\"", deviceId);
                 }
             }
             return true;
@@ -2274,7 +2217,7 @@ namespace H2PHONE.Core.Services.ADB
 
         public static bool InstallApk(string apkFilePath, string deviceId)
         {
-            string result = ADBService.runCMD(
+            string result = runCMD(
                 $"install \"{apkFilePath}\"",
                 deviceId
             );
@@ -2295,53 +2238,51 @@ namespace H2PHONE.Core.Services.ADB
 
         public static void UninstallPackageInTWRP(string package, string deviceId, int version = 10)
         {
-            bool flag = !string.IsNullOrEmpty(package);
-            if (flag)
+                        if (!string.IsNullOrEmpty(package))
             {
-                ADBService.RunCMDNoReturn("shell rm -rf /data/app/" + package + "*", deviceId, 5000);
-                ADBService.RunCMDNoReturn("shell rm -rf /data/data/" + package + "*", deviceId, 5000);
-                ADBService.deleteDataUserApp(deviceId, package, version);
+                RunCMDNoReturn("shell rm -rf /data/app/" + package + "*", deviceId, 5000);
+                RunCMDNoReturn("shell rm -rf /data/data/" + package + "*", deviceId, 5000);
+                deleteDataUserApp(deviceId, package, version);
             }
         }
 
         public static void ChangeHttpProxy(string IP, string deviceId)
         {
-            ADBService.RunCMDNoReturn("shell settings put global http_proxy " + IP, deviceId, 5000);
+            RunCMDNoReturn("shell settings put global http_proxy " + IP, deviceId, 5000);
         }
 
         public static void ChangeCpidngSocks(string socks, string deviceId, bool offWifi = false)
         {
             if (offWifi)
             {
-                ADBService.SetWifiState(false, deviceId);
+                SetWifiState(false, deviceId);
                 Thread.Sleep(100);
             }
-            ADBService.RunCMDNoReturn("shell am start -S -n org.cpidng.production/.MainActivity --es cpidngsocks " + socks, deviceId, 5000);
+            RunCMDNoReturn("shell am start -S -n org.cpidng.production/.MainActivity --es cpidngsocks " + socks, deviceId, 5000);
             ScriptOperatorService.touchByText("org.cpidng.production:id/switch_action_button", deviceId);
             ScriptOperatorService.touchByTextOnlyOne("OK", deviceId);
             if (offWifi)
             {
-                ADBService.SetWifiState(true, deviceId);
+                SetWifiState(true, deviceId);
             }
         }
 
         public static void OpenLink(string url, string deviceIP)
         {
-            ADBService.RunCMDNoReturn(string.Format("shell am start -a android.intent.action.VIEW -d \"{0}\"", string.Join("\\&", url.Split(new char[]
+            RunCMDNoReturn(string.Format("shell am start -a android.intent.action.VIEW -d \"{0}\"", string.Join("\\&", url.Split(new char[]
             {
                 '&'
             }, StringSplitOptions.RemoveEmptyEntries))), deviceIP, 5000);
         }
 
-        public static void BackUpInTWRP(DeviceModel device, string folderPath = "", string fileName = "", string[] list3rdPackages = null)
+        public static void BackUpInTWRP(DeviceModel device, string folderPath = "", string fileName = "", string[]? list3rdPackages = null)
         {
             string deviceId = device.DeviceId;
             int originOS = device.OriginOS;
-            ADBService.RemoveBeforeBackup(deviceId);
-            ADBService.RunCMDNoReturn("shell mkdir /data/backup", deviceId, 5000);
+            RemoveBeforeBackup(deviceId);
+            RunCMDNoReturn("shell mkdir /data/backup", deviceId, 5000);
             string text = string.Empty;
-            bool flag = list3rdPackages != null;
-            if (flag)
+            if (list3rdPackages is not null)
             {
                 foreach (string str in list3rdPackages)
                 {
@@ -2365,14 +2306,13 @@ namespace H2PHONE.Core.Services.ADB
                     break;
             }
             string text2 = str2 + " " + text;
-            bool flag2 = originOS != 11;
-            if (flag2)
+                        if (originOS != 11)
             {
-                ADBService.pullOrPushFile(FileTransferAction.PUSH, Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "Resources\\data"), "/sbin/toybox", deviceId);
+                pullOrPushFile(FileTransferAction.PUSH, Path.Combine(AppContext.BaseDirectory, "Resources\\data"), "/sbin/toybox", deviceId);
                 Thread.Sleep(100);
-                ADBService.RunCMDNoReturn("shell chmod 777 /sbin/toybox", deviceId, 5000);
+                RunCMDNoReturn("shell chmod 777 /sbin/toybox", deviceId, 5000);
                 Thread.Sleep(100);
-                ADBService.RunCMDNoReturn(string.Concat(new string[]
+                RunCMDNoReturn(string.Concat(new string[]
                 {
                     "shell toybox tar -zcvf /data/backup/",
                     fileName,
@@ -2383,10 +2323,9 @@ namespace H2PHONE.Core.Services.ADB
             }
             else
             {
-                bool flag3 = originOS == 11;
-                if (flag3)
+                                if (originOS == 11)
                 {
-                    ADBService.RunCMDNoReturn(string.Concat(new string[]
+                    RunCMDNoReturn(string.Concat(new string[]
                     {
                         "shell tar -zcvf /data/backup/",
                         fileName,
@@ -2396,149 +2335,138 @@ namespace H2PHONE.Core.Services.ADB
                     }), deviceId, -1);
                 }
             }
-            bool flag4 = originOS != 10;
-            if (flag4)
+                        if (originOS != 10)
             {
             }
             FileTransferAction action = FileTransferAction.PULL;
             string destinationPath = Path.Combine(folderPath, fileName + ".mcbk");
-            ADBService.pullOrPushFile(action, "/data/backup/" + fileName + ".tar.gz", destinationPath, deviceId);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/backup/" + fileName + ".tar.gz ", deviceId, 5000);
+            pullOrPushFile(action, "/data/backup/" + fileName + ".tar.gz", destinationPath, deviceId);
+            RunCMDNoReturn("shell rm -rf /data/backup/" + fileName + ".tar.gz ", deviceId, 5000);
         }
 
         public static void BackUpFullInTWRP(DeviceModel device, string folderPath = "", string fileName = "")
         {
             string deviceId = device.DeviceId;
             int originOS = device.OriginOS;
-            ADBService.RemoveBeforeBackup(deviceId);
-            bool flag = originOS != 11;
-            if (flag)
+            RemoveBeforeBackup(deviceId);
+                        if (originOS != 11)
             {
-                ADBService.pullOrPushFile(FileTransferAction.PUSH, Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "Resources\\data"), "/sbin/toybox", deviceId);
+                pullOrPushFile(FileTransferAction.PUSH, Path.Combine(AppContext.BaseDirectory, "Resources\\data"), "/sbin/toybox", deviceId);
                 Thread.Sleep(100);
-                ADBService.RunCMDNoReturn("shell chmod 777 /sbin/toybox", deviceId, 5000);
+                RunCMDNoReturn("shell chmod 777 /sbin/toybox", deviceId, 5000);
                 Thread.Sleep(100);
             }
-            string text = ADBService.FindMiInfoFolder(deviceId);
-            bool flag2 = !string.IsNullOrEmpty(text);
-            if (flag2)
+            string text = FindMiInfoFolder(deviceId);
+                        if (!string.IsNullOrEmpty(text))
             {
-                ADBService.RunCMDNoReturn("shell rm -rf /sdcard/info.tar.gz", deviceId, 5000);
-                ADBService.RunCMDNoReturn("shell rm -rf /sdcard/info.tar.gz", deviceId, 5000);
-                ADBService.RunCMDNoReturn("shell rm -rf /sdcard/info.tar.gz", deviceId, 5000);
-                ADBService.RunCMDNoReturn("shell rm -rf /sdcard/info", deviceId, 5000);
-                ADBService.RunCMDNoReturn("shell rm -rf /sdcard/info", deviceId, 5000);
-                ADBService.RunCMDNoReturn("shell rm -rf /sdcard/info", deviceId, 5000);
-                ADBService.runCMD("shell cp -r " + text + " /sdcard/info", deviceId);
-                ADBService.RunCMDNoReturn(string.Format("shell tar -zcvf /sdcard/info.tar.gz /sdcard/info", fileName), deviceId, -1);
-                ADBService.pullOrPushFile(FileTransferAction.PULL, "/sdcard/info.tar.gz", Path.Combine(folderPath, "info.rar"), deviceId);
+                RunCMDNoReturn("shell rm -rf /sdcard/info.tar.gz", deviceId, 5000);
+                RunCMDNoReturn("shell rm -rf /sdcard/info.tar.gz", deviceId, 5000);
+                RunCMDNoReturn("shell rm -rf /sdcard/info.tar.gz", deviceId, 5000);
+                RunCMDNoReturn("shell rm -rf /sdcard/info", deviceId, 5000);
+                RunCMDNoReturn("shell rm -rf /sdcard/info", deviceId, 5000);
+                RunCMDNoReturn("shell rm -rf /sdcard/info", deviceId, 5000);
+                runCMD("shell cp -r " + text + " /sdcard/info", deviceId);
+                RunCMDNoReturn(string.Format("shell tar -zcvf /sdcard/info.tar.gz /sdcard/info", fileName), deviceId, -1);
+                pullOrPushFile(FileTransferAction.PULL, "/sdcard/info.tar.gz", Path.Combine(folderPath, "info.rar"), deviceId);
             }
-            ADBService.runCMD("shell rm -rf /sdcard/TWRP/BACKUPS/" + deviceId + "/BackupFull", deviceId);
-            ADBService.runCMD("shell rm -rf /sdcard/TWRP/BACKUPS/" + deviceId + "/BackupFull", deviceId);
-            ADBService.runCMD("shell rm -rf /sdcard/TWRP/BACKUPS/" + deviceId + "/BackupFull", deviceId);
-            ADBService.runCMD("shell twrp backup D BackupFull", deviceId);
+            runCMD("shell rm -rf /sdcard/TWRP/BACKUPS/" + deviceId + "/BackupFull", deviceId);
+            runCMD("shell rm -rf /sdcard/TWRP/BACKUPS/" + deviceId + "/BackupFull", deviceId);
+            runCMD("shell rm -rf /sdcard/TWRP/BACKUPS/" + deviceId + "/BackupFull", deviceId);
+            runCMD("shell twrp backup D BackupFull", deviceId);
             Thread.Sleep(1000);
-            ADBService.RunCMDNoReturn("shell rm -rf /sdcard/BackupFull", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /sdcard/BackupFull", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /sdcard/BackupFull", deviceId, 5000);
+            RunCMDNoReturn("shell rm -rf /sdcard/BackupFull", deviceId, 5000);
+            RunCMDNoReturn("shell rm -rf /sdcard/BackupFull", deviceId, 5000);
+            RunCMDNoReturn("shell rm -rf /sdcard/BackupFull", deviceId, 5000);
             Thread.Sleep(100);
-            ADBService.runCMD("shell cp -r /sdcard/TWRP/BACKUPS/" + deviceId + "/BackupFull /sdcard/", deviceId);
-            bool flag3 = !ADBService.isPathExists(deviceId, "/sdcard/BackupFull");
-            if (flag3)
+            runCMD("shell cp -r /sdcard/TWRP/BACKUPS/" + deviceId + "/BackupFull /sdcard/", deviceId);
+                        if (!isPathExists(deviceId, "/sdcard/BackupFull"))
             {
-                ADBService.runCMD("shell cp -r /sdcard/TWRP/BACKUPS/" + deviceId + "/BackupFull /sdcard/", deviceId);
+                runCMD("shell cp -r /sdcard/TWRP/BACKUPS/" + deviceId + "/BackupFull /sdcard/", deviceId);
             }
-            ADBService.runCMD("shell rm -rf /sdcard/TWRP/BACKUPS/" + deviceId + "/BackupFull", deviceId);
-            ADBService.RunCMDNoReturn("shell tar -zcvf \"/sdcard/" + fileName + ".tar.gz\" \"/sdcard/BackupFull\"", deviceId, -1);
+            runCMD("shell rm -rf /sdcard/TWRP/BACKUPS/" + deviceId + "/BackupFull", deviceId);
+            RunCMDNoReturn("shell tar -zcvf \"/sdcard/" + fileName + ".tar.gz\" \"/sdcard/BackupFull\"", deviceId, -1);
             Thread.Sleep(300);
             FileTransferAction action = FileTransferAction.PULL;
             string destinationPath = Path.Combine(folderPath, fileName + ".mcbk");
-            ADBService.pullOrPushFile(action, "/sdcard/" + fileName + ".tar.gz", destinationPath, deviceId);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/backup/*", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /sdcard/BackupFull", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /sdcard/info", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /sdcard/info.tar.gz", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /sdcard/" + fileName + ".tar.gz", deviceId, 5000);
+            pullOrPushFile(action, "/sdcard/" + fileName + ".tar.gz", destinationPath, deviceId);
+            RunCMDNoReturn("shell rm -rf /data/backup/*", deviceId, 5000);
+            RunCMDNoReturn("shell rm -rf /sdcard/BackupFull", deviceId, 5000);
+            RunCMDNoReturn("shell rm -rf /sdcard/info", deviceId, 5000);
+            RunCMDNoReturn("shell rm -rf /sdcard/info.tar.gz", deviceId, 5000);
+            RunCMDNoReturn("shell rm -rf /sdcard/" + fileName + ".tar.gz", deviceId, 5000);
         }
 
         private static void RemoveBeforeBackup(string deviceId)
         {
-            ADBService.RunCMDNoReturn("shell \"rm -rf /data/system/syncmanager-log/*\"", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell \"rm -rf /data/system/usagestats/*\"", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell \"rm -rf /data/system/procstats/*\"", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell \"rm -rf /data/system/netstats/*\"", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell \"rm -rf /data/system/dropbox/*\"", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell \"rm -rf /data/system/graphicsstats/*\"", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell \"rm -rf /data/data/com.android.vending/cache/*\"", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell \"rm -rf /data/data/com.android.vending/code_cache\"", deviceId, 5000);
+            RunCMDNoReturn("shell \"rm -rf /data/system/syncmanager-log/*\"", deviceId, 5000);
+            RunCMDNoReturn("shell \"rm -rf /data/system/usagestats/*\"", deviceId, 5000);
+            RunCMDNoReturn("shell \"rm -rf /data/system/procstats/*\"", deviceId, 5000);
+            RunCMDNoReturn("shell \"rm -rf /data/system/netstats/*\"", deviceId, 5000);
+            RunCMDNoReturn("shell \"rm -rf /data/system/dropbox/*\"", deviceId, 5000);
+            RunCMDNoReturn("shell \"rm -rf /data/system/graphicsstats/*\"", deviceId, 5000);
+            RunCMDNoReturn("shell \"rm -rf /data/data/com.android.vending/cache/*\"", deviceId, 5000);
+            RunCMDNoReturn("shell \"rm -rf /data/data/com.android.vending/code_cache\"", deviceId, 5000);
         }
 
-        public static DeviceModel RestoreInTWRP(DeviceModel device, string[] cusPackagesFromDescriptionFile, string fileBackUpPathIncludeName, bool deepClean, string lat = "", string lon = "")
+        public static DeviceModel? RestoreInTWRP(DeviceModel device, string[] cusPackagesFromDescriptionFile, string fileBackUpPathIncludeName, bool deepClean, string lat = "", string lon = "")
         {
-            DeviceModel deviceModel = null;
+            DeviceModel? deviceModel = null;
             string deviceId = device.DeviceId;
-            ADBService.DeleteMiInfo(deviceId);
-            ADBService.RunCMDNoReturn("shell \"rm -rf /data/system_de/0/* /data/system_ce/0/*\"", deviceId, 5000);
-            ADBService.pullOrPushFile(FileTransferAction.PUSH, Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "Resources\\data"), "/sbin/toybox", deviceId);
+            DeleteMiInfo(deviceId);
+            RunCMDNoReturn("shell \"rm -rf /data/system_de/0/* /data/system_ce/0/*\"", deviceId, 5000);
+            pullOrPushFile(FileTransferAction.PUSH, Path.Combine(AppContext.BaseDirectory, "Resources\\data"), "/sbin/toybox", deviceId);
             Thread.Sleep(100);
-            ADBService.RunCMDNoReturn("shell chmod 777 /sbin/toybox", deviceId, 5000);
+            RunCMDNoReturn("shell chmod 777 /sbin/toybox", deviceId, 5000);
             Thread.Sleep(100);
-            List<DeviceModel.UID3rdPackage> uidofCurrent3rdPackage = ADBService.GetUIDOfCurrent3rdPackage(cusPackagesFromDescriptionFile, device.OriginOS, deviceId);
-            ADBService.cleanGMSPackagesAndAccounts(deviceId, device.OriginOS, string.Empty, deepClean);
-            ADBService.WipePackagesInTWRPAfterChangeInfo(ADBService.LoadConfigForCurrentDevices(deviceId).Wipe_Packages, deviceId);
-            bool flag = cusPackagesFromDescriptionFile != null && cusPackagesFromDescriptionFile.Length != 0;
-            if (flag)
+            List<DeviceModel.UID3rdPackage> uidofCurrent3rdPackage = GetUIDOfCurrent3rdPackage(cusPackagesFromDescriptionFile, device.OriginOS, deviceId);
+            cleanGMSPackagesAndAccounts(deviceId, device.OriginOS, string.Empty, deepClean);
+            WipePackagesInTWRPAfterChangeInfo(LoadConfigForCurrentDevices(deviceId).Wipe_Packages, deviceId);
+            if (cusPackagesFromDescriptionFile is { Length: > 0 })
             {
-                ADBService.WipePackagesInTWRPAfterChangeInfo(cusPackagesFromDescriptionFile, deviceId);
+                WipePackagesInTWRPAfterChangeInfo(cusPackagesFromDescriptionFile, deviceId);
             }
             string fileName = Path.GetFileName(fileBackUpPathIncludeName);
             fileName.Replace(".mcbk", "");
             string str = fileName.Replace(".omcbk", "") + ".tar.gz";
-            ADBService.pullOrPushFile(FileTransferAction.PUSH, fileBackUpPathIncludeName, "/data/backup/" + str, deviceId);
-            bool flag2 = device.PhoneType == PhoneType.XiaoMiA1;
-            if (flag2)
+            pullOrPushFile(FileTransferAction.PUSH, fileBackUpPathIncludeName, "/data/backup/" + str, deviceId);
+                        if (device.PhoneType == PhoneType.XiaoMiA1)
             {
-                ADBService.RunCMDNoReturn("shell toybox tar -xvf /data/backup/" + str + " " + Constants.BackUpFolderList.GetListExcludeFolderExtractAndroid9(), deviceId, -1);
+                RunCMDNoReturn("shell toybox tar -xvf /data/backup/" + str + " " + Constants.BackUpFolderList.GetListExcludeFolderExtractAndroid9(), deviceId, -1);
             }
             else
             {
-                bool flag3 = device.PhoneType == PhoneType.XiaoMiA1New;
-                if (flag3)
+                                if (device.PhoneType == PhoneType.XiaoMiA1New)
                 {
-                    ADBService.RunCMDNoReturn("shell toybox tar -xvf /data/backup/" + str + " " + Constants.BackUpFolderList.GetListExcludeFolderExtractAndroid10(), deviceId, -1);
+                    RunCMDNoReturn("shell toybox tar -xvf /data/backup/" + str + " " + Constants.BackUpFolderList.GetListExcludeFolderExtractAndroid10(), deviceId, -1);
                 }
                 else
                 {
-                    bool flag4 = device.PhoneType == PhoneType.SamsungS9;
-                    if (flag4)
+                                        if (device.PhoneType == PhoneType.SamsungS9)
                     {
-                        ADBService.RunCMDNoReturn("shell toybox tar -xvf /data/backup/" + str + " " + Constants.BackUpFolderList.GetListExcludeFolderExtractAndroid10(), deviceId, -1);
+                        RunCMDNoReturn("shell toybox tar -xvf /data/backup/" + str + " " + Constants.BackUpFolderList.GetListExcludeFolderExtractAndroid10(), deviceId, -1);
                     }
                     else
                     {
-                        bool flag5 = device.PhoneType == PhoneType.SamsungS9New;
-                        if (flag5)
+                                                if (device.PhoneType == PhoneType.SamsungS9New)
                         {
-                            ADBService.RunCMDNoReturn("shell toybox tar -xvf /data/backup/" + str + " " + Constants.BackUpFolderList.GetListExcludeFolderExtractAndroid12(), deviceId, -1);
+                            RunCMDNoReturn("shell toybox tar -xvf /data/backup/" + str + " " + Constants.BackUpFolderList.GetListExcludeFolderExtractAndroid12(), deviceId, -1);
                         }
                         else
                         {
-                            bool flag6 = device.PhoneType > PhoneType.Unknow;
-                            if (flag6)
+                                                        if (device.PhoneType > PhoneType.Unknow)
                             {
-                                ADBService.RunCMDNoReturn("shell tar -xvf /data/backup/" + str + " " + Constants.BackUpFolderList.GetListExcludeFolderExtractAndroid11(), deviceId, -1);
+                                RunCMDNoReturn("shell tar -xvf /data/backup/" + str + " " + Constants.BackUpFolderList.GetListExcludeFolderExtractAndroid11(), deviceId, -1);
                             }
                         }
                     }
                 }
             }
-            string text = ADBService.FindMiInfoFolder(deviceId);
-            bool flag7 = !string.IsNullOrEmpty(lat) && !string.IsNullOrEmpty(lon);
-            if (flag7)
+            string text = FindMiInfoFolder(deviceId);
+                        if (!string.IsNullOrEmpty(lat) && !string.IsNullOrEmpty(lon))
             {
-                ADBService.RemoveFile(text + "/latitude", deviceId);
-                ADBService.RemoveFile(text + "/longitude", deviceId);
-                ADBService.RunCMDNoReturn(string.Concat(new string[]
+                RemoveFile(text + "/latitude", deviceId);
+                RemoveFile(text + "/longitude", deviceId);
+                RunCMDNoReturn(string.Concat(new string[]
                 {
                     "shell \"printf '",
                     AESService.Encrypt(lat),
@@ -2546,7 +2474,7 @@ namespace H2PHONE.Core.Services.ADB
                     text,
                     "/latitude\""
                 }), deviceId, 5000);
-                ADBService.RunCMDNoReturn(string.Concat(new string[]
+                RunCMDNoReturn(string.Concat(new string[]
                 {
                     "shell \"printf '",
                     AESService.Encrypt(lon),
@@ -2555,15 +2483,12 @@ namespace H2PHONE.Core.Services.ADB
                     "/longitude\""
                 }), deviceId, 5000);
             }
-            bool flag8 = !string.IsNullOrEmpty(text);
-            if (flag8)
+                        if (!string.IsNullOrEmpty(text))
             {
-                deviceModel = ADBService.GetDeviceModelFromMiInfoFolder(deviceId);
-                bool flag9 = deviceModel != null;
-                if (flag9)
+                deviceModel = GetDeviceModelFromMiInfoFolder(deviceId);
+                                if (deviceModel != null)
                 {
-                    bool flag10 = device.PhoneType == PhoneType.XiaoMiA1;
-                    if (flag10)
+                                        if (device.PhoneType == PhoneType.XiaoMiA1)
                     {
                         string[] array = new string[]
                         {
@@ -2574,29 +2499,26 @@ namespace H2PHONE.Core.Services.ADB
                             "/system/system/build.prop",
                             "/system/system/vendor/build.prop"
                         };
-                        BuildProp9 buildProp = new BuildProp9(deviceModel);
+                        BuildProp9 buildProp = new BuildProp9(deviceModel!);
                         string[] array2 = array;
                         foreach (string text2 in array2)
                         {
-                            bool flag11 = ADBService.isPathExists(deviceId, text2);
-                            if (flag11)
+                                                        if (isPathExists(deviceId, text2))
                             {
-                                ADBService.ChangeBuildPropInTWRP(deviceId, text2, buildProp.info);
-                                ADBService.resetSEContext(text2, deviceId);
+                                ChangeBuildPropInTWRP(deviceId, text2, buildProp.info);
+                                resetSEContext(text2, deviceId);
                             }
                         }
-                        bool flag12 = !string.IsNullOrEmpty(deviceModel.PhoneMacAddress);
-                        if (flag12)
+                                                if (!string.IsNullOrEmpty(deviceModel!.PhoneMacAddress))
                         {
-                            ADBService.FakeWifiMacAddress(deviceModel.PhoneMacAddress, deviceId);
+                            FakeWifiMacAddress(deviceModel.PhoneMacAddress, deviceId);
                         }
                     }
                     else
                     {
-                        bool flag13 = device.PhoneType == PhoneType.XiaoMiA1New;
-                        if (flag13)
+                                                if (device.PhoneType == PhoneType.XiaoMiA1New)
                         {
-                            BuildProp10A1 buildProp10A = new BuildProp10A1(deviceModel);
+                            BuildProp10A1 buildProp10A = new BuildProp10A1(deviceModel!);
                             string[] array4 = new string[]
                             {
                                 "default.prop",
@@ -2607,22 +2529,20 @@ namespace H2PHONE.Core.Services.ADB
                             };
                             foreach (string text3 in array4)
                             {
-                                ADBService.ChangeBuildPropInTWRP(deviceId, text3, buildProp10A.info);
-                                ADBService.resetSEContext(text3, deviceId);
+                                ChangeBuildPropInTWRP(deviceId, text3, buildProp10A.info);
+                                resetSEContext(text3, deviceId);
                             }
-                            bool flag14 = !string.IsNullOrEmpty(deviceModel.PhoneMacAddress);
-                            if (flag14)
+                                                        if (!string.IsNullOrEmpty(deviceModel!.PhoneMacAddress))
                             {
-                                ADBService.FakeWifiMacAddress(deviceModel.PhoneMacAddress, deviceId);
+                                FakeWifiMacAddress(deviceModel.PhoneMacAddress, deviceId);
                             }
-                            ADBService.SetS9DeviceMAC(deviceId, !string.IsNullOrEmpty(deviceModel.PhoneMacAddress));
+                            SetS9DeviceMAC(deviceId, !string.IsNullOrEmpty(deviceModel.PhoneMacAddress));
                         }
                         else
                         {
-                            bool flag15 = device.PhoneType == PhoneType.SamsungS9;
-                            if (flag15)
+                                                        if (device.PhoneType == PhoneType.SamsungS9)
                             {
-                                BuildProp10 buildProp2 = new BuildProp10(deviceModel);
+                                BuildProp10 buildProp2 = new BuildProp10(deviceModel!);
                                 RemoveBuildProp10 removeBuildProp = new RemoveBuildProp10();
                                 string[] array6 = new string[]
                                 {
@@ -2634,18 +2554,17 @@ namespace H2PHONE.Core.Services.ADB
                                 };
                                 foreach (string text4 in array6)
                                 {
-                                    ADBService.ChangeBuildPropInTWRP(deviceId, text4, buildProp2.info);
-                                    ADBService.RemoveBuildProp(text4, removeBuildProp.info, deviceId);
-                                    ADBService.resetSEContext(text4, deviceId);
+                                    ChangeBuildPropInTWRP(deviceId, text4, buildProp2.info);
+                                    RemoveBuildProp(text4, removeBuildProp.info, deviceId);
+                                    resetSEContext(text4, deviceId);
                                 }
-                                ADBService.SetS9DeviceMAC(deviceId, !string.IsNullOrEmpty(deviceModel.PhoneMacAddress));
+                                SetS9DeviceMAC(deviceId, !string.IsNullOrEmpty(deviceModel!.PhoneMacAddress));
                             }
                             else
                             {
-                                bool flag16 = device.PhoneType == PhoneType.SamsungS9New;
-                                if (flag16)
+                                                                if (device.PhoneType == PhoneType.SamsungS9New)
                                 {
-                                    BuildProp12 buildProp3 = new BuildProp12(deviceModel);
+                                    BuildProp12 buildProp3 = new BuildProp12(deviceModel!);
                                     RemoveBuildProp10 removeBuildProp2 = new RemoveBuildProp10();
                                     string[] array8 = new string[]
                                     {
@@ -2660,17 +2579,16 @@ namespace H2PHONE.Core.Services.ADB
                                     };
                                     foreach (string text5 in array8)
                                     {
-                                        ADBService.ChangeBuildPropInTWRP(deviceId, text5, buildProp3.info);
-                                        ADBService.RemoveBuildProp(text5, removeBuildProp2.info, deviceId);
-                                        ADBService.resetSEContext(text5, deviceId);
+                                        ChangeBuildPropInTWRP(deviceId, text5, buildProp3.info);
+                                        RemoveBuildProp(text5, removeBuildProp2.info, deviceId);
+                                        resetSEContext(text5, deviceId);
                                     }
                                 }
                                 else
                                 {
-                                    bool flag17 = device.OriginOS == 11;
-                                    if (flag17)
+                                                                        if (device.OriginOS == 11)
                                     {
-                                        BuildProp11 buildProp4 = new BuildProp11(deviceModel);
+                                        BuildProp11 buildProp4 = new BuildProp11(deviceModel!);
                                         string[] array10 = new string[]
                                         {
                                             "/system_root/system/product/build.prop",
@@ -2681,8 +2599,8 @@ namespace H2PHONE.Core.Services.ADB
                                         };
                                         foreach (string text6 in array10)
                                         {
-                                            ADBService.ReplaceBuildProp(text6, buildProp4.info, deviceId);
-                                            ADBService.resetSEContext(text6, deviceId);
+                                            ReplaceBuildProp(text6, buildProp4.info, deviceId);
+                                            resetSEContext(text6, deviceId);
                                         }
                                     }
                                 }
@@ -2693,46 +2611,44 @@ namespace H2PHONE.Core.Services.ADB
             }
             foreach (DeviceModel.UID3rdPackage uid3rdPackage in uidofCurrent3rdPackage)
             {
-                bool flag18 = !string.IsNullOrEmpty(uid3rdPackage.PackageName) && !string.IsNullOrEmpty(uid3rdPackage.UID);
-                if (flag18)
+                                if (!string.IsNullOrEmpty(uid3rdPackage.PackageName) && !string.IsNullOrEmpty(uid3rdPackage.UID))
                 {
-                    ADBService.SetOwnerIDApp(uid3rdPackage.UID, uid3rdPackage.PackageName, deviceId);
+                    SetOwnerIDApp(uid3rdPackage.UID, uid3rdPackage.PackageName, deviceId);
                 }
             }
-            ADBService.RunCMDNoReturn("shell \"rm -rf /data/system/users/0/runtime-permissions* /data/system/users/0/wallpaper* /data/data/com.android.vending/cache/* /data/data/com.android.vending/code_cache/*\"", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /data/backup/" + str, deviceId, 5000);
+            RunCMDNoReturn("shell \"rm -rf /data/system/users/0/runtime-permissions* /data/system/users/0/wallpaper* /data/data/com.android.vending/cache/* /data/data/com.android.vending/code_cache/*\"", deviceId, 5000);
+            RunCMDNoReturn("shell rm -rf /data/backup/" + str, deviceId, 5000);
             return deviceModel;
         }
 
-        public static DeviceModel RestoreFullInTWRP(DeviceModel device, string fileBackUpPathIncludeName, bool deepClean, string lat = "", string lon = "")
+        public static DeviceModel? RestoreFullInTWRP(DeviceModel device, string fileBackUpPathIncludeName, bool deepClean, string lat = "", string lon = "")
         {
             Stopwatch stopwatch = new Stopwatch();
             stopwatch.Start();
-            DeviceModel deviceModel = null;
+            DeviceModel? deviceModel = null;
             string deviceId = device.DeviceId;
-            ADBService.DeleteMiInfo(deviceId);
-            ADBService.RunCMDNoReturn("shell \"rm -rf /data/system_de/0/* /data/system_ce/0/*\"", deviceId, 5000);
-            ADBService.pullOrPushFile(FileTransferAction.PUSH, Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "Resources\\data"), "/sbin/toybox", deviceId);
+            DeleteMiInfo(deviceId);
+            RunCMDNoReturn("shell \"rm -rf /data/system_de/0/* /data/system_ce/0/*\"", deviceId, 5000);
+            pullOrPushFile(FileTransferAction.PUSH, Path.Combine(AppContext.BaseDirectory, "Resources\\data"), "/sbin/toybox", deviceId);
             Thread.Sleep(100);
-            ADBService.RunCMDNoReturn("shell chmod 777 /sbin/toybox", deviceId, 5000);
+            RunCMDNoReturn("shell chmod 777 /sbin/toybox", deviceId, 5000);
             Thread.Sleep(100);
-            ADBService.cleanGMSPackagesAndAccounts(deviceId, device.OriginOS, string.Empty, deepClean);
-            ADBService.WipePackagesInTWRPAfterChangeInfo(ADBService.LoadConfigForCurrentDevices(deviceId).Wipe_Packages, deviceId);
+            cleanGMSPackagesAndAccounts(deviceId, device.OriginOS, string.Empty, deepClean);
+            WipePackagesInTWRPAfterChangeInfo(LoadConfigForCurrentDevices(deviceId).Wipe_Packages, deviceId);
             string str = Path.GetFileName(fileBackUpPathIncludeName).Replace(".mcbk", "").Replace(".omcbk", "") + ".tar.gz";
-            string sourcePath = Path.Combine(Path.GetDirectoryName(fileBackUpPathIncludeName), "info.rar");
-            ADBService.pullOrPushFile(FileTransferAction.PUSH, fileBackUpPathIncludeName, "/sdcard/" + str, deviceId);
-            ADBService.pullOrPushFile(FileTransferAction.PUSH, sourcePath, "/sdcard/info.tar.gz", deviceId);
-            ADBService.RunCMDNoReturn("shell tar -xvf /sdcard/" + str, deviceId, -1);
-            ADBService.RunCMDNoReturn("shell tar -xvf /sdcard/info.tar.gz", deviceId, -1);
-            ADBService.RunCMDNoReturn("shell twrp restore /sdcard/BackupFull", deviceId, -1);
-            ADBService.MountFolderBeforeChange(deviceId, true);
-            string text = ADBService.CreateMiInfo(device, true);
-            bool flag = !string.IsNullOrEmpty(lat) && !string.IsNullOrEmpty(lon);
-            if (flag)
+            string sourcePath = Path.Combine(Path.GetDirectoryName(fileBackUpPathIncludeName) ?? string.Empty, "info.rar");
+            pullOrPushFile(FileTransferAction.PUSH, fileBackUpPathIncludeName, "/sdcard/" + str, deviceId);
+            pullOrPushFile(FileTransferAction.PUSH, sourcePath, "/sdcard/info.tar.gz", deviceId);
+            RunCMDNoReturn("shell tar -xvf /sdcard/" + str, deviceId, -1);
+            RunCMDNoReturn("shell tar -xvf /sdcard/info.tar.gz", deviceId, -1);
+            RunCMDNoReturn("shell twrp restore /sdcard/BackupFull", deviceId, -1);
+            MountFolderBeforeChange(deviceId, true);
+            string text = CreateMiInfo(device, true);
+                        if (!string.IsNullOrEmpty(lat) && !string.IsNullOrEmpty(lon))
             {
-                ADBService.RemoveFile(text + "/latitude", deviceId);
-                ADBService.RemoveFile(text + "/longitude", deviceId);
-                ADBService.RunCMDNoReturn(string.Concat(new string[]
+                RemoveFile(text + "/latitude", deviceId);
+                RemoveFile(text + "/longitude", deviceId);
+                RunCMDNoReturn(string.Concat(new string[]
                 {
                     "shell \"printf '",
                     AESService.Encrypt(lat),
@@ -2740,7 +2656,7 @@ namespace H2PHONE.Core.Services.ADB
                     text,
                     "/latitude\""
                 }), deviceId, 5000);
-                ADBService.RunCMDNoReturn(string.Concat(new string[]
+                RunCMDNoReturn(string.Concat(new string[]
                 {
                     "shell \"printf '",
                     AESService.Encrypt(lon),
@@ -2749,16 +2665,13 @@ namespace H2PHONE.Core.Services.ADB
                     "/longitude\""
                 }), deviceId, 5000);
             }
-            ADBService.runCMD("shell cp -r /sdcard/info/* " + text, deviceId);
-            bool flag2 = !string.IsNullOrEmpty(text);
-            if (flag2)
+            runCMD("shell cp -r /sdcard/info/* " + text, deviceId);
+                        if (!string.IsNullOrEmpty(text))
             {
-                deviceModel = ADBService.GetDeviceModelFromMiInfoFolder(deviceId);
-                bool flag3 = deviceModel != null;
-                if (flag3)
+                deviceModel = GetDeviceModelFromMiInfoFolder(deviceId);
+                                if (deviceModel != null)
                 {
-                    bool flag4 = device.PhoneType == PhoneType.XiaoMiA1;
-                    if (flag4)
+                                        if (device.PhoneType == PhoneType.XiaoMiA1)
                     {
                         string[] array = new string[]
                         {
@@ -2769,29 +2682,26 @@ namespace H2PHONE.Core.Services.ADB
                             "/system/system/build.prop",
                             "/system/system/vendor/build.prop"
                         };
-                        BuildProp9 buildProp = new BuildProp9(deviceModel);
+                        BuildProp9 buildProp = new BuildProp9(deviceModel!);
                         string[] array2 = array;
                         foreach (string text2 in array2)
                         {
-                            bool flag5 = ADBService.isPathExists(deviceId, text2);
-                            if (flag5)
+                                                        if (isPathExists(deviceId, text2))
                             {
-                                ADBService.ChangeBuildPropInTWRP(deviceId, text2, buildProp.info);
-                                ADBService.resetSEContext(text2, deviceId);
+                                ChangeBuildPropInTWRP(deviceId, text2, buildProp.info);
+                                resetSEContext(text2, deviceId);
                             }
                         }
-                        bool flag6 = !string.IsNullOrEmpty(deviceModel.PhoneMacAddress);
-                        if (flag6)
+                                                if (!string.IsNullOrEmpty(deviceModel!.PhoneMacAddress))
                         {
-                            ADBService.FakeWifiMacAddress(deviceModel.PhoneMacAddress, deviceId);
+                            FakeWifiMacAddress(deviceModel.PhoneMacAddress, deviceId);
                         }
                     }
                     else
                     {
-                        bool flag7 = device.PhoneType == PhoneType.XiaoMiA1New;
-                        if (flag7)
+                                                if (device.PhoneType == PhoneType.XiaoMiA1New)
                         {
-                            BuildProp10A1 buildProp10A = new BuildProp10A1(deviceModel);
+                            BuildProp10A1 buildProp10A = new BuildProp10A1(deviceModel!);
                             string[] array4 = new string[]
                             {
                                 "default.prop",
@@ -2802,22 +2712,20 @@ namespace H2PHONE.Core.Services.ADB
                             };
                             foreach (string text3 in array4)
                             {
-                                ADBService.ChangeBuildPropInTWRP(deviceId, text3, buildProp10A.info);
-                                ADBService.resetSEContext(text3, deviceId);
+                                ChangeBuildPropInTWRP(deviceId, text3, buildProp10A.info);
+                                resetSEContext(text3, deviceId);
                             }
-                            bool flag8 = !string.IsNullOrEmpty(deviceModel.PhoneMacAddress);
-                            if (flag8)
+                                                        if (!string.IsNullOrEmpty(deviceModel!.PhoneMacAddress))
                             {
-                                ADBService.FakeWifiMacAddress(deviceModel.PhoneMacAddress, deviceId);
+                                FakeWifiMacAddress(deviceModel.PhoneMacAddress, deviceId);
                             }
-                            ADBService.SetS9DeviceMAC(deviceId, !string.IsNullOrEmpty(deviceModel.PhoneMacAddress));
+                            SetS9DeviceMAC(deviceId, !string.IsNullOrEmpty(deviceModel.PhoneMacAddress));
                         }
                         else
                         {
-                            bool flag9 = device.PhoneType == PhoneType.SamsungS9;
-                            if (flag9)
+                                                        if (device.PhoneType == PhoneType.SamsungS9)
                             {
-                                BuildProp10 buildProp2 = new BuildProp10(deviceModel);
+                                BuildProp10 buildProp2 = new BuildProp10(deviceModel!);
                                 RemoveBuildProp10 removeBuildProp = new RemoveBuildProp10();
                                 string[] array6 = new string[]
                                 {
@@ -2829,18 +2737,17 @@ namespace H2PHONE.Core.Services.ADB
                                 };
                                 foreach (string text4 in array6)
                                 {
-                                    ADBService.ChangeBuildPropInTWRP(deviceId, text4, buildProp2.info);
-                                    ADBService.RemoveBuildProp(text4, removeBuildProp.info, deviceId);
-                                    ADBService.resetSEContext(text4, deviceId);
+                                    ChangeBuildPropInTWRP(deviceId, text4, buildProp2.info);
+                                    RemoveBuildProp(text4, removeBuildProp.info, deviceId);
+                                    resetSEContext(text4, deviceId);
                                 }
-                                ADBService.SetS9DeviceMAC(deviceId, !string.IsNullOrEmpty(deviceModel.PhoneMacAddress));
+                                SetS9DeviceMAC(deviceId, !string.IsNullOrEmpty(deviceModel!.PhoneMacAddress));
                             }
                             else
                             {
-                                bool flag10 = device.PhoneType == PhoneType.SamsungS9New;
-                                if (flag10)
+                                                                if (device.PhoneType == PhoneType.SamsungS9New)
                                 {
-                                    BuildProp12 buildProp3 = new BuildProp12(deviceModel);
+                                    BuildProp12 buildProp3 = new BuildProp12(deviceModel!);
                                     RemoveBuildProp10 removeBuildProp2 = new RemoveBuildProp10();
                                     string[] array8 = new string[]
                                     {
@@ -2855,17 +2762,16 @@ namespace H2PHONE.Core.Services.ADB
                                     };
                                     foreach (string text5 in array8)
                                     {
-                                        ADBService.ChangeBuildPropInTWRP(deviceId, text5, buildProp3.info);
-                                        ADBService.RemoveBuildProp(text5, removeBuildProp2.info, deviceId);
-                                        ADBService.resetSEContext(text5, deviceId);
+                                        ChangeBuildPropInTWRP(deviceId, text5, buildProp3.info);
+                                        RemoveBuildProp(text5, removeBuildProp2.info, deviceId);
+                                        resetSEContext(text5, deviceId);
                                     }
                                 }
                                 else
                                 {
-                                    bool flag11 = device.OriginOS == 11;
-                                    if (flag11)
+                                                                        if (device.OriginOS == 11)
                                     {
-                                        BuildProp11 buildProp4 = new BuildProp11(deviceModel);
+                                        BuildProp11 buildProp4 = new BuildProp11(deviceModel!);
                                         string[] array10 = new string[]
                                         {
                                             "/system_root/system/product/build.prop",
@@ -2876,8 +2782,8 @@ namespace H2PHONE.Core.Services.ADB
                                         };
                                         foreach (string text6 in array10)
                                         {
-                                            ADBService.ReplaceBuildProp(text6, buildProp4.info, deviceId);
-                                            ADBService.resetSEContext(text6, deviceId);
+                                            ReplaceBuildProp(text6, buildProp4.info, deviceId);
+                                            resetSEContext(text6, deviceId);
                                         }
                                     }
                                 }
@@ -2886,9 +2792,9 @@ namespace H2PHONE.Core.Services.ADB
                     }
                 }
             }
-            ADBService.RunCMDNoReturn("shell \"rm -rf /data/system/users/0/runtime-permissions* /data/system/users/0/wallpaper* /data/data/com.android.vending/cache/* /data/data/com.android.vending/code_cache/*\"", deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /sdcard/" + str, deviceId, 5000);
-            ADBService.RunCMDNoReturn("shell rm -rf /sdcard/BackupFull", deviceId, 5000);
+            RunCMDNoReturn("shell \"rm -rf /data/system/users/0/runtime-permissions* /data/system/users/0/wallpaper* /data/data/com.android.vending/cache/* /data/data/com.android.vending/code_cache/*\"", deviceId, 5000);
+            RunCMDNoReturn("shell rm -rf /sdcard/" + str, deviceId, 5000);
+            RunCMDNoReturn("shell rm -rf /sdcard/BackupFull", deviceId, 5000);
             stopwatch.Stop();
             Console.WriteLine("time: {0}s", stopwatch.Elapsed.TotalSeconds);
             return deviceModel;
@@ -2912,10 +2818,10 @@ namespace H2PHONE.Core.Services.ADB
 
         public static string GetCountry(string deviceId)
         {
-            string text = ADBService.runCMD("shell getprop persist.sys.locale", deviceId);
-            bool flag = !string.IsNullOrEmpty(text);
+            string text = runCMD("shell getprop persist.sys.locale", deviceId);
+            bool hasLocale = !string.IsNullOrEmpty(text);
             string result;
-            if (flag)
+            if (hasLocale)
             {
                 result = text.Trim().Split(new char[]
                 {
@@ -2943,14 +2849,12 @@ namespace H2PHONE.Core.Services.ADB
                 string[] array = list3rdPackages;
                 foreach (string text in array)
                 {
-                    bool flag = !string.IsNullOrEmpty(text);
-                    if (flag)
+                                        if (!string.IsNullOrEmpty(text))
                     {
                         DeviceModel.UID3rdPackage uid3rdPackage = new DeviceModel.UID3rdPackage();
                         uid3rdPackage.PackageName = text;
-                        uid3rdPackage.UID = ADBService.GetOwnerIDFile("/data/data/" + text, deviceId);
-                        bool flag2 = !string.IsNullOrEmpty(uid3rdPackage.UID);
-                        if (flag2)
+                        uid3rdPackage.UID = GetOwnerIDFile("/data/data/" + text, deviceId);
+                                                if (!string.IsNullOrEmpty(uid3rdPackage.UID))
                         {
                             list.Add(uid3rdPackage);
                         }
@@ -2968,15 +2872,14 @@ namespace H2PHONE.Core.Services.ADB
             string result;
             try
             {
-                string text = ADBService.runCMD("shell stat -c '%u%' " + path, deviceIP);
-                bool flag = !string.IsNullOrEmpty(text);
-                if (flag)
+                string text = runCMD("shell stat -c '%u%' " + path, deviceIP);
+                                if (!string.IsNullOrEmpty(text))
                 {
                     result = Regex.Match(text, "\\d+").Value;
                 }
                 else
                 {
-                    result = Regex.Match(ADBService.runCMD("shell toybox stat -c '%u%' " + path, deviceIP), "\\d+").Value;
+                    result = Regex.Match(runCMD("shell toybox stat -c '%u%' " + path, deviceIP), "\\d+").Value;
                 }
             }
             catch (Exception)
@@ -2988,7 +2891,7 @@ namespace H2PHONE.Core.Services.ADB
 
         private static void SetOwnerIDApp(string ownerID, string packageName, string deviceIP)
         {
-            ADBService.RunCMDNoReturn(string.Concat(new string[]
+            RunCMDNoReturn(string.Concat(new string[]
             {
                 "shell \"chown -R ",
                 ownerID,
@@ -2998,7 +2901,7 @@ namespace H2PHONE.Core.Services.ADB
                 packageName,
                 "/\""
             }), deviceIP, 5000);
-            ADBService.RunCMDNoReturn(string.Concat(new string[]
+            RunCMDNoReturn(string.Concat(new string[]
             {
                 "shell \"chown -R ",
                 ownerID,
@@ -3006,7 +2909,7 @@ namespace H2PHONE.Core.Services.ADB
                 packageName,
                 "/\""
             }), deviceIP, 5000);
-            ADBService.RunCMDNoReturn(string.Concat(new string[]
+            RunCMDNoReturn(string.Concat(new string[]
             {
                 "shell \"chown -R ",
                 ownerID,
@@ -3014,7 +2917,7 @@ namespace H2PHONE.Core.Services.ADB
                 packageName,
                 "/\""
             }), deviceIP, 5000);
-            ADBService.RunCMDNoReturn(string.Concat(new string[]
+            RunCMDNoReturn(string.Concat(new string[]
             {
                 "shell \"chown -R ",
                 ownerID,
@@ -3022,7 +2925,7 @@ namespace H2PHONE.Core.Services.ADB
                 packageName,
                 "/\""
             }), deviceIP, 5000);
-            ADBService.RunCMDNoReturn(string.Concat(new string[]
+            RunCMDNoReturn(string.Concat(new string[]
             {
                 "shell \"chown -R ",
                 ownerID,
@@ -3030,7 +2933,7 @@ namespace H2PHONE.Core.Services.ADB
                 packageName,
                 "/\""
             }), deviceIP, 5000);
-            ADBService.RunCMDNoReturn(string.Concat(new string[]
+            RunCMDNoReturn(string.Concat(new string[]
             {
                 "shell \"chown -R ",
                 ownerID,
@@ -3038,7 +2941,7 @@ namespace H2PHONE.Core.Services.ADB
                 packageName,
                 "/\""
             }), deviceIP, 5000);
-            ADBService.RunCMDNoReturn(string.Concat(new string[]
+            RunCMDNoReturn(string.Concat(new string[]
             {
                 "shell \"chown -R ",
                 ownerID,
@@ -3050,10 +2953,9 @@ namespace H2PHONE.Core.Services.ADB
 
         public static void ClearPackage(string packageName, string deviceId)
         {
-            bool flag = !string.IsNullOrEmpty(packageName);
-            if (flag)
+                        if (!string.IsNullOrEmpty(packageName))
             {
-                ADBService.RunCMDNoReturn("shell pm clear " + packageName, deviceId, 5000);
+                RunCMDNoReturn("shell pm clear " + packageName, deviceId, 5000);
             }
         }
 
@@ -3061,97 +2963,94 @@ namespace H2PHONE.Core.Services.ADB
         {
             foreach (string text in packageNames)
             {
-                bool flag = !string.IsNullOrEmpty(text);
-                if (flag)
+                                if (!string.IsNullOrEmpty(text))
                 {
-                    ADBService.RunCMDNoReturn("shell pm clear " + text, deviceId, 5000);
+                    RunCMDNoReturn("shell pm clear " + text, deviceId, 5000);
                 }
             }
         }
 
         public static void CleanPackageTWRP(string packageName, string deviceId)
         {
-            bool flag = !string.IsNullOrEmpty(packageName);
-            if (flag)
+                        if (!string.IsNullOrEmpty(packageName))
             {
-                ADBService.RunCMDNoReturn("shell \"rm -rf /data/data/" + packageName + "\"", deviceId, 5000);
-                ADBService.RunCMDNoReturn("shell \"rm -rf /data/user_de/0/" + packageName + "\"", deviceId, 5000);
-                ADBService.RunCMDNoReturn("shell \"rm -rf /data/user/0/" + packageName + "\"", deviceId, 5000);
-                ADBService.RunCMDNoReturn("shell \"rm -rf /sdcard/Android/data/" + packageName + "\"", deviceId, 5000);
-                ADBService.RunCMDNoReturn("shell \"rm -rf /data/misc/profiles/ref/" + packageName + "\"", deviceId, 5000);
-                ADBService.RunCMDNoReturn("shell \"rm -rf /data/misc/profiles/cur/0/" + packageName + "\"", deviceId, 5000);
+                RunCMDNoReturn("shell \"rm -rf /data/data/" + packageName + "\"", deviceId, 5000);
+                RunCMDNoReturn("shell \"rm -rf /data/user_de/0/" + packageName + "\"", deviceId, 5000);
+                RunCMDNoReturn("shell \"rm -rf /data/user/0/" + packageName + "\"", deviceId, 5000);
+                RunCMDNoReturn("shell \"rm -rf /sdcard/Android/data/" + packageName + "\"", deviceId, 5000);
+                RunCMDNoReturn("shell \"rm -rf /data/misc/profiles/ref/" + packageName + "\"", deviceId, 5000);
+                RunCMDNoReturn("shell \"rm -rf /data/misc/profiles/cur/0/" + packageName + "\"", deviceId, 5000);
             }
         }
 
         public static void Shutdown()
         {
-            ADBService.runCMD("kill-server", 0);
+            runCMD("kill-server", 0);
         }
 
         public static void InputKeyEvent(Constants.KeyEventCode code, string deviceId)
         {
-            ADBService.RunCMDNoReturn(string.Format("shell input keyevent {0}", code), deviceId, 5000);
+            RunCMDNoReturn(string.Format("shell input keyevent {0}", code), deviceId, 5000);
         }
 
         public static void ScreenCapture(string deviceId)
         {
-            string text = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "capture");
-            bool flag = !Directory.Exists(text);
-            if (flag)
+            string text = Path.Combine(AppContext.BaseDirectory, "capture");
+                        if (!Directory.Exists(text))
             {
                 Directory.CreateDirectory(text);
             }
-            ADBService.RunCMDNoReturn("shell screencap /mnt/sdcard/screencap.png", deviceId, 5000);
-            ADBService.RunCMDNoReturn(string.Format("pull /mnt/sdcard/screencap.png {0}\\screencap-{1}.png", text, DateTime.Now.ToString("yyyy-MM-dd_HH-mm_ss")), deviceId, 5000);
-            ADBService.RemoveFile("/mnt/sdcard/screencap.png", deviceId);
+            RunCMDNoReturn("shell screencap /mnt/sdcard/screencap.png", deviceId, 5000);
+            RunCMDNoReturn(string.Format("pull /mnt/sdcard/screencap.png {0}\\screencap-{1}.png", text, DateTime.Now.ToString("yyyy-MM-dd_HH-mm_ss")), deviceId, 5000);
+            RemoveFile("/mnt/sdcard/screencap.png", deviceId);
         }
 
         public static void RemoveFile(string source, string deviceIP)
         {
-            ADBService.RunCMDNoReturn("shell \"rm -rf " + source + "\"", deviceIP, 5000);
+            RunCMDNoReturn("shell \"rm -rf " + source + "\"", deviceIP, 5000);
         }
 
         public static void ClearGmail(string deviceId)
         {
-            ADBService.RemoveFile("/data/system/graphicsstats/*", deviceId);
-            ADBService.RemoveFile("/data/system/dropbox/*", deviceId);
-            ADBService.RemoveFile("/data/system/netstats/*", deviceId);
-            ADBService.RemoveFile("/data/system/procstats/*", deviceId);
-            ADBService.RemoveFile("/data/system/usagestats/*", deviceId);
-            ADBService.RemoveFile("/data/system/syncmanager-log/*", deviceId);
-            ADBService.RemoveFile("/data/system/log-files.xml", deviceId);
-            ADBService.RemoveFile("/data/system/last-header.txt", deviceId);
-            ADBService.RemoveFile("/data/system/last-fstrim", deviceId);
-            ADBService.RemoveFile("/data/system/entropy.dat", deviceId);
-            ADBService.RemoveFile("/data/system/appops.xml", deviceId);
-            ADBService.RemoveFile("/data/system/cachequota.xml", deviceId);
-            ADBService.RemoveFile("/data/system/device_policies.xml", deviceId);
-            ADBService.RemoveFile("/data/system/diskstats_cache.json", deviceId);
-            ADBService.RemoveFile("/data/system/job", deviceId);
-            ADBService.RemoveFile("/data/system/notification_log*", deviceId);
-            ADBService.RemoveFile("/data/system/profiles.xml", deviceId);
-            ADBService.RemoveFile("/data/system/slice", deviceId);
-            ADBService.RemoveFile("/data/system/sync", deviceId);
-            ADBService.RemoveFile("/data/system/watchlist*", deviceId);
-            ADBService.RemoveFile("/data/system/uiderrors.txt", deviceId);
-            ADBService.RemoveFile("/data/system/users/0/registered_services", deviceId);
-            ADBService.RemoveFile("/data/local/*", deviceId);
-            ADBService.RemoveFile("/data/drm", deviceId);
-            ADBService.RemoveFile("/data/anr", deviceId);
-            ADBService.RemoveFile("/data/backup", deviceId);
-            ADBService.RemoveFile("/data/system_ce/0/accounts*", deviceId);
-            ADBService.RemoveFile("/data/system_ce/0/recent*", deviceId);
-            ADBService.RemoveFile("/data/system_de/0/accounts*", deviceId);
-            ADBService.RemoveFile("/data/system/users/0/settings_ssaid.xml", deviceId);
-            ADBService.RemoveFile("/data/tombstones", deviceId);
-            ADBService.RemoveFile("/data/system_de/0/persisted_taskIds.txt", deviceId);
+            RemoveFile("/data/system/graphicsstats/*", deviceId);
+            RemoveFile("/data/system/dropbox/*", deviceId);
+            RemoveFile("/data/system/netstats/*", deviceId);
+            RemoveFile("/data/system/procstats/*", deviceId);
+            RemoveFile("/data/system/usagestats/*", deviceId);
+            RemoveFile("/data/system/syncmanager-log/*", deviceId);
+            RemoveFile("/data/system/log-files.xml", deviceId);
+            RemoveFile("/data/system/last-header.txt", deviceId);
+            RemoveFile("/data/system/last-fstrim", deviceId);
+            RemoveFile("/data/system/entropy.dat", deviceId);
+            RemoveFile("/data/system/appops.xml", deviceId);
+            RemoveFile("/data/system/cachequota.xml", deviceId);
+            RemoveFile("/data/system/device_policies.xml", deviceId);
+            RemoveFile("/data/system/diskstats_cache.json", deviceId);
+            RemoveFile("/data/system/job", deviceId);
+            RemoveFile("/data/system/notification_log*", deviceId);
+            RemoveFile("/data/system/profiles.xml", deviceId);
+            RemoveFile("/data/system/slice", deviceId);
+            RemoveFile("/data/system/sync", deviceId);
+            RemoveFile("/data/system/watchlist*", deviceId);
+            RemoveFile("/data/system/uiderrors.txt", deviceId);
+            RemoveFile("/data/system/users/0/registered_services", deviceId);
+            RemoveFile("/data/local/*", deviceId);
+            RemoveFile("/data/drm", deviceId);
+            RemoveFile("/data/anr", deviceId);
+            RemoveFile("/data/backup", deviceId);
+            RemoveFile("/data/system_ce/0/accounts*", deviceId);
+            RemoveFile("/data/system_ce/0/recent*", deviceId);
+            RemoveFile("/data/system_de/0/accounts*", deviceId);
+            RemoveFile("/data/system/users/0/settings_ssaid.xml", deviceId);
+            RemoveFile("/data/tombstones", deviceId);
+            RemoveFile("/data/system_de/0/persisted_taskIds.txt", deviceId);
         }
 
         public static PhoneType GetPhoneType(string deviceId, DeviceStatus status)
         {
             if (status == DeviceStatus.Online)
             {
-                string text = ADBService.runCMD("shell getprop dev.cpidng.type", deviceId)
+                string text = runCMD("shell getprop dev.cpidng.type", deviceId)
                     .Replace("\n", string.Empty)
                     .Replace("\r", string.Empty);
 
@@ -3196,7 +3095,7 @@ namespace H2PHONE.Core.Services.ADB
 
                 if (deviceId.Length == 12)
                 {
-                    string text4 = ADBService.runCMD("shell cat /system/etc/security/otacerts.zip", deviceId);
+                    string text4 = runCMD("shell cat /system/etc/security/otacerts.zip", deviceId);
 
                     if (!string.IsNullOrEmpty(text4) && text4.Contains("tissot-certs22/releasekey.x509.pem"))
                     {
@@ -3207,17 +3106,17 @@ namespace H2PHONE.Core.Services.ADB
 
             if (status == DeviceStatus.Recovery)
             {
-                ADBService.RunCMDNoReturn("shell twrp mount /system", deviceId, 5000);
-                ADBService.RunCMDNoReturn("shell mount -o remount,rw \"/system_root\"", deviceId, 5000);
+                RunCMDNoReturn("shell twrp mount /system", deviceId, 5000);
+                RunCMDNoReturn("shell mount -o remount,rw \"/system_root\"", deviceId, 5000);
 
-                string typeFromProp = ADBService.GetTypeFromProp(
-                    ADBService.runCMD("shell cat /system_root/system/etc/prop.default", deviceId)
+                string typeFromProp = GetTypeFromProp(
+                    runCMD("shell cat /system_root/system/etc/prop.default", deviceId)
                 );
 
                 if (string.IsNullOrEmpty(typeFromProp))
                 {
-                    typeFromProp = ADBService.GetTypeFromProp(
-                        ADBService.runCMD("shell cat /system/build.prop", deviceId)
+                    typeFromProp = GetTypeFromProp(
+                        runCMD("shell cat /system/build.prop", deviceId)
                     );
                 }
 
@@ -3265,7 +3164,7 @@ namespace H2PHONE.Core.Services.ADB
 
                 if (deviceId.Length == 12)
                 {
-                    string text7 = ADBService.runCMD("shell cat /system/system/etc/security/otacerts.zip", deviceId);
+                    string text7 = runCMD("shell cat /system/system/etc/security/otacerts.zip", deviceId);
 
                     if (!string.IsNullOrEmpty(text7) && text7.Contains("tissot-certs22/releasekey.x509.pem"))
                     {
@@ -3279,13 +3178,13 @@ namespace H2PHONE.Core.Services.ADB
 
         public static PhoneType GetPhoneTypeV2(string deviceId, DeviceStatus status)
         {
-            string text = ADBService.runCMD("shell cat system/fonts/NotoSerifNyiakengPuachueAzu-VF.ttf", deviceId)
+            string text = runCMD("shell cat system/fonts/NotoSerifNyiakengPuachueAzu-VF.ttf", deviceId)
                 .Replace("\n", string.Empty)
                 .Replace("\r", string.Empty);
 
             if (string.IsNullOrEmpty(text) && deviceId.Length == 12)
             {
-                return ADBService.GetPhoneTypeForA110(deviceId, status);
+                return GetPhoneTypeForA110(deviceId, status);
             }
 
             switch (text)
@@ -3329,7 +3228,7 @@ namespace H2PHONE.Core.Services.ADB
         {
             if (status == DeviceStatus.Online)
             {
-                string text = ADBService.runCMD("shell getprop dev.cpidng.type", deviceId)
+                string text = runCMD("shell getprop dev.cpidng.type", deviceId)
                     .Replace("\n", string.Empty)
                     .Replace("\r", string.Empty);
 
@@ -3341,10 +3240,10 @@ namespace H2PHONE.Core.Services.ADB
 
             if (status == DeviceStatus.Recovery)
             {
-                ADBService.RunCMDNoReturn("shell twrp mount /system", deviceId, 5000);
+                RunCMDNoReturn("shell twrp mount /system", deviceId, 5000);
 
-                string typeFromProp = ADBService.GetTypeFromProp(
-                    ADBService.runCMD("shell cat /system_root/default.prop", deviceId)
+                string typeFromProp = GetTypeFromProp(
+                    runCMD("shell cat /system_root/default.prop", deviceId)
                 );
 
                 if (!string.IsNullOrEmpty(typeFromProp) && typeFromProp.Equals("a1_adr10_new"))
@@ -3361,14 +3260,12 @@ namespace H2PHONE.Core.Services.ADB
             {
                 '\n'
             });
-            bool flag = array != null && array.Length != 0;
-            if (flag)
+                        if (array.Length != 0)
             {
                 string[] array2 = array;
                 foreach (string text in array2)
                 {
-                    bool flag2 = text.StartsWith("dev.cpidng.type");
-                    if (flag2)
+                                        if (text.StartsWith("dev.cpidng.type"))
                     {
                         return text.Split(new char[]
                         {
@@ -3443,9 +3340,8 @@ namespace H2PHONE.Core.Services.ADB
             string result;
             try
             {
-                string text = ADBService.runCMD(" shell cat " + path, deviceId);
-                bool flag = string.IsNullOrEmpty(text);
-                if (flag)
+                string text = runCMD(" shell cat " + path, deviceId);
+                                if (string.IsNullOrEmpty(text))
                 {
                     result = string.Empty;
                 }
@@ -3460,56 +3356,56 @@ namespace H2PHONE.Core.Services.ADB
             }
             return result;
         }
-        public static DeviceModel GetDeviceModelFromMiInfoFolder(string deviceId)
+        public static DeviceModel? GetDeviceModelFromMiInfoFolder(string deviceId)
         {
             DeviceModel deviceModel = new DeviceModel();
             DeviceModel deviceModel2 = deviceModel;
             deviceModel.SerialNo = deviceId;
             deviceModel2.DeviceId = deviceId;
-            string text = ADBService.FindMiInfoFolder(deviceId);
-            bool flag = !string.IsNullOrEmpty(text) && ADBService.isPathExists(deviceId, text);
-            DeviceModel result;
-            if (flag)
+            string text = FindMiInfoFolder(deviceId);
+            bool hasMiInfoFolder = !string.IsNullOrEmpty(text) && isPathExists(deviceId, text);
+            DeviceModel? result;
+            if (hasMiInfoFolder)
             {
                 try
                 {
-                    deviceModel.PhoneMacAddress = ADBService.GetDecryptInfoFromMiInfo(text + "/mac_address", deviceId);
-                    deviceModel.WifiMacAddress = ADBService.GetDecryptInfoFromMiInfo(text + "/wifi_mac_address", deviceId);
-                    deviceModel.BSSID = ADBService.GetDecryptInfoFromMiInfo(text + "/bssid", deviceId);
-                    deviceModel.WifiSSID = ADBService.GetDecryptInfoFromMiInfo(text + "/ssid", deviceId);
-                    deviceModel.AndroidId = ADBService.GetDecryptInfoFromMiInfo(text + "/android_id", deviceId);
-                    deviceModel.Imei = ADBService.GetDecryptInfoFromMiInfo(text + "/imei0", deviceId);
-                    deviceModel.Imei1 = ADBService.GetDecryptInfoFromMiInfo(text + "/imei1", deviceId);
-                    deviceModel.BuildDescription = ADBService.GetDecryptInfoFromMiInfo(text + "/description", deviceId);
-                    deviceModel.Bootloader = ADBService.GetDecryptInfoFromMiInfo(text + "/bootloader", deviceId);
-                    deviceModel.Model = ADBService.GetDecryptInfoFromMiInfo(text + "/model", deviceId);
-                    deviceModel.Manufacturer = ADBService.GetDecryptInfoFromMiInfo(text + "/manufacturer", deviceId);
-                    deviceModel.Brand = ADBService.GetDecryptInfoFromMiInfo(text + "/brand", deviceId);
-                    deviceModel.Hardware = ADBService.GetDecryptInfoFromMiInfo(text + "/hardware", deviceId);
-                    deviceModel.Baseband = ADBService.GetDecryptInfoFromMiInfo(text + "/baseband", deviceId);
-                    deviceModel.Platform = ADBService.GetDecryptInfoFromMiInfo(text + "/platform", deviceId);
-                    deviceModel.BuildIncremental = ADBService.GetDecryptInfoFromMiInfo(text + "/incremental", deviceId);
-                    deviceModel.Board = ADBService.GetDecryptInfoFromMiInfo(text + "/board", deviceId);
-                    deviceModel.Product = ADBService.GetDecryptInfoFromMiInfo(text + "/product", deviceId);
-                    deviceModel.Code = ADBService.GetDecryptInfoFromMiInfo(text + "/code", deviceId);
-                    deviceModel.BuildDate = ADBService.GetDecryptInfoFromMiInfo(text + "/date", deviceId);
-                    deviceModel.BuildDateUtc = ADBService.GetDecryptInfoFromMiInfo(text + "/date_utc", deviceId);
-                    deviceModel.BuildDisplayId = ADBService.GetDecryptInfoFromMiInfo(text + "/display_id", deviceId);
-                    deviceModel.Fingerprint = ADBService.GetDecryptInfoFromMiInfo(text + "/fingerprint", deviceId);
-                    deviceModel.BuildId = ADBService.GetDecryptInfoFromMiInfo(text + "/build_id", deviceId);
-                    deviceModel.Release = ADBService.GetDecryptInfoFromMiInfo(text + "/release", deviceId);
-                    deviceModel.SecurityPath = ADBService.GetDecryptInfoFromMiInfo(text + "/security_patch", deviceId);
-                    deviceModel.BuildFlavor = ADBService.GetDecryptInfoFromMiInfo(text + "/build_flavor", deviceId);
-                    deviceModel.BuildHost = ADBService.GetDecryptInfoFromMiInfo(text + "/build_host", deviceId);
-                    deviceModel.SimPhoneNumber = ADBService.GetDecryptInfoFromMiInfo(text + "/phone_number", deviceId);
-                    deviceModel.IMSI = ADBService.GetDecryptInfoFromMiInfo(text + "/imsi", deviceId);
-                    deviceModel.ICCID = ADBService.GetDecryptInfoFromMiInfo(text + "/iccid", deviceId);
-                    deviceModel.SimOperatorName = ADBService.GetDecryptInfoFromMiInfo(text + "/network_name", deviceId);
-                    deviceModel.SimOperatorCountry = ADBService.GetDecryptInfoFromMiInfo(text + "/network_country", deviceId);
-                    deviceModel.SimOperatorNumeric = ADBService.GetDecryptInfoFromMiInfo(text + "/network_numeric", deviceId);
-                    deviceModel.Latitude = ADBService.GetDecryptInfoFromMiInfo(text + "/latitude", deviceId);
-                    deviceModel.Longitude = ADBService.GetDecryptInfoFromMiInfo(text + "/longitude", deviceId);
-                    deviceModel.Timezone = ADBService.GetDecryptInfoFromMiInfo(text + "/timezone", deviceId);
+                    deviceModel.PhoneMacAddress = GetDecryptInfoFromMiInfo(text + "/mac_address", deviceId);
+                    deviceModel.WifiMacAddress = GetDecryptInfoFromMiInfo(text + "/wifi_mac_address", deviceId);
+                    deviceModel.BSSID = GetDecryptInfoFromMiInfo(text + "/bssid", deviceId);
+                    deviceModel.WifiSSID = GetDecryptInfoFromMiInfo(text + "/ssid", deviceId);
+                    deviceModel.AndroidId = GetDecryptInfoFromMiInfo(text + "/android_id", deviceId);
+                    deviceModel.Imei = GetDecryptInfoFromMiInfo(text + "/imei0", deviceId);
+                    deviceModel.Imei1 = GetDecryptInfoFromMiInfo(text + "/imei1", deviceId);
+                    deviceModel.BuildDescription = GetDecryptInfoFromMiInfo(text + "/description", deviceId);
+                    deviceModel.Bootloader = GetDecryptInfoFromMiInfo(text + "/bootloader", deviceId);
+                    deviceModel.Model = GetDecryptInfoFromMiInfo(text + "/model", deviceId);
+                    deviceModel.Manufacturer = GetDecryptInfoFromMiInfo(text + "/manufacturer", deviceId);
+                    deviceModel.Brand = GetDecryptInfoFromMiInfo(text + "/brand", deviceId);
+                    deviceModel.Hardware = GetDecryptInfoFromMiInfo(text + "/hardware", deviceId);
+                    deviceModel.Baseband = GetDecryptInfoFromMiInfo(text + "/baseband", deviceId);
+                    deviceModel.Platform = GetDecryptInfoFromMiInfo(text + "/platform", deviceId);
+                    deviceModel.BuildIncremental = GetDecryptInfoFromMiInfo(text + "/incremental", deviceId);
+                    deviceModel.Board = GetDecryptInfoFromMiInfo(text + "/board", deviceId);
+                    deviceModel.Product = GetDecryptInfoFromMiInfo(text + "/product", deviceId);
+                    deviceModel.Code = GetDecryptInfoFromMiInfo(text + "/code", deviceId);
+                    deviceModel.BuildDate = GetDecryptInfoFromMiInfo(text + "/date", deviceId);
+                    deviceModel.BuildDateUtc = GetDecryptInfoFromMiInfo(text + "/date_utc", deviceId);
+                    deviceModel.BuildDisplayId = GetDecryptInfoFromMiInfo(text + "/display_id", deviceId);
+                    deviceModel.Fingerprint = GetDecryptInfoFromMiInfo(text + "/fingerprint", deviceId);
+                    deviceModel.BuildId = GetDecryptInfoFromMiInfo(text + "/build_id", deviceId);
+                    deviceModel.Release = GetDecryptInfoFromMiInfo(text + "/release", deviceId);
+                    deviceModel.SecurityPath = GetDecryptInfoFromMiInfo(text + "/security_patch", deviceId);
+                    deviceModel.BuildFlavor = GetDecryptInfoFromMiInfo(text + "/build_flavor", deviceId);
+                    deviceModel.BuildHost = GetDecryptInfoFromMiInfo(text + "/build_host", deviceId);
+                    deviceModel.SimPhoneNumber = GetDecryptInfoFromMiInfo(text + "/phone_number", deviceId);
+                    deviceModel.IMSI = GetDecryptInfoFromMiInfo(text + "/imsi", deviceId);
+                    deviceModel.ICCID = GetDecryptInfoFromMiInfo(text + "/iccid", deviceId);
+                    deviceModel.SimOperatorName = GetDecryptInfoFromMiInfo(text + "/network_name", deviceId);
+                    deviceModel.SimOperatorCountry = GetDecryptInfoFromMiInfo(text + "/network_country", deviceId);
+                    deviceModel.SimOperatorNumeric = GetDecryptInfoFromMiInfo(text + "/network_numeric", deviceId);
+                    deviceModel.Latitude = GetDecryptInfoFromMiInfo(text + "/latitude", deviceId);
+                    deviceModel.Longitude = GetDecryptInfoFromMiInfo(text + "/longitude", deviceId);
+                    deviceModel.Timezone = GetDecryptInfoFromMiInfo(text + "/timezone", deviceId);
                 }
                 catch (Exception)
                 {
@@ -3524,47 +3420,45 @@ namespace H2PHONE.Core.Services.ADB
         }
         private static void DeleteSecurityPatch(string deviceId)
         {
-            string text = ADBService.FindMiInfoFolder(deviceId);
-            bool flag = !string.IsNullOrEmpty(text) && ADBService.isPathExists(deviceId, text);
-            if (flag)
+            string text = FindMiInfoFolder(deviceId);
+                        if (!string.IsNullOrEmpty(text) && isPathExists(deviceId, text))
             {
                 string source = text + "/security_patch";
                 string source2 = text + "/security_patch_test";
-                ADBService.RemoveFile(source, deviceId);
-                ADBService.RemoveFile(source2, deviceId);
+                RemoveFile(source, deviceId);
+                RemoveFile(source2, deviceId);
             }
         }
         public static bool isPathExists(string deviceId, string path)
         {
-            string text = ADBService.runCMD("shell ls " + path, deviceId);
+            string text = runCMD("shell ls " + path, deviceId);
             return !string.IsNullOrEmpty(text) && !text.Contains("No such file or directory");
         }
         public static void DisableWifi(bool forceDisabled, bool enbaledOnBooted, string deviceId)
         {
             if (forceDisabled)
             {
-                ADBService.RunCMDNoReturn("shell svc wifi disable", deviceId, 5000);
+                RunCMDNoReturn("shell svc wifi disable", deviceId, 5000);
             }
             if (enbaledOnBooted)
             {
-                ADBService.RunCMDNoReturn("shell settings put global wifi_on 1", deviceId, 5000);
+                RunCMDNoReturn("shell settings put global wifi_on 1", deviceId, 5000);
             }
             else
             {
-                ADBService.RunCMDNoReturn("shell settings put global wifi_on 0", deviceId, 5000);
+                RunCMDNoReturn("shell settings put global wifi_on 0", deviceId, 5000);
             }
             Thread.Sleep(1000);
         }
         public static void SetWifiState(bool enable, string deviceId)
         {
-            ADBService.RunCMDNoReturn("shell svc wifi " + (enable ? "enable" : "disable"), deviceId, 5000);
+            RunCMDNoReturn("shell svc wifi " + (enable ? "enable" : "disable"), deviceId, 5000);
             Thread.Sleep(1000);
         }
         public static string CheckWifiState(string deviceId)
         {
             string result = "enabled";
-            bool flag = ADBService.runCMD("shell \"dumpsys wifi | grep 'Wi-Fi is'\"", deviceId).Contains("Wi-Fi is disabled");
-            if (flag)
+                        if (runCMD("shell \"dumpsys wifi | grep 'Wi-Fi is'\"", deviceId).Contains("Wi-Fi is disabled"))
             {
                 result = "disabled";
             }
@@ -3572,30 +3466,28 @@ namespace H2PHONE.Core.Services.ADB
         }
         public static bool IsDeviceConnected(string deviceId)
         {
-            bool flag = false;
             bool result;
             try
             {
-                result = ADBService.getAllSerials().Any((DeviceModel x) => x.DeviceId.Equals(deviceId));
+                result = getAllSerials().Any((DeviceModel x) => x.DeviceId.Equals(deviceId));
             }
             catch
             {
-                result = flag;
+                result = false;
             }
             return result;
         }
         private static uint CheckMiInfoFolderExists(string deviceId)
         {
-            bool flag = ADBService.isPathExists(deviceId, "/system/etc/mi_info");
+            bool hasSystemMiInfo = isPathExists(deviceId, "/system/etc/mi_info");
             uint result;
-            if (flag)
+            if (hasSystemMiInfo)
             {
                 result = 1U;
             }
             else
             {
-                bool flag2 = ADBService.isPathExists(deviceId, "/system_root/system/etc/mi_info");
-                if (flag2)
+                                if (isPathExists(deviceId, "/system_root/system/etc/mi_info"))
                 {
                     result = 1U;
                 }
@@ -3608,30 +3500,27 @@ namespace H2PHONE.Core.Services.ADB
         }
         public static string FindMiInfoFolder(string deviceId)
         {
-            bool flag = ADBService.isPathExists(deviceId, "/system/etc/mi_info");
+            bool hasSystemMiInfo = isPathExists(deviceId, "/system/etc/mi_info");
             string result;
-            if (flag)
+            if (hasSystemMiInfo)
             {
                 result = "/system/etc/mi_info";
             }
             else
             {
-                bool flag2 = ADBService.isPathExists(deviceId, "/system/system/etc/mi_info");
-                if (flag2)
+                                if (isPathExists(deviceId, "/system/system/etc/mi_info"))
                 {
                     result = "/system/system/etc/mi_info";
                 }
                 else
                 {
-                    bool flag3 = ADBService.isPathExists(deviceId, "/system_root/system/etc/mi_info");
-                    if (flag3)
+                                        if (isPathExists(deviceId, "/system_root/system/etc/mi_info"))
                     {
                         result = "/system_root/system/etc/mi_info";
                     }
                     else
                     {
-                        bool flag4 = ADBService.isPathExists(deviceId, "/data/mi_info");
-                        if (flag4)
+                                                if (isPathExists(deviceId, "/data/mi_info"))
                         {
                             result = "/data/mi_info";
                         }
@@ -3649,7 +3538,7 @@ namespace H2PHONE.Core.Services.ADB
             string result;
             try
             {
-                string[] array = ADBService.runCMD("shell \"logcat -d | grep Wifi\"", deviceId).Split(new string[]
+                string[] array = runCMD("shell \"logcat -d | grep Wifi\"", deviceId).Split(new string[]
                 {
                     "\n",
                     "\r\n"
@@ -3658,27 +3547,23 @@ namespace H2PHONE.Core.Services.ADB
                 string[] array2 = array;
                 foreach (string text in array2)
                 {
-                    bool flag = text.Contains("Proxy settings:");
-                    if (flag)
+                                        if (text.Contains("Proxy settings:"))
                     {
                         list.Add(text);
                     }
                 }
-                bool flag2 = list.Count != 0 && list.Last<string>().Contains("STATIC");
-                if (flag2)
+                                if (list.Count != 0 && list.Last<string>().Contains("STATIC"))
                 {
                     List<string> list2 = new List<string>();
                     array2 = array;
                     foreach (string text2 in array2)
                     {
-                        bool flag3 = text2.Contains("HTTP proxy:");
-                        if (flag3)
+                                                if (text2.Contains("HTTP proxy:"))
                         {
                             list2.Add(text2);
                         }
                     }
-                    bool flag4 = string.IsNullOrEmpty(list2.Last<string>());
-                    if (flag4)
+                                        if (string.IsNullOrEmpty(list2.Last<string>()))
                     {
                         result = string.Empty;
                     }
@@ -3693,8 +3578,7 @@ namespace H2PHONE.Core.Services.ADB
                             ' ',
                             '\t'
                         }, StringSplitOptions.RemoveEmptyEntries)[0];
-                        bool flag5 = !string.IsNullOrEmpty(text4) && !string.IsNullOrEmpty(text5);
-                        if (flag5)
+                                                if (!string.IsNullOrEmpty(text4) && !string.IsNullOrEmpty(text5))
                         {
                             result = text4 + ":" + text5;
                         }
@@ -3719,20 +3603,17 @@ namespace H2PHONE.Core.Services.ADB
         {
             try
             {
-                string text = ADBService.runCMD("shell \"dumpsys wifi | grep HttpProxy\"", deviceId).Replace("\r\n", string.Empty);
-                bool flag = !string.IsNullOrEmpty(text) && text.Contains("HttpProxy:");
-                if (flag)
+                string text = runCMD("shell \"dumpsys wifi | grep HttpProxy\"", deviceId).Replace("\r\n", string.Empty);
+                                if (!string.IsNullOrEmpty(text) && text.Contains("HttpProxy:"))
                 {
                     Regex regex = new Regex("\\[(.)+\\]");
                     Regex regex2 = new Regex("\\d+");
                     int num = text.IndexOf("HttpProxy:");
-                    bool flag2 = num >= 0;
-                    if (flag2)
+                                        if (num >= 0)
                     {
                         string text2 = regex.Match(text.Substring(num + 10)).Value.Replace("[", string.Empty).Replace("]", string.Empty);
                         string value = regex2.Match(text.Substring(text.IndexOf(text2) + text2.Length + 1)).Value;
-                        bool flag3 = !string.IsNullOrEmpty(text2) && !string.IsNullOrEmpty(value);
-                        if (flag3)
+                                                if (!string.IsNullOrEmpty(text2) && !string.IsNullOrEmpty(value))
                         {
                             return string.Join(":", new string[]
                             {
@@ -3750,17 +3631,16 @@ namespace H2PHONE.Core.Services.ADB
         }
         public static string GetCurrentProxyConfig(string deviceId)
         {
-            string text = ADBService.GetSetting("http_proxy", deviceId);
-            bool flag = string.IsNullOrEmpty(text) || text.Equals(":0");
-            if (flag)
+            string text = GetSetting("http_proxy", deviceId);
+                        if (string.IsNullOrEmpty(text) || text.Equals(":0"))
             {
-                text = ADBService.GetWifiProxyManual(deviceId);
+                text = GetWifiProxyManual(deviceId);
             }
             return text;
         }
-        public static ProxyResponseModel GetDevicePublicIP(string deviceSerial, string proxy = "")
+        public static ProxyResponseModel? GetDevicePublicIP(string deviceSerial, string proxy = "")
         {
-            ProxyResponseModel result;
+            ProxyResponseModel? result;
             try
             {
                 string[] array = new string[]
@@ -3772,24 +3652,21 @@ namespace H2PHONE.Core.Services.ADB
                 string str = "";
                 string text = "";
                 int i = 0;
-                bool flag = !string.IsNullOrEmpty(proxy);
-                if (flag)
+                                if (!string.IsNullOrEmpty(proxy))
                 {
                     str = "--proxy http://" + proxy;
                 }
                 while (i < array.Length)
                 {
-                    bool flag2 = !string.IsNullOrEmpty(text);
-                    if (flag2)
+                                        if (!string.IsNullOrEmpty(text))
                     {
                         break;
                     }
                     try
                     {
-                        string text2 = ADBService.runCMD("shell curl -s -S " + str + " " + array[i], deviceSerial).Replace("\r\n", string.Empty);
-                        IPAddress ipaddress;
-                        bool flag3 = IPAddress.TryParse(text2, out ipaddress);
-                        if (flag3)
+                        string text2 = runCMD("shell curl -s -S " + str + " " + array[i], deviceSerial).Replace("\r\n", string.Empty);
+                        IPAddress? ipaddress;
+                                                if (IPAddress.TryParse(text2, out ipaddress))
                         {
                             text = text2;
                             break;
@@ -3800,8 +3677,7 @@ namespace H2PHONE.Core.Services.ADB
                     }
                     i++;
                 }
-                bool flag4 = !string.IsNullOrEmpty(text);
-                if (flag4)
+                                if (!string.IsNullOrEmpty(text))
                 {
                     using (WebConnection webConnection = new WebConnection())
                     {
@@ -3819,7 +3695,7 @@ namespace H2PHONE.Core.Services.ADB
         }
         public static void OnOffScreen(string deviceId)
         {
-            ADBService.RunCMDNoReturn("shell input keyevent KEYCODE_POWER", deviceId, 5000);
+            RunCMDNoReturn("shell input keyevent KEYCODE_POWER", deviceId, 5000);
         }
         public static int GetBatterLevel(string deviceId)
         {
@@ -3827,9 +3703,8 @@ namespace H2PHONE.Core.Services.ADB
             try
             {
                 int num = 0;
-                string text = ADBService.runCMD("shell \"dumpsys battery | grep level\"", deviceId);
-                bool flag = text.Contains("level:");
-                if (flag)
+                string text = runCMD("shell \"dumpsys battery | grep level\"", deviceId);
+                                if (text.Contains("level:"))
                 {
                     num = Convert.ToInt32(text.Split(new char[]
                     {
@@ -3846,19 +3721,19 @@ namespace H2PHONE.Core.Services.ADB
         }
         public static void openPackage(string package, string deviceSerial)
         {
-            ADBService.RunCMDNoReturn("shell \"monkey -p " + package + " -c android.intent.category.LAUNCHER 1\"", deviceSerial, 5000);
+            RunCMDNoReturn("shell \"monkey -p " + package + " -c android.intent.category.LAUNCHER 1\"", deviceSerial, 5000);
         }
         public static void forceStopPackage(string package, string deviceSerial)
         {
-            ADBService.RunCMDNoReturn("shell \"am force-stop " + package + "\"", deviceSerial, 5000);
+            RunCMDNoReturn("shell \"am force-stop " + package + "\"", deviceSerial, 5000);
         }
         public static void openClassName(string className, string deviceId)
         {
-            ADBService.RunCMDNoReturn("shell am start -a " + className, deviceId, 5000);
+            RunCMDNoReturn("shell am start -a " + className, deviceId, 5000);
         }
         public static void inputSwipeEvent(int x1, int y1, int x2, int y2, int speed, string deviceSerial)
         {
-            ADBService.RunCMDNoReturn(string.Format("shell input swipe {0} {1} {2} {3} {4}", new object[]
+            RunCMDNoReturn(string.Format("shell input swipe {0} {1} {2} {3} {4}", new object[]
             {
                 x1,
                 y1,
@@ -3869,75 +3744,70 @@ namespace H2PHONE.Core.Services.ADB
         }
         public static void inputTapEvent(int x, int y, string deviceSerial)
         {
-            ADBService.RunCMDNoReturn(string.Format("shell input tap {0} {1}", x, y), deviceSerial, 5000);
+            RunCMDNoReturn(string.Format("shell input tap {0} {1}", x, y), deviceSerial, 5000);
         }
         public static void inputKeyEvent(string code, string deviceSerial)
         {
-            ADBService.RunCMDNoReturn("shell input keyevent " + code.ToUpper(), deviceSerial, 5000);
+            RunCMDNoReturn("shell input keyevent " + code.ToUpper(), deviceSerial, 5000);
         }
         public static void inputTextEvent(string inputText, string deviceSerial, int delay = 0)
         {
-            ADBService.runCMD("shell ime set com.android.inputmethod.latin/.LatinIME", deviceSerial);
+            runCMD("shell ime set com.android.inputmethod.latin/.LatinIME", deviceSerial);
             Thread.Sleep(100);
-            bool flag = delay == 0;
-            if (flag)
+                        if (delay == 0)
             {
-                ADBService.RunCMDNoReturn("shell \"input text '" + inputText + "'\"", deviceSerial, 5000);
+                RunCMDNoReturn("shell \"input text '" + inputText + "'\"", deviceSerial, 5000);
             }
             else
             {
                 for (int i = 0; i < inputText.Length; i++)
                 {
-                    ADBService.RunCMDNoReturn("shell \"input text '" + inputText[i].ToString() + "'\"", deviceSerial, 5000);
+                    RunCMDNoReturn("shell \"input text '" + inputText[i].ToString() + "'\"", deviceSerial, 5000);
                     Thread.Sleep(delay);
                 }
             }
         }
         public static void inputUnicodeTextEvent(string inputText, string deviceSerial, int delay = 0)
         {
-            ADBService.runCMD("shell ime set com.android.adbkeyboard/.AdbIME", deviceSerial);
+            runCMD("shell ime set com.android.adbkeyboard/.AdbIME", deviceSerial);
             Thread.Sleep(100);
-            bool flag = delay == 0;
-            if (flag)
+                        if (delay == 0)
             {
-                ADBService.runCMD("shell \"am broadcast -a ADB_INPUT_B64 --es msg `echo -n '" + inputText + "' | base64`\"", deviceSerial);
+                runCMD("shell \"am broadcast -a ADB_INPUT_B64 --es msg `echo -n '" + inputText + "' | base64`\"", deviceSerial);
             }
             else
             {
                 for (int i = 0; i < inputText.Length; i++)
                 {
-                    ADBService.runCMD(string.Format("shell \"am broadcast -a ADB_INPUT_B64 --es msg `echo -n '{0}' | base64`\"", inputText[i]), deviceSerial);
+                    runCMD(string.Format("shell \"am broadcast -a ADB_INPUT_B64 --es msg `echo -n '{0}' | base64`\"", inputText[i]), deviceSerial);
                     Thread.Sleep(delay);
                 }
             }
-            string text = ADBService.runCMD("shell ime set com.vng.inputmethod.labankey/.LatinIME", deviceSerial);
-            bool flag2 = string.IsNullOrEmpty(text) || text.Contains("cannot be selected for user");
-            if (flag2)
+            string text = runCMD("shell ime set com.vng.inputmethod.labankey/.LatinIME", deviceSerial);
+                        if (string.IsNullOrEmpty(text) || text.Contains("cannot be selected for user"))
             {
-                ADBService.runCMD("shell ime set com.android.inputmethod.latin/.LatinIME", deviceSerial);
+                runCMD("shell ime set com.android.inputmethod.latin/.LatinIME", deviceSerial);
             }
         }
         public static bool checkUIDumpSuccess(string deviceIP)
         {
-            return ADBService.runCMD("shell uiautomator dump -x", deviceIP).Contains("dumped to");
+            return runCMD("shell uiautomator dump -x", deviceIP).Contains("dumped to");
         }
         public static string readFromFile(string path, string deviceSerial)
         {
-            return ADBService.runCMD("shell \"cat " + path + "\"", deviceSerial);
+            return runCMD("shell \"cat " + path + "\"", deviceSerial);
         }
         public static string curl(string sites, string deviceId, string method = "", string header = "")
         {
-            bool flag = !string.IsNullOrEmpty(header);
-            if (flag)
+                        if (!string.IsNullOrEmpty(header))
             {
                 header = "-H '" + header + "'";
             }
-            bool flag2 = !string.IsNullOrEmpty(method);
-            if (flag2)
+                        if (!string.IsNullOrEmpty(method))
             {
                 method = "-X " + method;
             }
-            return ADBService.runCMD(string.Concat(new string[]
+            return runCMD(string.Concat(new string[]
             {
                 "shell \"curl -s -S ",
                 method,
@@ -3950,65 +3820,63 @@ namespace H2PHONE.Core.Services.ADB
         }
         public static void inputTrackBallPress(string deviceId)
         {
-            ADBService.RunCMDNoReturn("shell input trackball press", deviceId, 5000);
+            RunCMDNoReturn("shell input trackball press", deviceId, 5000);
         }
         public static void inputRollEvent(int dx, int dy, string deviceIP)
         {
-            ADBService.RunCMDNoReturn(string.Format("shell input roll {0} {1}", dx, dy), deviceIP, 5000);
+            RunCMDNoReturn(string.Format("shell input roll {0} {1}", dx, dy), deviceIP, 5000);
         }
         public static void inputPressEvent(string deviceIP)
         {
-            ADBService.RunCMDNoReturn("shell input press", deviceIP, 5000);
+            RunCMDNoReturn("shell input press", deviceIP, 5000);
         }
         public static void inputCharEvent(char text, string deviceSerial)
         {
-            ADBService.RunCMDNoReturn(string.Format("shell \"input text '{0}'\"", text), deviceSerial, 5000);
+            RunCMDNoReturn(string.Format("shell \"input text '{0}'\"", text), deviceSerial, 5000);
         }
         public static void enablePackage(string package, bool isEnabled, string deviceId)
         {
             if (isEnabled)
             {
-                ADBService.RunCMDNoReturn("shell pm enable " + package, deviceId, 5000);
+                RunCMDNoReturn("shell pm enable " + package, deviceId, 5000);
             }
             else
             {
-                ADBService.RunCMDNoReturn("shell pm disable-user " + package, deviceId, 5000);
+                RunCMDNoReturn("shell pm disable-user " + package, deviceId, 5000);
             }
         }
         public static void resetSEContext(string path, string deviceId)
         {
-            ADBService.RunCMDNoReturn("shell restorecon -Rv " + path, deviceId, 5000);
+            RunCMDNoReturn("shell restorecon -Rv " + path, deviceId, 5000);
         }
         public static void updateSettingsInTWRP(string deviceId, bool isOnWifi, string device_name, string android_id, int screenLock = 1)
         {
-            ADBService.CreateTempFolder(deviceId);
+            CreateTempFolder(deviceId);
             string text = "/data/system/users/0/settings_global.xml";
-            string text2 = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), deviceId, "settings_global.xml");
+            string text2 = Path.Combine(AppContext.BaseDirectory, deviceId, "settings_global.xml");
             try
             {
-                ADBService.pullOrPushFile(FileTransferAction.PULL, text, text2, deviceId);
+                pullOrPushFile(FileTransferAction.PULL, text, text2, deviceId);
                 XmlService.editSettingsValue(text2, "wifi_on", "value", isOnWifi ? "1" : "0");
                 XmlService.editSettingsValue(text2, "wifi_on", "package", "android");
-                bool flag = !string.IsNullOrEmpty(device_name);
-                if (flag)
+                                if (!string.IsNullOrEmpty(device_name))
                 {
                     XmlService.editSettingsValue(text2, "device_name", "value", device_name);
                     XmlService.editSettingsValue(text2, "device_name", "defaultValue", device_name);
                     XmlService.editSettingsValue(text2, "device_name", "package", "android");
                 }
-                ADBService.pullOrPushFile(FileTransferAction.PUSH, text2, text, deviceId);
+                pullOrPushFile(FileTransferAction.PUSH, text2, text, deviceId);
                 File.Delete(text2);
             }
             catch
             {
             }
             string text3 = "/data/system/users/0/settings_secure.xml";
-            string text4 = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), deviceId, "settings_secure.xml");
+            string text4 = Path.Combine(AppContext.BaseDirectory, deviceId, "settings_secure.xml");
             try
             {
-                ADBService.pullOrPushFile(FileTransferAction.PULL, text3, text4, deviceId);
-                bool flag2 = !string.IsNullOrEmpty(android_id);
-                if (flag2)
+                pullOrPushFile(FileTransferAction.PULL, text3, text4, deviceId);
+                                if (!string.IsNullOrEmpty(android_id))
                 {
                     XmlService.editSettingsValue(text4, "android_id", "value", android_id);
                     XmlService.editSettingsValue(text4, "android_id", "defaultValue", android_id);
@@ -4017,7 +3885,7 @@ namespace H2PHONE.Core.Services.ADB
                 XmlService.editSettingsValue(text4, "lockscreen.disabled", "value", screenLock.ToString());
                 XmlService.editSettingsValue(text4, "lockscreen.disabled", "defaultValue", screenLock.ToString());
                 XmlService.editSettingsValue(text4, "lockscreen.disabled", "package", "android");
-                ADBService.pullOrPushFile(FileTransferAction.PUSH, text4, text3, deviceId);
+                pullOrPushFile(FileTransferAction.PUSH, text4, text3, deviceId);
                 File.Delete(text4);
             }
             catch
@@ -4041,19 +3909,19 @@ namespace H2PHONE.Core.Services.ADB
                                     switch (device.PhoneType)
                                     {
                                         case PhoneType.XiaoMiA1:
-                                            ADBService.inputTapEvent(500, 730, device.DeviceId);
+                                            inputTapEvent(500, 730, device.DeviceId);
                                             break;
                                         case PhoneType.SamsungS7:
-                                            ADBService.inputTapEvent(500, 850, device.DeviceId);
+                                            inputTapEvent(500, 850, device.DeviceId);
                                             break;
                                         case PhoneType.SamsungS9:
-                                            ADBService.inputTapEvent(500, 880, device.DeviceId);
+                                            inputTapEvent(500, 880, device.DeviceId);
                                             break;
                                         case PhoneType.Pixel3a:
-                                            ADBService.inputTapEvent(500, 735, device.DeviceId);
+                                            inputTapEvent(500, 735, device.DeviceId);
                                             break;
                                         case PhoneType.Pixel3aXL:
-                                            ADBService.inputTapEvent(500, 610, device.DeviceId);
+                                            inputTapEvent(500, 610, device.DeviceId);
                                             break;
                                     }
                                 }
@@ -4063,22 +3931,22 @@ namespace H2PHONE.Core.Services.ADB
                                 switch (device.PhoneType)
                                 {
                                     case PhoneType.XiaoMiA1:
-                                        ADBService.inputTapEvent(865, 1765, device.DeviceId);
+                                        inputTapEvent(865, 1765, device.DeviceId);
                                         break;
                                     case PhoneType.SamsungS7:
-                                        ADBService.inputTapEvent(1200, 2400, device.DeviceId);
+                                        inputTapEvent(1200, 2400, device.DeviceId);
                                         break;
                                     case PhoneType.SamsungS9:
-                                        ADBService.inputTapEvent(1160, 2100, device.DeviceId);
-                                        ADBService.inputTapEvent(1160, 1800, device.DeviceId);
+                                        inputTapEvent(1160, 2100, device.DeviceId);
+                                        inputTapEvent(1160, 1800, device.DeviceId);
                                         break;
                                     case PhoneType.Pixel3a:
-                                        ADBService.inputTapEvent(850, 1650, device.DeviceId);
-                                        ADBService.inputTapEvent(850, 1430, device.DeviceId);
+                                        inputTapEvent(850, 1650, device.DeviceId);
+                                        inputTapEvent(850, 1430, device.DeviceId);
                                         break;
                                     case PhoneType.Pixel3aXL:
-                                        ADBService.inputTapEvent(910, 1450, device.DeviceId);
-                                        ADBService.inputTapEvent(910, 1250, device.DeviceId);
+                                        inputTapEvent(910, 1450, device.DeviceId);
+                                        inputTapEvent(910, 1250, device.DeviceId);
                                         break;
                                 }
                             }
@@ -4088,19 +3956,19 @@ namespace H2PHONE.Core.Services.ADB
                             switch (device.PhoneType)
                             {
                                 case PhoneType.XiaoMiA1:
-                                    ADBService.inputTapEvent(880, 1810, device.DeviceId);
+                                    inputTapEvent(880, 1810, device.DeviceId);
                                     break;
                                 case PhoneType.SamsungS7:
-                                    ADBService.inputTapEvent(1200, 2440, device.DeviceId);
+                                    inputTapEvent(1200, 2440, device.DeviceId);
                                     break;
                                 case PhoneType.SamsungS9:
-                                    ADBService.inputTapEvent(1200, 2665, device.DeviceId);
+                                    inputTapEvent(1200, 2665, device.DeviceId);
                                     break;
                                 case PhoneType.Pixel3a:
-                                    ADBService.inputTapEvent(850, 1985, device.DeviceId);
+                                    inputTapEvent(850, 1985, device.DeviceId);
                                     break;
                                 case PhoneType.Pixel3aXL:
-                                    ADBService.inputTapEvent(930, 1950, device.DeviceId);
+                                    inputTapEvent(930, 1950, device.DeviceId);
                                     break;
                             }
                         }
@@ -4110,23 +3978,23 @@ namespace H2PHONE.Core.Services.ADB
                         switch (device.PhoneType)
                         {
                             case PhoneType.XiaoMiA1:
-                                ADBService.inputTapEvent(200, 1785, device.DeviceId);
+                                inputTapEvent(200, 1785, device.DeviceId);
                                 break;
                             case PhoneType.SamsungS7:
-                                ADBService.inputTapEvent(270, 2385, device.DeviceId);
-                                ADBService.inputTapEvent(270, 2400, device.DeviceId);
-                                ADBService.inputTapEvent(270, 2420, device.DeviceId);
+                                inputTapEvent(270, 2385, device.DeviceId);
+                                inputTapEvent(270, 2400, device.DeviceId);
+                                inputTapEvent(270, 2420, device.DeviceId);
                                 break;
                             case PhoneType.SamsungS9:
-                                ADBService.inputTapEvent(270, 2670, device.DeviceId);
-                                ADBService.inputTapEvent(270, 2665, device.DeviceId);
-                                ADBService.inputTapEvent(270, 2660, device.DeviceId);
+                                inputTapEvent(270, 2670, device.DeviceId);
+                                inputTapEvent(270, 2665, device.DeviceId);
+                                inputTapEvent(270, 2660, device.DeviceId);
                                 break;
                             case PhoneType.Pixel3a:
-                                ADBService.inputTapEvent(0, 0, device.DeviceId);
+                                inputTapEvent(0, 0, device.DeviceId);
                                 break;
                             case PhoneType.Pixel3aXL:
-                                ADBService.inputTapEvent(0, 0, device.DeviceId);
+                                inputTapEvent(0, 0, device.DeviceId);
                                 break;
                         }
                     }
@@ -4136,20 +4004,20 @@ namespace H2PHONE.Core.Services.ADB
                     switch (device.PhoneType)
                     {
                         case PhoneType.XiaoMiA1:
-                            ADBService.inputTapEvent(120, 1800, device.DeviceId);
+                            inputTapEvent(120, 1800, device.DeviceId);
                             break;
                         case PhoneType.SamsungS7:
-                            ADBService.inputTapEvent(150, 2420, device.DeviceId);
-                            ADBService.inputTapEvent(150, 2410, device.DeviceId);
+                            inputTapEvent(150, 2420, device.DeviceId);
+                            inputTapEvent(150, 2410, device.DeviceId);
                             break;
                         case PhoneType.SamsungS9:
-                            ADBService.inputTapEvent(150, 2650, device.DeviceId);
+                            inputTapEvent(150, 2650, device.DeviceId);
                             break;
                         case PhoneType.Pixel3a:
-                            ADBService.inputTapEvent(0, 0, device.DeviceId);
+                            inputTapEvent(0, 0, device.DeviceId);
                             break;
                         case PhoneType.Pixel3aXL:
-                            ADBService.inputTapEvent(0, 0, device.DeviceId);
+                            inputTapEvent(0, 0, device.DeviceId);
                             break;
                     }
                 }
@@ -4159,13 +4027,13 @@ namespace H2PHONE.Core.Services.ADB
                 switch (device.PhoneType)
                 {
                     case PhoneType.SamsungS9:
-                        ADBService.inputTapEvent(500, 880, device.DeviceId);
+                        inputTapEvent(500, 880, device.DeviceId);
                         break;
                     case PhoneType.Pixel3a:
-                        ADBService.inputTapEvent(0, 0, device.DeviceId);
+                        inputTapEvent(0, 0, device.DeviceId);
                         break;
                     case PhoneType.Pixel3aXL:
-                        ADBService.inputTapEvent(0, 0, device.DeviceId);
+                        inputTapEvent(0, 0, device.DeviceId);
                         break;
                 }
             }
@@ -4184,7 +4052,7 @@ namespace H2PHONE.Core.Services.ADB
                 return string.Empty;
             }
 
-            return ADBService.runCMD("shell " + command, deviceId);
+            return runCMD("shell " + command, deviceId);
         }
 
         public static void ShellNoReturn(string deviceId, string command, int timeout = 5000)
@@ -4199,7 +4067,7 @@ namespace H2PHONE.Core.Services.ADB
                 return;
             }
 
-            ADBService.RunCMDNoReturn("shell " + command, deviceId, timeout);
+            RunCMDNoReturn("shell " + command, deviceId, timeout);
         }
 
         public static void StartApp(string deviceId, string packageName, string? activityName = null)
@@ -4211,7 +4079,7 @@ namespace H2PHONE.Core.Services.ADB
 
             if (!string.IsNullOrWhiteSpace(activityName))
             {
-                ADBService.RunCMDNoReturn(
+                RunCMDNoReturn(
                     $"shell am start -n {packageName}/{activityName}",
                     deviceId,
                     5000
@@ -4220,7 +4088,7 @@ namespace H2PHONE.Core.Services.ADB
                 return;
             }
 
-            ADBService.RunCMDNoReturn(
+            RunCMDNoReturn(
                 $"shell monkey -p {packageName} -c android.intent.category.LAUNCHER 1",
                 deviceId,
                 5000
@@ -4234,12 +4102,12 @@ namespace H2PHONE.Core.Services.ADB
                 return;
             }
 
-            ADBService.RunCMDNoReturn($"shell am force-stop {packageName}", deviceId, 5000);
+            RunCMDNoReturn($"shell am force-stop {packageName}", deviceId, 5000);
         }
 
         public static void Tap(string deviceId, int x, int y)
         {
-            ADBService.RunCMDNoReturn($"shell input tap {x} {y}", deviceId, 5000);
+            RunCMDNoReturn($"shell input tap {x} {y}", deviceId, 5000);
         }
 
         public static void Swipe(string deviceId, int x1, int y1, int x2, int y2, int duration = 400)
@@ -4249,7 +4117,7 @@ namespace H2PHONE.Core.Services.ADB
                 duration = 400;
             }
 
-            ADBService.RunCMDNoReturn(
+            RunCMDNoReturn(
                 $"shell input swipe {x1} {y1} {x2} {y2} {duration}",
                 deviceId,
                 5000
@@ -4258,7 +4126,7 @@ namespace H2PHONE.Core.Services.ADB
 
         public static void PressKey(string deviceId, int keyCode)
         {
-            ADBService.RunCMDNoReturn($"shell input keyevent {keyCode}", deviceId, 5000);
+            RunCMDNoReturn($"shell input keyevent {keyCode}", deviceId, 5000);
         }
 
         public static void TypeText(string deviceId, string text)
@@ -4270,7 +4138,7 @@ namespace H2PHONE.Core.Services.ADB
 
             var safeText = EscapeInputText(text);
 
-            ADBService.RunCMDNoReturn($"shell input text \"{safeText}\"", deviceId, 5000);
+            RunCMDNoReturn($"shell input text \"{safeText}\"", deviceId, 5000);
         }
 
         private static string EscapeInputText(string text)

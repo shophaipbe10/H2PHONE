@@ -1,22 +1,31 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Net;
-using System.Text;
-using System.Threading.Tasks;
+using System;
+using System.Net.Http;
 
 namespace H2PHONE.Core.Utils
 {
-    internal class WebConnection : WebClient
+    internal sealed class WebConnection : IDisposable
     {
-   
-        internal int Timeout { get; set; }
+        private readonly HttpClient _httpClient = new();
+        private int _timeout;
 
-        protected override WebRequest GetWebRequest(Uri Address)
+        internal int Timeout
         {
-            WebRequest webRequest = base.GetWebRequest(Address);
-            webRequest.Timeout = this.Timeout * 1000;
-            return webRequest;
+            get => _timeout;
+            set
+            {
+                _timeout = value;
+                _httpClient.Timeout = TimeSpan.FromSeconds(value);
+            }
+        }
+
+        internal string DownloadString(string address)
+        {
+            return _httpClient.GetStringAsync(address).GetAwaiter().GetResult();
+        }
+
+        public void Dispose()
+        {
+            _httpClient.Dispose();
         }
     }
 }

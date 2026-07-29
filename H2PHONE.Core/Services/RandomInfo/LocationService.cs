@@ -1,4 +1,5 @@
-﻿using System;
+﻿
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -16,7 +17,7 @@ namespace H2PHONE.Core.Services.RandomInfo
         public static List<Location> GetLocations()
         {
             List<Location> list = new List<Location>();
-            AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault((Assembly assembly) => assembly.GetName().Name.Contains("POCO"));
+            AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault((Assembly assembly) => assembly.GetName().Name?.Contains("POCO") == true);
             string[] array = EmbeddedResourceService
              .ReadText("location.txt")
              .Split(new char[]
@@ -55,8 +56,7 @@ namespace H2PHONE.Core.Services.RandomInfo
             {
                 string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "MiChanger", "config", "locations.txt");
                 string text = string.Empty;
-                bool flag = File.Exists(path);
-                if (flag)
+                                if (File.Exists(path))
                 {
                     using (StreamReader streamReader = new StreamReader(path))
                     {
@@ -70,12 +70,12 @@ namespace H2PHONE.Core.Services.RandomInfo
                     {
                         try
                         {
-                            bool flag2 = !string.IsNullOrEmpty(text2) && text2.Split(new char[]
+                            bool hasValidCoordinates = !string.IsNullOrEmpty(text2) && text2.Split(new char[]
                             {
                                 '|',
                                 ','
                             }).Length == 2;
-                            if (flag2)
+                            if (hasValidCoordinates)
                             {
                                 list.Add(new Location
                                 {
@@ -109,13 +109,13 @@ namespace H2PHONE.Core.Services.RandomInfo
             List<Location> list = (from x in locationInfos
                                        where x.CountryCode.ToLower().Equals(countryCode.ToLower())
                                        select x).ToList<Location>();
-            bool flag = list != null && list.Count > 0;
+            bool hasLocations = list != null && list.Count > 0;
             Location result;
-            if (flag)
+            if (hasLocations)
             {
                 Location locationInfo = (from l in list
                                              orderby Guid.NewGuid().ToString()
-                                             select l).FirstOrDefault<Location>();
+                                        select l).FirstOrDefault<Location>()!;
                 LocationService.RandomAroundLocation(locationInfo);
                 result = locationInfo;
             }
@@ -123,7 +123,7 @@ namespace H2PHONE.Core.Services.RandomInfo
             {
                 Location locationInfo2 = (from l in locationInfos
                                               orderby Guid.NewGuid().ToString()
-                                              select l).FirstOrDefault<Location>();
+                                         select l).FirstOrDefault<Location>()!;
                 LocationService.RandomAroundLocation(locationInfo2);
                 result = locationInfo2;
             }

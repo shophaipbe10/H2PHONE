@@ -1,4 +1,5 @@
-﻿using System;
+﻿
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
@@ -18,7 +19,7 @@ namespace H2PHONE.Core.Services.Security
             }
             catch
             {
-                result = null;
+                result = null!;
             }
             return result;
         }
@@ -39,16 +40,13 @@ namespace H2PHONE.Core.Services.Security
 
         public static byte[] EncryptStringToBytes_Aes(string plainText, byte[] Key, byte[] IV)
         {
-            bool flag = plainText != null && plainText.Length > 0;
-            if (!flag)
+                        if (!(plainText != null && plainText.Length > 0))
             {
                 throw new ArgumentNullException("plainText");
             }
-            bool flag2 = Key != null && Key.Length != 0;
-            if (flag2)
+                        if (Key != null && Key.Length != 0)
             {
-                bool flag3 = IV != null && IV.Length != 0;
-                if (flag3)
+                                if (IV != null && IV.Length != 0)
                 {
                     using (Aes aes = Aes.Create())
                     {
@@ -75,22 +73,20 @@ namespace H2PHONE.Core.Services.Security
 
         private static string DecryptStringFromBytes_Aes(byte[] cipherText, byte[] Key, byte[] IV)
         {
-            bool flag = cipherText != null && cipherText.Length != 0;
+            bool hasCipherText = cipherText != null && cipherText.Length != 0;
             string result;
-            if (flag)
+            if (hasCipherText)
             {
-                bool flag2 = Key != null && Key.Length != 0;
-                if (flag2)
+                                if (Key != null && Key.Length != 0)
                 {
-                    bool flag3 = IV != null && IV.Length != 0;
-                    if (flag3)
+                                        if (IV != null && IV.Length != 0)
                     {
                         using (Aes aes = Aes.Create())
                         {
                             aes.Key = Key;
                             aes.IV = IV;
                             ICryptoTransform transform = aes.CreateDecryptor(aes.Key, aes.IV);
-                            using (MemoryStream memoryStream = new MemoryStream(cipherText))
+                            using (MemoryStream memoryStream = new MemoryStream(cipherText!))
                             {
                                 using (CryptoStream cryptoStream = new CryptoStream(memoryStream, transform, CryptoStreamMode.Read))
                                 {
@@ -102,16 +98,16 @@ namespace H2PHONE.Core.Services.Security
                             }
                         }
                     }
-                    result = null;
+                    result = null!;
                 }
                 else
                 {
-                    result = null;
+                    result = null!;
                 }
             }
             else
             {
-                result = null;
+                result = null!;
             }
             return result;
         }
@@ -125,8 +121,7 @@ namespace H2PHONE.Core.Services.Security
             {
                 array[i] = bytes[num];
                 num++;
-                bool flag = num >= bytes.Length;
-                if (flag)
+                                if (num >= bytes.Length)
                 {
                     num = 0;
                 }

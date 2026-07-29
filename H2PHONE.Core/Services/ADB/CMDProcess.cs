@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -22,8 +22,7 @@ namespace H2PHONE.Core.Services.ADB
                 process.StartInfo.RedirectStandardError = true;
                 process.StartInfo.StandardOutputEncoding = Encoding.UTF8;
                 process.StartInfo.Arguments = argument;
-                bool flag = timeout == 0;
-                if (flag)
+                                if (timeout == 0)
                 {
                     process.Start();
                     StringBuilder stringBuilder = new StringBuilder();
@@ -68,8 +67,7 @@ namespace H2PHONE.Core.Services.ADB
                     process.StartInfo.CreateNoWindow = true;
                     process.StartInfo.Arguments = argument;
                     process.Start();
-                    bool flag = timeout == -1;
-                    if (flag)
+                                        if (timeout == -1)
                     {
                         process.WaitForExit();
                     }
@@ -93,8 +91,7 @@ namespace H2PHONE.Core.Services.ADB
             {
                 p.OutputDataReceived += delegate (object sender, DataReceivedEventArgs e)
                 {
-                    bool flag2 = e.Data == null;
-                    if (flag2)
+                                        if (e.Data == null)
                     {
                         try
                         {
@@ -116,8 +113,7 @@ namespace H2PHONE.Core.Services.ADB
                 };
                 p.ErrorDataReceived += delegate (object sender, DataReceivedEventArgs e)
                 {
-                    bool flag2 = e.Data == null;
-                    if (flag2)
+                                        if (e.Data == null)
                     {
                         try
                         {
@@ -140,8 +136,7 @@ namespace H2PHONE.Core.Services.ADB
                 p.Start();
                 p.BeginOutputReadLine();
                 p.BeginErrorReadLine();
-                bool flag = p.WaitForExit(timeout) && outputWaitHandle.WaitOne(timeout) && errorWaitHandle.WaitOne(timeout);
-                if (flag)
+                                if (p.WaitForExit(timeout) && outputWaitHandle.WaitOne(timeout) && errorWaitHandle.WaitOne(timeout))
                 {
                     string text = error.ToString().Trim();
                     result = ((!string.IsNullOrEmpty(text) && !forceRegular) ? text : output.ToString().Trim());
