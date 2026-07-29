@@ -12,7 +12,7 @@ namespace H2PHONE.Core.Services.Android
             string scrcpyPath = Path.Combine(
                 AppContext.BaseDirectory,
                 "Resources",
-                "scrcpy-audio",
+                "scrcpy",
                 "scrcpy.exe"
             );
 
