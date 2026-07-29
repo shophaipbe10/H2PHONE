@@ -3,6 +3,14 @@ using Whisper.net;
 
 namespace H2PHONE.Core.Services.Android
 {
+    public interface IAudioTranscriptionService
+    {
+        Task<string> TranscribeEnglishAsync(
+            string audioPath,
+            CancellationToken cancellationToken = default
+        );
+    }
+
     public sealed class WhisperNetAudioTranscriptionService :
         IAudioTranscriptionService,
         IDisposable
