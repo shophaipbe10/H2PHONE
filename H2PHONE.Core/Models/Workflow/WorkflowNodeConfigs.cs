@@ -108,20 +108,25 @@
         public string? Mode { get; set; } = "random";
         public int MaxConsecutiveErrors { get; set; } = 3;
         public double DelayBetweenCyclesSeconds { get; set; } = 0;
+        public int TelegramProgressInterval { get; set; }
+        public bool EnableChildWorkflowTrigger { get; set; }
         public string? LinkConfigId { get; set; }
         public string? ScheduleConfigId { get; set; }
         public string? DefaultWorkflowId { get; set; }
+        public string? DefaultChildWorkflowId { get; set; }
         public List<WorkflowCycleRule> Rules { get; set; } = new();
-        public List<WorkflowCycleRule> AfterRules { get; set; } = new();
+        public WorkflowCycleRule? TriggerRule { get; set; }
         public List<WorkflowCycleLink> Links { get; set; } = new();
     }
 
     public class WorkflowCycleLink : QuotaLinkItem
     {
         public int CycleLength { get; set; } = 20;
+        public bool EnableChildWorkflowTrigger { get; set; }
         public string? DefaultWorkflowId { get; set; }
+        public string? DefaultChildWorkflowId { get; set; }
         public List<WorkflowCycleRule> Rules { get; set; } = new();
-        public List<WorkflowCycleRule> AfterRules { get; set; } = new();
+        public WorkflowCycleRule? TriggerRule { get; set; }
     }
 
     public class WorkflowCycleRule
@@ -129,6 +134,7 @@
         public string? ScheduleGroupId { get; set; }
         public string? Positions { get; set; }
         public string? WorkflowId { get; set; }
+        public string? ChildWorkflowId { get; set; }
         public string? TriggerNodeType { get; set; }
     }
 

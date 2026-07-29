@@ -101,23 +101,34 @@ export type OpenWebConfig = {
 export type QuotaLinkItem = { url?: string; target?: number }
 export type RandomQuotaLinkConfig = { mode?: 'random' | 'sequential'; links?: QuotaLinkItem[] }
 export type SaveDataConfig = { variableName?: string }
-export type WorkflowCycleRule = { scheduleGroupId?: string; positions?: string; workflowId?: string; triggerNodeType?: AdbNodeType }
+export type WorkflowCycleRule = {
+  scheduleGroupId?: string
+  positions?: string
+  workflowId?: string
+  childWorkflowId?: string
+  triggerNodeType?: AdbNodeType
+}
 export type WorkflowCycleLink = QuotaLinkItem & {
   scheduleId?: string
   cycleLength?: number
+  enableChildWorkflowTrigger?: boolean
   defaultWorkflowId?: string
+  defaultChildWorkflowId?: string
   rules?: WorkflowCycleRule[]
-  afterRules?: WorkflowCycleRule[]
+  triggerRule?: WorkflowCycleRule
 }
 export type WorkflowCycleConfig = {
   mode?: 'random' | 'sequential'
   maxConsecutiveErrors?: number
   delayBetweenCyclesSeconds?: number
+  telegramProgressInterval?: number
+  enableChildWorkflowTrigger?: boolean
   linkConfigId?: string
   scheduleConfigId?: string
   defaultWorkflowId?: string
+  defaultChildWorkflowId?: string
   rules?: WorkflowCycleRule[]
-  afterRules?: WorkflowCycleRule[]
+  triggerRule?: WorkflowCycleRule
   links?: WorkflowCycleLink[]
 }
 

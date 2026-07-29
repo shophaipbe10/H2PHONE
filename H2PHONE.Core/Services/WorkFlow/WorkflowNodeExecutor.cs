@@ -546,10 +546,12 @@ namespace H2PHONE.Core.Services.WorkFlow
                 .Parse<SaveDataConfigWrapper>(node)?.SaveData;
             string variableName = config?.VariableName?.Trim() ?? "data";
             string data = variables.TryGetValue(variableName, out object? value) ? value?.ToString()?.Trim() ?? string.Empty : string.Empty;
+            string account = WorkflowVariableHelper.GetText(variables, "account").Trim();
+            string password = WorkflowVariableHelper.GetText(variables, "password").Trim();
             string token = variables.TryGetValue("linkQuotaToken", out object? tokenValue) ? tokenValue?.ToString() ?? string.Empty : string.Empty;
             if (string.IsNullOrWhiteSpace(data)) throw new Exception($"Biến {{{{{variableName}}}}} chưa có dữ liệu");
             if (string.IsNullOrWhiteSpace(token)) throw new Exception("Thiếu lượt giữ quota; cần chạy node Random code trước");
-            await _linkQuotaService.CommitAsync(token, data, deviceId);
+            await _linkQuotaService.CommitAsync(token, data, deviceId, account, password);
             variables.Remove("linkQuotaToken");
             variables["savedData"] = data;
         }
