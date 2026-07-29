@@ -1,7 +1,7 @@
 ﻿using H2PHONE.Core.Enums;
 using H2PHONE.Core.Helpers;
 using H2PHONE.Core.Models.Devices;
-using H2PHONE.Core.Services.ADB;
+using H2PHONE.Core.Services.Android;
 using H2PHONE.Core.Services.Script;
 using Constants = H2PHONE.Core.Enums.Constants;
 

@@ -1,5 +1,5 @@
-using H2PHONE.Core.Models.WorkFlow;
-using H2PHONE.Core.Services.ADB;
+﻿using H2PHONE.Core.Models.WorkFlow;
+using H2PHONE.Core.Services.Android;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using System.Xml.XPath;

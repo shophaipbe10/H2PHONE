@@ -2,6 +2,7 @@ import React from 'react'
 
 import {
   AimOutlined,
+  AudioOutlined,
   ApiOutlined,
   AppstoreAddOutlined,
   BorderOutlined,
@@ -148,6 +149,11 @@ export const ADB_NODE_OPTIONS: {
     type: 'random_text',
     label: 'Random văn bản',
     icon: <KeyOutlined />,
+  },
+  {
+    type: 'captcha',
+    label: 'CAPTCHA âm thanh',
+    icon: <AudioOutlined />,
   },
   {
     type: 'end',
@@ -315,6 +321,14 @@ export const DEFAULT_NODE_CONFIG: Record<AdbNodeType, any> = {
       minYear: 1990,
       maxYear: 2005,
       numberLength: 4,
+    },
+  },
+
+  captcha: {
+    delaySeconds: 0,
+    captcha: {
+      variableName: 'captchaText',
+      timeLimitSeconds: 10,
     },
   },
 }

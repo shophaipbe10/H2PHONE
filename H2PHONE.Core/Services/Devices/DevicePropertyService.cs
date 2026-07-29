@@ -2,7 +2,7 @@
 using H2PHONE.Core.Enums;
 using H2PHONE.Core.Models.Devices;
 using H2PHONE.Core.Models.RandomInfo;
-using H2PHONE.Core.Services.ADB;
+using H2PHONE.Core.Services.Android;
 using H2PHONE.Core.Services.RandomInfo;
 using H2PHONE.Core.Utils;
 

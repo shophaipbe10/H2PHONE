@@ -6,7 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace H2PHONE.Core.Services.Security
+namespace H2PHONE.Core.Services.Android
 {
     public class AESService
     {

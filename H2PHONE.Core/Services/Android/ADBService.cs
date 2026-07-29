@@ -1,4 +1,4 @@
-using Microsoft.VisualBasic;
+﻿using Microsoft.VisualBasic;
 using H2PHONE.BuildProp;
 using H2PHONE.Core.BuildProp;
 using H2PHONE.Core.Enums;
@@ -6,7 +6,6 @@ using H2PHONE.Core.Models.Devices;
 using H2PHONE.Core.Services.Files;
 using H2PHONE.Core.Services.RandomInfo;
 using H2PHONE.Core.Services.Script;
-using H2PHONE.Core.Services.Security;
 using H2PHONE.Core.Utils;
 using System;
 using System.Collections.Generic;
@@ -19,7 +18,7 @@ using System.Threading.Tasks;
 using Constants = H2PHONE.Core.Enums.Constants;
 using H2PHONE.Core.Models.Proxy;
 
-namespace H2PHONE.Core.Services.ADB
+namespace H2PHONE.Core.Services.Android
 {
     public static class ADBService
     {

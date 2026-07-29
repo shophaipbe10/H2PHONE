@@ -1,11 +1,11 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace H2PHONE.Core.Services.ADB
+namespace H2PHONE.Core.Services.Android
 {
     internal class CMDProcess
     {

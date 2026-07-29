@@ -1,0 +1,155 @@
+﻿using System.Diagnostics;
+using H2PHONE.Core.Models.Devices;
+
+namespace H2PHONE.Core.Services.Android
+{
+    public static class ScrcpyService
+    {
+        private const int DefaultAudioTimeLimitSeconds = 10;
+
+        private static string GetScrcpyPath()
+        {
+            string scrcpyPath = Path.Combine(
+                AppContext.BaseDirectory,
+                "Resources",
+                "scrcpy-audio",
+                "scrcpy.exe"
+            );
+
+            if (!File.Exists(scrcpyPath))
+            {
+                throw new FileNotFoundException(
+                    "Không tìm thấy scrcpy.exe tại: " + scrcpyPath,
+                    scrcpyPath
+                );
+            }
+
+            return scrcpyPath;
+        }
+
+        public static string RecordDeviceAudio(
+            string deviceId,
+            int timeLimitSeconds = DefaultAudioTimeLimitSeconds
+        )
+        {
+            if (string.IsNullOrWhiteSpace(deviceId))
+            {
+                throw new ArgumentException("Thiếu deviceId.", nameof(deviceId));
+            }
+
+            if (deviceId.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+                deviceId is "." or "..")
+            {
+                throw new ArgumentException("DeviceId không hợp lệ.", nameof(deviceId));
+            }
+
+            if (timeLimitSeconds <= 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(timeLimitSeconds),
+                    "Thời gian ghi âm phải lớn hơn 0 giây."
+                );
+            }
+
+            string scrcpyPath = GetScrcpyPath();
+            ADBService.CreateTempFolder(deviceId);
+            string deviceFolder = Path.Combine(AppContext.BaseDirectory, deviceId);
+            string audioPath = Path.Combine(deviceFolder, "phone-audio.wav");
+
+
+            using Process process = new Process
+            {
+                StartInfo = new ProcessStartInfo
+                {
+                    FileName = scrcpyPath,
+                    WorkingDirectory = Path.GetDirectoryName(scrcpyPath)!,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true
+                }
+            };
+
+            process.StartInfo.ArgumentList.Add("-s");
+            process.StartInfo.ArgumentList.Add(deviceId);
+            process.StartInfo.ArgumentList.Add("--audio-source=output");
+            process.StartInfo.ArgumentList.Add("--no-video");
+            process.StartInfo.ArgumentList.Add("--no-playback");
+            process.StartInfo.ArgumentList.Add("--require-audio");
+            process.StartInfo.ArgumentList.Add($"--record={audioPath}");
+            process.StartInfo.ArgumentList.Add("--record-format=wav");
+            process.StartInfo.ArgumentList.Add($"--time-limit={timeLimitSeconds}");
+
+            process.Start();
+
+            string standardOutput = process.StandardOutput.ReadToEnd();
+            string standardError = process.StandardError.ReadToEnd();
+            process.WaitForExit();
+
+            if (process.ExitCode != 0)
+            {
+                string error = string.IsNullOrWhiteSpace(standardError)
+                    ? standardOutput
+                    : standardError;
+
+                throw new InvalidOperationException(
+                    $"Không thể ghi âm thiết bị {deviceId}. {error.Trim()}"
+                );
+            }
+
+            if (!File.Exists(audioPath))
+            {
+                throw new IOException("Scrcpy không tạo file âm thanh: " + audioPath);
+            }
+
+            return audioPath;
+        }
+
+        public static async Task<AudioTranscriptionResult> RecordAndTranscribeEnglishAsync(
+            string deviceId,
+            IAudioTranscriptionService transcriptionService,
+            int timeLimitSeconds = DefaultAudioTimeLimitSeconds,
+            CancellationToken cancellationToken = default
+        )
+        {
+            ArgumentNullException.ThrowIfNull(transcriptionService);
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            string audioPath = await Task.Run(
+                () => RecordDeviceAudio(deviceId, timeLimitSeconds),
+                cancellationToken
+            );
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            string text = await transcriptionService.TranscribeEnglishAsync(
+                audioPath,
+                cancellationToken
+            );
+
+            return new AudioTranscriptionResult
+            {
+                AudioPath = audioPath,
+                Text = text?.Trim() ?? string.Empty,
+                TimeLimitSeconds = timeLimitSeconds
+            };
+        }
+
+        public static async Task<AudioTranscriptionResult> RecordAndTranscribeEnglishAsync(
+            string deviceId,
+            int timeLimitSeconds = DefaultAudioTimeLimitSeconds,
+            CancellationToken cancellationToken = default
+        )
+        {
+            using WhisperNetAudioTranscriptionService transcriptionService = new();
+
+            return await RecordAndTranscribeEnglishAsync(
+                deviceId,
+                transcriptionService,
+                timeLimitSeconds,
+                cancellationToken
+            );
+        }
+    }
+}

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import {
   AimOutlined,
+  AudioOutlined,
   ApiOutlined,
   AppstoreAddOutlined,
   BorderOutlined,
@@ -45,6 +46,7 @@ const iconMap: Record<AdbNodeType, ReactNode> = {
   api_request: <ApiOutlined />,
   set_variable: <TagsOutlined />,
   random_text: <KeyOutlined />,
+  captcha: <AudioOutlined />,
 }
 
 const subTextMap: Record<AdbNodeType, string> = {
@@ -69,6 +71,7 @@ const subTextMap: Record<AdbNodeType, string> = {
   api_request: 'HTTP request custom',
   set_variable: 'Lưu giá trị thủ công',
   random_text: 'Random mật khẩu',
+  captcha: 'Ghi âm CAPTCHA và lưu text vào biến',
 }
 
 export default function AdbFlowNode({ data, selected }: NodeProps<AdbFlowNodeType>) {

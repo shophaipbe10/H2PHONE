@@ -221,6 +221,17 @@
         public int NumberLength { get; set; } = 4;
     }
 
+    public class CaptchaConfigWrapper : NodeBaseConfig
+    {
+        public CaptchaConfig? Captcha { get; set; }
+    }
+
+    public class CaptchaConfig
+    {
+        public string? VariableName { get; set; } = "captchaText";
+        public int TimeLimitSeconds { get; set; } = 10;
+    }
+
     public class ChangePhoneConfigWrapper : NodeBaseConfig
     {
         public ChangePhoneConfig? ChangePhone { get; set; }

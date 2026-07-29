@@ -1,8 +1,8 @@
-using H2PHONE.Core.Models.Devices;
+﻿using H2PHONE.Core.Models.Devices;
 using H2PHONE.Core.Models.WorkFlow;
 using H2PHONE.Core.Requests.Devices;
 using H2PHONE.Core.Requests.WorkFlow;
-using H2PHONE.Core.Services.ADB;
+using H2PHONE.Core.Services.Android;
 using H2PHONE.Core.Services.Devices;
 using H2PHONE.Core.Services.RandomInfo;
 using H2PHONE.Core.Services.WorkFlow.Helpers;
@@ -94,6 +94,14 @@ namespace H2PHONE.Core.Services.WorkFlow
 
                 case "random_link":
                     await RunRandomQuotaLinkNodeAsync(node, variables);
+                    return;
+
+                case "captcha":
+                    await RunCaptchaNodeAsync(
+                        deviceId,
+                        node,
+                        variables
+                    );
                     return;
 
                 case "save_data":
@@ -1173,6 +1181,38 @@ namespace H2PHONE.Core.Services.WorkFlow
 
             variables[variableName] =
                 value;
+        }
+
+        private static async Task RunCaptchaNodeAsync(
+            string deviceId,
+            WorkflowNodeRequest node,
+            Dictionary<string, object?> variables
+        )
+        {
+            CaptchaConfig config =
+                WorkflowNodeConfigParser
+                    .Parse<CaptchaConfigWrapper>(node)?
+                    .Captcha
+                ?? new CaptchaConfig();
+
+            string variableName =
+                string.IsNullOrWhiteSpace(config.VariableName)
+                    ? "captchaText"
+                    : config.VariableName.Trim();
+
+            int timeLimitSeconds =
+                config.TimeLimitSeconds > 0
+                    ? config.TimeLimitSeconds
+                    : 10;
+
+            AudioTranscriptionResult result =
+                await ScrcpyService.RecordAndTranscribeEnglishAsync(
+                    deviceId,
+                    timeLimitSeconds
+                );
+
+            variables[variableName] = result.Text;
+            variables[$"{variableName}AudioPath"] = result.AudioPath;
         }
 
         private static RandomDeviceRequest

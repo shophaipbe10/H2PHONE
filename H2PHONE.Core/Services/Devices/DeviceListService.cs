@@ -1,5 +1,5 @@
 ﻿using H2PHONE.Core.Models.Devices;
-using H2PHONE.Core.Services.ADB;
+using H2PHONE.Core.Services.Android;
 
 namespace H2PHONE.Core.Services.Devices
 {

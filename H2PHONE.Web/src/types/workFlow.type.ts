@@ -20,6 +20,7 @@ export type AdbNodeType =
   | 'get_variable'
   | 'set_proxy'
   | 'random_text'
+  | 'captcha'
 
 export type ApiMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
@@ -81,6 +82,11 @@ export type RandomTextConfig = {
   minYear?: number
   maxYear?: number
   numberLength?: number
+}
+
+export type CaptchaConfig = {
+  variableName?: string
+  timeLimitSeconds?: number
 }
 
 export type SetProxyConfig = {
@@ -193,6 +199,9 @@ export type AdbNodeConfig = {
 
   /** Random Text */
   randomText?: RandomTextConfig
+
+  /** Audio CAPTCHA */
+  captcha?: CaptchaConfig
 }
 
 export type WorkflowNodeRunStatus = 'pending' | 'running' | 'success' | 'failed'

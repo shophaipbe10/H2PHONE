@@ -550,6 +550,29 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
             </div>
           )}
 
+          {nodeType === 'captcha' && (
+            <div className="flex flex-col gap-4">
+              <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
+                Ghi âm CAPTCHA tiếng Anh từ thiết bị, giải bằng Whisper và lưu text vào biến workflow.
+              </div>
+
+              <FloatingField
+                name={['captcha', 'variableName']}
+                label="Variable Name"
+                required
+                style={STYLES.DEFAULT}
+              />
+
+              <FloatingField
+                name={['captcha', 'timeLimitSeconds']}
+                label="Thời gian ghi âm (giây)"
+                type="number"
+                rules={[{ type: 'number', min: 1, message: 'Thời gian phải lớn hơn hoặc bằng 1 giây' }]}
+                style={STYLES.DEFAULT}
+              />
+            </div>
+          )}
+
           {nodeType === 'open_web' && (
             <div className="flex flex-col gap-4">
               <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">

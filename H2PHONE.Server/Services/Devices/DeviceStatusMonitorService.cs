@@ -1,6 +1,6 @@
 ﻿using H2PHONE.Core.Enums;
 using H2PHONE.Core.Models.Devices;
-using H2PHONE.Core.Services.ADB;
+using H2PHONE.Core.Services.Android;
 
 namespace H2PHONE.Server.Services.Devices
 {
