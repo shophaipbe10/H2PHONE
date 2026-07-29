@@ -9,13 +9,13 @@ namespace H2PHONE.Core.Services.Devices
 
         public DeviceConfigService()
         {
-            _configDirectory = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "config");
+            _configDirectory = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ConfigDevice");
         }
 
         public DeviceConfigService(string configDirectory)
         {
             _configDirectory = string.IsNullOrWhiteSpace(configDirectory)
-                ? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "config")
+                ? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ConfigDevice")
                 : configDirectory;
         }
 
