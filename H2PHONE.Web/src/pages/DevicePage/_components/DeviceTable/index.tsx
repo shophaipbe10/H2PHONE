@@ -10,7 +10,6 @@ type DeviceTableProps = {
   devices: DeviceModelWithRealtime[]
   loading: boolean
   randomLoading: boolean
-  workflowLoading?: boolean
   workflowStopping?: boolean
   runningWorkflowDeviceIds?: string[]
   selectedDevice: DeviceModelWithRealtime | null
@@ -24,7 +23,6 @@ export default function DeviceTable({
   devices,
   loading,
   randomLoading,
-  workflowLoading = false,
   workflowStopping = false,
   runningWorkflowDeviceIds = [],
   selectedDevice,
@@ -40,9 +38,9 @@ export default function DeviceTable({
     const isWorkflowLoading = runningWorkflowDeviceIds.includes(currentDeviceId)
 
     return (
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <Tooltip title="Tạo / Thay đổi thông tin thiết bị"><Button type="primary" shape="circle" icon={<ExperimentOutlined />} loading={isRandomLoading} disabled={workflowLoading} onClick={() => onOpenRandom(record)} className="!h-10 !w-10 !min-w-10 !border-0 !shadow-[0_4px_12px_rgba(var(--theme-primary-rgb),0.28)]" style={{ background: 'linear-gradient(135deg, var(--theme-primary) 0%, var(--theme-accent) 100%)', color: 'var(--text-on-primary)' }} /></Tooltip>
-        <Tooltip title="Chạy luồng"><Button shape="circle" icon={<ThunderboltOutlined />} loading={isWorkflowLoading} disabled={workflowLoading && !isWorkflowLoading} onClick={() => onOpenWorkflow(record)} className="!h-10 !w-10 !min-w-10 !border-amber-300 !bg-amber-50 !text-amber-700 hover:!border-amber-400 hover:!bg-amber-100" /></Tooltip>
+      <div className="flex flex-nowrap items-center justify-end gap-2">
+        <Tooltip title="Tạo / Thay đổi thông tin thiết bị"><Button type="primary" shape="circle" icon={<ExperimentOutlined />} loading={isRandomLoading} disabled={isWorkflowLoading} onClick={() => onOpenRandom(record)} className="!h-10 !w-10 !min-w-10 !border-0 !shadow-[0_4px_12px_rgba(var(--theme-primary-rgb),0.28)]" style={{ background: 'linear-gradient(135deg, var(--theme-primary) 0%, var(--theme-accent) 100%)', color: 'var(--text-on-primary)' }} /></Tooltip>
+        <Tooltip title="Chạy luồng"><Button shape="circle" icon={<ThunderboltOutlined />} loading={isWorkflowLoading} disabled={isWorkflowLoading} onClick={() => onOpenWorkflow(record)} className="!h-10 !w-10 !min-w-10 !border-amber-300 !bg-amber-50 !text-amber-700 hover:!border-amber-400 hover:!bg-amber-100" /></Tooltip>
         <Tooltip title="Xem nhật ký luồng chạy"><Button shape="circle" icon={<FileSearchOutlined />} onClick={() => onOpenLogs(record)} className="!h-10 !w-10 !min-w-10 !border-blue-300 !bg-blue-50 !text-blue-700 hover:!border-blue-500 hover:!bg-blue-100" /></Tooltip>
         {isWorkflowLoading && <Tooltip title="Dừng luồng"><Button danger shape="circle" icon={<StopOutlined />} loading={workflowStopping} onClick={() => onStopWorkflow(record)} aria-label="Dừng luồng" className="!h-10 !w-10 !min-w-10" /></Tooltip>}
       </div>
@@ -105,7 +103,7 @@ export default function DeviceTable({
     {
       title: 'Thao tác',
       key: 'actions',
-      width: 210,
+      width: 260,
       align: 'center',
       fixed: 'right',
       render: (_: unknown, record) => <div className="flex justify-center">{renderActions(record)}</div>,
@@ -122,7 +120,7 @@ export default function DeviceTable({
         columns={columns}
         dataSource={devices}
         pagination={false}
-        scroll={{ x: 1350 }}
+        scroll={{ x: 1400 }}
         locale={{
           emptyText: <Empty description="Chưa có thiết bị" />,
         }}

@@ -30,7 +30,7 @@ export default function DevicePage() {
 
   const [randomLoading, setRandomLoading] = useState(false)
   const [changeLoading, setChangeLoading] = useState(false)
-  const [runningWorkflowDeviceId, setRunningWorkflowDeviceId] = useState('')
+  const [startingWorkflowDeviceIds, setStartingWorkflowDeviceIds] = useState<string[]>([])
   const [logDeviceId, setLogDeviceId] = useState('')
 
   const [randomInfo, setRandomInfo] = useState<DeviceModel | null>(null)
@@ -49,7 +49,7 @@ export default function DevicePage() {
     refetchOnMountOrArgChange: true,
   })
 
-  const [runWorkflow, { isLoading: isRunningWorkflow }] = useRunWorkflowMutation()
+  const [runWorkflow] = useRunWorkflowMutation()
   const [stopWorkflow, { isLoading: isStoppingWorkflow }] = useStopWorkflowMutation()
 
   const {
@@ -69,8 +69,8 @@ export default function DevicePage() {
   const loading = isLoadingDevices || isFetchingDevices
   const optionLoading = isLoadingCountries || isLoadingCarriers || isLoadingConfig || isFetchingConfig
   const runningWorkflowDeviceIds = useMemo(() => {
-    return [...new Set([...serverRunningDeviceIds, ...(runningWorkflowDeviceId ? [runningWorkflowDeviceId] : [])])]
-  }, [runningWorkflowDeviceId, serverRunningDeviceIds])
+    return [...new Set([...serverRunningDeviceIds, ...startingWorkflowDeviceIds])]
+  }, [serverRunningDeviceIds, startingWorkflowDeviceIds])
 
   const workflowOptions = useMemo(() => {
     return workflows.map((item) => ({
@@ -129,7 +129,7 @@ export default function DevicePage() {
 
     const workflowId = selectedWorkflowId
 
-    setRunningWorkflowDeviceId(deviceId)
+    setStartingWorkflowDeviceIds((current) => [...new Set([...current, deviceId])])
 
     // Đóng modal chọn workflow ngay khi người dùng bấm Chạy.
     handleCloseWorkflowModal()
@@ -146,7 +146,7 @@ export default function DevicePage() {
     } catch (error: any) {
       notiError(error, 'Chạy luồng thất bại')
     } finally {
-      setRunningWorkflowDeviceId('')
+      setStartingWorkflowDeviceIds((current) => current.filter((id) => id !== deviceId))
       refetchRunningWorkflows()
     }
   }
@@ -195,7 +195,6 @@ export default function DevicePage() {
         loading={loading}
         randomLoading={randomLoading}
         selectedDevice={selectedDevice}
-        workflowLoading={isRunningWorkflow || runningWorkflowDeviceIds.length > 0}
         workflowStopping={isStoppingWorkflow}
         runningWorkflowDeviceIds={runningWorkflowDeviceIds}
         onOpenRandom={handleOpenRandom}

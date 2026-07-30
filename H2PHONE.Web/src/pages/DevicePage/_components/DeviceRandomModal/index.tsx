@@ -388,7 +388,7 @@ export default function DeviceRandomModal({
             </div>
 
             <div className="min-w-0">
-                <h3 className={`m-0 truncate text-lg font-bold ${titleGradientClass}`}>Tạo và thay đổi thông tin thiết bị</h3>
+              <h3 className={`m-0 truncate text-lg font-bold ${titleGradientClass}`}>Tạo và thay đổi thông tin thiết bị</h3>
               <div className="mt-1 truncate text-sm font-normal text-slate-500">
                 {selectedDevice?.deviceId || selectedDevice?.serialNo || 'Chưa chọn thiết bị'}
               </div>
@@ -397,9 +397,9 @@ export default function DeviceRandomModal({
 
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone="blue">OS: {selectedDevice?.originOS ?? '-'}</Badge>
-              <Badge tone="green">Loại điện thoại: {selectedDevice?.phoneType ?? '-'}</Badge>
+            <Badge tone="green">Loại điện thoại: {selectedDevice?.phoneType ?? '-'}</Badge>
             <Badge tone={getActionStatusColor(selectedDevice)}>{getActionStatusText(selectedDevice)}</Badge>
-              <Badge tone={randomInfo ? 'success' : 'default'}>{randomInfo ? 'Đã tạo' : 'Chưa tạo'}</Badge>
+            <Badge tone={randomInfo ? 'success' : 'default'}>{randomInfo ? 'Đã tạo' : 'Chưa tạo'}</Badge>
           </div>
         </div>
 
@@ -424,7 +424,9 @@ export default function DeviceRandomModal({
   const modalFooter = (
     <div className="flex flex-col gap-3 border-t border-[#AAD6FF] bg-white px-5 py-4 shadow-[0px_-2px_4px_0px_#C0E0FF] sm:flex-row sm:items-center sm:justify-between">
       <div className="text-xs leading-5 text-slate-500">
-              {randomInfo ? 'Đã tạo thông tin ngẫu nhiên, có thể chỉnh lại trước khi thay đổi.' : 'Hãy tạo thông tin ngẫu nhiên để lấy thông tin thiết bị mới.'}
+        {randomInfo
+          ? 'Đã tạo thông tin ngẫu nhiên, có thể chỉnh lại trước khi thay đổi.'
+          : 'Hãy tạo thông tin ngẫu nhiên để lấy thông tin thiết bị mới.'}
       </div>
 
       <div className="flex flex-wrap justify-end gap-2">
@@ -439,7 +441,7 @@ export default function DeviceRandomModal({
           disabled={changeLoading}
           onClick={handleRandom}
         >
-              Tạo thông tin
+          Tạo thông tin
         </GradientButton>
 
         <GradientButton
@@ -449,7 +451,7 @@ export default function DeviceRandomModal({
           disabled={!randomInfo || randomLoading}
           onClick={handleChange}
         >
-              Thay đổi thiết bị
+          Thay đổi thiết bị
         </GradientButton>
       </div>
     </div>
@@ -498,7 +500,7 @@ export default function DeviceRandomModal({
               <div className="h-full rounded-3xl border border-[#AAD6FF] bg-white p-4 shadow-[0px_4px_4px_0px_#ACC9FF99]">
                 <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
                   <div>
-                <div className={`text-base font-bold ${titleGradientClass}`}>Bộ lọc ngẫu nhiên</div>
+                    <div className={`text-base font-bold ${titleGradientClass}`}>Bộ lọc ngẫu nhiên</div>
 
                     <div className="mt-1 text-xs text-slate-500">Lọc brand, model, OS, SIM carrier.</div>
                   </div>
@@ -588,7 +590,7 @@ export default function DeviceRandomModal({
                   </Form.Item>
 
                   <Form.Item name="resetFactory" valuePropName="checked" className="!mb-2">
-                    <Checkbox className={checkboxClass}>Reset factory sau khi đổi</Checkbox>
+                    <Checkbox className={checkboxClass}>Khôi phục cài đặt gốc sau khi đổi</Checkbox>
                   </Form.Item>
 
                   <Form.Item name="selectPassSafetyNetDevice" valuePropName="checked" className="!mb-2">
@@ -650,17 +652,17 @@ export default function DeviceRandomModal({
               <div className="h-full rounded-3xl border border-[#AAD6FF] bg-white p-4 shadow-[0px_4px_4px_0px_#ACC9FF99]">
                 <div className="mb-4 flex items-center justify-between border-b border-blue-100 pb-3">
                   <div>
-                <div className={`text-base font-bold ${titleGradientClass}`}>Kết quả ngẫu nhiên</div>
+                    <div className={`text-base font-bold ${titleGradientClass}`}>Kết quả ngẫu nhiên</div>
 
                     <div className="mt-1 text-xs text-slate-500">Thông tin có thể chỉnh trước khi change.</div>
                   </div>
 
-              <Badge tone={randomInfo ? 'success' : 'default'}>Kết quả</Badge>
+                  <Badge tone={randomInfo ? 'success' : 'default'}>Kết quả</Badge>
                 </div>
 
                 {!randomInfo && (
                   <div className="mb-4 rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 py-5 text-center text-sm text-slate-500">
-                  Bấm <span className="font-semibold text-amber-600">Tạo thông tin</span> để tạo thông tin mới.
+                    Bấm <span className="font-semibold text-amber-600">Tạo thông tin</span> để tạo thông tin mới.
                   </div>
                 )}
 

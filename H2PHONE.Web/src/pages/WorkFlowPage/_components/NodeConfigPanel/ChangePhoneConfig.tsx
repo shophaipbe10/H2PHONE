@@ -119,7 +119,7 @@ export default function ChangePhoneConfig({ value, onChange }: Props) {
 
         <div className="flex flex-col gap-4">
           <Form.Item name="isAutoRandom" valuePropName="checked" className={checkboxItemClassName}>
-            <Checkbox>Tạo ngẫu nhiên (không dùng cơ sở dữ liệu)</Checkbox>
+            <Checkbox>Tự random (không dùng DB)</Checkbox>
           </Form.Item>
 
           <Form.Item name="resetFactory" valuePropName="checked" className={checkboxItemClassName}>
