@@ -305,7 +305,7 @@ export default function WorkFlowPage() {
           (edge) => edge.source === connection.source && (edge.sourceHandle || null) === (connection.sourceHandle || null),
         )
         if (sourceHandleAlreadyConnected) {
-          message.warning('Cổng ra này đã được nối với một node khác')
+          message.warning('Cổng ra này đã được nối với một bước khác')
           return prevEdges
         }
 
@@ -405,7 +405,7 @@ export default function WorkFlowPage() {
 
   const handleDeleteNode = (nodeId: string) => {
     if (nodeId === 'start') {
-      message.warning('Không thể xoá node bắt đầu')
+      message.warning('Không thể xoá bước bắt đầu')
       return
     }
 
@@ -429,7 +429,7 @@ export default function WorkFlowPage() {
 
     while (currentNode) {
       if (visited.has(currentNode.id)) {
-        message.error(`Workflow bị lặp vòng tại node: ${currentNode.data.label}`)
+        message.error(`Luồng chạy bị lặp vòng tại bước: ${currentNode.data.label}`)
         break
       }
 
@@ -445,7 +445,7 @@ export default function WorkFlowPage() {
       currentNode = nodeMap.get(nextEdge.target)
 
       if (!currentNode) {
-        message.error(`Không tìm thấy node target: ${nextEdge.target}`)
+        message.error(`Không tìm thấy bước đích: ${nextEdge.target}`)
         break
       }
     }
@@ -497,31 +497,31 @@ export default function WorkFlowPage() {
     const hasStart = latestNodes.some((node) => node.data.type === 'start')
 
     if (!hasStart) {
-      message.error('Workflow phải có node bắt đầu')
+      message.error('Luồng chạy phải có bước bắt đầu')
       return false
     }
 
     if (latestNodes.length <= 1) {
-      message.error('Workflow chưa có node xử lý')
+      message.error('Luồng chạy chưa có bước xử lý')
       return false
     }
 
     if (latestEdges.length === 0) {
-      message.error('Workflow chưa nối luồng chạy')
+      message.error('Các bước trong luồng chạy chưa được kết nối')
       return false
     }
 
     const startNode = latestNodes.find((node) => node.data.type === 'start')
 
     if (!startNode) {
-      message.error('Không tìm thấy node bắt đầu')
+      message.error('Không tìm thấy bước bắt đầu')
       return false
     }
 
     const firstEdge = latestEdges.find((edge) => edge.source === startNode.id)
 
     if (!firstEdge) {
-      message.error('Node bắt đầu chưa được nối với node tiếp theo')
+      message.error('Bước bắt đầu chưa được nối với bước tiếp theo')
       return false
     }
 
@@ -536,7 +536,7 @@ export default function WorkFlowPage() {
     })
 
     if (multipleOutputNode) {
-      message.error(`Node "${multipleOutputNode.data.label}" đang nối ra nhiều hơn 1 luồng`)
+      message.error(`Bước "${multipleOutputNode.data.label}" đang nối ra nhiều hơn một luồng`)
       return false
     }
 
@@ -552,7 +552,7 @@ export default function WorkFlowPage() {
     const workflow = workflows.find((item) => item.id === workflowId)
 
     if (!workflow) {
-      message.error('Không tìm thấy workflow')
+      message.error('Không tìm thấy luồng chạy')
       return
     }
 
@@ -592,7 +592,7 @@ export default function WorkFlowPage() {
     setNodes(nextNodes.length > 0 ? nextNodes : initialNodes)
     setEdges(nextEdges)
 
-    message.success(`Đã load workflow: ${workflow.name}`)
+    message.success(`Đã tải luồng chạy: ${workflow.name}`)
   }
 
   const handleNewWorkflow = () => {
@@ -601,7 +601,7 @@ export default function WorkFlowPage() {
     setSelectedNodeId(null)
     setNodes(initialNodes)
     setEdges([])
-    message.success('Đã tạo workflow mới')
+    message.success('Đã tạo luồng chạy mới')
   }
 
   const handleRun = async () => {
@@ -619,8 +619,6 @@ export default function WorkFlowPage() {
 
     const payload = buildWorkflowPayload()
 
-    console.log('RUN_PAYLOAD:', payload)
-
     try {
       const result = await runWorkflow({
         deviceIds: [deviceId],
@@ -629,11 +627,10 @@ export default function WorkFlowPage() {
         runMode: 'sequential',
       }).unwrap()
 
-      console.log('RUN_WORKFLOW_RESULT:', result)
-      message.success(result?.message || 'Đã chạy workflow')
+      message.success(result?.message || 'Đã chạy luồng')
       handleCloseRunModal()
     } catch (error: any) {
-      notiError(error, 'Chạy workflow thất bại')
+      notiError(error, 'Chạy luồng thất bại')
     }
   }
 
@@ -646,8 +643,6 @@ export default function WorkFlowPage() {
   const handleSubmitWorkflow = async (nextWorkflowName: string) => {
     const payload = buildWorkflowPayload()
 
-    console.log('SAVE_PAYLOAD:', payload)
-
     try {
       if (selectedWorkflowId) {
         const updated = await updateWorkflow({
@@ -659,7 +654,7 @@ export default function WorkFlowPage() {
 
         setWorkflowName(updated.name)
         setSaveModalOpen(false)
-        message.success('Đã cập nhật workflow')
+        message.success('Đã cập nhật luồng chạy')
         return
       }
 
@@ -672,9 +667,9 @@ export default function WorkFlowPage() {
       setSelectedWorkflowId(saved.id)
       setWorkflowName(saved.name)
       setSaveModalOpen(false)
-      message.success('Đã lưu workflow vào file JSON')
+      message.success('Đã lưu luồng chạy vào tệp JSON')
     } catch (error: any) {
-      notiError(error, 'Lưu workflow thất bại')
+      notiError(error, 'Lưu luồng chạy thất bại')
     }
   }
 
@@ -689,7 +684,7 @@ export default function WorkFlowPage() {
     anchor.download = `${safeName}.json`
     anchor.click()
     URL.revokeObjectURL(url)
-    message.success('Đã xuất file JSON workflow')
+    message.success('Đã xuất tệp JSON của luồng chạy')
   }
 
   const handleImport = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -734,7 +729,7 @@ export default function WorkFlowPage() {
       setSelectedNodeId(null)
       setNodes(nextNodes)
       setEdges(nextEdges)
-      message.success('Đã nhập workflow từ JSON\nBấm Lưu để tạo workflow mới')
+      message.success('Đã nhập luồng chạy từ JSON\nBấm Lưu để tạo luồng chạy mới')
     } catch (error: any) {
       notiError(error, 'Không nhập được file JSON')
     }
@@ -743,9 +738,9 @@ export default function WorkFlowPage() {
   const handleDeleteWorkflow = () => {
     if (!selectedWorkflowId) return
     Modal.confirm({
-      title: 'Xóa workflow?',
-      content: `Workflow “${workflowName || 'đang chọn'}” sẽ bị xóa và không thể khôi phục.`,
-      okText: 'Xóa workflow',
+      title: 'Xóa luồng chạy?',
+      content: `Luồng “${workflowName || 'đang chọn'}” sẽ bị xóa và không thể khôi phục.`,
+      okText: 'Xóa luồng chạy',
       cancelText: 'Hủy',
       okButtonProps: { danger: true, loading: isDeleting },
       async onOk() {
@@ -753,9 +748,9 @@ export default function WorkFlowPage() {
           await deleteWorkflow(selectedWorkflowId).unwrap()
           workflowPickerForm.setFieldValue('workflowId', undefined)
           handleNewWorkflow()
-          message.success('Đã xóa workflow')
+          message.success('Đã xóa luồng chạy')
         } catch (error: any) {
-          notiError(error, 'Xóa workflow thất bại')
+          notiError(error, 'Xóa luồng chạy thất bại')
           throw error
         }
       },
@@ -772,11 +767,11 @@ export default function WorkFlowPage() {
         rootClassName="workflow-mobile-palette"
         title={
           <div className="flex w-full items-center justify-between gap-3">
-            <span className="font-bold text-[var(--text-primary)]">Chọn ADB Node</span>
+            <span className="font-bold text-[var(--text-primary)]">Chọn bước ADB</span>
             <button
               type="button"
               onClick={() => setNodePaletteOpen(false)}
-              aria-label="Đóng danh sách node"
+              aria-label="Đóng danh sách bước"
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-red-200 bg-red-50 text-red-600 transition hover:border-red-400 hover:bg-red-100"
             >
               <CloseOutlined />
@@ -804,17 +799,6 @@ export default function WorkFlowPage() {
         <input ref={importInputRef} type="file" accept="application/json,.json" className="hidden" onChange={handleImport} />
 
         <div className="z-10 flex shrink-0 flex-col items-start gap-2 border-b border-[var(--border-default)] bg-white/95 p-3 backdrop-blur-sm sm:p-4">
-          <FlowToolbar
-            onRun={handleRun}
-            onSave={handleSave}
-            onExport={handleExport}
-            onImport={() => importInputRef.current?.click()}
-            onArrange={handleArrangeNodes}
-            onOpenNodePalette={() => setNodePaletteOpen(true)}
-            runLoading={isRunning}
-            saveLoading={saveLoading}
-          />
-
           <div className="flex w-full items-center justify-start gap-2">
             <Form
               form={workflowPickerForm}
@@ -822,7 +806,7 @@ export default function WorkFlowPage() {
             >
               <FloatingField
                 name="workflowId"
-                label="Chọn workflow"
+                label="Chọn luồng chạy"
                 type="select"
                 value={selectedWorkflowId}
                 options={workflowOptions}
@@ -853,6 +837,16 @@ export default function WorkFlowPage() {
               />
             </Tooltip>
           </div>
+          <FlowToolbar
+            onRun={handleRun}
+            onSave={handleSave}
+            onExport={handleExport}
+            onImport={() => importInputRef.current?.click()}
+            onArrange={handleArrangeNodes}
+            onOpenNodePalette={() => setNodePaletteOpen(true)}
+            runLoading={isRunning}
+            saveLoading={saveLoading}
+          />
         </div>
 
         <div className="relative h-[460px] min-h-[460px] w-full shrink-0 lg:h-auto lg:min-h-0 lg:flex-1">

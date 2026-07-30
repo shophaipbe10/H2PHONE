@@ -111,7 +111,7 @@ export default function ProviderConfigPage() {
         <PageSectionHeader
           icon={<SettingOutlined />}
           title="Cấu hình hệ thống"
-          description="Quản lý provider, bộ code và mẫu lượt dùng trong workflow."
+          description="Quản lý nhà cung cấp, bộ mã và mẫu lượt dùng trong luồng chạy."
           actions={
             <GradientButton onClick={handleSave} disabled={isFetching || isSaving} icon={<SaveOutlined />}>
               {isSaving ? 'Đang lưu...' : 'Lưu cấu hình'}
@@ -149,14 +149,14 @@ export default function ProviderConfigPage() {
                 key: 'phone',
                 forceRender: true,
 
-                label: <ConfigTabLabel icon={<MobileOutlined />} label="Phone / OTP" count={phoneProviders.length} />,
+                label: <ConfigTabLabel icon={<MobileOutlined />} label="Điện thoại / OTP" count={phoneProviders.length} />,
 
                 children: <PhoneConfigTab />,
               },
               {
                 key: 'codes',
                 forceRender: true,
-                label: <ConfigTabLabel icon={<CodeOutlined />} label="Code" count={codeConfigs.length} />,
+                label: <ConfigTabLabel icon={<CodeOutlined />} label="Mã" count={codeConfigs.length} />,
                 children: <CodeConfigTab />,
               },
               {

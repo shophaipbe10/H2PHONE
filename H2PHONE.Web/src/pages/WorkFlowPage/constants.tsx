@@ -29,22 +29,22 @@ export const GET_VARIABLE_OPTIONS: {
   description: string
 }[] = [
   {
-    label: 'Phone Number',
+    label: 'Số điện thoại',
     value: 'phone',
     description: 'Lấy số điện thoại và lưu vào {{account}}',
   },
   {
-    label: 'Phone OTP',
+    label: 'OTP điện thoại',
     value: 'phone_otp',
     description: 'Lấy OTP SMS và lưu vào {{otp}}',
   },
   {
-    label: 'Gmail Account',
+    label: 'Tài khoản Gmail',
     value: 'gmail',
     description: 'Lấy Gmail và lưu vào {{account}}',
   },
   {
-    label: 'Gmail OTP',
+    label: 'OTP Gmail',
     value: 'gmail_otp',
     description: 'Lấy OTP Gmail và lưu vào {{otp}}',
   },
@@ -77,12 +77,12 @@ export const ADB_NODE_OPTIONS: {
   },
   {
     type: 'click_element',
-    label: 'Click phần tử',
+    label: 'Nhấn phần tử',
     icon: <SearchOutlined />,
   },
   {
     type: 'random_link',
-    label: 'Random code',
+    label: 'Chọn mã ngẫu nhiên',
     icon: <GlobalOutlined />,
   },
   {
@@ -92,7 +92,7 @@ export const ADB_NODE_OPTIONS: {
   },
   {
     type: 'workflow_cycle',
-    label: 'Vòng lặp workflow',
+    label: 'Vòng lặp luồng chạy',
     icon: <SwapOutlined />,
   },
   {
@@ -147,7 +147,7 @@ export const ADB_NODE_OPTIONS: {
   },
   {
     type: 'random_text',
-    label: 'Random văn bản',
+    label: 'Tạo văn bản ngẫu nhiên',
     icon: <KeyOutlined />,
   },
   {
@@ -169,7 +169,7 @@ export const getNodeLabel = (type: AdbNodeType, config?: AdbNodeConfig) => {
   if (type === 'get_variable') {
     const variableType = config?.getVariable?.variableType
 
-    if (variableType === 'phone' || variableType === 'phone_otp') return 'Phone'
+    if (variableType === 'phone' || variableType === 'phone_otp') return 'Điện thoại'
     if (variableType === 'gmail' || variableType === 'gmail_otp') return 'Gmail'
   }
 

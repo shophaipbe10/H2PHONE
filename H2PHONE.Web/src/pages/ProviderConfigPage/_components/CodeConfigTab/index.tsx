@@ -18,7 +18,7 @@ export default function CodeConfigTab() {
       {(fields, { add, remove }) => (
         <div className="grid gap-4 xl:grid-cols-[260px_minmax(0,1fr)] [&_.ant-form-item]:!mb-0">
           <aside className="flex flex-col gap-3 rounded-2xl border border-[#AAD6FF] bg-white p-4 shadow-[0px_4px_4px_0px_#ACC9FF99]">
-            <div><h3 className="m-0 text-base font-bold">Bộ code đã lưu</h3><p className="mb-0 mt-1 text-xs text-[var(--text-tertiary)]">Node Vòng lặp workflow sẽ chọn một bộ code tại đây.</p></div>
+            <div><h3 className="m-0 text-base font-bold">Bộ mã đã lưu</h3><p className="mb-0 mt-1 text-xs text-[var(--text-tertiary)]">Bước Vòng lặp luồng chạy sẽ chọn một bộ mã tại đây.</p></div>
             {fields.map((field, index) => {
               const config = configs[index]
               return <button key={field.key} type="button" onClick={() => setSelectedIndex(index)} className={`rounded-xl border p-3 text-left ${index === activeIndex ? 'border-blue-400 bg-blue-50' : 'border-[#AAD6FF] bg-white hover:bg-[var(--bg-hover)]'}`}><div className="flex justify-between gap-2"><span className="truncate text-sm font-semibold">{config?.name || `Bộ code ${index + 1}`}</span><Badge tone={index === activeIndex ? 'blue' : 'default'}>{config?.codes?.length ?? 0} code</Badge></div></button>

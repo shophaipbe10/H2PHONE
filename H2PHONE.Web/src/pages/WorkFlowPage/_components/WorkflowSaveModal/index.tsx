@@ -55,8 +55,8 @@ export default function WorkflowSaveModal({ open, defaultValue, isUpdate, loadin
                 <SaveOutlined />
               </div>
               <div>
-                <h3 className="m-0 text-lg font-bold text-[var(--text-primary)]">{isUpdate ? 'Cập nhật workflow' : 'Lưu workflow mới'}</h3>
-                <div className="mt-1 text-sm font-normal text-slate-500">Đặt tên dễ nhận biết cho workflow.</div>
+                <h3 className="m-0 text-lg font-bold text-[var(--text-primary)]">{isUpdate ? 'Cập nhật luồng chạy' : 'Lưu luồng chạy mới'}</h3>
+                <div className="mt-1 text-sm font-normal text-slate-500">Đặt tên dễ nhận biết cho luồng chạy.</div>
               </div>
             </div>
             <button
@@ -81,7 +81,7 @@ export default function WorkflowSaveModal({ open, defaultValue, isUpdate, loadin
             Huỷ
           </GradientButton>
           <GradientButton variant="primary" icon={<SaveOutlined />} loading={loading} onClick={handleSubmit}>
-            {isUpdate ? 'Cập nhật' : 'Lưu workflow'}
+            {isUpdate ? 'Cập nhật' : 'Lưu luồng chạy'}
           </GradientButton>
         </div>
       }
@@ -97,9 +97,9 @@ export default function WorkflowSaveModal({ open, defaultValue, isUpdate, loadin
           <section className="rounded-2xl border border-[#AAD6FF] bg-white p-4 shadow-[0px_4px_4px_0px_#ACC9FF99]">
             <FloatingField
               name="name"
-              label="Tên workflow"
+              label="Tên luồng chạy"
               required
-              rules={[{ required: true, whitespace: true, message: 'Vui lòng nhập tên workflow' }]}
+              rules={[{ required: true, whitespace: true, message: 'Vui lòng nhập tên luồng chạy' }]}
               style={STYLES.DEFAULT}
             />
           </section>

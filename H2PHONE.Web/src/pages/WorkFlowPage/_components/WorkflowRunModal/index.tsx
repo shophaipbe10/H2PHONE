@@ -68,9 +68,9 @@ export default function WorkflowRunModal({
               </div>
               <div className="min-w-0">
                 <h3 className="m-0 truncate bg-gradient-to-r from-blue-700 to-sky-500 bg-clip-text text-lg font-bold text-transparent">
-                  Chạy workflow
+                  Chạy luồng
                 </h3>
-                <div className="mt-1 truncate text-sm font-normal text-slate-500">{workflowName || 'Workflow chưa lưu'}</div>
+                <div className="mt-1 truncate text-sm font-normal text-slate-500">{workflowName || 'Luồng chưa lưu'}</div>
               </div>
             </div>
             <button
@@ -86,7 +86,7 @@ export default function WorkflowRunModal({
       }
       footer={
         <div className="flex flex-col gap-3 border-t border-[#AAD6FF] bg-white px-5 py-4 shadow-[0px_-2px_4px_0px_#C0E0FF] sm:flex-row sm:items-center sm:justify-between">
-          <div className="text-xs leading-5 text-slate-500">Chọn thiết bị từ danh sách API để chạy thử workflow.</div>
+          <div className="text-xs leading-5 text-slate-500">Chọn thiết bị từ danh sách API để chạy thử luồng.</div>
           <div className="flex justify-end gap-2">
             <GradientButton
               variant="neutral"
@@ -97,7 +97,7 @@ export default function WorkflowRunModal({
               Huỷ
             </GradientButton>
             <GradientButton variant="primary" icon={<PlayCircleOutlined />} loading={loading} onClick={handleRun}>
-              Chạy workflow
+              Chạy luồng
             </GradientButton>
           </div>
         </div>
@@ -120,13 +120,13 @@ export default function WorkflowRunModal({
             <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
               <div>
                 <div className="font-bold text-[var(--text-primary)]">Thông tin chạy thử</div>
-                <div className="mt-1 text-xs text-[var(--text-tertiary)]">Workflow sẽ chạy tuần tự trên một thiết bị.</div>
+                <div className="mt-1 text-xs text-[var(--text-tertiary)]">Luồng sẽ chạy tuần tự trên một thiết bị.</div>
               </div>
               <Badge tone="blue">{deviceOptions.length} thiết bị</Badge>
             </div>
             <FloatingField
               name="deviceId"
-              label="Device ID"
+              label="Mã thiết bị"
               type="select"
               required
               options={deviceOptions}

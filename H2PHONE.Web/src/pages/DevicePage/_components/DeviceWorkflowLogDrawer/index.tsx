@@ -47,22 +47,22 @@ export default function DeviceWorkflowLogDrawer({ open, deviceId, onClose }: Pro
       closable={false}
       title={
         <div>
-          <div className="font-bold text-[var(--text-primary)]">Workflow Logs</div>
+          <div className="font-bold text-[var(--text-primary)]">Thông tin luồng làm việc</div>
           <div className="mt-1 font-mono text-xs font-normal text-[var(--text-tertiary)]">{deviceId || '--'}</div>
         </div>
       }
       extra={
         <div className="flex items-center gap-2">
-          <Badge tone="blue">Realtime</Badge>
+          <Badge tone="blue">Thời gian thực</Badge>
           <Badge tone={failedCount > 0 ? 'error' : 'default'}>Lỗi: {failedCount}</Badge>
-          <GradientButton icon={<ReloadOutlined />} loading={isFetching} onClick={() => refetch()}>
+          <GradientButton icon={<ReloadOutlined />} loading={isFetching} onClick={() => refetch()} className="h-8">
             Làm mới
           </GradientButton>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Đóng workflow logs"
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-red-200 bg-red-50 text-red-600 hover:border-red-400 hover:bg-red-100"
+            aria-label="Đóng"
+            className="flex h-8 w-8 items-center justify-center rounded-lg border border-red-200 bg-red-50 text-red-600 hover:border-red-400 hover:bg-red-100"
           >
             <CloseOutlined />
           </button>
@@ -76,9 +76,9 @@ export default function DeviceWorkflowLogDrawer({ open, deviceId, onClose }: Pro
             <span className="h-2.5 w-2.5 rounded-full bg-red-400" />
             <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
             <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
-            <span className="ml-2 font-semibold">workflow-console</span>
+            <span className="ml-2 font-semibold">Nhật ký</span>
           </div>
-          <span>{deviceLogs.length} lines</span>
+            <span>{deviceLogs.length} dòng</span>
         </div>
 
         <div
@@ -86,10 +86,10 @@ export default function DeviceWorkflowLogDrawer({ open, deviceId, onClose }: Pro
           className="workflow-log-console h-[calc(100vh-190px)] min-h-[420px] overflow-auto bg-slate-50 p-4 font-mono text-[13px] leading-6"
         >
           {isLoading ? (
-            <div className="text-blue-700">$ loading workflow logs...</div>
+              <div className="text-blue-700">$ đang tải nhật ký luồng...</div>
           ) : deviceLogs.length === 0 ? (
             <div className="flex h-full items-center justify-center">
-              <Empty description="Chưa có log workflow của device này" />
+              <Empty description="Chưa có nhật ký luồng của thiết bị này" />
             </div>
           ) : (
             deviceLogs.map((item: WorkflowLogItem) => {
@@ -102,7 +102,7 @@ export default function DeviceWorkflowLogDrawer({ open, deviceId, onClose }: Pro
                     <div className={`flex min-w-max items-start gap-2 whitespace-pre-wrap ${status.className}`}>
                       <span className="opacity-70">[{formatDate(item.createdAt, 'date-time')}]</span>
                       <span className="font-bold">[{status.label}]</span>
-                      <span>[{item.workflowName || 'unsaved'}]</span>
+                      <span>[{item.workflowName || 'chưa lưu'}]</span>
                       <span className="font-semibold">[{item.actionText || item.nodeId || 'node'}]</span>
                       <span>{item.message}</span>
                     </div>
@@ -111,7 +111,7 @@ export default function DeviceWorkflowLogDrawer({ open, deviceId, onClose }: Pro
                   {isWorkflowEnded && (
                     <div className="my-3 flex items-center gap-3 text-[10px] font-bold uppercase tracking-[0.18em] text-blue-500">
                       <span className="h-px flex-1 bg-blue-300" />
-                      <span>End workflow</span>
+                      <span>Kết thúc luồng</span>
                       <span className="h-px flex-1 bg-blue-300" />
                     </div>
                   )}

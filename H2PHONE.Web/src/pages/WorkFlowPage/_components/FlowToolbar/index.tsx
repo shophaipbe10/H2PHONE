@@ -19,20 +19,20 @@ export default function FlowToolbar({ onRun, onSave, onExport, onImport, onArran
   const arrangeMenu: MenuProps = {
     items: ([1, 2, 3, 4] as ArrangeColumnCount[]).map((columnCount) => ({
       key: columnCount,
-      label: `${columnCount} node mỗi hàng`,
+      label: `${columnCount} bước mỗi hàng`,
     })),
     onClick: ({ key }) => onArrange(Number(key) as ArrangeColumnCount),
   }
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <GradientButton className="!w-10 !p-0 lg:hidden" icon={<AppstoreAddOutlined />} onClick={onOpenNodePalette} aria-label="Mở danh sách node" />
+      <GradientButton className="!w-10 !p-0 lg:hidden" icon={<AppstoreAddOutlined />} onClick={onOpenNodePalette} aria-label="Mở danh sách bước" />
 
       <GradientButton icon={<PlayCircleOutlined />} responsiveIconOnly onClick={onRun} disabled={runLoading} aria-label="Chạy thử">
         {runLoading ? 'Đang chạy...' : 'Chạy thử'}
       </GradientButton>
 
-      <GradientButton icon={<SaveOutlined />} responsiveIconOnly onClick={onSave} disabled={saveLoading} aria-label="Lưu workflow">
+      <GradientButton icon={<SaveOutlined />} responsiveIconOnly onClick={onSave} disabled={saveLoading} aria-label="Lưu luồng chạy">
         {saveLoading ? 'Đang lưu...' : 'Lưu'}
       </GradientButton>
 
@@ -45,8 +45,8 @@ export default function FlowToolbar({ onRun, onSave, onExport, onImport, onArran
       </GradientButton>
 
       <Dropdown menu={arrangeMenu} trigger={['click']}>
-        <GradientButton responsiveIconOnly variant="secondary" icon={<ApartmentOutlined />} aria-label="Sắp xếp node">
-          Sắp xếp node
+        <GradientButton responsiveIconOnly variant="secondary" icon={<ApartmentOutlined />} aria-label="Sắp xếp các bước">
+          Sắp xếp bước
         </GradientButton>
       </Dropdown>
     </div>

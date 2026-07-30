@@ -111,7 +111,7 @@ export default function ChangePhoneConfig({ value, onChange }: Props) {
   return (
     <Form form={form} layout="vertical" onValuesChange={handleValuesChange} className="flex w-full flex-col gap-4">
       <div className="rounded-xl border border-[#AAD6FF] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)] shadow-[0px_4px_4px_0px_#ACC9FF99]">
-        Node này chỉ lưu cấu hình change phone. Device sẽ được chọn ở trang Thiết bị khi chạy workflow.
+        Bước này chỉ lưu cấu hình đổi thông tin điện thoại. Thiết bị sẽ được chọn ở trang Thiết bị khi chạy luồng.
       </div>
 
       <div className={cardClassName}>
@@ -119,22 +119,22 @@ export default function ChangePhoneConfig({ value, onChange }: Props) {
 
         <div className="flex flex-col gap-4">
           <Form.Item name="isAutoRandom" valuePropName="checked" className={checkboxItemClassName}>
-            <Checkbox>Tự random (không dùng DB)</Checkbox>
+            <Checkbox>Tạo ngẫu nhiên (không dùng cơ sở dữ liệu)</Checkbox>
           </Form.Item>
 
           <Form.Item name="resetFactory" valuePropName="checked" className={checkboxItemClassName}>
-            <Checkbox>Reset factory sau khi đổi</Checkbox>
+            <Checkbox>Khôi phục cài đặt gốc sau khi đổi</Checkbox>
           </Form.Item>
         </div>
       </div>
 
       <div className={cardClassName}>
-        <div className="mb-3 text-sm font-bold text-[var(--text-primary)]">Country / Carrier</div>
+        <div className="mb-3 text-sm font-bold text-[var(--text-primary)]">Quốc gia / Nhà mạng</div>
 
         <div className="flex flex-col gap-4">
           <FloatingField
             name="countryCode"
-            label="Country"
+            label="Quốc gia"
             type="select"
             options={countryOptions}
             style={STYLES.DEFAULT}
@@ -149,7 +149,7 @@ export default function ChangePhoneConfig({ value, onChange }: Props) {
 
           <FloatingField
             name="carrierValue"
-            label="Carrier"
+            label="Nhà mạng"
             type="select"
             options={carrierOptions}
             style={STYLES.DEFAULT}
@@ -165,21 +165,21 @@ export default function ChangePhoneConfig({ value, onChange }: Props) {
       </div>
 
       <div className={cardClassName}>
-        <div className="mb-3 text-sm font-bold text-[var(--text-primary)]">Options random / change</div>
+        <div className="mb-3 text-sm font-bold text-[var(--text-primary)]">Tùy chọn tạo ngẫu nhiên / thay đổi</div>
 
         <div className="flex flex-col gap-4">
           <Form.Item name="selectPassSafetyNetDevice" valuePropName="checked" className={checkboxItemClassName}>
-            <Checkbox>Pass SafetyNet Device</Checkbox>
+            <Checkbox>Vượt kiểm tra SafetyNet của thiết bị</Checkbox>
           </Form.Item>
 
           <Form.Item name="isFakeSim" valuePropName="checked" className={checkboxItemClassName}>
-            <Checkbox>Fake Sim Info</Checkbox>
+            <Checkbox>Giả lập thông tin SIM</Checkbox>
           </Form.Item>
 
           {isFakeSim && (
             <FloatingField
               name="fixedSimCode"
-              label="Fixed Sim Code"
+              label="Mã SIM cố định"
               style={STYLES.DEFAULT}
               config={{
                 allowClear: true,
@@ -188,45 +188,45 @@ export default function ChangePhoneConfig({ value, onChange }: Props) {
           )}
 
           <Form.Item name="isFakeDeviceMacAddress" valuePropName="checked" className={checkboxItemClassName}>
-            <Checkbox>Fake MAC Address</Checkbox>
+            <Checkbox>Giả lập địa chỉ MAC</Checkbox>
           </Form.Item>
 
           <Form.Item name="isFakeWifiMacAddress" valuePropName="checked" className={checkboxItemClassName}>
-            <Checkbox>Fake Wifi MAC Address</Checkbox>
+            <Checkbox>Giả lập địa chỉ MAC Wi-Fi</Checkbox>
           </Form.Item>
 
           <Form.Item name="isRemoveGGAccountOnChanger" valuePropName="checked" className={checkboxItemClassName}>
-            <Checkbox>Logout gmail trước khi change</Checkbox>
+            <Checkbox>Đăng xuất Gmail trước khi thay đổi</Checkbox>
           </Form.Item>
 
           <Form.Item name="isNotWipeGGAccountOnChanger" valuePropName="checked" className={checkboxItemClassName}>
-            <Checkbox>Không wipe google data khi change</Checkbox>
+            <Checkbox>Không xóa dữ liệu Google khi thay đổi</Checkbox>
           </Form.Item>
 
           <Form.Item name="isUnInstallOnChanger" valuePropName="checked" className={checkboxItemClassName}>
-            <Checkbox>Gỡ ứng dụng khi change</Checkbox>
+            <Checkbox>Gỡ ứng dụng khi thay đổi</Checkbox>
           </Form.Item>
 
           <Form.Item name="isRandomCarrier" valuePropName="checked" className={checkboxItemClassName}>
-            <Checkbox>Random Carrier By Country</Checkbox>
+            <Checkbox>Chọn ngẫu nhiên nhà mạng theo quốc gia</Checkbox>
           </Form.Item>
 
           <Form.Item name="isChangeTimeZone" valuePropName="checked" className={checkboxItemClassName}>
-            <Checkbox>Change Timezone</Checkbox>
+            <Checkbox>Thay đổi múi giờ</Checkbox>
           </Form.Item>
 
           <Form.Item name="isFakeLocation" valuePropName="checked" className={checkboxItemClassName}>
-            <Checkbox>Fake Location</Checkbox>
+            <Checkbox>Giả lập vị trí</Checkbox>
           </Form.Item>
 
           <Form.Item name="isUseManualWifiName" valuePropName="checked" className={checkboxItemClassName}>
-            <Checkbox>Manual Wifi Name</Checkbox>
+            <Checkbox>Nhập tên Wi-Fi thủ công</Checkbox>
           </Form.Item>
 
           {isUseManualWifiName && (
             <FloatingField
               name="wifiName"
-              label="Wifi Name"
+              label="Tên Wi-Fi"
               style={STYLES.DEFAULT}
               config={{
                 allowClear: true,

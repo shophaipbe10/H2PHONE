@@ -109,7 +109,7 @@ export default function DevicePage() {
     const deviceId = getDeviceKey(workflowDevice)
 
     if (!deviceId) {
-      message.error('Thiếu deviceId')
+      message.error('Thiếu mã thiết bị')
       return
     }
 
@@ -141,10 +141,10 @@ export default function DevicePage() {
         runMode: 'sequential',
       }).unwrap()
 
-      if (result?.stopped) message.info(result.message || 'Đã dừng workflow')
-      else message.success(result?.message || 'Đã chạy workflow')
+      if (result?.stopped) message.info(result.message || 'Đã dừng luồng chạy')
+      else message.success(result?.message || 'Đã chạy luồng')
     } catch (error: any) {
-      notiError(error, 'Chạy workflow thất bại')
+      notiError(error, 'Chạy luồng thất bại')
     } finally {
       setRunningWorkflowDeviceId('')
       refetchRunningWorkflows()
@@ -165,7 +165,7 @@ export default function DevicePage() {
       else message.warning(result.message)
       refetchRunningWorkflows()
     } catch (error: any) {
-      notiError(error, 'Dừng workflow thất bại')
+      notiError(error, 'Dừng luồng thất bại')
     }
   }
 
@@ -181,11 +181,11 @@ export default function DevicePage() {
     <div className="device-page space-y-5">
       <PageSectionHeader
         icon={<AppstoreOutlined />}
-        title="Random & Change Device"
-        description="Load thiết bị, random/change hoặc chạy workflow từng device."
+        title="Tạo và thay đổi thông tin thiết bị"
+        description="Tải danh sách thiết bị, tạo hoặc thay đổi thông tin ngẫu nhiên và chạy luồng trên từng thiết bị."
         actions={
           <GradientButton icon={<ReloadOutlined />} loading={loading} onClick={() => refetchDevices()}>
-            Load devices
+            Tải thiết bị
           </GradientButton>
         }
       />
@@ -242,7 +242,7 @@ export default function DevicePage() {
 
                 <div className="min-w-0">
                   <h3 className="m-0 truncate bg-gradient-to-r from-blue-700 to-sky-500 bg-clip-text text-lg font-bold text-transparent">
-                    Chạy workflow
+                    Chạy luồng
                   </h3>
                   <div className="mt-1 truncate text-sm font-normal text-slate-500">
                     {getDeviceKey(workflowDevice) || 'Chưa chọn thiết bị'}
@@ -263,7 +263,7 @@ export default function DevicePage() {
         }
         footer={
           <div className="flex flex-col gap-3 border-t border-[#AAD6FF] bg-white px-5 py-4 shadow-[0px_-2px_4px_0px_#C0E0FF] sm:flex-row sm:items-center sm:justify-between">
-            <div className="text-xs leading-5 text-slate-500">Chọn workflow đã lưu để chạy trên thiết bị này.</div>
+            <div className="text-xs leading-5 text-slate-500">Chọn luồng đã lưu để chạy trên thiết bị này.</div>
 
             <div className="flex flex-wrap justify-end gap-2">
               <GradientButton
@@ -279,7 +279,7 @@ export default function DevicePage() {
                 disabled={!selectedWorkflowId || isLoadingWorkflows}
                 onClick={handleRunWorkflow}
               >
-                Chạy workflow
+                Chạy luồng
               </GradientButton>
             </div>
           </div>
@@ -302,7 +302,7 @@ export default function DevicePage() {
               <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
                 <div>
                   <div className="font-bold text-[var(--text-primary)]">Thông tin chạy</div>
-                  <div className="mt-1 text-xs text-[var(--text-tertiary)]">Workflow sẽ chạy tuần tự trên thiết bị đã chọn.</div>
+                  <div className="mt-1 text-xs text-[var(--text-tertiary)]">Luồng sẽ chạy tuần tự trên thiết bị đã chọn.</div>
                 </div>
                 <Badge tone="blue">1 thiết bị</Badge>
               </div>
@@ -314,10 +314,10 @@ export default function DevicePage() {
 
               <FloatingField
                 name="workflowId"
-                label="Workflow"
+                label="Luồng chạy"
                 type="select"
                 required
-                rules={[{ required: true, message: 'Vui lòng chọn workflow' }]}
+                rules={[{ required: true, message: 'Vui lòng chọn luồng chạy' }]}
                 value={selectedWorkflowId}
                 options={workflowOptions}
                 onChange={(value) => setSelectedWorkflowId(value as string | undefined)}

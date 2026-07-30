@@ -41,17 +41,17 @@ export default function DeviceTable({
 
     return (
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <Tooltip title="Random / Change device"><Button type="primary" shape="circle" icon={<ExperimentOutlined />} loading={isRandomLoading} disabled={workflowLoading} onClick={() => onOpenRandom(record)} className="!h-10 !w-10 !min-w-10 !border-0 !shadow-[0_4px_12px_rgba(var(--theme-primary-rgb),0.28)]" style={{ background: 'linear-gradient(135deg, var(--theme-primary) 0%, var(--theme-accent) 100%)', color: 'var(--text-on-primary)' }} /></Tooltip>
-        <Tooltip title="Chạy workflow"><Button shape="circle" icon={<ThunderboltOutlined />} loading={isWorkflowLoading} disabled={workflowLoading && !isWorkflowLoading} onClick={() => onOpenWorkflow(record)} className="!h-10 !w-10 !min-w-10 !border-amber-300 !bg-amber-50 !text-amber-700 hover:!border-amber-400 hover:!bg-amber-100" /></Tooltip>
-        <Tooltip title="Xem workflow logs"><Button shape="circle" icon={<FileSearchOutlined />} onClick={() => onOpenLogs(record)} className="!h-10 !w-10 !min-w-10 !border-blue-300 !bg-blue-50 !text-blue-700 hover:!border-blue-500 hover:!bg-blue-100" /></Tooltip>
-        {isWorkflowLoading && <Tooltip title="Dừng workflow"><Button danger shape="circle" icon={<StopOutlined />} loading={workflowStopping} onClick={() => onStopWorkflow(record)} aria-label="Dừng workflow" className="!h-10 !w-10 !min-w-10" /></Tooltip>}
+        <Tooltip title="Tạo / Thay đổi thông tin thiết bị"><Button type="primary" shape="circle" icon={<ExperimentOutlined />} loading={isRandomLoading} disabled={workflowLoading} onClick={() => onOpenRandom(record)} className="!h-10 !w-10 !min-w-10 !border-0 !shadow-[0_4px_12px_rgba(var(--theme-primary-rgb),0.28)]" style={{ background: 'linear-gradient(135deg, var(--theme-primary) 0%, var(--theme-accent) 100%)', color: 'var(--text-on-primary)' }} /></Tooltip>
+        <Tooltip title="Chạy luồng"><Button shape="circle" icon={<ThunderboltOutlined />} loading={isWorkflowLoading} disabled={workflowLoading && !isWorkflowLoading} onClick={() => onOpenWorkflow(record)} className="!h-10 !w-10 !min-w-10 !border-amber-300 !bg-amber-50 !text-amber-700 hover:!border-amber-400 hover:!bg-amber-100" /></Tooltip>
+        <Tooltip title="Xem nhật ký luồng chạy"><Button shape="circle" icon={<FileSearchOutlined />} onClick={() => onOpenLogs(record)} className="!h-10 !w-10 !min-w-10 !border-blue-300 !bg-blue-50 !text-blue-700 hover:!border-blue-500 hover:!bg-blue-100" /></Tooltip>
+        {isWorkflowLoading && <Tooltip title="Dừng luồng"><Button danger shape="circle" icon={<StopOutlined />} loading={workflowStopping} onClick={() => onStopWorkflow(record)} aria-label="Dừng luồng" className="!h-10 !w-10 !min-w-10" /></Tooltip>}
       </div>
     )
   }
 
   const columns: ColumnsType<DeviceModelWithRealtime> = [
     {
-      title: 'Device ID',
+      title: 'Mã thiết bị',
       dataIndex: 'deviceId',
       key: 'deviceId',
       render: (_: unknown, record) => (
@@ -64,7 +64,7 @@ export default function DeviceTable({
       ),
     },
     {
-      title: 'Device Name',
+      title: 'Tên thiết bị',
       dataIndex: 'model',
       key: 'model',
       width: 180,
@@ -144,7 +144,7 @@ export default function DeviceTable({
               <Badge tone={getPhoneStatusColor(record)}>{getPhoneStatusText(record)}</Badge>
             </div>
             <div className="my-3 grid grid-cols-2 gap-3 border-y border-blue-100 py-3 text-sm">
-              <div><div className="text-xs text-[var(--text-tertiary)]">Device name</div><div className="mt-1 font-medium text-[var(--text-secondary)]">{record.model?.trim() || '--'}</div></div>
+          <div><div className="text-xs text-[var(--text-tertiary)]">Tên thiết bị</div><div className="mt-1 font-medium text-[var(--text-secondary)]">{record.model?.trim() || '--'}</div></div>
               <div><div className="text-xs text-[var(--text-tertiary)]">Cập nhật</div><div className="mt-1 text-xs text-[var(--text-secondary)]">{formatDate(record.updatedAt, 'date-time') || '--'}</div></div>
               <div className="col-span-2"><div className="text-xs text-[var(--text-tertiary)]">Trạng thái xử lý</div><div className="mt-1"><Badge tone={getActionStatusColor(record)}>{getActionStatusText(record)}</Badge></div>{record.errorMessage && <div className="mt-1 text-xs text-red-500">{record.errorMessage}</div>}</div>
             </div>

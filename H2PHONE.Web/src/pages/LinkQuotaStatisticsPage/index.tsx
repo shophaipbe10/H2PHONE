@@ -20,7 +20,7 @@ export default function LinkQuotaStatisticsPage() {
 
   const summaryItems: Array<{ label: string; value: number; tone: StatisticCardTone }> = [
     { label: 'Tổng link', value: data?.totalLinks ?? 0, tone: 'blue' },
-    { label: 'Target', value: data?.totalTarget ?? 0, tone: 'violet' },
+    { label: 'Mục tiêu', value: data?.totalTarget ?? 0, tone: 'violet' },
     { label: 'Đã hoàn thành', value: data?.totalCompleted ?? 0, tone: 'emerald' },
     { label: 'Đang giữ chỗ', value: data?.totalReserved ?? 0, tone: 'amber' },
     { label: 'Còn lại', value: data?.totalRemaining ?? 0, tone: 'cyan' },
@@ -79,7 +79,7 @@ export default function LinkQuotaStatisticsPage() {
                       <div className="mt-1 break-all font-mono text-sm font-semibold text-[var(--text-primary)]">{link.url}</div>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      <Badge tone="default">Target: {link.target}</Badge>
+                      <Badge tone="default">Mục tiêu: {link.target}</Badge>
                       <Badge tone="success">Hoàn thành: {link.completed}</Badge>
                       <Badge tone="warning">Giữ chỗ: {link.reserved}</Badge>
                       <Badge tone="processing">Còn: {link.remaining}</Badge>
@@ -93,7 +93,7 @@ export default function LinkQuotaStatisticsPage() {
 
                 {link.savedData.length === 0 ? (
                   <div className="p-8">
-                    <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Link chưa có savedData" />
+                    <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Liên kết chưa có dữ liệu đã lưu" />
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
@@ -101,10 +101,10 @@ export default function LinkQuotaStatisticsPage() {
                       <thead>
                         <tr>
                           <th className="w-16">#</th>
-                          <th>Data</th>
+                          <th>Dữ liệu</th>
                           <th>Tài khoản</th>
                           <th>Mật khẩu</th>
-                          <th className="w-56">Device</th>
+                          <th className="w-56">Thiết bị</th>
                           <th className="w-52">Thời gian</th>
                         </tr>
                       </thead>
