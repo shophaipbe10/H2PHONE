@@ -167,7 +167,7 @@ export type AdbNodeConfig = {
   y?: number
 
   /** Click Element */
-  by?: 'text' | 'textContains' | 'resourceId' | 'contentDesc' | 'contentDescContains' | 'xpath' | 'class'
+  by?: 'text' | 'textContains' | 'resourceId' | 'resourceIdContains' | 'contentDesc' | 'contentDescContains' | 'xpath' | 'class'
   value?: string
   timeoutSeconds?: number
   autoScroll?: boolean

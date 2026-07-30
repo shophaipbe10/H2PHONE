@@ -33,6 +33,7 @@ const clickByOptions = [
   { label: 'Text', value: 'text' },
   { label: 'Text Contains', value: 'textContains' },
   { label: 'Resource ID', value: 'resourceId' },
+  { label: 'Resource ID Contains', value: 'resourceIdContains' },
   { label: 'Content Desc', value: 'contentDesc' },
   {
     label: 'Content Desc Contains',
@@ -57,6 +58,11 @@ const selectorHelp: Record<string, { description: string; example: string; match
     description: 'Khớp chính xác resource-id được khai báo trong ứng dụng Android.',
     example: 'com.example.app:id/login_button',
     matches: 'Dùng ID lấy từ Appium Inspector hoặc uiautomator dump.',
+  },
+  resourceIdContains: {
+    description: 'Khớp phần ổn định của resource-id, phù hợp khi package của app clone thay đổi.',
+    example: ':id/btnLoginOrRegister1',
+    matches: 'Ví dụ khớp com.example.clone123:id/btnLoginOrRegister1 mà không phụ thuộc tên package.',
   },
   contentDesc: {
     description: 'Khớp chính xác nội dung mô tả trợ năng content-desc.',
