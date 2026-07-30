@@ -43,7 +43,7 @@ namespace H2PHONE.Core.Services.Devices
                 'product', d.product,
                 'release', d.release,
                 'safety_net', d.safety_net,
-                'sdk', d.sdk,
+                'sdk', CAST(d.sdk AS TEXT),
                 'securityPath', d.securityPath,
                 'serialNo', d.serialNo,
                 'simOperatorCountry', d.simOperatorCountry,

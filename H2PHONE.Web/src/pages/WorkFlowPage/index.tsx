@@ -189,6 +189,31 @@ const normalizeNodeConfigForForm = (config: any = {}) => {
   return nextConfig
 }
 
+const getNodeSize = (node: WorkflowNode) => ({
+  width: node.measured?.width || (node.data.type === 'start' || node.data.type === 'end' ? 74 : 190),
+  height: node.measured?.height || (node.data.type === 'start' || node.data.type === 'end' ? 74 : 64),
+})
+
+const getNewNodePosition = (nodes: WorkflowNode[], type: AdbNodeType) => {
+  if (nodes.length === 0) return { x: 420, y: 120 }
+
+  const endNodes = nodes.filter((node) => node.data.type === 'end')
+  const candidates = endNodes.length > 0 ? endNodes : nodes
+  const anchorNode = candidates.reduce((lowestNode, node) => {
+    const lowestBottom = lowestNode.position.y + getNodeSize(lowestNode).height
+    const nodeBottom = node.position.y + getNodeSize(node).height
+    return nodeBottom > lowestBottom ? node : lowestNode
+  })
+
+  const anchorSize = getNodeSize(anchorNode)
+  const newNodeWidth = type === 'start' || type === 'end' ? 74 : 190
+
+  return {
+    x: anchorNode.position.x + (anchorSize.width - newNodeWidth) / 2,
+    y: anchorNode.position.y + anchorSize.height + 60,
+  }
+}
+
 export default function WorkFlowPage() {
   const [workflowPickerForm] = Form.useForm<{ workflowId?: string }>()
   const nodeTypes = useMemo<NodeTypes>(
@@ -319,10 +344,7 @@ export default function WorkFlowPage() {
     const newNode: WorkflowNode = {
       id,
       type: 'adbNode',
-      position: {
-        x: 420,
-        y: 120 + nodesRef.current.length * 110,
-      },
+      position: getNewNodePosition(nodesRef.current, type),
       data: {
         label,
         actionText: label,

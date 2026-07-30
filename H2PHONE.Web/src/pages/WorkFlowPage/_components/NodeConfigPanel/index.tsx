@@ -61,7 +61,7 @@ const selectorHelp: Record<string, { description: string; example: string; match
   },
   resourceIdContains: {
     description: 'Khớp phần ổn định của resource-id, phù hợp khi package của app clone thay đổi.',
-    example: ':id/btnLoginOrRegister1',
+    example: ':id/btn... hoặc bbtn...',
     matches: 'Ví dụ khớp com.example.clone123:id/btnLoginOrRegister1 mà không phụ thuộc tên package.',
   },
   contentDesc: {
@@ -580,12 +580,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                 Ghi âm CAPTCHA tiếng Anh từ thiết bị, giải bằng Whisper và lưu text vào biến workflow.
               </div>
 
-              <FloatingField
-                name={['captcha', 'variableName']}
-                label="Variable Name"
-                required
-                style={STYLES.DEFAULT}
-              />
+              <FloatingField name={['captcha', 'variableName']} label="Variable Name" required style={STYLES.DEFAULT} />
 
               <FloatingField
                 name={['captcha', 'timeLimitSeconds']}
@@ -595,11 +590,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                 style={STYLES.DEFAULT}
               />
 
-              <Form.Item
-                name={['captcha', 'playAudioOnComputer']}
-                valuePropName="checked"
-                initialValue={false}
-              >
+              <Form.Item name={['captcha', 'playAudioOnComputer']} valuePropName="checked" initialValue={false}>
                 <Checkbox>Phát âm thanh CAPTCHA trên máy tính</Checkbox>
               </Form.Item>
             </div>
