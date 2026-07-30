@@ -1,6 +1,6 @@
 import * as signalR from '@microsoft/signalr'
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
+const SIGNALR_URL = import.meta.env.VITE_SIGNALR_URL.replace(/\/$/, '')
 
 type SignalRConnectionOptions = {
   hubPath: string
@@ -29,7 +29,7 @@ export const getSignalRConnection = ({
   }
 
   const connection = new signalR.HubConnectionBuilder()
-    .withUrl(`${API_URL}${hubPath}`, {
+    .withUrl(`${SIGNALR_URL}${hubPath}`, {
       withCredentials,
     })
     .withAutomaticReconnect()
