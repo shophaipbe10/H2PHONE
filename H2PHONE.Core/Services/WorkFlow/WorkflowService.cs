@@ -471,19 +471,19 @@ namespace H2PHONE.Core.Services.WorkFlow
                 throw new Exception("Node vòng lặp chưa có cấu hình");
 
             List<WorkflowCycleLink> configuredLinks = config.Links;
-            if (!string.IsNullOrWhiteSpace(config.LinkConfigId) || !string.IsNullOrWhiteSpace(config.ScheduleConfigId))
+            if (!string.IsNullOrWhiteSpace(config.CodeConfigId) || !string.IsNullOrWhiteSpace(config.ScheduleConfigId))
             {
                 global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig savedConfig = await _providerConfigService.GetProviderConfigAsync();
-                LinkSetConfig? linkSet = savedConfig.LinkConfigs.FirstOrDefault(item =>
-                    string.Equals(item.Id, config.LinkConfigId, StringComparison.OrdinalIgnoreCase));
+                CodeSetConfig? codeSet = savedConfig.CodeConfigs.FirstOrDefault(item =>
+                    string.Equals(item.Id, config.CodeConfigId, StringComparison.OrdinalIgnoreCase));
                 ScheduleConfig? schedule = savedConfig.ScheduleConfigs.FirstOrDefault(item =>
                     string.Equals(item.Id, config.ScheduleConfigId, StringComparison.OrdinalIgnoreCase));
-                if (linkSet == null) throw new Exception("Không tìm thấy bộ code đã chọn trong Cấu hình code");
+                if (codeSet == null) throw new Exception("Không tìm thấy bộ code đã chọn trong Cấu hình code");
                 if (schedule == null) throw new Exception("Không tìm thấy mẫu lượt đã chọn trong Cấu hình lượt");
 
                 List<WorkflowCycleRule> rules = ResolveScheduleRules(config.Rules, schedule);
                 List<WorkflowCycleRule> afterRules = ResolveScheduleRules(config.AfterRules, schedule);
-                configuredLinks = linkSet.Links.Where(item => item.Enabled).Select(item => new WorkflowCycleLink
+                configuredLinks = codeSet.Codes.Where(item => item.Enabled).Select(item => new WorkflowCycleLink
                 {
                     Url = item.Value,
                     Target = item.Quota,

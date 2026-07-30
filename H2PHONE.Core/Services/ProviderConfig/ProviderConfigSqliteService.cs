@@ -598,7 +598,28 @@ namespace H2PHONE.Core.Services.ProviderConfig
             config.Proxy ??= new ProxySettings();
             config.Gmail ??= new GmailSettings();
             config.Phone ??= new PhoneSettings();
-            config.LinkConfigs ??= new List<LinkSetConfig>();
+            config.CodeConfigs ??= new List<CodeSetConfig>();
+            if (
+                config.CodeConfigs.Count == 0 &&
+                config.LegacyCodeConfigs?.Count > 0
+            )
+            {
+                config.CodeConfigs = config.LegacyCodeConfigs;
+            }
+            config.LegacyCodeConfigs = null;
+
+            foreach (CodeSetConfig codeConfig in config.CodeConfigs)
+            {
+                codeConfig.Codes ??= new List<CodeSetItem>();
+                if (
+                    codeConfig.Codes.Count == 0 &&
+                    codeConfig.LegacyCodes?.Count > 0
+                )
+                {
+                    codeConfig.Codes = codeConfig.LegacyCodes;
+                }
+                codeConfig.LegacyCodes = null;
+            }
             config.ScheduleConfigs ??= new List<ScheduleConfig>();
 
             config.Proxy.Providers ??=
@@ -619,15 +640,23 @@ namespace H2PHONE.Core.Services.ProviderConfig
             global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config
         )
         {
-            foreach (LinkSetConfig linkConfig in config.LinkConfigs)
+            foreach (CodeSetConfig codeConfig in config.CodeConfigs)
             {
-                linkConfig.Id = NormalizeId(linkConfig.Id);
-                linkConfig.Name = linkConfig.Name?.Trim() ?? string.Empty;
-                linkConfig.Links ??= new List<LinkSetItem>();
-                foreach (LinkSetItem link in linkConfig.Links)
+                codeConfig.Id = NormalizeId(codeConfig.Id);
+                codeConfig.Name = codeConfig.Name?.Trim() ?? string.Empty;
+                codeConfig.Codes ??= new List<CodeSetItem>();
+                if (
+                    codeConfig.Codes.Count == 0 &&
+                    codeConfig.LegacyCodes?.Count > 0
+                )
                 {
-                    link.Value = link.Value?.Trim() ?? string.Empty;
-                    link.Quota = Math.Max(1, link.Quota);
+                    codeConfig.Codes = codeConfig.LegacyCodes;
+                }
+                codeConfig.LegacyCodes = null;
+                foreach (CodeSetItem code in codeConfig.Codes)
+                {
+                    code.Value = code.Value?.Trim() ?? string.Empty;
+                    code.Quota = Math.Max(1, code.Quota);
                 }
             }
 
@@ -874,18 +903,18 @@ namespace H2PHONE.Core.Services.ProviderConfig
 
         private static void ValidateWorkflowConfigs(global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config)
         {
-            if (config.LinkConfigs.GroupBy(item => item.Id, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1))
-                throw new Exception("ID bộ link bị trùng");
+            if (config.CodeConfigs.GroupBy(item => item.Id, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1))
+                throw new Exception("ID bộ code bị trùng");
             if (config.ScheduleConfigs.GroupBy(item => item.Id, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1))
                 throw new Exception("ID mẫu lượt bị trùng");
 
-            foreach (LinkSetConfig linkConfig in config.LinkConfigs)
+            foreach (CodeSetConfig codeConfig in config.CodeConfigs)
             {
-                if (string.IsNullOrWhiteSpace(linkConfig.Name)) throw new Exception("Tên bộ link không được để trống");
-                if (linkConfig.Links.Count == 0) throw new Exception($"Bộ link {linkConfig.Name} chưa có link");
-                if (linkConfig.Links.Any(item => string.IsNullOrWhiteSpace(item.Value))) throw new Exception($"Bộ link {linkConfig.Name} có giá trị link trống");
-                if (linkConfig.Links.GroupBy(item => item.Value, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1))
-                    throw new Exception($"Bộ link {linkConfig.Name} có link bị trùng");
+                if (string.IsNullOrWhiteSpace(codeConfig.Name)) throw new Exception("Tên bộ code không được để trống");
+                if (codeConfig.Codes.Count == 0) throw new Exception($"Bộ code {codeConfig.Name} chưa có code");
+                if (codeConfig.Codes.Any(item => string.IsNullOrWhiteSpace(item.Value))) throw new Exception($"Bộ code {codeConfig.Name} có giá trị code trống");
+                if (codeConfig.Codes.GroupBy(item => item.Value, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1))
+                    throw new Exception($"Bộ code {codeConfig.Name} có code bị trùng");
             }
 
             foreach (ScheduleConfig schedule in config.ScheduleConfigs)

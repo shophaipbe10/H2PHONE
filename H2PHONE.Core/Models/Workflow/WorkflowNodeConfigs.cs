@@ -106,7 +106,17 @@
         public string? Mode { get; set; } = "random";
         public int MaxConsecutiveErrors { get; set; } = 3;
         public double DelayBetweenCyclesSeconds { get; set; } = 0;
-        public string? LinkConfigId { get; set; }
+        public string? CodeConfigId { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("linkConfigId")]
+        [System.Text.Json.Serialization.JsonIgnore(
+            Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+        )]
+        public string? LegacyCodeConfigId
+        {
+            get => null;
+            set => CodeConfigId ??= value;
+        }
         public string? ScheduleConfigId { get; set; }
         public string? DefaultWorkflowId { get; set; }
         public List<WorkflowCycleRule> Rules { get; set; } = new();

@@ -230,7 +230,7 @@ export const DEFAULT_NODE_CONFIG: Record<AdbNodeType, any> = {
       mode: 'random',
       maxConsecutiveErrors: 3,
       delayBetweenCyclesSeconds: 0,
-      linkConfigId: '',
+      codeConfigId: '',
       scheduleConfigId: '',
       defaultWorkflowId: '',
       rules: [],

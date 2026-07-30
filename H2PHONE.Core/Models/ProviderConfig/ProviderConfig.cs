@@ -10,19 +10,27 @@ namespace H2PHONE.Core.Models.ProviderConfig
 
     public PhoneSettings Phone { get; set; } = new();
 
-    public List<LinkSetConfig> LinkConfigs { get; set; } = new();
+    public List<CodeSetConfig> CodeConfigs { get; set; } = new();
+
+    [JsonPropertyName("linkConfigs")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<CodeSetConfig>? LegacyCodeConfigs { get; set; }
 
     public List<ScheduleConfig> ScheduleConfigs { get; set; } = new();
 }
 
-public sealed class LinkSetConfig
+public sealed class CodeSetConfig
 {
     public string Id { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
-    public List<LinkSetItem> Links { get; set; } = new();
+    public List<CodeSetItem> Codes { get; set; } = new();
+
+    [JsonPropertyName("links")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<CodeSetItem>? LegacyCodes { get; set; }
 }
 
-public sealed class LinkSetItem
+public sealed class CodeSetItem
 {
     public string Value { get; set; } = string.Empty;
     public int Quota { get; set; } = 1;

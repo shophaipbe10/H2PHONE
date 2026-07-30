@@ -142,14 +142,14 @@ function DelayField() {
 export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNode, workflowOptions }: Props) {
   const [form] = Form.useForm<NodeConfigFormValues>()
   const formValues = Form.useWatch([], { form, preserve: true }) as NodeConfigFormValues | undefined
-  const showLegacyWorkflowCycleConfig = Boolean(formValues?.workflowCycle?.links?.length) && !formValues?.workflowCycle?.linkConfigId
+  const showLegacyWorkflowCycleConfig = Boolean(formValues?.workflowCycle?.links?.length) && !formValues?.workflowCycle?.codeConfigId
   const sampleInput = Form.useWatch('sampleInput', form)
   const sampleOutput = Form.useWatch('sampleOutput', form)
   const selectedBy = Form.useWatch('by', form)
   const selectedScheduleId = Form.useWatch(['workflowCycle', 'scheduleConfigId'], form)
   const { data: providerConfig } = useGetProviderConfigQuery()
-  const linkConfigOptions = (providerConfig?.linkConfigs ?? []).map((item) => ({
-    label: `${item.name} (${item.links.length} code)`,
+  const codeConfigOptions = (providerConfig?.codeConfigs ?? []).map((item) => ({
+    label: `${item.name} (${item.codes.length} code)`,
     value: item.id,
   }))
   const scheduleConfigOptions = (providerConfig?.scheduleConfigs ?? []).map((item) => ({
@@ -672,10 +672,10 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                   </div>
                 </div>
                 <FloatingField
-                  name={['workflowCycle', 'linkConfigId']}
+                  name={['workflowCycle', 'codeConfigId']}
                   label="Bộ code"
                   type="select"
-                  options={linkConfigOptions}
+                  options={codeConfigOptions}
                   required
                   style={STYLES.DEFAULT}
                 />

@@ -113,7 +113,7 @@ export type WorkflowCycleConfig = {
   mode?: 'random' | 'sequential'
   maxConsecutiveErrors?: number
   delayBetweenCyclesSeconds?: number
-  linkConfigId?: string
+  codeConfigId?: string
   scheduleConfigId?: string
   defaultWorkflowId?: string
   rules?: WorkflowCycleRule[]

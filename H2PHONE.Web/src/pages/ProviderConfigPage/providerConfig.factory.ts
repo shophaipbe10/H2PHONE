@@ -82,7 +82,7 @@ export const createInitialProviderConfig = (): ProviderConfig => ({
   phone: {
     providers: [],
   },
-  linkConfigs: [],
+  codeConfigs: [],
   scheduleConfigs: [],
 })
 
@@ -112,11 +112,11 @@ export const normalizeProviderConfig = (config?: ProviderConfig): ProviderConfig
       }
     }),
   },
-  linkConfigs: (config?.linkConfigs ?? []).map((linkConfig) => ({
-    ...linkConfig,
-    links: linkConfig.links.map((link) => ({
-      ...link,
-      enabled: link.enabled ?? true,
+  codeConfigs: (config?.codeConfigs ?? []).map((codeConfig) => ({
+    ...codeConfig,
+    codes: codeConfig.codes.map((code) => ({
+      ...code,
+      enabled: code.enabled ?? true,
     })),
   })),
   scheduleConfigs: config?.scheduleConfigs ?? [],

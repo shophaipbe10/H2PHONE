@@ -4,20 +4,20 @@ import GradientButton from '@/components/GradientButton'
 import Badge from '@/components/Badge'
 import { useGetProviderConfigQuery, useSaveProviderConfigMutation } from '@/services/providerConfig.service'
 import type { ProviderConfig, ProviderConfigTabKey } from '@/types/providerConfig.type'
-import { ApiOutlined, LinkOutlined, MailOutlined, MobileOutlined, OrderedListOutlined, SaveOutlined, SettingOutlined } from '@ant-design/icons'
+import { ApiOutlined, CodeOutlined, MailOutlined, MobileOutlined, OrderedListOutlined, SaveOutlined, SettingOutlined } from '@ant-design/icons'
 import { Form, Skeleton, Tabs, message } from 'antd'
 import { useEffect, useState } from 'react'
 import GmailConfigTab from './_components/GmailConfigTab'
 import PhoneConfigTab from './_components/PhoneConfigTab'
 import ProxyConfigTab from './_components/ProxyConfigTab'
-import LinkConfigTab from './_components/LinkConfigTab'
+import CodeConfigTab from './_components/CodeConfigTab'
 import ScheduleConfigTab from './_components/ScheduleConfigTab'
 import { createInitialProviderConfig, normalizeProviderConfig } from './providerConfig.factory'
 import { notiError } from '@/utils/notiError'
 import { isFormValidateError, scrollToFirstError } from '@/utils/formScrollToError'
 
 const initialProviderConfig = createInitialProviderConfig()
-type ProviderConfigPageTabKey = ProviderConfigTabKey | 'links' | 'schedules'
+type ProviderConfigPageTabKey = ProviderConfigTabKey | 'codes' | 'schedules'
 
 export default function ProviderConfigPage() {
   const [form] = Form.useForm<ProviderConfig>()
@@ -33,7 +33,7 @@ export default function ProviderConfigPage() {
   const gmailProviders = Form.useWatch(['gmail', 'providers'], form) ?? []
 
   const phoneProviders = Form.useWatch(['phone', 'providers'], form) ?? []
-  const linkConfigs = Form.useWatch('linkConfigs', form) ?? []
+  const codeConfigs = Form.useWatch('codeConfigs', form) ?? []
   const scheduleConfigs = Form.useWatch('scheduleConfigs', form) ?? []
 
   useEffect(() => {
@@ -65,8 +65,8 @@ export default function ProviderConfigPage() {
       if (isFormValidateError(error)) {
         const firstFieldName = error.errorFields[0]?.name?.[0]
 
-        if (firstFieldName === 'proxy' || firstFieldName === 'gmail' || firstFieldName === 'phone' || firstFieldName === 'linkConfigs' || firstFieldName === 'scheduleConfigs') {
-          setActiveTab(firstFieldName === 'linkConfigs' ? 'links' : firstFieldName === 'scheduleConfigs' ? 'schedules' : firstFieldName)
+        if (firstFieldName === 'proxy' || firstFieldName === 'gmail' || firstFieldName === 'phone' || firstFieldName === 'codeConfigs' || firstFieldName === 'scheduleConfigs') {
+          setActiveTab(firstFieldName === 'codeConfigs' ? 'codes' : firstFieldName === 'scheduleConfigs' ? 'schedules' : firstFieldName)
         }
 
         scrollToFirstError({ error, form })
@@ -174,10 +174,10 @@ export default function ProviderConfigPage() {
                 children: <PhoneConfigTab />,
               },
               {
-                key: 'links',
+                key: 'codes',
                 forceRender: true,
-                label: <span className="inline-flex items-center gap-2"><LinkOutlined /><span>Code</span><Badge tone="blue">{linkConfigs.length}</Badge></span>,
-                children: <LinkConfigTab />,
+                label: <span className="inline-flex items-center gap-2"><CodeOutlined /><span>Code</span><Badge tone="blue">{codeConfigs.length}</Badge></span>,
+                children: <CodeConfigTab />,
               },
               {
                 key: 'schedules',
