@@ -108,11 +108,13 @@ export default function LinkQuotaStatisticsPage() {
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="link-quota-data-table w-full min-w-[820px] border-collapse text-left text-sm">
+                    <table className="link-quota-data-table w-full min-w-[1120px] border-collapse text-left text-sm">
                       <thead>
                         <tr>
                           <th className="w-16">#</th>
                           <th>Data</th>
+                          <th>Tài khoản</th>
+                          <th>Mật khẩu</th>
                           <th className="w-56">Device</th>
                           <th className="w-52">Thời gian</th>
                         </tr>
@@ -122,6 +124,8 @@ export default function LinkQuotaStatisticsPage() {
                           <tr key={`${record.data}:${record.deviceId}:${record.createdAt}`}>
                             <td className="tabular-nums text-[var(--text-tertiary)]">{recordIndex + 1}</td>
                             <td className="break-all font-mono text-xs text-[var(--text-primary)]">{record.data}</td>
+                            <td className="break-all font-mono text-xs text-[var(--text-primary)]">{record.account || '--'}</td>
+                            <td className="break-all font-mono text-xs text-[var(--text-primary)]">{record.password || '--'}</td>
                             <td className="font-mono text-xs text-[var(--text-secondary)]">{record.deviceId || '--'}</td>
                             <td className="whitespace-nowrap text-[var(--text-secondary)]">{formatDate(record.createdAt, 'date-time') || '--'}</td>
                           </tr>

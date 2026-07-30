@@ -67,6 +67,8 @@
         public string? By { get; set; }
         public string? Value { get; set; }
         public double TimeoutSeconds { get; set; } = 5;
+        public bool AutoScroll { get; set; }
+        public int MaxScrollAttempts { get; set; } = 5;
     }
 
     public class RandomQuotaLinkConfigWrapper : NodeBaseConfig
@@ -117,19 +119,24 @@
             get => null;
             set => CodeConfigId ??= value;
         }
+        public int TelegramProgressInterval { get; set; }
+        public bool EnableChildWorkflowTrigger { get; set; }
         public string? ScheduleConfigId { get; set; }
         public string? DefaultWorkflowId { get; set; }
+        public string? DefaultChildWorkflowId { get; set; }
         public List<WorkflowCycleRule> Rules { get; set; } = new();
-        public List<WorkflowCycleRule> AfterRules { get; set; } = new();
+        public WorkflowCycleRule? TriggerRule { get; set; }
         public List<WorkflowCycleLink> Links { get; set; } = new();
     }
 
     public class WorkflowCycleLink : QuotaLinkItem
     {
         public int CycleLength { get; set; } = 20;
+        public bool EnableChildWorkflowTrigger { get; set; }
         public string? DefaultWorkflowId { get; set; }
+        public string? DefaultChildWorkflowId { get; set; }
         public List<WorkflowCycleRule> Rules { get; set; } = new();
-        public List<WorkflowCycleRule> AfterRules { get; set; } = new();
+        public WorkflowCycleRule? TriggerRule { get; set; }
     }
 
     public class WorkflowCycleRule
@@ -137,6 +144,7 @@
         public string? ScheduleGroupId { get; set; }
         public string? Positions { get; set; }
         public string? WorkflowId { get; set; }
+        public string? ChildWorkflowId { get; set; }
         public string? TriggerNodeType { get; set; }
     }
 

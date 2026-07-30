@@ -81,7 +81,13 @@ namespace H2PHONE.Core.Services.WorkFlow
             finally { _lock.Release(); }
         }
 
-        public async Task CommitAsync(string token, string data, string deviceId)
+        public async Task CommitAsync(
+            string token,
+            string data,
+            string deviceId,
+            string account,
+            string password
+        )
         {
             await _lock.WaitAsync();
             try
@@ -94,7 +100,14 @@ namespace H2PHONE.Core.Services.WorkFlow
                 if (!progress.TryGetValue(reservation.Url, out LinkProgress? link))
                     throw new Exception($"Không tìm thấy link trong file tiến độ: {reservation.Url}");
 
-                link.SavedData.Add(new SavedDataRecord { Data = data, DeviceId = deviceId, CreatedAt = DateTimeOffset.Now });
+                link.SavedData.Add(new SavedDataRecord
+                {
+                    Data = data,
+                    Account = account,
+                    Password = password,
+                    DeviceId = deviceId,
+                    CreatedAt = DateTimeOffset.Now
+                });
                 await WriteAsync(reservation.Date, progress);
             }
             finally { _lock.Release(); }
@@ -196,6 +209,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                             .OrderByDescending(record => record.CreatedAt)
                             .Select(record => new SavedDataStatistics(
                                 record.Data,
+                                record.Account,
+                                record.Password,
                                 record.DeviceId,
                                 record.CreatedAt
                             ))
@@ -276,9 +291,22 @@ namespace H2PHONE.Core.Services.WorkFlow
             int Remaining,
             IReadOnlyList<SavedDataStatistics> SavedData
         );
-        public sealed record SavedDataStatistics(string Data, string DeviceId, DateTimeOffset CreatedAt);
+        public sealed record SavedDataStatistics(
+            string Data,
+            string Account,
+            string Password,
+            string DeviceId,
+            DateTimeOffset CreatedAt
+        );
         private sealed class LinkProgressFile : Dictionary<string, LinkProgress> { }
         private sealed class LinkProgress { public int Target { get; set; } public List<SavedDataRecord> SavedData { get; set; } = new(); }
-        private sealed class SavedDataRecord { public string Data { get; set; } = string.Empty; public string DeviceId { get; set; } = string.Empty; public DateTimeOffset CreatedAt { get; set; } }
+        private sealed class SavedDataRecord
+        {
+            public string Data { get; set; } = string.Empty;
+            public string Account { get; set; } = string.Empty;
+            public string Password { get; set; } = string.Empty;
+            public string DeviceId { get; set; } = string.Empty;
+            public DateTimeOffset CreatedAt { get; set; }
+        }
     }
 }

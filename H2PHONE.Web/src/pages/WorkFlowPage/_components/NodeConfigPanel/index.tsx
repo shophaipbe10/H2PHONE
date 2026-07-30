@@ -147,6 +147,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
   const sampleOutput = Form.useWatch('sampleOutput', form)
   const selectedBy = Form.useWatch('by', form)
   const selectedScheduleId = Form.useWatch(['workflowCycle', 'scheduleConfigId'], form)
+  const enableChildWorkflowTrigger = Form.useWatch(['workflowCycle', 'enableChildWorkflowTrigger'], form)
   const { data: providerConfig } = useGetProviderConfigQuery()
   const codeConfigOptions = (providerConfig?.codeConfigs ?? []).map((item) => ({
     label: `${item.name} (${item.codes.length} code)`,
@@ -292,13 +293,11 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
             >
               <Checkbox>
                 <span className="inline-flex items-center gap-2">
-                  {nodeType === 'workflow_cycle'
-                    ? 'Thống kê Telegram mỗi lượt'
-                    : 'Báo Telegram khi lỗi'}
+                  Báo Telegram khi lỗi
                   <Tooltip
                     title={
                       nodeType === 'workflow_cycle'
-                        ? 'Gửi toàn bộ tiến độ link sau mỗi lượt thành công; chỉ báo lỗi khi vòng lặp dừng vì đạt số lỗi liên tiếp.'
+                        ? 'Báo lỗi khi vòng lặp dừng vì đạt số lỗi liên tiếp đã cấu hình.'
                         : 'Chỉ gửi khi chính node này thất bại và Telegram đã được cấu hình ở server.'
                     }
                   >
@@ -354,7 +353,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
 
               <FloatingField
                 name="timeoutSeconds"
-                label="Timeout tìm phần tử (giây)"
+                label="Thời gian thử tìm mỗi vị trí (giây)"
                 type="number"
                 rules={[
                   {
@@ -363,6 +362,25 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                     message: 'Timeout phải lớn hơn hoặc bằng 1 giây',
                   },
                 ]}
+                style={STYLES.DEFAULT}
+              />
+
+              <Form.Item name="autoScroll" valuePropName="checked" initialValue={false}>
+                <Checkbox>
+                  <span className="inline-flex items-center gap-2">
+                    Tự cuộn xuống khi chưa tìm thấy
+                    <Tooltip title="Hệ thống thử tìm hết thời gian ở vị trí hiện tại, sau đó mới cuộn một lượt và thử tìm lại.">
+                      <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
+                    </Tooltip>
+                  </span>
+                </Checkbox>
+              </Form.Item>
+
+              <FloatingField
+                name="maxScrollAttempts"
+                label="Số lần cuộn tối đa"
+                type="number"
+                rules={[{ type: 'number', min: 1, max: 20, message: 'Số lần cuộn phải từ 1 đến 20' }]}
                 style={STYLES.DEFAULT}
               />
             </div>
@@ -664,6 +682,13 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                 required
                 style={STYLES.DEFAULT}
               />
+              <FloatingField
+                name={['workflowCycle', 'telegramProgressInterval']}
+                label="Gửi thống kê Telegram mỗi (lượt)"
+                type="number"
+                rules={[{ type: 'number', min: 0, message: 'Nhập 0 để tắt hoặc số lượt lớn hơn 0' }]}
+                style={STYLES.DEFAULT}
+              />
               <div className="flex flex-col gap-4 rounded-xl border border-[#AAD6FF] bg-white p-4">
                 <div>
                   <div className="text-sm font-bold text-[var(--text-primary)]">Nguồn code và lịch lượt</div>
@@ -702,6 +727,14 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                   required
                   style={STYLES.DEFAULT}
                 />
+                <FloatingField
+                  name={['workflowCycle', 'defaultChildWorkflowId']}
+                  label="Workflow con mặc định"
+                  type="select"
+                  options={workflowOptions}
+                  required={Boolean(enableChildWorkflowTrigger)}
+                  style={STYLES.DEFAULT}
+                />
                 <div className="border-t border-[#AAD6FF] pt-4">
                   <div className="text-sm font-bold">Workflow theo tên lượt</div>
                   <div className="mt-1 text-xs text-[var(--text-tertiary)]">Chọn tên lượt từ mẫu rồi gán workflow cần chạy.</div>
@@ -729,6 +762,15 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                             required
                             style={STYLES.DEFAULT}
                           />
+                          <FloatingField
+                            name={[ruleField.name, 'childWorkflowId']}
+                            watchName={['workflowCycle', 'rules', ruleField.name, 'childWorkflowId']}
+                            label="Workflow con"
+                            type="select"
+                            options={workflowOptions}
+                            required={Boolean(enableChildWorkflowTrigger)}
+                            style={STYLES.DEFAULT}
+                          />
                           <GradientButton variant="danger" onClick={() => remove(ruleField.name)}>
                             Xóa quy tắc
                           </GradientButton>
@@ -737,7 +779,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                       <GradientButton
                         variant="secondary"
                         disabled={!selectedSchedule}
-                        onClick={() => add({ scheduleGroupId: '', workflowId: '' })}
+                        onClick={() => add({ scheduleGroupId: '', workflowId: '', childWorkflowId: '' })}
                       >
                         + Gán workflow cho tên lượt
                       </GradientButton>
@@ -749,57 +791,33 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
               <div className="flex flex-col gap-4 border-t border-[#AAD6FF] pt-4">
                 <div className="inline-flex items-center gap-2">
                   <div className="text-sm font-bold">Workflow kích hoạt theo node</div>
-                  <Tooltip title="Khi đúng node type hoàn thành ở tên lượt đã chọn, hệ thống ghi nhận điều kiện. Workflow phụ chỉ chạy sau khi toàn bộ workflow cha kết thúc.">
+                  <Tooltip title="Khi đúng node type hoàn thành ở tên lượt đã chọn, hệ thống chạy workflow con đã ghép với workflow chính sau khi workflow chính kết thúc.">
                     <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
                   </Tooltip>
                 </div>
-                <Form.List name={['workflowCycle', 'afterRules']}>
-                  {(ruleFields, { add, remove }) => (
-                    <div className="flex flex-col gap-3">
-                      {ruleFields.map((ruleField) => (
-                        <div key={ruleField.key} className="flex flex-col gap-3 rounded-xl bg-[var(--bg-layout)] p-3">
-                          <FloatingField
-                            name={[ruleField.name, 'scheduleGroupId']}
-                            watchName={['workflowCycle', 'afterRules', ruleField.name, 'scheduleGroupId']}
-                            label="Tên lượt"
-                            type="select"
-                            options={scheduleGroupOptions}
-                            required
-                            style={STYLES.DEFAULT}
-                          />
-                          <FloatingField
-                            name={[ruleField.name, 'triggerNodeType']}
-                            watchName={['workflowCycle', 'afterRules', ruleField.name, 'triggerNodeType']}
-                            label="Chạy sau node type"
-                            type="select"
-                            options={triggerNodeTypeOptions}
-                            required
-                            style={STYLES.DEFAULT}
-                          />
-                          <FloatingField
-                            name={[ruleField.name, 'workflowId']}
-                            watchName={['workflowCycle', 'afterRules', ruleField.name, 'workflowId']}
-                            label="Workflow chạy sau"
-                            type="select"
-                            options={workflowOptions}
-                            required
-                            style={STYLES.DEFAULT}
-                          />
-                          <GradientButton variant="danger" onClick={() => remove(ruleField.name)}>
-                            Xóa workflow sau
-                          </GradientButton>
-                        </div>
-                      ))}
-                      <GradientButton
-                        variant="secondary"
-                        disabled={!selectedSchedule}
-                        onClick={() => add({ scheduleGroupId: '', triggerNodeType: 'save_data', workflowId: '' })}
-                      >
-                        + Thêm workflow kích hoạt theo node
-                      </GradientButton>
-                    </div>
-                  )}
-                </Form.List>
+                <Form.Item name={['workflowCycle', 'enableChildWorkflowTrigger']} valuePropName="checked" initialValue={false}>
+                  <Checkbox>Kích hoạt workflow con theo node</Checkbox>
+                </Form.Item>
+                {enableChildWorkflowTrigger && (
+                  <div className="flex flex-col gap-3 rounded-xl bg-[var(--bg-layout)] p-3">
+                    <FloatingField
+                      name={['workflowCycle', 'triggerRule', 'scheduleGroupId']}
+                      label="Tên lượt"
+                      type="select"
+                      options={scheduleGroupOptions}
+                      required
+                      style={STYLES.DEFAULT}
+                    />
+                    <FloatingField
+                      name={['workflowCycle', 'triggerRule', 'triggerNodeType']}
+                      label="Chạy sau node type"
+                      type="select"
+                      options={triggerNodeTypeOptions}
+                      required
+                      style={STYLES.DEFAULT}
+                    />
+                  </div>
+                )}
               </div>
               {showLegacyWorkflowCycleConfig && (
                 <div>
@@ -842,6 +860,15 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                               required
                               style={STYLES.DEFAULT}
                             />
+                            <FloatingField
+                              name={[linkField.name, 'defaultChildWorkflowId']}
+                              watchName={['workflowCycle', 'links', linkField.name, 'defaultChildWorkflowId']}
+                              label="Workflow con mặc định"
+                              type="select"
+                              options={workflowOptions}
+                              required
+                              style={STYLES.DEFAULT}
+                            />
                             <div className="flex flex-col gap-4 border-t border-[#AAD6FF] pt-4">
                               <div>
                                 <div className="text-xs font-semibold text-[var(--text-secondary)]">Gán workflow cho tên lượt</div>
@@ -872,12 +899,24 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                                           required
                                           style={STYLES.DEFAULT}
                                         />
+                                        <FloatingField
+                                          name={[ruleField.name, 'childWorkflowId']}
+                                          watchName={['workflowCycle', 'links', linkField.name, 'rules', ruleField.name, 'childWorkflowId']}
+                                          label="Workflow con"
+                                          type="select"
+                                          options={workflowOptions}
+                                          required
+                                          style={STYLES.DEFAULT}
+                                        />
                                         <GradientButton variant="danger" onClick={() => remove(ruleField.name)}>
                                           Xóa quy tắc
                                         </GradientButton>
                                       </div>
                                     ))}
-                                    <GradientButton variant="secondary" onClick={() => add({ positions: '', workflowId: '' })}>
+                                    <GradientButton
+                                      variant="secondary"
+                                      onClick={() => add({ positions: '', workflowId: '', childWorkflowId: '' })}
+                                    >
                                       + Gán workflow cho tên lượt
                                     </GradientButton>
                                   </div>
@@ -888,57 +927,22 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                               <div className="text-xs font-semibold text-[var(--text-secondary)]">
                                 Workflow gọi sau khi một node type chạy thành công
                               </div>
-                              <Form.List name={[linkField.name, 'afterRules']}>
-                                {(ruleFields, { add, remove }) => (
-                                  <div className="flex flex-col gap-3">
-                                    {ruleFields.map((ruleField) => (
-                                      <div key={ruleField.key} className="flex flex-col gap-3 rounded-xl bg-[var(--bg-layout)] p-3">
-                                        <FloatingField
-                                          name={[ruleField.name, 'positions']}
-                                          watchName={['workflowCycle', 'links', linkField.name, 'afterRules', ruleField.name, 'positions']}
-                                          label="Các lượt"
-                                          required
-                                          style={STYLES.DEFAULT}
-                                        />
-                                        <FloatingField
-                                          name={[ruleField.name, 'triggerNodeType']}
-                                          watchName={[
-                                            'workflowCycle',
-                                            'links',
-                                            linkField.name,
-                                            'afterRules',
-                                            ruleField.name,
-                                            'triggerNodeType',
-                                          ]}
-                                          label="Chạy sau node type"
-                                          type="select"
-                                          options={triggerNodeTypeOptions}
-                                          required
-                                          style={STYLES.DEFAULT}
-                                        />
-                                        <FloatingField
-                                          name={[ruleField.name, 'workflowId']}
-                                          watchName={['workflowCycle', 'links', linkField.name, 'afterRules', ruleField.name, 'workflowId']}
-                                          label="Workflow chạy sau"
-                                          type="select"
-                                          options={workflowOptions}
-                                          required
-                                          style={STYLES.DEFAULT}
-                                        />
-                                        <GradientButton variant="danger" onClick={() => remove(ruleField.name)}>
-                                          Xóa workflow sau
-                                        </GradientButton>
-                                      </div>
-                                    ))}
-                                    <GradientButton
-                                      variant="secondary"
-                                      onClick={() => add({ positions: '', triggerNodeType: 'save_data', workflowId: '' })}
-                                    >
-                                      + Thêm workflow kích hoạt theo node
-                                    </GradientButton>
-                                  </div>
-                                )}
-                              </Form.List>
+                              <div className="grid grid-cols-2 gap-3 rounded-xl bg-[var(--bg-layout)] p-3">
+                                <FloatingField
+                                  name={[linkField.name, 'triggerRule', 'positions']}
+                                  label="Các lượt"
+                                  required
+                                  style={STYLES.DEFAULT}
+                                />
+                                <FloatingField
+                                  name={[linkField.name, 'triggerRule', 'triggerNodeType']}
+                                  label="Chạy sau node type"
+                                  type="select"
+                                  options={triggerNodeTypeOptions}
+                                  required
+                                  style={STYLES.DEFAULT}
+                                />
+                              </div>
                             </div>
                             <div className="border-t border-[#AAD6FF] pt-4">
                               <GradientButton className="w-full" variant="danger" onClick={() => removeLink(linkField.name)}>
@@ -956,8 +960,9 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                               scheduleId: '',
                               cycleLength: 20,
                               defaultWorkflowId: '',
+                              defaultChildWorkflowId: '',
                               rules: [],
-                              afterRules: [],
+                              triggerRule: { positions: '', triggerNodeType: 'save_data' },
                             })
                           }
                         >

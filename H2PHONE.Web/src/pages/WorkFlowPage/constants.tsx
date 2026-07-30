@@ -212,6 +212,8 @@ export const DEFAULT_NODE_CONFIG: Record<AdbNodeType, any> = {
     by: 'text',
     value: '',
     timeoutSeconds: 5,
+    autoScroll: false,
+    maxScrollAttempts: 5,
   },
 
   random_link: {
@@ -231,10 +233,13 @@ export const DEFAULT_NODE_CONFIG: Record<AdbNodeType, any> = {
       maxConsecutiveErrors: 3,
       delayBetweenCyclesSeconds: 0,
       codeConfigId: '',
+      telegramProgressInterval: 0,
+      enableChildWorkflowTrigger: false,
       scheduleConfigId: '',
       defaultWorkflowId: '',
+      defaultChildWorkflowId: '',
       rules: [],
-      afterRules: [],
+      triggerRule: { scheduleGroupId: '', triggerNodeType: 'save_data' },
       links: [],
     },
   },

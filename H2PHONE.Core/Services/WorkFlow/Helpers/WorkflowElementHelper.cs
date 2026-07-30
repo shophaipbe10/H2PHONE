@@ -17,7 +17,9 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
             string deviceId,
             string by,
             string value,
-            double timeoutSeconds
+            double timeoutSeconds,
+            bool autoScroll = false,
+            int maxScrollAttempts = 5
         )
         {
             if (string.IsNullOrWhiteSpace(deviceId))
@@ -50,35 +52,84 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
                     ? timeoutSeconds
                     : DefaultTimeoutSeconds;
 
-            DateTime startedAt = DateTime.UtcNow;
+            int safeMaxScrollAttempts = autoScroll
+                ? Math.Max(0, maxScrollAttempts)
+                : 0;
 
-            while (
-                (DateTime.UtcNow - startedAt).TotalSeconds <
-                safeTimeoutSeconds
-            )
+            for (int scrollAttempt = 0; scrollAttempt <= safeMaxScrollAttempts; scrollAttempt++)
             {
-                string xml = await DumpUiXmlAsync(
-                    deviceId
-                );
+                DateTime viewportStartedAt = DateTime.UtcNow;
+                string lastXml = string.Empty;
 
-                ElementBounds? bounds =
-                    FindElementBounds(
-                        xml,
+                // Retry tìm trong viewport hiện tại cho tới hết timeout. Chỉ sau
+                // đó mới cuộn, tránh mỗi lần dump UI lại trở thành một lần cuộn.
+                while ((DateTime.UtcNow - viewportStartedAt).TotalSeconds < safeTimeoutSeconds)
+                {
+                    lastXml = await DumpUiXmlAsync(deviceId);
+
+                    ElementBounds? bounds = FindElementBounds(
+                        lastXml,
                         normalizedBy,
                         normalizedValue
                     );
 
-                if (bounds != null)
-                {
-                    return bounds;
+                    if (bounds != null)
+                    {
+                        return bounds;
+                    }
+
+                    await Task.Delay(FindRetryDelayMilliseconds);
                 }
 
-                await Task.Delay(
-                    FindRetryDelayMilliseconds
-                );
+                if (scrollAttempt < safeMaxScrollAttempts)
+                {
+                    ElementBounds? scrollBounds = FindScrollBounds(lastXml);
+                    if (scrollBounds != null)
+                    {
+                        int centerX = scrollBounds.CenterX;
+                        int height = scrollBounds.Y2 - scrollBounds.Y1;
+                        int startY = scrollBounds.Y1 + (int)(height * 0.8);
+                        int endY = scrollBounds.Y1 + (int)(height * 0.25);
+
+                        if (startY > endY)
+                        {
+                            ADBService.Swipe(deviceId, centerX, startY, centerX, endY, 400);
+                        }
+                    }
+
+                    await Task.Delay(FindRetryDelayMilliseconds);
+                }
             }
 
             return null;
+        }
+
+        private static ElementBounds? FindScrollBounds(string xml)
+        {
+            XDocument? document = DumpDocument(xml);
+            if (document == null)
+            {
+                return null;
+            }
+
+            IEnumerable<XElement> nodes = document.Descendants("node");
+            ElementBounds? scrollableBounds = nodes
+                .Where(item => string.Equals(item.Attribute("scrollable")?.Value, "true", StringComparison.OrdinalIgnoreCase))
+                .Select(item => ParseElementBounds(item.Attribute("bounds")?.Value ?? string.Empty))
+                .Where(bounds => bounds != null)
+                .OrderByDescending(bounds => (bounds!.X2 - bounds.X1) * (bounds.Y2 - bounds.Y1))
+                .FirstOrDefault();
+
+            if (scrollableBounds != null)
+            {
+                return scrollableBounds;
+            }
+
+            return nodes
+                .Select(item => ParseElementBounds(item.Attribute("bounds")?.Value ?? string.Empty))
+                .Where(bounds => bounds != null)
+                .OrderByDescending(bounds => (bounds!.X2 - bounds.X1) * (bounds.Y2 - bounds.Y1))
+                .FirstOrDefault();
         }
 
         public static async Task<string?> FindElementTextAsync(

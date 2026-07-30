@@ -3,6 +3,8 @@ import { axiosBaseQuery } from '@/utils/baseQuery'
 
 export type LinkQuotaSavedData = {
   data: string
+  account: string
+  password: string
   deviceId: string
   createdAt: string
 }
