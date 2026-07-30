@@ -87,6 +87,7 @@ export type RandomTextConfig = {
 export type CaptchaConfig = {
   variableName?: string
   timeLimitSeconds?: number
+  playAudioOnComputer?: boolean
 }
 
 export type SetProxyConfig = {

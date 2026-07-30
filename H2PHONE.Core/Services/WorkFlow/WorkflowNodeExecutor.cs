@@ -1213,7 +1213,8 @@ namespace H2PHONE.Core.Services.WorkFlow
             AudioTranscription result =
                 await ScrcpyService.RecordAndTranscribeEnglishAsync(
                     deviceId,
-                    timeLimitSeconds
+                    timeLimitSeconds,
+                    config.PlayAudioOnComputer
                 );
 
             variables[variableName] = result.Text;

@@ -334,6 +334,7 @@ export const DEFAULT_NODE_CONFIG: Record<AdbNodeType, any> = {
     captcha: {
       variableName: 'captchaText',
       timeLimitSeconds: 10,
+      playAudioOnComputer: false,
     },
   },
 }

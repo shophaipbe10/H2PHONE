@@ -29,7 +29,8 @@ namespace H2PHONE.Core.Services.Android
 
         public static string RecordDeviceAudio(
             string deviceId,
-            int timeLimitSeconds = DefaultAudioTimeLimitSeconds
+            int timeLimitSeconds = DefaultAudioTimeLimitSeconds,
+            bool playAudioOnComputer = false
         )
         {
             if (string.IsNullOrWhiteSpace(deviceId))
@@ -76,7 +77,10 @@ namespace H2PHONE.Core.Services.Android
             process.StartInfo.ArgumentList.Add("--audio-source=output");
             process.StartInfo.ArgumentList.Add("--no-video");
             process.StartInfo.ArgumentList.Add("--no-window");
-            process.StartInfo.ArgumentList.Add("--no-playback");
+            if (!playAudioOnComputer)
+            {
+                process.StartInfo.ArgumentList.Add("--no-playback");
+            }
             process.StartInfo.ArgumentList.Add("--require-audio");
             process.StartInfo.ArgumentList.Add("--audio-codec=raw");
             process.StartInfo.ArgumentList.Add($"--record={audioPath}");
@@ -112,6 +116,7 @@ namespace H2PHONE.Core.Services.Android
             string deviceId,
             WhisperTranscriptionService transcriptionService,
             int timeLimitSeconds = DefaultAudioTimeLimitSeconds,
+            bool playAudioOnComputer = false,
             CancellationToken cancellationToken = default
         )
         {
@@ -120,7 +125,7 @@ namespace H2PHONE.Core.Services.Android
             cancellationToken.ThrowIfCancellationRequested();
 
             string audioPath = await Task.Run(
-                () => RecordDeviceAudio(deviceId, timeLimitSeconds),
+                () => RecordDeviceAudio(deviceId, timeLimitSeconds, playAudioOnComputer),
                 cancellationToken
             );
 
@@ -142,6 +147,7 @@ namespace H2PHONE.Core.Services.Android
         public static async Task<AudioTranscription> RecordAndTranscribeEnglishAsync(
             string deviceId,
             int timeLimitSeconds = DefaultAudioTimeLimitSeconds,
+            bool playAudioOnComputer = false,
             CancellationToken cancellationToken = default
         )
         {
@@ -151,6 +157,7 @@ namespace H2PHONE.Core.Services.Android
                 deviceId,
                 transcriptionService,
                 timeLimitSeconds,
+                playAudioOnComputer,
                 cancellationToken
             );
         }

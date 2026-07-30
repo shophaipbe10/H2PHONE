@@ -594,6 +594,14 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                 rules={[{ type: 'number', min: 1, message: 'Thời gian phải lớn hơn hoặc bằng 1 giây' }]}
                 style={STYLES.DEFAULT}
               />
+
+              <Form.Item
+                name={['captcha', 'playAudioOnComputer']}
+                valuePropName="checked"
+                initialValue={false}
+              >
+                <Checkbox>Phát âm thanh CAPTCHA trên máy tính</Checkbox>
+              </Form.Item>
             </div>
           )}
 

@@ -248,6 +248,7 @@
     {
         public string? VariableName { get; set; } = "captchaText";
         public int TimeLimitSeconds { get; set; } = 10;
+        public bool PlayAudioOnComputer { get; set; }
     }
 
     public class ChangePhoneConfigWrapper : NodeBaseConfig
