@@ -86,7 +86,7 @@ export default function AdbFlowNode({ data, selected }: NodeProps<AdbFlowNodeTyp
         selected
           ? 'border-[var(--theme-primary)] shadow-[0_0_0_4px_rgba(37,99,235,0.15),0_12px_30px_rgba(15,23,42,0.12)]'
           : 'border-[var(--border-default)] shadow-[0_10px_24px_rgba(15,23,42,0.08)]',
-        isCircle ? 'h-[74px] w-[74px] rounded-full' : 'min-h-[64px] min-w-[190px] max-w-[240px] rounded-xl px-4 py-3',
+        isCircle ? 'h-[74px] w-[74px] rounded-full' : 'min-h-[64px] w-[190px] rounded-xl px-4 py-3',
         nodeType === 'start' ? 'border-green-300 bg-green-50' : nodeType === 'end' ? 'border-red-300 bg-red-50' : '',
       ].join(' ')}
     >
@@ -109,10 +109,10 @@ export default function AdbFlowNode({ data, selected }: NodeProps<AdbFlowNodeTyp
             {iconMap[nodeType]}
           </div>
 
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1 overflow-hidden">
             <div className="truncate text-sm font-bold leading-5 text-[var(--text-primary)]">{data.label}</div>
 
-            <div className="line-clamp-2 text-[11px] font-medium leading-4 text-[var(--text-tertiary)]" title={actionText}>
+            <div className="block max-w-full truncate text-[11px] font-medium leading-4 text-[var(--text-tertiary)]" title={actionText}>
               {actionText}
             </div>
           </div>

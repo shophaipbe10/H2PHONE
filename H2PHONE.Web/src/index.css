@@ -181,3 +181,18 @@ body {
   width: 0;
   height: 0;
 }
+
+@media (max-width: 640px) {
+  .device-random-modal .ant-modal,
+  .workflow-run-modal .ant-modal,
+  .workflow-test-run-modal .ant-modal,
+  .workflow-save-modal .ant-modal {
+    width: calc(100vw - 16px) !important;
+    max-width: calc(100vw - 16px);
+    margin-inline: auto;
+  }
+
+  .mobile-sidebar-drawer .ant-drawer-content-wrapper {
+    width: min(280px, calc(100vw - 36px)) !important;
+  }
+}

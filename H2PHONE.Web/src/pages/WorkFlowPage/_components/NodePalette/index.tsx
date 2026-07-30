@@ -46,7 +46,7 @@ const PALETTE_NODE_OPTIONS = ADB_NODE_OPTIONS.flatMap<PaletteNodeOption>((item) 
 
 export default function NodePalette({ onAddNode }: Props) {
   return (
-    <div className="workflow-node-palette flex h-full w-[260px] shrink-0 flex-col border-r border-[var(--border-default)] bg-white">
+    <div className="workflow-node-palette flex max-h-[260px] w-full shrink-0 flex-col border-b border-[var(--border-default)] bg-white lg:h-full lg:max-h-none lg:w-[260px] lg:border-b-0 lg:border-r">
       <div className="shrink-0 border-b border-[var(--border-default)] p-4">
         <div className="text-base font-bold text-[var(--text-primary)]">ADB Nodes</div>
         <div className="mt-1 text-xs text-[#94A3B8]">Chọn hành động để thêm vào workflow</div>

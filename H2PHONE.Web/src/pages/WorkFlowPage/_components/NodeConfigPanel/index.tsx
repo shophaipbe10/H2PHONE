@@ -228,7 +228,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
 
   if (!selectedNode) {
     return (
-      <div className="h-full w-[320px] shrink-0 border-l border-[var(--border-default)] bg-white p-4">
+      <div className="h-[180px] w-full shrink-0 border-t border-[var(--border-default)] bg-white p-4 lg:h-full lg:w-[320px] lg:border-l lg:border-t-0">
         <div className="text-base font-bold text-[var(--text-primary)]">Cấu hình node</div>
 
         <div className="mt-4 rounded-xl border border-dashed border-[var(--border-default)] bg-[var(--bg-layout)] p-4 text-sm leading-6 text-[var(--text-tertiary)]">
@@ -266,7 +266,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
   }
 
   return (
-    <div className="flex h-full w-[320px] shrink-0 flex-col border-l border-[var(--border-default)] bg-white">
+    <div className="flex h-[460px] w-full shrink-0 flex-col border-t border-[var(--border-default)] bg-white lg:h-full lg:w-[320px] lg:border-l lg:border-t-0">
       <div className="border-b border-[var(--border-default)] p-4">
         <div className="text-base font-bold text-[var(--text-primary)]">Cấu hình node</div>
 

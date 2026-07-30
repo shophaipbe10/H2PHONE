@@ -1,4 +1,5 @@
-import { Form, Switch } from 'antd'
+import { Button, Form, Switch, Tooltip } from 'antd'
+import { DeleteOutlined } from '@ant-design/icons'
 import { useState } from 'react'
 import FloatingField from '@/components/FloatingField'
 import { STYLES } from '@/components/FloatingField/floating-presets'
@@ -32,7 +33,35 @@ export default function CodeConfigTab() {
               <div className="border-b border-[#AAD6FF] pb-4"><h3 className="m-0 text-base font-bold">Cấu hình code</h3><p className="mb-0 mt-1 text-xs text-[var(--text-tertiary)]">Lưu code và quota; không chọn mẫu lượt tại đây.</p></div>
               <FloatingField name={[activeIndex, 'name']} watchName={['codeConfigs', activeIndex, 'name']} label="Tên bộ code" required style={STYLES.DEFAULT} />
               <Form.List name={[activeIndex, 'codes']}>
-                {(codeFields, { add: addCode, remove: removeCode }) => <div className="flex flex-col gap-4">{codeFields.map((field, index) => <div key={field.key} className="grid gap-4 rounded-xl border border-[#AAD6FF] bg-[var(--bg-layout)] p-4 lg:grid-cols-[minmax(0,1fr)_160px_auto_auto] lg:items-end"><FloatingField name={[field.name, 'value']} watchName={['codeConfigs', activeIndex, 'codes', field.name, 'value']} label={`Code ${index + 1}`} required style={STYLES.DEFAULT} /><FloatingField name={[field.name, 'quota']} watchName={['codeConfigs', activeIndex, 'codes', field.name, 'quota']} label="Quota" type="number" required rules={[{ type: 'number', min: 1, message: 'Quota phải từ 1 trở lên' }]} style={STYLES.DEFAULT} /><Form.Item name={[field.name, 'enabled']} valuePropName="checked"><Switch aria-label={`Bật hoặc tắt code ${index + 1}`} /></Form.Item><GradientButton variant="danger" onClick={() => removeCode(field.name)}>Xóa</GradientButton></div>)}<GradientButton variant="secondary" onClick={() => addCode({ value: '', quota: 1, enabled: true })}>+ Thêm code</GradientButton></div>}
+                {(codeFields, { add: addCode, remove: removeCode }) => (
+                  <div className="flex flex-col gap-4">
+                    {codeFields.map((field, index) => (
+                      <div
+                        key={field.key}
+                        className="grid gap-4 rounded-xl border border-[#AAD6FF] bg-[var(--bg-layout)] p-4 lg:grid-cols-[minmax(0,1fr)_160px_80px_32px] lg:items-center"
+                      >
+                        <FloatingField name={[field.name, 'value']} watchName={['codeConfigs', activeIndex, 'codes', field.name, 'value']} label={`Code ${index + 1}`} required style={STYLES.DEFAULT} />
+                        <FloatingField name={[field.name, 'quota']} watchName={['codeConfigs', activeIndex, 'codes', field.name, 'quota']} label="Quota" type="number" required rules={[{ type: 'number', min: 1, message: 'Quota phải từ 1 trở lên' }]} style={STYLES.DEFAULT} />
+                        <div className="flex items-center justify-center">
+                          <Form.Item name={[field.name, 'enabled']} valuePropName="checked" className="!mb-0">
+                            <Switch aria-label={`Bật hoặc tắt code ${index + 1}`} />
+                          </Form.Item>
+                        </div>
+                        <Tooltip title="Xóa code">
+                          <Button
+                            danger
+                            htmlType="button"
+                            icon={<DeleteOutlined />}
+                            aria-label={`Xóa code ${index + 1}`}
+                            className="!h-8 !w-8 !min-w-8 !p-0"
+                            onClick={() => removeCode(field.name)}
+                          />
+                        </Tooltip>
+                      </div>
+                    ))}
+                    <GradientButton variant="secondary" onClick={() => addCode({ value: '', quota: 1, enabled: true })}>+ Thêm code</GradientButton>
+                  </div>
+                )}
               </Form.List>
               <div className="flex flex-wrap justify-end gap-3 border-t border-[#AAD6FF] pt-4"><GradientButton variant="secondary" onClick={() => { const source = configs[activeIndex]; if (!source) return; add({ ...source, id: crypto.randomUUID(), name: `${source.name} (Bản sao)`, codes: source.codes.map((code) => ({ ...code })) }); setSelectedIndex(fields.length) }}>Sao chép bộ code</GradientButton><GradientButton variant="danger" onClick={() => { remove(activeIndex); setSelectedIndex(Math.max(0, activeIndex - 1)) }}>Xóa bộ code</GradientButton></div>
             </section>

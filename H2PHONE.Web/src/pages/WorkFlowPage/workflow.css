@@ -41,3 +41,9 @@
 .adb-workflow .workflow-canvas-controls .react-flow__controls-button:last-child {
   border-bottom: 0;
 }
+
+.workflow-mobile-palette .workflow-node-palette {
+  height: 100%;
+  max-height: none;
+  border: 0;
+}

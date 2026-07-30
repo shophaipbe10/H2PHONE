@@ -43,6 +43,12 @@ public sealed class WebProcessService : IDisposable
             "node_modules"
         );
 
+        string distIndexPath = Path.Combine(
+            webDirectory,
+            "dist",
+            "index.html"
+        );
+
         if (!Directory.Exists(webDirectory))
         {
             throw new DirectoryNotFoundException(
@@ -62,13 +68,29 @@ public sealed class WebProcessService : IDisposable
             throw new InvalidOperationException(
                 "H2PHONE.Web chưa cài thư viện.\n\n" +
                 $"Mở Terminal tại:\n{webDirectory}\n\n" +
-                "Sau đó chạy:\nyarn install"
+                "Sau đó chạy:\nnpm install"
+            );
+        }
+
+        (string nodePath, string npmCliPath) = GetNpmRuntime();
+
+        await BuildWebAsync(
+            webDirectory,
+            nodePath,
+            npmCliPath,
+            cancellationToken
+        );
+
+        if (!File.Exists(distIndexPath))
+        {
+            throw new FileNotFoundException(
+                $"Build Web hoàn tất nhưng không tìm thấy:\n{distIndexPath}"
             );
         }
 
         ProcessStartInfo startInfo = new()
         {
-            FileName = "yarn.cmd",
+            FileName = nodePath,
             WorkingDirectory = webDirectory,
             UseShellExecute = false,
             RedirectStandardOutput = true,
@@ -76,9 +98,12 @@ public sealed class WebProcessService : IDisposable
             CreateNoWindow = true
         };
 
-        // Tương đương:
-        // yarn dev --host 127.0.0.1 --port 5173 --strictPort
-        startInfo.ArgumentList.Add("dev");
+        // Phục vụ nội dung đã tạo trong H2PHONE.Web/dist.
+        // Tương đương: npm run preview -- --host 127.0.0.1 --port 5173 --strictPort
+        startInfo.ArgumentList.Add(npmCliPath);
+        startInfo.ArgumentList.Add("run");
+        startInfo.ArgumentList.Add("preview");
+        startInfo.ArgumentList.Add("--");
         startInfo.ArgumentList.Add("--host");
         startInfo.ArgumentList.Add("127.0.0.1");
         startInfo.ArgumentList.Add("--port");
@@ -123,10 +148,10 @@ public sealed class WebProcessService : IDisposable
         catch (Exception exception)
         {
             throw new InvalidOperationException(
-                "Không thể chạy lệnh yarn.\n\n" +
-                "Hãy kiểm tra Node.js và Yarn đã được cài chưa.\n\n" +
+                "Không thể chạy bản build H2PHONE.Web.\n\n" +
+                "Hãy kiểm tra Node.js và npm đã được cài chưa.\n\n" +
                 "Thử chạy trong Terminal:\n" +
-                "yarn --version",
+                "npm --version",
                 exception
             );
         }
@@ -137,6 +162,127 @@ public sealed class WebProcessService : IDisposable
         _webProcess.BeginErrorReadLine();
 
         await WaitForWebAsync(cancellationToken);
+    }
+
+    private static async Task BuildWebAsync(
+        string webDirectory,
+        string nodePath,
+        string npmCliPath,
+        CancellationToken cancellationToken)
+    {
+        ProcessStartInfo buildStartInfo = new()
+        {
+            FileName = nodePath,
+            WorkingDirectory = webDirectory,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true
+        };
+
+        // Ghi đè .env của Web để REST API và SignalR luôn dùng đúng
+        // địa chỉ HTTPS mà Desktop khởi động H2PHONE.Server.
+        buildStartInfo.Environment["VITE_API_URL"] =
+            ServerProcessService.ServerUrl;
+
+        buildStartInfo.ArgumentList.Add(npmCliPath);
+        buildStartInfo.ArgumentList.Add("run");
+        buildStartInfo.ArgumentList.Add("build");
+
+        using Process buildProcess = new()
+        {
+            StartInfo = buildStartInfo
+        };
+
+        try
+        {
+            if (!buildProcess.Start())
+            {
+                throw new InvalidOperationException(
+                    "Không thể khởi động tiến trình build H2PHONE.Web."
+                );
+            }
+
+            Task<string> standardOutputTask =
+                buildProcess.StandardOutput.ReadToEndAsync(cancellationToken);
+
+            Task<string> standardErrorTask =
+                buildProcess.StandardError.ReadToEndAsync(cancellationToken);
+
+            await buildProcess.WaitForExitAsync(cancellationToken);
+
+            string standardOutput = await standardOutputTask;
+            string standardError = await standardErrorTask;
+
+            if (!string.IsNullOrWhiteSpace(standardOutput))
+            {
+                Debug.WriteLine($"[H2PHONE WEB BUILD] {standardOutput}");
+            }
+
+            if (buildProcess.ExitCode != 0)
+            {
+                throw new InvalidOperationException(
+                    "Build H2PHONE.Web thất bại.\n\n" +
+                    standardError.Trim()
+                );
+            }
+
+            if (!string.IsNullOrWhiteSpace(standardError))
+            {
+                Debug.WriteLine($"[H2PHONE WEB BUILD] {standardError}");
+            }
+        }
+        catch (Exception exception)
+            when (exception is not OperationCanceledException &&
+                  exception is not InvalidOperationException)
+        {
+            throw new InvalidOperationException(
+                "Không thể chạy npm run build.\n\n" +
+                "Hãy kiểm tra Node.js và npm đã được cài đặt.",
+                exception
+            );
+        }
+    }
+
+    private static (string NodePath, string NpmCliPath) GetNpmRuntime()
+    {
+        string pathValue =
+            Environment.GetEnvironmentVariable("PATH")
+            ?? string.Empty;
+
+        foreach (string pathEntry in pathValue.Split(
+            Path.PathSeparator,
+            StringSplitOptions.RemoveEmptyEntries |
+            StringSplitOptions.TrimEntries
+        ))
+        {
+            if (pathEntry.Contains(
+                "node_modules",
+                StringComparison.OrdinalIgnoreCase
+            ))
+            {
+                continue;
+            }
+
+            string nodePath = Path.Combine(pathEntry, "node.exe");
+            string npmCliPath = Path.Combine(
+                pathEntry,
+                "node_modules",
+                "npm",
+                "bin",
+                "npm-cli.js"
+            );
+
+            if (File.Exists(nodePath) && File.Exists(npmCliPath))
+            {
+                return (nodePath, npmCliPath);
+            }
+        }
+
+        throw new FileNotFoundException(
+            "Không tìm thấy Node.js/npm hợp lệ trong PATH.\n\n" +
+            "Hãy cài lại Node.js rồi mở lại H2PHONE."
+        );
     }
 
     private static string GetSolutionRoot()
@@ -226,7 +372,7 @@ public sealed class WebProcessService : IDisposable
 
         try
         {
-            // Tắt yarn và Vite được tạo ra bởi yarn.
+            // Tắt npm và Vite Preview được tạo ra bởi npm.
             _webProcess.Kill(
                 entireProcessTree: true
             );

@@ -8,6 +8,7 @@ type GradientButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type'>
   htmlType?: 'button' | 'submit' | 'reset'
   variant?: 'primary' | 'secondary' | 'success' | 'warning' | 'danger' | 'neutral'
   loading?: boolean
+  responsiveIconOnly?: boolean
 }
 
 const variants = {
@@ -28,9 +29,10 @@ export default function GradientButton({
   htmlType = 'button',
   variant = 'primary',
   loading = false,
+  responsiveIconOnly = false,
   ...props
 }: GradientButtonProps) {
-  const sizeClass = size === 'sm' ? 'px-3 py-1.5 text-xs' : 'px-3 py-1.5 text-xs md:px-4 md:py-2 md:text-sm'
+  const sizeClass = size === 'sm' ? 'h-8 px-3 text-xs' : 'h-10 px-3 text-sm md:px-4'
   const variantStyle = variants[variant]
   const disabled = props.disabled || loading
 
@@ -43,6 +45,7 @@ export default function GradientButton({
         'flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg font-medium transition-all',
         'disabled:cursor-not-allowed disabled:opacity-60',
         sizeClass,
+        responsiveIconOnly ? '!w-10 !p-0 2xl:!w-auto 2xl:!px-4' : '',
         className,
       ].join(' ')}
       style={{
@@ -78,12 +81,14 @@ export default function GradientButton({
       {loading ? (
         <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" />
       ) : (
-        icon && iconPosition === 'left' && <span className="flex items-center">{icon}</span>
+        icon && iconPosition === 'left' && <span className="flex h-4 w-4 shrink-0 items-center justify-center leading-none">{icon}</span>
       )}
 
-      {children !== undefined && children !== null && children !== false && <span>{children}</span>}
+      {children !== undefined && children !== null && children !== false && (
+        <span className={responsiveIconOnly ? 'hidden min-w-0 2xl:inline' : 'min-w-0'}>{children}</span>
+      )}
 
-      {!loading && icon && iconPosition === 'right' && <span className="flex items-center">{icon}</span>}
+      {!loading && icon && iconPosition === 'right' && <span className="flex h-4 w-4 shrink-0 items-center justify-center leading-none">{icon}</span>}
     </button>
   )
 }

@@ -99,7 +99,7 @@ function ProviderFields({ type, fieldName, index, onRemove }: ProviderFieldsProp
               <Switch />
             </Form.Item>
 
-            <Button danger htmlType="button" icon={<DeleteOutlined />} onClick={onRemove} />
+            <Button danger htmlType="button" icon={<DeleteOutlined />} className="!h-8 !w-8 !min-w-8 !p-0" onClick={onRemove} />
           </div>
         </div>
 
@@ -187,7 +187,7 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
         {(fields, { add, remove }) => (
           <div className="flex flex-col gap-4">
             {fields.map((field, index) => (
-              <div key={field.key} className="grid grid-cols-1 gap-4 rounded-xl border border-[#AAD6FF] bg-slate-50/60 p-4 md:grid-cols-[1fr_1.4fr_44px]">
+              <div key={field.key} className="grid grid-cols-1 gap-4 rounded-xl border border-[#AAD6FF] bg-slate-50/60 p-4 md:grid-cols-[1fr_1.4fr_32px]">
                 <Form.Item name={[field.name, 'id']} hidden>
                   <Input />
                 </Form.Item>
@@ -213,6 +213,7 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
                   danger
                   htmlType="button"
                   icon={<DeleteOutlined />}
+                  className="!h-8 !w-8 !min-w-8 !p-0"
                   disabled={fields.length === 1}
                   onClick={() => handleRemoveKey(field.name, remove)}
                 />

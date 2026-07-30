@@ -16,8 +16,8 @@ import {
   type ReactFlowInstance,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { Form, message, Modal, Tooltip } from 'antd'
-import { DeleteOutlined, FileAddOutlined } from '@ant-design/icons'
+import { Drawer, Form, message, Modal, Tooltip } from 'antd'
+import { CloseOutlined, DeleteOutlined, FileAddOutlined } from '@ant-design/icons'
 import './workflow.css'
 
 import AdbFlowNode from './_components/AdbFlowNode'
@@ -140,9 +140,7 @@ const arrangeNodes = (nodes: WorkflowNode[], edges: Edge[], columnCount: Arrange
   const positions = new Map<string, { x: number; y: number }>()
 
   rows.forEach((row, rowIndex) => {
-    const widths = row.map(
-      (node) => node.measured?.width || (node.data.type === 'start' || node.data.type === 'end' ? 74 : 190),
-    )
+    const widths = row.map((node) => node.measured?.width || (node.data.type === 'start' || node.data.type === 'end' ? 74 : 190))
     const totalWidth = widths.reduce((sum, width) => sum + width, 0) + horizontalGap * (row.length - 1)
     let x = canvasCenterX - totalWidth / 2
 
@@ -237,6 +235,7 @@ export default function WorkFlowPage() {
   const [workflowName, setWorkflowName] = useState('')
   const [runModalOpen, setRunModalOpen] = useState(false)
   const [saveModalOpen, setSaveModalOpen] = useState(false)
+  const [nodePaletteOpen, setNodePaletteOpen] = useState(false)
 
   const { data: workflows = [], isLoading: isLoadingWorkflows } = useGetWorkflowsQuery()
   const { data: devices = [], isLoading: isLoadingDevices, isFetching: isFetchingDevices } = useGetDevicesQuery()
@@ -764,86 +763,130 @@ export default function WorkFlowPage() {
   }
 
   return (
-    <div className="flex h-[calc(100vh-82px)] overflow-hidden rounded-2xl border border-[#AAD6FF] bg-white shadow-[0px_4px_4px_0px_#ACC9FF99]">
-      <NodePalette onAddNode={handleAddNode} />
+    <div className="flex flex-col overflow-hidden rounded-2xl border border-[#AAD6FF] bg-white shadow-[0px_4px_4px_0px_#ACC9FF99] lg:h-[calc(100vh-82px)] lg:flex-row">
+      <div className="hidden h-full lg:block">
+        <NodePalette onAddNode={handleAddNode} />
+      </div>
 
-      <div className="relative min-w-0 flex-1">
-        <FlowToolbar
-          onRun={handleRun}
-          onSave={handleSave}
-          onExport={handleExport}
-          onImport={() => importInputRef.current?.click()}
-          onArrange={handleArrangeNodes}
-          runLoading={isRunning}
-          saveLoading={saveLoading}
+      <Drawer
+        rootClassName="workflow-mobile-palette"
+        title={
+          <div className="flex w-full items-center justify-between gap-3">
+            <span className="font-bold text-[var(--text-primary)]">Chọn ADB Node</span>
+            <button
+              type="button"
+              onClick={() => setNodePaletteOpen(false)}
+              aria-label="Đóng danh sách node"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-red-200 bg-red-50 text-red-600 transition hover:border-red-400 hover:bg-red-100"
+            >
+              <CloseOutlined />
+            </button>
+          </div>
+        }
+        placement="left"
+        width="min(320px, 88vw)"
+        open={nodePaletteOpen}
+        onClose={() => setNodePaletteOpen(false)}
+        closable={false}
+        destroyOnHidden
+        className="lg:hidden"
+        styles={{ body: { padding: 0, overflow: 'hidden' } }}
+      >
+        <NodePalette
+          onAddNode={(type, label, config) => {
+            handleAddNode(type, label, config)
+            setNodePaletteOpen(false)
+          }}
         />
+      </Drawer>
+
+      <div className="relative flex min-w-0 flex-1 flex-col lg:h-auto lg:min-h-0">
         <input ref={importInputRef} type="file" accept="application/json,.json" className="hidden" onChange={handleImport} />
 
-        <div className="absolute right-4 top-4 z-10 flex items-center gap-2">
-          <Form
-            form={workflowPickerForm}
-            className="workflow-picker-form min-w-[260px] [&_.ant-form-item]:!mb-0 [&_.ant-select-single]:!h-10"
-          >
-            <FloatingField
-              name="workflowId"
-              label="Chọn workflow đã lưu"
-              type="select"
-              value={selectedWorkflowId}
-              options={workflowOptions}
-              onChange={(value) => handleSelectWorkflow(value as string | undefined)}
-              style={STYLES.DEFAULT}
-              config={{ loading: isLoadingWorkflows, allowClear: true, select: { showSearch: true } }}
-            />
-          </Form>
+        <div className="z-10 flex shrink-0 flex-col items-start gap-2 border-b border-[var(--border-default)] bg-white/95 p-3 backdrop-blur-sm sm:p-4">
+          <FlowToolbar
+            onRun={handleRun}
+            onSave={handleSave}
+            onExport={handleExport}
+            onImport={() => importInputRef.current?.click()}
+            onArrange={handleArrangeNodes}
+            onOpenNodePalette={() => setNodePaletteOpen(true)}
+            runLoading={isRunning}
+            saveLoading={saveLoading}
+          />
 
-          <Tooltip title="Tạo flow mới">
-            <GradientButton
-              aria-label="Tạo flow mới"
-              variant="secondary"
-              icon={<FileAddOutlined />}
-              onClick={handleNewWorkflow}
-              className="h-10 w-10"
-            />
-          </Tooltip>
-          <Tooltip title="Xóa flow">
-            <GradientButton
-              aria-label="Xóa flow"
-              variant="danger"
-              icon={<DeleteOutlined />}
-              loading={isDeleting}
-              disabled={!selectedWorkflowId || isDeleting}
-              onClick={handleDeleteWorkflow}
-              className="h-10 w-10"
-            />
-          </Tooltip>
+          <div className="flex w-full items-center justify-start gap-2">
+            <Form
+              form={workflowPickerForm}
+              className="workflow-picker-form min-w-0 flex-1 sm:max-w-[300px] [&_.ant-form-item]:!mb-0 [&_.ant-select-single]:!h-10"
+            >
+              <FloatingField
+                name="workflowId"
+                label="Chọn workflow"
+                type="select"
+                value={selectedWorkflowId}
+                options={workflowOptions}
+                onChange={(value) => handleSelectWorkflow(value as string | undefined)}
+                style={STYLES.DEFAULT}
+                config={{ loading: isLoadingWorkflows, allowClear: true, select: { showSearch: true } }}
+              />
+            </Form>
+
+            <Tooltip title="Tạo flow mới">
+              <GradientButton
+                aria-label="Tạo flow mới"
+                variant="secondary"
+                icon={<FileAddOutlined />}
+                onClick={handleNewWorkflow}
+                className="!w-10 !p-0"
+              />
+            </Tooltip>
+            <Tooltip title="Xóa flow">
+              <GradientButton
+                aria-label="Xóa flow"
+                variant="danger"
+                icon={<DeleteOutlined />}
+                loading={isDeleting}
+                disabled={!selectedWorkflowId || isDeleting}
+                onClick={handleDeleteWorkflow}
+                className="!w-10 !p-0"
+              />
+            </Tooltip>
+          </div>
         </div>
 
-        <ReactFlow<WorkflowNode, Edge>
-          nodes={nodes}
-          edges={normalizedEdges}
-          nodeTypes={nodeTypes}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
-          onConnect={onConnect}
-          onInit={(instance) => {
-            reactFlowRef.current = instance
-          }}
-          fitView
-          onNodeClick={(_, node) => setSelectedNodeId(node.id)}
-          onPaneClick={() => setSelectedNodeId(null)}
-          deleteKeyCode={['Delete']}
-          edgesFocusable
-          connectionLineType={ConnectionLineType.SmoothStep}
-          className="adb-workflow"
-          defaultEdgeOptions={{
-            type: 'smoothstep',
-            animated: true,
-            style: workflowEdgeStyle,
-          }}
-        >
-          <Background color="#1E293B" gap={22} size={1} />
-          <Controls className="workflow-canvas-controls" />
-        </ReactFlow>
+        <div className="relative h-[460px] min-h-[460px] w-full shrink-0 lg:h-auto lg:min-h-0 lg:flex-1">
+          <ReactFlow<WorkflowNode, Edge>
+            nodes={nodes}
+            edges={normalizedEdges}
+            nodeTypes={nodeTypes}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            onConnect={onConnect}
+            onInit={(instance) => {
+              reactFlowRef.current = instance
+              window.requestAnimationFrame(() => {
+                window.requestAnimationFrame(() => instance.fitView({ padding: 0.2 }))
+              })
+            }}
+            fitView
+            onNodeClick={(_, node) => setSelectedNodeId(node.id)}
+            onPaneClick={() => setSelectedNodeId(null)}
+            deleteKeyCode={['Delete']}
+            edgesFocusable
+            connectionLineType={ConnectionLineType.SmoothStep}
+            className="adb-workflow"
+            style={{ width: '100%', height: '100%' }}
+            defaultEdgeOptions={{
+              type: 'smoothstep',
+              animated: true,
+              style: workflowEdgeStyle,
+            }}
+          >
+            <Background color="#1E293B" gap={22} size={1} />
+            <Controls className="workflow-canvas-controls" />
+          </ReactFlow>
+        </div>
       </div>
 
       <NodeConfigPanel

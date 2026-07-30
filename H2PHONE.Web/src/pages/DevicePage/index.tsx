@@ -1,4 +1,5 @@
 import GradientButton from '@/components/GradientButton'
+import PageSectionHeader from '@/components/PageSectionHeader'
 import Badge from '@/components/Badge'
 import FloatingField from '@/components/FloatingField'
 import { STYLES } from '@/components/FloatingField/floating-presets'
@@ -178,31 +179,16 @@ export default function DevicePage() {
 
   return (
     <div className="device-page space-y-5">
-      <div className="device-header rounded-3xl p-5">
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div>
-            <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[linear-gradient(135deg,var(--theme-primary),var(--theme-accent))] text-white shadow-[0_0_24px_rgba(42,170,125,0.3)]">
-                <AppstoreOutlined />
-              </div>
-
-              <div>
-                <h2 className="m-0 text-xl font-bold text-[var(--text-primary)]">Random & Change Device</h2>
-                <div className="mt-1 text-sm text-[var(--text-tertiary)]">Load thiết bị, random/change hoặc chạy workflow từng device.</div>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge tone="success">Realtime</Badge>
-
-            <GradientButton onClick={() => refetchDevices()}>
-              <ReloadOutlined />
-              <span className="ml-2">{loading ? 'Đang load...' : 'Load devices'}</span>
-            </GradientButton>
-          </div>
-        </div>
-      </div>
+      <PageSectionHeader
+        icon={<AppstoreOutlined />}
+        title="Random & Change Device"
+        description="Load thiết bị, random/change hoặc chạy workflow từng device."
+        actions={
+          <GradientButton icon={<ReloadOutlined />} loading={loading} onClick={() => refetchDevices()}>
+            Load devices
+          </GradientButton>
+        }
+      />
 
       <DeviceTable
         devices={devices}
@@ -279,7 +265,7 @@ export default function DevicePage() {
           <div className="flex flex-col gap-3 border-t border-[#AAD6FF] bg-white px-5 py-4 shadow-[0px_-2px_4px_0px_#C0E0FF] sm:flex-row sm:items-center sm:justify-between">
             <div className="text-xs leading-5 text-slate-500">Chọn workflow đã lưu để chạy trên thiết bị này.</div>
 
-            <div className="flex justify-end gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
               <GradientButton
                 variant="neutral"
                 onClick={handleCloseWorkflowModal}

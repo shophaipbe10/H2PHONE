@@ -6,20 +6,25 @@ import Header from './Header'
 
 export default function MainLayout() {
   const [collapsed, setCollapsed] = useState(false)
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
 
   return (
     <Layout className="min-h-screen !bg-[var(--bg-base)] text-[var(--text-primary)]">
-      <Sidebar collapsed={collapsed} />
+      <Sidebar collapsed={collapsed} mobileOpen={mobileSidebarOpen} onMobileClose={() => setMobileSidebarOpen(false)} />
 
       <Layout
-        className="min-h-screen !bg-[var(--bg-base)] transition-all duration-300"
-        style={{
-          marginLeft: collapsed ? 76 : 260,
-        }}
+        className={[
+          'min-h-screen !bg-[var(--bg-base)] !ml-0 transition-all duration-300',
+          collapsed ? 'lg:!ml-[76px]' : 'lg:!ml-[260px]',
+        ].join(' ')}
       >
-        <Header collapsed={collapsed} onToggleCollapsed={() => setCollapsed((prev) => !prev)} />
+        <Header
+          collapsed={collapsed}
+          onToggleCollapsed={() => setCollapsed((prev) => !prev)}
+          onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
+        />
 
-        <main className="min-h-[calc(100vh-64px)] !bg-[var(--bg-base)] p-5">
+        <main className="min-h-[calc(100vh-64px)] min-w-0 !bg-[var(--bg-base)] p-3 sm:p-4 lg:p-5">
           <Outlet />
         </main>
       </Layout>

@@ -1,12 +1,20 @@
 'use client'
 
 import GradientButton from '@/components/GradientButton'
-import Badge from '@/components/Badge'
+import PageSectionHeader from '@/components/PageSectionHeader'
 import { useGetProviderConfigQuery, useSaveProviderConfigMutation } from '@/services/providerConfig.service'
 import type { ProviderConfig, ProviderConfigTabKey } from '@/types/providerConfig.type'
-import { ApiOutlined, CodeOutlined, MailOutlined, MobileOutlined, OrderedListOutlined, SaveOutlined, SettingOutlined } from '@ant-design/icons'
+import {
+  ApiOutlined,
+  CodeOutlined,
+  MailOutlined,
+  MobileOutlined,
+  OrderedListOutlined,
+  SaveOutlined,
+  SettingOutlined,
+} from '@ant-design/icons'
 import { Form, Skeleton, Tabs, message } from 'antd'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import GmailConfigTab from './_components/GmailConfigTab'
 import PhoneConfigTab from './_components/PhoneConfigTab'
 import ProxyConfigTab from './_components/ProxyConfigTab'
@@ -15,16 +23,37 @@ import ScheduleConfigTab from './_components/ScheduleConfigTab'
 import { createInitialProviderConfig, normalizeProviderConfig } from './providerConfig.factory'
 import { notiError } from '@/utils/notiError'
 import { isFormValidateError, scrollToFirstError } from '@/utils/formScrollToError'
+import './provider-config.css'
 
 const initialProviderConfig = createInitialProviderConfig()
 type ProviderConfigPageTabKey = ProviderConfigTabKey | 'codes' | 'schedules'
+
+type ConfigTabLabelProps = {
+  icon: ReactNode
+  label: string
+  count: number
+}
+
+function ConfigTabLabel({ icon, label, count }: ConfigTabLabelProps) {
+  return (
+    <span className="config-tab-label inline-flex items-center gap-2.5">
+      <span className="config-tab-icon flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+        {icon}
+      </span>
+      <span className="whitespace-nowrap font-semibold">{label}</span>
+      <span className="config-tab-count inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full border border-blue-100 bg-white px-1.5 text-xs font-bold text-blue-600">
+        {count}
+      </span>
+    </span>
+  )
+}
 
 export default function ProviderConfigPage() {
   const [form] = Form.useForm<ProviderConfig>()
 
   const [activeTab, setActiveTab] = useState<ProviderConfigPageTabKey>('proxy')
 
-  const { data: providerConfigResponse, isFetching, isError, error } = useGetProviderConfigQuery()
+  const { data: providerConfigResponse, isFetching } = useGetProviderConfigQuery()
 
   const [saveProviderConfig, { isLoading: isSaving }] = useSaveProviderConfigMutation()
 
@@ -44,14 +73,6 @@ export default function ProviderConfigPage() {
     form.setFieldsValue(normalizeProviderConfig(providerConfigResponse))
   }, [providerConfigResponse, form])
 
-  useEffect(() => {
-    if (!isError) {
-      return
-    }
-
-    notiError(error, 'Không tải được cấu hình')
-  }, [isError, error])
-
   const handleSave = async () => {
     try {
       await form.validateFields()
@@ -65,7 +86,13 @@ export default function ProviderConfigPage() {
       if (isFormValidateError(error)) {
         const firstFieldName = error.errorFields[0]?.name?.[0]
 
-        if (firstFieldName === 'proxy' || firstFieldName === 'gmail' || firstFieldName === 'phone' || firstFieldName === 'codeConfigs' || firstFieldName === 'scheduleConfigs') {
+        if (
+          firstFieldName === 'proxy' ||
+          firstFieldName === 'gmail' ||
+          firstFieldName === 'phone' ||
+          firstFieldName === 'codeConfigs' ||
+          firstFieldName === 'scheduleConfigs'
+        ) {
           setActiveTab(firstFieldName === 'codeConfigs' ? 'codes' : firstFieldName === 'scheduleConfigs' ? 'schedules' : firstFieldName)
         }
 
@@ -81,45 +108,22 @@ export default function ProviderConfigPage() {
   return (
     <Form<ProviderConfig> form={form} layout="vertical" initialValues={initialProviderConfig}>
       <div className="flex flex-col gap-6">
-        <div className="rounded-3xl border border-[#AAD6FF] bg-[linear-gradient(135deg,var(--theme-gradient-from),var(--theme-gradient-to)),var(--bg-card)] p-5 shadow-[0px_4px_4px_0px_#ACC9FF99]">
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[linear-gradient(135deg,var(--theme-primary),var(--theme-accent))] text-white shadow-[0_0_24px_rgba(42,170,125,0.3)]">
-                <SettingOutlined />
-              </div>
-
-              <div>
-                <h2 className="m-0 text-xl font-bold text-[var(--text-primary)]">Cấu hình hệ thống</h2>
-
-                <div className="mt-1 text-sm text-[var(--text-tertiary)]">Quản lý provider, bộ code và mẫu lượt dùng trong workflow.</div>
-              </div>
-            </div>
-
+        <PageSectionHeader
+          icon={<SettingOutlined />}
+          title="Cấu hình hệ thống"
+          description="Quản lý provider, bộ code và mẫu lượt dùng trong workflow."
+          actions={
             <GradientButton onClick={handleSave} disabled={isFetching || isSaving} icon={<SaveOutlined />}>
               {isSaving ? 'Đang lưu...' : 'Lưu cấu hình'}
             </GradientButton>
-          </div>
-        </div>
+          }
+        />
 
         {isFetching && !providerConfigResponse ? (
           <Skeleton active />
         ) : (
           <Tabs
-            className="
-              [&_.ant-tabs-nav]:!mb-6
-              [&_.ant-tabs-nav:before]:!border-[var(--border-default)]
-              [&_.ant-tabs-nav-list]:!gap-8
-              [&_.ant-tabs-tab]:!px-0
-              [&_.ant-tabs-tab]:!py-3
-              [&_.ant-tabs-tab]:!text-[var(--text-primary)]
-              [&_.ant-tabs-tab]:!opacity-85
-              [&_.ant-tabs-tab:hover]:!text-[var(--theme-primary)]
-              [&_.ant-tabs-tab:hover]:!opacity-100
-              [&_.ant-tabs-tab-btn]:!text-inherit
-              [&_.ant-tabs-tab-active]:!opacity-100
-              [&_.ant-tabs-tab-active_.ant-tabs-tab-btn]:!text-[var(--theme-primary)]
-              [&_.ant-tabs-ink-bar]:!bg-[var(--theme-primary)]
-            "
+            className="provider-config-tabs"
             activeKey={activeTab}
             onChange={(key) => setActiveTab(key as ProviderConfigPageTabKey)}
             items={[
@@ -127,15 +131,7 @@ export default function ProviderConfigPage() {
                 key: 'proxy',
                 forceRender: true,
 
-                label: (
-                  <span className="inline-flex items-center gap-2">
-                    <ApiOutlined />
-
-                    <span>Proxy</span>
-
-                    <Badge>{proxyProviders.length}</Badge>
-                  </span>
-                ),
+                label: <ConfigTabLabel icon={<ApiOutlined />} label="Proxy" count={proxyProviders.length} />,
 
                 children: <ProxyConfigTab />,
               },
@@ -144,15 +140,7 @@ export default function ProviderConfigPage() {
                 key: 'gmail',
                 forceRender: true,
 
-                label: (
-                  <span className="inline-flex items-center gap-2">
-                    <MailOutlined />
-
-                    <span>Gmail</span>
-
-                    <Badge>{gmailProviders.length}</Badge>
-                  </span>
-                ),
+                label: <ConfigTabLabel icon={<MailOutlined />} label="Gmail" count={gmailProviders.length} />,
 
                 children: <GmailConfigTab />,
               },
@@ -161,28 +149,20 @@ export default function ProviderConfigPage() {
                 key: 'phone',
                 forceRender: true,
 
-                label: (
-                  <span className="inline-flex items-center gap-2">
-                    <MobileOutlined />
-
-                    <span>Phone / OTP</span>
-
-                    <Badge>{phoneProviders.length}</Badge>
-                  </span>
-                ),
+                label: <ConfigTabLabel icon={<MobileOutlined />} label="Phone / OTP" count={phoneProviders.length} />,
 
                 children: <PhoneConfigTab />,
               },
               {
                 key: 'codes',
                 forceRender: true,
-                label: <span className="inline-flex items-center gap-2"><CodeOutlined /><span>Code</span><Badge tone="blue">{codeConfigs.length}</Badge></span>,
+                label: <ConfigTabLabel icon={<CodeOutlined />} label="Code" count={codeConfigs.length} />,
                 children: <CodeConfigTab />,
               },
               {
                 key: 'schedules',
                 forceRender: true,
-                label: <span className="inline-flex items-center gap-2"><OrderedListOutlined /><span>Cấu hình lượt</span><Badge tone="blue">{scheduleConfigs.length}</Badge></span>,
+                label: <ConfigTabLabel icon={<OrderedListOutlined />} label="Cấu hình lượt" count={scheduleConfigs.length} />,
                 children: <ScheduleConfigTab />,
               },
             ]}

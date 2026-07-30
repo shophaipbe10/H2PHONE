@@ -10,6 +10,8 @@ public partial class Form1 : Form
 
     private readonly WebView2 _webView = new();
     private readonly CancellationTokenSource _shutdownCts = new();
+    private readonly Panel _loadingPanel = new();
+    private readonly Label _loadingStatusLabel = new();
 
     public Form1()
     {
@@ -22,8 +24,145 @@ public partial class Form1 : Form
         _webView.Dock = DockStyle.Fill;
         Controls.Add(_webView);
 
+        InitializeLoadingView();
+
         Shown += Form1_Shown;
         FormClosing += Form1_FormClosing;
+    }
+
+    private void InitializeLoadingView()
+    {
+        _loadingPanel.Dock = DockStyle.Fill;
+        _loadingPanel.BackColor = Color.FromArgb(245, 247, 251);
+
+        TableLayoutPanel loadingLayout = new()
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 5,
+            BackColor = Color.Transparent
+        };
+
+        loadingLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+        loadingLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        loadingLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        loadingLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        loadingLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+
+        Label titleLabel = new()
+        {
+            AutoSize = true,
+            Anchor = AnchorStyles.None,
+            Font = new Font("Segoe UI", 22, FontStyle.Bold),
+            ForeColor = Color.FromArgb(37, 99, 235),
+            Margin = new Padding(0, 0, 0, 12),
+            Text = "H2 PHONE"
+        };
+
+        _loadingStatusLabel.AutoSize = true;
+        _loadingStatusLabel.Anchor = AnchorStyles.None;
+        _loadingStatusLabel.Font = new Font("Segoe UI", 10);
+        _loadingStatusLabel.ForeColor = Color.FromArgb(71, 85, 105);
+        _loadingStatusLabel.Margin = new Padding(0, 0, 0, 16);
+        _loadingStatusLabel.Text = "Đang khởi động...";
+
+        LoadingSpinner spinner = new()
+        {
+            Anchor = AnchorStyles.None,
+            Width = 34,
+            Height = 34,
+            Margin = new Padding(0)
+        };
+
+        loadingLayout.Controls.Add(titleLabel, 0, 1);
+        loadingLayout.Controls.Add(_loadingStatusLabel, 0, 2);
+        loadingLayout.Controls.Add(spinner, 0, 3);
+
+        _loadingPanel.Controls.Add(loadingLayout);
+        Controls.Add(_loadingPanel);
+        _loadingPanel.BringToFront();
+    }
+
+    private void SetLoadingStatus(string status)
+    {
+        _loadingStatusLabel.Text = status;
+    }
+
+    private sealed class LoadingSpinner : Control
+    {
+        private readonly System.Windows.Forms.Timer _animationTimer = new()
+        {
+            Interval = 16
+        };
+
+        private int _startAngle;
+
+        public LoadingSpinner()
+        {
+            SetStyle(
+                ControlStyles.SupportsTransparentBackColor |
+                ControlStyles.UserPaint |
+                ControlStyles.AllPaintingInWmPaint |
+                ControlStyles.OptimizedDoubleBuffer,
+                true
+            );
+
+            BackColor = Color.Transparent;
+
+            _animationTimer.Tick += (_, _) =>
+            {
+                _startAngle = (_startAngle + 7) % 360;
+                Invalidate();
+            };
+
+            _animationTimer.Start();
+        }
+
+        protected override void OnPaint(PaintEventArgs eventArgs)
+        {
+            base.OnPaint(eventArgs);
+
+            eventArgs.Graphics.SmoothingMode =
+                System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            eventArgs.Graphics.PixelOffsetMode =
+                System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
+
+            const float strokeWidth = 4;
+            RectangleF bounds = new(
+                strokeWidth / 2,
+                strokeWidth / 2,
+                Width - strokeWidth,
+                Height - strokeWidth
+            );
+
+            using Pen backgroundPen = new(
+                Color.FromArgb(219, 234, 254),
+                strokeWidth
+            );
+
+            using Pen activePen = new(
+                Color.FromArgb(37, 99, 235),
+                strokeWidth
+            )
+            {
+                StartCap = System.Drawing.Drawing2D.LineCap.Round,
+                EndCap = System.Drawing.Drawing2D.LineCap.Round
+            };
+
+            eventArgs.Graphics.DrawEllipse(backgroundPen, bounds);
+            eventArgs.Graphics.DrawArc(activePen, bounds, _startAngle, 255);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _animationTimer.Stop();
+                _animationTimer.Dispose();
+            }
+
+            base.Dispose(disposing);
+        }
     }
 
     private async void Form1_Shown(
@@ -32,19 +171,19 @@ public partial class Form1 : Form
     {
         try
         {
-            Text = "H2PHONE - Đang khởi động Server...";
+            SetLoadingStatus("Đang khởi động Server...");
 
             await _serverService.StartAsync(
                 _shutdownCts.Token
             );
 
-            Text = "H2PHONE - Đang khởi động giao diện Web...";
+            SetLoadingStatus("Đang build giao diện Web...");
 
             await _webService.StartAsync(
                 _shutdownCts.Token
             );
 
-            Text = "H2PHONE - Đang tải giao diện...";
+            SetLoadingStatus("Đang tải giao diện...");
 
             await _webView.EnsureCoreWebView2Async();
 
@@ -59,11 +198,44 @@ public partial class Form1 : Form
             _webView.CoreWebView2.Settings.AreDefaultContextMenusEnabled = true;
             _webView.CoreWebView2.Settings.IsStatusBarEnabled = false;
 
-            _webView.Source = new Uri(
-                WebProcessService.WebUrl
-            );
+            TaskCompletionSource<bool> navigationCompleted =
+                new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            void HandleNavigationCompleted(
+                object? navigationSender,
+                Microsoft.Web.WebView2.Core.CoreWebView2NavigationCompletedEventArgs navigationArgs)
+            {
+                if (navigationArgs.IsSuccess)
+                {
+                    navigationCompleted.TrySetResult(true);
+                    return;
+                }
+
+                navigationCompleted.TrySetException(
+                    new InvalidOperationException(
+                        $"Không thể tải giao diện Web: {navigationArgs.WebErrorStatus}"
+                    )
+                );
+            }
+
+            _webView.NavigationCompleted += HandleNavigationCompleted;
+
+            try
+            {
+                _webView.Source = new Uri(WebProcessService.WebUrl);
+
+                await navigationCompleted.Task.WaitAsync(
+                    TimeSpan.FromSeconds(30),
+                    _shutdownCts.Token
+                );
+            }
+            finally
+            {
+                _webView.NavigationCompleted -= HandleNavigationCompleted;
+            }
 
             Text = "H2PHONE";
+            _loadingPanel.Visible = false;
         }
         catch (OperationCanceledException)
         {
@@ -71,6 +243,8 @@ public partial class Form1 : Form
         }
         catch (Exception exception)
         {
+            SetLoadingStatus("Khởi động thất bại");
+
             MessageBox.Show(
                 exception.Message,
                 "Không thể khởi động H2PHONE",

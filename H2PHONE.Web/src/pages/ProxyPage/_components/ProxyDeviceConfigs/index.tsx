@@ -65,7 +65,7 @@ export default function ProxyDeviceConfigs({
                 {fields.map((field, index) => (
                   <div
                     key={field.key}
-                    className="grid grid-cols-1 gap-4 rounded-2xl border border-[#AAD6FF] bg-slate-50/60 p-4 md:grid-cols-2 xl:grid-cols-[64px_1fr_1fr_1fr_1.4fr_1fr_80px_44px]"
+                    className="grid grid-cols-1 gap-4 rounded-2xl border border-[#AAD6FF] bg-slate-50/60 p-4 md:grid-cols-2 xl:grid-cols-[64px_1fr_1fr_1fr_1.4fr_1fr_80px_32px]"
                   >
                     <Form.Item name={[field.name, 'id']} hidden>
                       <Input />
@@ -112,6 +112,7 @@ export default function ProxyDeviceConfigs({
                       danger
                       htmlType="button"
                       icon={<DeleteOutlined />}
+                      className="!h-8 !w-8 !min-w-8 !p-0"
                       onClick={async () => {
                         const configId = form.getFieldValue(['deviceConfigs', field.name, 'id']) as string | undefined
 

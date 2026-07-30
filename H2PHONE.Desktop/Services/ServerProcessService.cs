@@ -4,7 +4,7 @@ namespace H2PHONE.Desktop.Services;
 
 public sealed class ServerProcessService : IDisposable
 {
-    public const string ServerUrl = "http://127.0.0.1:5080";
+    public const string ServerUrl = "https://localhost:7167";
 
     private readonly HttpClient _httpClient = new()
     {

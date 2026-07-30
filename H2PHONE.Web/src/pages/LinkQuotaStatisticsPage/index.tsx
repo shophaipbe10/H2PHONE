@@ -6,6 +6,8 @@ import Badge from '@/components/Badge'
 import FloatingField from '@/components/FloatingField'
 import { STYLES } from '@/components/FloatingField/floating-presets'
 import GradientButton from '@/components/GradientButton'
+import PageSectionHeader from '@/components/PageSectionHeader'
+import StatisticCard, { type StatisticCardTone } from '@/components/StatisticCard'
 import { useGetLinkQuotaStatisticsQuery } from '@/services/linkQuota.service'
 import { formatDate } from '@/utils/formatDate'
 import './statistics.css'
@@ -16,30 +18,23 @@ export default function LinkQuotaStatisticsPage() {
   const [selectedDate, setSelectedDate] = useState(today)
   const { data, isLoading, isFetching, refetch } = useGetLinkQuotaStatisticsQuery(selectedDate)
 
-  const summaryItems = [
+  const summaryItems: Array<{ label: string; value: number; tone: StatisticCardTone }> = [
     { label: 'Tổng link', value: data?.totalLinks ?? 0, tone: 'blue' },
-    { label: 'Target', value: data?.totalTarget ?? 0, tone: 'default' },
-    { label: 'Đã hoàn thành', value: data?.totalCompleted ?? 0, tone: 'success' },
-    { label: 'Đang giữ chỗ', value: data?.totalReserved ?? 0, tone: 'warning' },
-    { label: 'Còn lại', value: data?.totalRemaining ?? 0, tone: 'processing' },
+    { label: 'Target', value: data?.totalTarget ?? 0, tone: 'violet' },
+    { label: 'Đã hoàn thành', value: data?.totalCompleted ?? 0, tone: 'emerald' },
+    { label: 'Đang giữ chỗ', value: data?.totalReserved ?? 0, tone: 'amber' },
+    { label: 'Còn lại', value: data?.totalRemaining ?? 0, tone: 'cyan' },
   ]
 
   return (
     <div className="link-quota-statistics-page flex flex-col gap-5">
-      <section className="rounded-3xl border border-[#AAD6FF] bg-white p-5 shadow-[0px_4px_4px_0px_#ACC9FF99]">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-600 text-lg text-white">
-              <BarChartOutlined />
-            </div>
-            <div>
-              <h2 className="m-0 text-xl font-bold text-[var(--text-primary)]">Thống kê LinkQuota</h2>
-              <div className="mt-1 text-sm text-[var(--text-tertiary)]">Hiển thị toàn bộ dữ liệu trong file LinkQuota theo ngày.</div>
-            </div>
-          </div>
-
-          <div className="flex w-full items-center gap-3 lg:w-auto">
-            <Form initialValues={{ date: dayjs() }} className="w-full min-w-[220px] lg:w-[240px] [&_.ant-form-item]:!mb-0">
+      <PageSectionHeader
+        icon={<BarChartOutlined />}
+        title="Thống kê LinkQuota"
+        description="Hiển thị toàn bộ dữ liệu trong file LinkQuota theo ngày."
+        actions={
+          <>
+            <Form initialValues={{ date: dayjs() }} className="w-full sm:min-w-[220px] lg:w-[240px] [&_.ant-form-item]:!mb-0">
               <FloatingField
                 name="date"
                 label="Ngày thống kê"
@@ -52,19 +47,13 @@ export default function LinkQuotaStatisticsPage() {
             <GradientButton icon={<ReloadOutlined />} loading={isFetching} onClick={() => refetch()}>
               Làm mới
             </GradientButton>
-          </div>
-        </div>
-      </section>
+          </>
+        }
+      />
 
-      <section className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+      <section className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 lg:grid-cols-5">
         {summaryItems.map((item) => (
-          <div key={item.label} className="rounded-2xl border border-[#AAD6FF] bg-white p-4 shadow-[0px_4px_4px_0px_#ACC9FF99]">
-            <div className="text-xs font-medium text-[var(--text-tertiary)]">{item.label}</div>
-            <div className="mt-2 flex items-center justify-between gap-2">
-              <div className="text-2xl font-bold tabular-nums text-[var(--text-primary)]">{item.value}</div>
-              <Badge tone={item.tone}>Quota</Badge>
-            </div>
-          </div>
+          <StatisticCard key={item.label} label={item.label} value={item.value} tone={item.tone} badge="Quota" />
         ))}
       </section>
 

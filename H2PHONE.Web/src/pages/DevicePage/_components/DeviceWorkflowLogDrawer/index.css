@@ -35,3 +35,27 @@
 .device-workflow-log-drawer .console-line-stopped {
   border-color: #fbbf24;
 }
+
+@media (max-width: 640px) {
+  .device-workflow-log-drawer .ant-drawer-header {
+    padding: 12px;
+  }
+
+  .device-workflow-log-drawer .ant-drawer-header-title {
+    min-width: 0;
+  }
+
+  .device-workflow-log-drawer .ant-drawer-extra {
+    max-width: 62%;
+  }
+
+  .device-workflow-log-drawer .ant-drawer-body {
+    padding: 10px;
+  }
+
+  .device-workflow-log-drawer .workflow-log-console {
+    min-height: 300px;
+    height: calc(100vh - 170px);
+    padding: 12px;
+  }
+}

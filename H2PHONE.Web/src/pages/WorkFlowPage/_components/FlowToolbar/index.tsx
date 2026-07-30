@@ -1,5 +1,5 @@
 import GradientButton from '@/components/GradientButton'
-import { ApartmentOutlined, DownloadOutlined, PlayCircleOutlined, SaveOutlined, UploadOutlined } from '@ant-design/icons'
+import { ApartmentOutlined, AppstoreAddOutlined, DownloadOutlined, PlayCircleOutlined, SaveOutlined, UploadOutlined } from '@ant-design/icons'
 import { Dropdown, type MenuProps } from 'antd'
 
 export type ArrangeColumnCount = 1 | 2 | 3 | 4
@@ -10,11 +10,12 @@ type Props = {
   onExport: () => void
   onImport: () => void
   onArrange: (columnCount: ArrangeColumnCount) => void
+  onOpenNodePalette: () => void
   runLoading?: boolean
   saveLoading?: boolean
 }
 
-export default function FlowToolbar({ onRun, onSave, onExport, onImport, onArrange, runLoading, saveLoading }: Props) {
+export default function FlowToolbar({ onRun, onSave, onExport, onImport, onArrange, onOpenNodePalette, runLoading, saveLoading }: Props) {
   const arrangeMenu: MenuProps = {
     items: ([1, 2, 3, 4] as ArrangeColumnCount[]).map((columnCount) => ({
       key: columnCount,
@@ -24,29 +25,27 @@ export default function FlowToolbar({ onRun, onSave, onExport, onImport, onArran
   }
 
   return (
-    <div className="absolute left-4 top-4 z-10 flex flex-wrap items-center gap-2">
-      <GradientButton onClick={onRun} disabled={runLoading}>
-        <PlayCircleOutlined />
-        <span className="ml-2">{runLoading ? 'Đang chạy...' : 'Chạy thử'}</span>
+    <div className="flex flex-wrap items-center gap-1.5">
+      <GradientButton className="!w-10 !p-0 lg:hidden" icon={<AppstoreAddOutlined />} onClick={onOpenNodePalette} aria-label="Mở danh sách node" />
+
+      <GradientButton icon={<PlayCircleOutlined />} responsiveIconOnly onClick={onRun} disabled={runLoading} aria-label="Chạy thử">
+        {runLoading ? 'Đang chạy...' : 'Chạy thử'}
       </GradientButton>
 
-      <GradientButton onClick={onSave} disabled={saveLoading}>
-        <SaveOutlined />
-        <span className="ml-2">{saveLoading ? 'Đang lưu...' : 'Lưu'}</span>
+      <GradientButton icon={<SaveOutlined />} responsiveIconOnly onClick={onSave} disabled={saveLoading} aria-label="Lưu workflow">
+        {saveLoading ? 'Đang lưu...' : 'Lưu'}
       </GradientButton>
 
-      <GradientButton onClick={onExport}>
-        <DownloadOutlined />
-        <span className="ml-2">Xuất JSON</span>
+      <GradientButton icon={<DownloadOutlined />} responsiveIconOnly onClick={onExport} aria-label="Xuất JSON">
+        Xuất JSON
       </GradientButton>
 
-      <GradientButton variant="secondary" onClick={onImport}>
-        <UploadOutlined />
-        <span className="ml-2">Nhập JSON</span>
+      <GradientButton icon={<UploadOutlined />} responsiveIconOnly variant="secondary" onClick={onImport} aria-label="Nhập JSON">
+        Nhập JSON
       </GradientButton>
 
       <Dropdown menu={arrangeMenu} trigger={['click']}>
-        <GradientButton variant="secondary" icon={<ApartmentOutlined />}>
+        <GradientButton responsiveIconOnly variant="secondary" icon={<ApartmentOutlined />} aria-label="Sắp xếp node">
           Sắp xếp node
         </GradientButton>
       </Dropdown>

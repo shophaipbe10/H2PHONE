@@ -457,6 +457,7 @@ export default function DeviceRandomModal({
 
   return (
     <Modal
+      rootClassName="device-random-modal"
       open={open}
       onCancel={handleClose}
       width={1180}
@@ -490,7 +491,7 @@ export default function DeviceRandomModal({
         },
       }}
     >
-      <div ref={scrollBodyRef} className="max-h-[calc(100vh-210px)] overflow-y-auto bg-slate-50 px-5 py-5">
+      <div ref={scrollBodyRef} className="max-h-[calc(100vh-210px)] overflow-y-auto bg-slate-50 px-3 py-4 sm:px-5 sm:py-5">
         <Form form={form} layout="vertical" className="device-random-form [&_.ant-form-item]:!mb-0 [&_.ant-select-single]:!h-10">
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
             <div className="xl:col-span-4">
