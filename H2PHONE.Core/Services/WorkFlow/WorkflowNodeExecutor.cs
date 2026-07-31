@@ -531,7 +531,13 @@ namespace H2PHONE.Core.Services.WorkFlow
             }
             else
             {
-                await _linkQuotaService.CommitAsync(token, data, deviceId, account, password);
+                variables["linkQuotaCurrent"] = await _linkQuotaService.CommitAsync(
+                    token,
+                    data,
+                    deviceId,
+                    account,
+                    password
+                );
             }
 
             variables.Remove("linkQuotaToken");

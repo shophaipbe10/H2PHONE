@@ -91,7 +91,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             finally { _lock.Release(); }
         }
 
-        public async Task CommitAsync(
+        public async Task<int> CommitAsync(
             string token,
             string data,
             string deviceId,
@@ -120,6 +120,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                     CreatedAt = DateTimeOffset.Now
                 });
                 await WriteAsync(reservation.Date, progress);
+                return link.SavedData.Count;
             }
             finally { _lock.Release(); }
         }
@@ -171,7 +172,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             finally { _lock.Release(); }
         }
 
-        public async Task CompleteCycleAsync(string token, string deviceId)
+        public async Task<int> CompleteCycleAsync(string token, string deviceId)
         {
             await _lock.WaitAsync();
             try
@@ -190,6 +191,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                     CreatedAt = DateTimeOffset.Now
                 });
                 await WriteAsync(reservation.Date, progress);
+                return link.SavedData.Count;
             }
             finally { _lock.Release(); }
         }

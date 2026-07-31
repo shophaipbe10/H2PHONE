@@ -4,7 +4,6 @@ using H2PHONE.Core.Models.WorkFlow;
 using H2PHONE.Core.Requests.WorkFlow;
 using H2PHONE.Core.Services.ProviderConfig;
 using H2PHONE.Core.Services.Proxy;
-using H2PHONE.Core.Services.Notifications;
 using H2PHONE.Core.Services.WorkFlow.Helpers;
 using System.Collections.Concurrent;
 using System.Net.Http;
@@ -22,19 +21,16 @@ namespace H2PHONE.Core.Services.WorkFlow
 
         private readonly ProviderConfigService _providerConfigService;
         private readonly ProxyService _proxyService;
-        private readonly TelegramNotificationService _telegramNotificationService;
         private readonly WorkflowCancellationService _workflowCancellationService;
 
         public WorkflowVariableService(
             ProviderConfigService providerConfigService,
             ProxyService proxyService,
-            TelegramNotificationService telegramNotificationService,
             WorkflowCancellationService workflowCancellationService
         )
         {
             _providerConfigService = providerConfigService;
             _proxyService = proxyService;
-            _telegramNotificationService = telegramNotificationService;
             _workflowCancellationService = workflowCancellationService;
         }
 
@@ -254,7 +250,7 @@ namespace H2PHONE.Core.Services.WorkFlow
 
                     return result;
                 },
-                (provider, exception) => NotifyProviderFailureAsync(deviceId, node, provider, exception, variables, notifyTelegramOnError)
+                (_, _) => Task.CompletedTask
             );
 
             variables["proxy"] =
@@ -345,7 +341,7 @@ namespace H2PHONE.Core.Services.WorkFlow
 
                     return result;
                 },
-                (provider, exception) => NotifyProviderFailureAsync(deviceId, node, provider, exception, variables, notifyTelegramOnError)
+                (_, _) => Task.CompletedTask
             );
 
             variables["account"] =
@@ -436,7 +432,7 @@ namespace H2PHONE.Core.Services.WorkFlow
 
                     return result;
                 },
-                (provider, exception) => NotifyProviderFailureAsync(deviceId, node, provider, exception, variables, notifyTelegramOnError)
+                (_, _) => Task.CompletedTask
             );
 
             variables["otp"] =
@@ -552,7 +548,7 @@ namespace H2PHONE.Core.Services.WorkFlow
 
                     return result;
                 },
-                (provider, exception) => NotifyProviderFailureAsync(deviceId, node, provider, exception, variables, notifyTelegramOnError)
+                (_, _) => Task.CompletedTask
             );
 
             variables["account"] =
@@ -664,7 +660,7 @@ namespace H2PHONE.Core.Services.WorkFlow
 
                         return otpResult;
                     },
-                    (failedProvider, exception) => NotifyProviderFailureAsync(deviceId, node, failedProvider, exception, variables, notifyTelegramOnError)
+                    (_, _) => Task.CompletedTask
                 );
             }
             catch (OperationCanceledException)
@@ -860,46 +856,6 @@ namespace H2PHONE.Core.Services.WorkFlow
                     ? "Không lấy được dữ liệu từ Provider"
                     : string.Join(" | ", errors)
             );
-        }
-
-        private async Task NotifyProviderFailureAsync<TProvider>(
-            string deviceId,
-            WorkflowNodeRequest? node,
-            TProvider provider,
-            Exception exception,
-            IReadOnlyDictionary<string, object?> variables,
-            bool notifyTelegramOnError
-        ) where TProvider : BaseProvider
-        {
-            CancellationToken cancellationToken =
-                _workflowCancellationService.GetToken(deviceId);
-
-            cancellationToken.ThrowIfCancellationRequested();
-
-            if (!notifyTelegramOnError || node == null)
-            {
-                return;
-            }
-
-            try
-            {
-                await _telegramNotificationService.SendProviderErrorAsync(
-                    deviceId,
-                    node,
-                    provider.Name,
-                    exception,
-                    variables,
-                    cancellationToken
-                );
-            }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch
-            {
-                // Telegram failure must not prevent switching to the next provider.
-            }
         }
 
         private async Task<TResult> SendWithRetryAsync<TResult>(

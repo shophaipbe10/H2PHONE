@@ -512,7 +512,6 @@ namespace H2PHONE.Core.Services.WorkFlow
                 throw new Exception("Node vòng lặp chưa cấu hình code");
 
             int consecutiveErrors = 0;
-            int successfulCyclesSinceTelegram = 0;
             int maxErrors = Math.Max(1, config.MaxConsecutiveErrors);
             CancellationToken cancellationToken = _workflowCancellationService.GetToken(deviceId);
             while (consecutiveErrors < maxErrors)
@@ -567,21 +566,31 @@ namespace H2PHONE.Core.Services.WorkFlow
                         if (isCompletionNode && !completionNodeReached)
                         {
                             completionNodeReached = true;
+                            int activeLinkSavedCount = 0;
                             if (childVariables.TryGetValue("linkQuotaToken", out object? tokenValue))
                             {
-                                await _linkQuotaService.CompleteCycleAsync(tokenValue?.ToString() ?? string.Empty, deviceId);
+                                activeLinkSavedCount = await _linkQuotaService.CompleteCycleAsync(
+                                    tokenValue?.ToString() ?? string.Empty,
+                                    deviceId
+                                );
                                 childVariables.Remove("linkQuotaToken");
+                            }
+                            else if (
+                                childVariables.TryGetValue("linkQuotaCurrent", out object? currentValue) &&
+                                currentValue is int current
+                            )
+                            {
+                                activeLinkSavedCount = current;
                             }
                             childVariables["cycleCompleted"] = true;
 
-                            successfulCyclesSinceTelegram++;
                             int telegramProgressInterval = Math.Max(0, config.TelegramProgressInterval);
                             if (
                                 telegramProgressInterval > 0 &&
-                                successfulCyclesSinceTelegram >= telegramProgressInterval
+                                activeLinkSavedCount > 0 &&
+                                activeLinkSavedCount % telegramProgressInterval == 0
                             )
                             {
-                                successfulCyclesSinceTelegram = 0;
                                 try
                                 {
                                     List<LinkQuotaService.ProgressSnapshot> progress =

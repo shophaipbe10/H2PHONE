@@ -109,53 +109,6 @@ namespace H2PHONE.Core.Services.Notifications
             response.EnsureSuccessStatusCode();
         }
 
-        public async Task SendProviderErrorAsync(
-            string deviceId,
-            WorkflowNodeRequest node,
-            string providerName,
-            Exception exception,
-            IReadOnlyDictionary<string, object?>? variables = null,
-            CancellationToken cancellationToken = default
-        )
-        {
-            if (!IsConfigured)
-            {
-                throw new InvalidOperationException(
-                    "Telegram chưa được cấu hình BotToken và ChatId"
-                );
-            }
-
-            List<string> messageLines = new()
-            {
-                "🚨 H2 PHONE - Provider đã hết retry",
-                $"Device: {deviceId}",
-                $"Provider: {providerName}",
-                $"Node: {node.ActionText?.Trim()}",
-                $"Lỗi: {exception.Message}"
-            };
-
-            string? linkCode = GetVariableText(variables, "linkCode");
-            if (!string.IsNullOrWhiteSpace(linkCode))
-            {
-                messageLines.Add($"Link đang chạy: {linkCode}");
-            }
-
-            messageLines.Add($"Thời gian: {FormatTelegramTime()}");
-
-            string endpoint =
-                $"https://api.telegram.org/bot{BotToken.Trim()}/sendMessage";
-            using HttpResponseMessage response = await _httpClient.PostAsJsonAsync(
-                endpoint,
-                new
-                {
-                    chat_id = ChatId.Trim(),
-                    text = string.Join(Environment.NewLine, messageLines)
-                },
-                cancellationToken
-            );
-            response.EnsureSuccessStatusCode();
-        }
-
         private static string? GetVariableText(
             IReadOnlyDictionary<string, object?>? variables,
             string key
