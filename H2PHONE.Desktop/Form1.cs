@@ -1,4 +1,6 @@
 using H2PHONE.Desktop.Services;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
 
 
 namespace H2PHONE.Desktop;
@@ -12,10 +14,15 @@ public partial class Form1 : Form
     private readonly CancellationTokenSource _shutdownCts = new();
     private readonly Panel _loadingPanel = new();
     private readonly Label _loadingStatusLabel = new();
+    private readonly Image _loadingLogo;
 
     public Form1()
     {
         InitializeComponent();
+
+        _loadingLogo = Image.FromFile(
+            Path.Combine(AppContext.BaseDirectory, "meo.png")
+        );
 
         Text = "H2PHONE";
         WindowState = FormWindowState.Maximized;
@@ -53,7 +60,7 @@ public partial class Form1 : Form
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            RowCount = 5,
+            RowCount = 6,
             BackColor = Color.Transparent
         };
 
@@ -61,14 +68,25 @@ public partial class Form1 : Form
         loadingLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         loadingLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         loadingLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        loadingLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         loadingLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+
+        PictureBox logoPictureBox = new()
+        {
+            Anchor = AnchorStyles.None,
+            Width = 140,
+            Height = 140,
+            Image = _loadingLogo,
+            SizeMode = PictureBoxSizeMode.Zoom,
+            Margin = new Padding(0, 0, 0, 16)
+        };
 
         Label titleLabel = new()
         {
             AutoSize = true,
             Anchor = AnchorStyles.None,
             Font = new Font("Segoe UI", 22, FontStyle.Bold),
-            ForeColor = Color.FromArgb(37, 99, 235),
+            ForeColor = Color.FromArgb(22, 163, 74),
             Margin = new Padding(0, 0, 0, 12),
             Text = "H2 PHONE"
         };
@@ -88,9 +106,10 @@ public partial class Form1 : Form
             Margin = new Padding(0)
         };
 
-        loadingLayout.Controls.Add(titleLabel, 0, 1);
-        loadingLayout.Controls.Add(_loadingStatusLabel, 0, 2);
-        loadingLayout.Controls.Add(spinner, 0, 3);
+        loadingLayout.Controls.Add(logoPictureBox, 0, 1);
+        loadingLayout.Controls.Add(titleLabel, 0, 2);
+        loadingLayout.Controls.Add(_loadingStatusLabel, 0, 3);
+        loadingLayout.Controls.Add(spinner, 0, 4);
 
         _loadingPanel.Controls.Add(loadingLayout);
         Controls.Add(_loadingPanel);
@@ -197,7 +216,14 @@ public partial class Form1 : Form
                 _shutdownCts.Token
             );
 
-            SetLoadingStatus("Đang tải giao diện...");
+            SetLoadingStatus("Đang kiểm tra WebView2...");
+
+            if (!IsWebView2RuntimeInstalled())
+            {
+                throw new InvalidOperationException(
+                    "Máy chưa cài Microsoft Edge WebView2 Runtime."
+                );
+            }
 
             await _webView.EnsureCoreWebView2Async();
 
@@ -279,6 +305,7 @@ public partial class Form1 : Form
         _webService.Dispose();
         _serverService.Dispose();
         _shutdownCts.Dispose();
+        _loadingLogo.Dispose();
     }
 
 
