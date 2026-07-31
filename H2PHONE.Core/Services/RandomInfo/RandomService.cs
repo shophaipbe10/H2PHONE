@@ -2,6 +2,7 @@ using System.Linq;
 using System.Globalization;
 using H2PHONE.Core.Models.Devices;
 using H2PHONE.Core.Models.RandomInfo;
+using H2PHONE.Core.Services.Files;
 using System;
 using System.Collections.Generic;
 
@@ -12,72 +13,48 @@ public static class RandomService
     private const string HexCharacters = "0123456789ABCDEF";
     private const string AlphaNumericCharacters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 
+    private static readonly DeviceRandomConfig DeviceRandom =
+        EmbeddedResourceService.ReadJson<DeviceRandomConfig>("RandomInfo/device_random.json");
+
+    private static readonly WifiRandomConfig WifiRandom =
+        EmbeddedResourceService.ReadJson<WifiRandomConfig>("RandomInfo/wifi_random.json");
+
+    private static readonly UsernamesRandomConfig UsernamesRandom =
+        EmbeddedResourceService.ReadJson<UsernamesRandomConfig>("RandomInfo/usernames_random.json");
+
+    private static readonly PhoneNumberRandomConfig PhoneNumberRandom =
+        EmbeddedResourceService.ReadJson<PhoneNumberRandomConfig>("RandomInfo/phone_number_random.json");
+
     public static readonly IReadOnlyList<string> ListBrand =
-    ["samsung", "xiaomi", "oppo", "vivo", "google", "oneplus", "realme", "huawei"];
+        DeviceRandom.Brands.Select(item => item.Brand).ToArray();
 
     public static readonly IReadOnlyList<string> ListManufacturer =
-    ["samsung", "Xiaomi", "OPPO", "vivo", "Google", "OnePlus", "realme", "HUAWEI"];
+        DeviceRandom.Brands.Select(item => item.Manufacturer).ToArray();
 
     private static readonly IReadOnlyDictionary<string, string[]> BrandTacDictionary =
-        new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
-        {
-            ["samsung"] = ["35368211", "35480910", "35655677", "35560090", "35448611", "35878010", "35472198", "35976710"],
-            ["xiaomi"] = ["86436505", "86397105", "86585805", "86740505", "86590904", "86796504", "86630005", "86664605"],
-            ["huawei"] = ["86821504", "86356604", "35823445", "86516504", "86978304", "86945203", "86223904", "86440004"],
-            ["oppo"] = ["86449004", "35340472", "86935103", "86385404", "86849505", "35767210", "86240404", "86122004"],
-            ["vivo"] = ["86365504", "86824105", "86995004", "86256404", "86314204", "86126604", "86740804", "86932905"],
-            ["realme"] = ["86378504", "86994004", "86791004", "86994505", "86150405", "86596504", "86741204", "86253904"],
-            ["oneplus"] = ["86189404", "86979604", "86472105", "86161604", "86795804", "86520804", "86122904", "86361904"],
-            ["google"] = ["35293010", "35748010", "35832709", "99001200", "35803508", "35293110", "35249411", "35967709"]
-        };
+        DeviceRandom.Brands.ToDictionary(
+            item => item.Brand,
+            item => item.TacPrefixes,
+            StringComparer.OrdinalIgnoreCase
+        );
 
-    private static readonly string[] SsidPrefixes =
-    [
-        "Tecenco152", "BuffalloAKA", "CISCO_KOA", "Tenda_5GHZ", "FAST_JC_AK",
-        "Qualcom_AKC", "Aruba_BOC", "MICRO_JSC", "Tenda_JKX", "WiFi", "DrayTek_JKK",
-        "TOTOLINK_MOX", "TECHI_AIDA", "CISCO_57A", "Cambium_JUI", "Fortinet_10A", "Ubiquiti_MOX",
-        "TP-Link", "Archer", "ASUS", "NETGEAR", "Linksys", "D-Link", "Tenda",
-        "Mercusys", "Xiaomi", "HUAWEI", "HONOR", "OPPO", "vivo", "Galaxy",
-        "Pixel", "FRITZ!Box", "Synology", "UniFi", "MikroTik", "ZTE", "FPT",
-        "Viettel", "VNPT", "HomeWifi", "OfficeWifi", "CafeWifi", "Guest", "AndroidAP"
-    ];
+    private static readonly string[] SsidPrefixes = WifiRandom.SsidPrefixes;
 
-    private static readonly string[] SsidSuffixes =
-    [
-        "_MCA", "_X1", "_X2", "_Tollouse", "_MiA", "_Snap", "_JNEY", "_KAM", "_MCK",
-        "_LCU", "_AKO", "_JUO", "_2.4G", "_5G", "_5GHz", "_6G", "_Home", "_Guest",
-        "_Plus", "_Pro", "_Mesh", "_WiFi", "_EXT", "_AP", "_01", "_02", "_A", "_B",
-    ];
+    private static readonly string[] SsidSuffixes = WifiRandom.SsidSuffixes;
 
-    private static readonly string[] WifiMacOuiPrefixes =
-    [
-        "38:e6:0a", "48:2c:a0", "50:8f:4c", "7c:03:5e", "50:a0:09", "64:09:80",
-        "74:23:44", "b4:3a:28", "80:18:a7", "88:83:a2", "c8:19:f7", "00:1a:11",
-        "08:00:27", "10:2b:41", "18:3d:a2", "20:47:da", "24:4b:fe", "28:6c:07",
-        "30:5a:3a", "34:80:b3", "3c:5a:b4", "40:4e:36", "44:07:0b", "54:60:09",
-        "58:cb:52", "60:ab:67", "68:db:f5", "70:3a:cb", "78:02:f8", "84:38:35",
-        "8c:85:90", "94:65:2d", "9c:5c:8e", "a4:77:33", "ac:67:5d", "b0:4a:6a",
-        "bc:54:2f", "c0:25:e9", "cc:2d:83", "d4:3d:7e", "dc:a6:32", "e4:5f:01",
-        "ec:fa:bc", "f0:99:bf", "f4:f5:d8", "fc:a6:67"
-    ];
+    private static readonly string[] WifiMacOuiPrefixes = WifiRandom.WifiMacOuiPrefixes;
 
     private static readonly IReadOnlyDictionary<string, string> HuaweiPlatformByCode =
-        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-        {
-            ["vog"] = "kirin980",
-            ["ele"] = "kirin980",
-            ["noh"] = "kirin9000",
-            ["ana"] = "kirin990",
-            ["tas"] = "kirin990",
-            ["jny"] = "kirin810",
-            ["mar"] = "kirin710",
-            ["stk"] = "kirin710",
-            ["wal"] = "kirin960",
-            ["alp"] = "kirin970"
-        };
-    private static readonly string[] LastNames = ["nguyen", "tran", "le", "pham", "hoang", "huynh", "phan", "vu", "vo", "dang", "bui", "do"];
-    private static readonly string[] MiddleNames = ["van", "duc", "minh", "quang", "hoang", "gia", "thanh", "tuan", "anh", "huu"];
-    private static readonly string[] FirstNames = ["an", "bao", "huy", "khang", "long", "nam", "phong", "quan", "son", "dat", "hai", "duy"];
+        new Dictionary<string, string>(
+            DeviceRandom.HuaweiPlatformByCode,
+            StringComparer.OrdinalIgnoreCase
+        );
+
+    private static readonly string[] LastNames = UsernamesRandom.LastNames;
+
+    private static readonly string[] MiddleNames = UsernamesRandom.MiddleNames;
+
+    private static readonly string[] FirstNames = UsernamesRandom.FirstNames;
 
     private static readonly IReadOnlyDictionary<string, int> PhoneNumberLengths = BuildPhoneNumberLengths();
 
@@ -807,28 +784,17 @@ public static class RandomService
 
     private static IReadOnlyDictionary<string, int> BuildPhoneNumberLengths()
     {
-        var lengths = new Dictionary<string, int>(StringComparer.Ordinal)
-        {
-            ["Niue"] = 8,
-            ["Guadeloupe"] = 16
-        };
+        var lengths = new Dictionary<string, int>(StringComparer.Ordinal);
 
-        AddPhoneNumberLengths(lengths, 9, "Faroe Islands", "Armenia", "Andorra", "Tonga", "Cook Islands", "Kiribati");
-        AddPhoneNumberLengths(lengths, 10, "Guinea Bissau", "Greenland", "Sweden", "Saint-Pierre and Miquelon", "Venezuela", "New Caledonia", "French Polynesia", "Sri Lanka");
-        AddPhoneNumberLengths(lengths, 11, "Gambia", "Liberia", "Cape Verde", "Gabon", "Seychelles", "Madagascar", "Comoros", "Eritrea", "Iceland", "Finland", "Liechtenstein", "Denmark", "Norway", "Belize", "Argentina", "Suriname", "Singapore", "Brunei", "Solomon Islands", "Vanuatu", "Fiji", "Palau", "Samoa", "Micronesia", "Maldives", "Bhutan", "Turkmenistan");
-        AddPhoneNumberLengths(lengths, 12, "Kazakhstan", "Tunisia", "Mauritania", "Mali", "Ivory Coast", "Burkina Faso", "Niger", "Togo", "Benin", "Mauritius", "Sierra Leone", "Nigeria", "Chad", "Burundi", "Mozambique", "Central African Republic", "Djibouti", "Lesotho", "Botswana", "Swaziland", "South Africa", "Monaco", "Netherlands", "Belgium", "France", "Spain", "Gibraltar", "Albania", "Malta", "Cyprus", "Hungary", "Lithuania", "Latvia", "Estonia", "Moldova", "Montenegro", "Bosnia and Herzegovina", "Macedonia", "Romania", "Switzerland", "Poland", "Guatemala", "Honduras", "Nicaragua", "Costa Rica", "Panama", "Haiti", "Peru", "Cuba", "Chile", "Colombia", "Paraguay", "Uruguay", "Malaysia", "Australia", "New Zealand", "Thailand", "East Timor", "Papua New Guinea", "Viet Nam", "Hongkong", "Macao", "Afghanistan", "Lebanon", "Kuwait", "Oman", "Bahrain", "Qatar", "Mongolia");
-        AddPhoneNumberLengths(lengths, 13, "Morocco", "Algeria", "Senegal", "Guinea", "Ghana", "Cameroon", "Equatorial Guinea", "Republic of Congo", "Democratic Republic of Congo", "Angola", "Zambia", "Sudan", "Rwanda", "Somalia", "Kenya", "Tanzania", "Uganda", "Reunion", "Zimbabwe", "Belarus", "Namibia", "Malawi", "Portugal", "Luxembourg", "Ireland", "Bulgaria", "Ukraine", "Serbia", "Croatia", "Slovenia", "Czech Republic", "Slovakia", "El Salvador", "Bolivia", "Ecuador", "Jordan", "Saudi Arabia", "Yemen", "United Arab Emirates", "Israel", "Tajikistan", "Azerbaijan", "Georgia", "Kyrgyzstan", "Uzbekistan");
-        AddPhoneNumberLengths(lengths, 14, "China", "Bangladesh", "Taiwan", "Turkey");
+        foreach (PhoneNumberLengthGroupConfig group in PhoneNumberRandom.PhoneNumberLengthGroups)
+        {
+            foreach (string country in group.Countries)
+            {
+                lengths[country] = group.Length;
+            }
+        }
 
         return lengths;
-    }
-
-    private static void AddPhoneNumberLengths(IDictionary<string, int> lengths, int length, params string[] countries)
-    {
-        foreach (var country in countries)
-        {
-            lengths[country] = length;
-        }
     }
 
     #endregion

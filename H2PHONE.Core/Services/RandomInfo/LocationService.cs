@@ -18,34 +18,24 @@ namespace H2PHONE.Core.Services.RandomInfo
         {
             List<Location> locations = new List<Location>();
             AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault((Assembly assembly) => assembly.GetName().Name?.Contains("POCO") == true);
-            string[] locationLines = EmbeddedResourceService
-             .ReadText("location.txt")
-             .Split(new char[]
-             {
-                '\n'
-             });
-            foreach (string locationLine in locationLines)
+
+            foreach (string locationLine in EmbeddedResourceService.ReadLines("location.txt"))
             {
+                string[] parts = locationLine.Split('|');
+                if (parts.Length < 6)
+                {
+                    continue;
+                }
+
                 locations.Add(new Location
                 {
-                    CountryCode = locationLine.Split(new char[]
-                    {
-                        '|'
-                    })[1].Trim(),
-                    Region = locationLine.Split(new char[]
-                    {
-                        '|'
-                    })[3].Trim(),
-                    Latitude = locationLine.Split(new char[]
-                    {
-                        '|'
-                    })[4].Trim(),
-                    Longitude = locationLine.Split(new char[]
-                    {
-                        '|'
-                    })[5].Trim()
+                    CountryCode = parts[1].Trim(),
+                    Region = parts[3].Trim(),
+                    Latitude = parts[4].Trim(),
+                    Longitude = parts[5].Trim()
                 });
             }
+
             return locations;
         }
 
@@ -55,45 +45,18 @@ namespace H2PHONE.Core.Services.RandomInfo
             try
             {
                 string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "MiChanger", "config", "locations.txt");
-                string fileContent = string.Empty;
                 if (File.Exists(path))
                 {
-                    using (StreamReader streamReader = new StreamReader(path))
+                    foreach (string locationLine in File.ReadLines(path))
                     {
-                        fileContent = streamReader.ReadToEnd();
-                    }
-                    string[] locationLines = fileContent.Split(new char[]
-                    {
-                        '\n'
-                    });
-                    foreach (string locationLine in locationLines)
-                    {
-                        try
+                        string[] coordinates = locationLine.Split('|', ',');
+                        if (coordinates.Length == 2)
                         {
-                            bool hasValidCoordinates = !string.IsNullOrEmpty(locationLine) && locationLine.Split(new char[]
+                            locations.Add(new Location
                             {
-                                '|',
-                                ','
-                            }).Length == 2;
-                            if (hasValidCoordinates)
-                            {
-                                locations.Add(new Location
-                                {
-                                    Latitude = locationLine.Split(new char[]
-                                    {
-                                        '|',
-                                        ','
-                                    })[0].Trim(),
-                                    Longitude = locationLine.Split(new char[]
-                                    {
-                                        '|',
-                                        ','
-                                    })[1].Trim()
-                                });
-                            }
-                        }
-                        catch
-                        {
+                                Latitude = coordinates[0].Trim(),
+                                Longitude = coordinates[1].Trim()
+                            });
                         }
                     }
                 }

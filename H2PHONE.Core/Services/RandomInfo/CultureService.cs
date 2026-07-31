@@ -16,7 +16,7 @@ namespace H2PHONE.Core.Services.RandomInfo
                 return _cache;
             }
 
-            var json = EmbeddedResourceService.ReadText("culture.json");
+            var json = EmbeddedResourceService.ReadAllText("culture.json");
 
             if (string.IsNullOrWhiteSpace(json))
             {

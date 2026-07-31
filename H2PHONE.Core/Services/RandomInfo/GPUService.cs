@@ -56,7 +56,7 @@ namespace H2PHONE.Core.Services.RandomInfo
 
             try
             {
-                string json = EmbeddedResourceService.ReadText("gpu.json");
+                string json = EmbeddedResourceService.ReadAllText("gpu.json");
 
                 _manufacturerGpu =
                     JsonSerializer.Deserialize<List<ManufacturerGpu>>(

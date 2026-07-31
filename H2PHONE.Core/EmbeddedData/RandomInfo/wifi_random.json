@@ -1,0 +1,21 @@
+{
+  "ssidPrefixes": [
+    "Tecenco152", "BuffalloAKA", "CISCO_KOA", "Tenda_5GHZ", "FAST_JC_AK", "Qualcom_AKC", "Aruba_BOC", "MICRO_JSC",
+    "Tenda_JKX", "WiFi", "DrayTek_JKK", "TOTOLINK_MOX", "TECHI_AIDA", "CISCO_57A", "Cambium_JUI", "Fortinet_10A",
+    "Ubiquiti_MOX", "TP-Link", "Archer", "ASUS", "NETGEAR", "Linksys", "D-Link", "Tenda", "Mercusys", "Xiaomi", "HUAWEI",
+    "HONOR", "OPPO", "vivo", "Galaxy", "Pixel", "FRITZ!Box", "Synology", "UniFi", "MikroTik", "ZTE", "FPT", "Viettel",
+    "VNPT", "HomeWifi", "OfficeWifi", "CafeWifi", "Guest", "AndroidAP"
+  ],
+  "ssidSuffixes": [
+    "_MCA", "_X1", "_X2", "_Tollouse", "_MiA", "_Snap", "_JNEY", "_KAM", "_MCK", "_LCU", "_AKO", "_JUO", "_2.4G", "_5G",
+    "_5GHz", "_6G", "_Home", "_Guest", "_Plus", "_Pro", "_Mesh", "_WiFi", "_EXT", "_AP", "_01", "_02", "_A", "_B"
+  ],
+  "wifiMacOuiPrefixes": [
+    "38:e6:0a", "48:2c:a0", "50:8f:4c", "7c:03:5e", "50:a0:09", "64:09:80", "74:23:44", "b4:3a:28", "80:18:a7",
+    "88:83:a2", "c8:19:f7", "00:1a:11", "08:00:27", "10:2b:41", "18:3d:a2", "20:47:da", "24:4b:fe", "28:6c:07",
+    "30:5a:3a", "34:80:b3", "3c:5a:b4", "40:4e:36", "44:07:0b", "54:60:09", "58:cb:52", "60:ab:67", "68:db:f5",
+    "70:3a:cb", "78:02:f8", "84:38:35", "8c:85:90", "94:65:2d", "9c:5c:8e", "a4:77:33", "ac:67:5d", "b0:4a:6a",
+    "bc:54:2f", "c0:25:e9", "cc:2d:83", "d4:3d:7e", "dc:a6:32", "e4:5f:01", "ec:fa:bc", "f0:99:bf", "f4:f5:d8",
+    "fc:a6:67"
+  ]
+}

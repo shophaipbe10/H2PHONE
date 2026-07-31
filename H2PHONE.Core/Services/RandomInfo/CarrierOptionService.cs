@@ -9,7 +9,7 @@ namespace H2PHONE.Core.Services.RandomInfo
     {
         public static List<SimCarrier> GetCarriers()
         {
-            string json = EmbeddedResourceService.ReadText("carriers.json");
+            string json = EmbeddedResourceService.ReadAllText("carriers.json");
 
             return JsonSerializer.Deserialize<List<SimCarrier>>(
                 json,

@@ -1,0 +1,59 @@
+{
+  "phoneNumberLengthGroups": [
+    {
+      "length": 8,
+      "countries": ["Niue"]
+    },
+    {
+      "length": 9,
+      "countries": ["Faroe Islands", "Armenia", "Andorra", "Tonga", "Cook Islands", "Kiribati"]
+    },
+    {
+      "length": 10,
+      "countries": [
+        "Guinea Bissau", "Greenland", "Sweden", "Saint-Pierre and Miquelon", "Venezuela", "New Caledonia",
+        "French Polynesia", "Sri Lanka"
+      ]
+    },
+    {
+      "length": 11,
+      "countries": [
+        "Gambia", "Liberia", "Cape Verde", "Gabon", "Seychelles", "Madagascar", "Comoros", "Eritrea", "Iceland",
+        "Finland", "Liechtenstein", "Denmark", "Norway", "Belize", "Argentina", "Suriname", "Singapore", "Brunei",
+        "Solomon Islands", "Vanuatu", "Fiji", "Palau", "Samoa", "Micronesia", "Maldives", "Bhutan", "Turkmenistan"
+      ]
+    },
+    {
+      "length": 12,
+      "countries": [
+        "Kazakhstan", "Tunisia", "Mauritania", "Mali", "Ivory Coast", "Burkina Faso", "Niger", "Togo", "Benin",
+        "Mauritius", "Sierra Leone", "Nigeria", "Chad", "Burundi", "Mozambique", "Central African Republic", "Djibouti",
+        "Lesotho", "Botswana", "Swaziland", "South Africa", "Monaco", "Netherlands", "Belgium", "France", "Spain",
+        "Gibraltar", "Albania", "Malta", "Cyprus", "Hungary", "Lithuania", "Latvia", "Estonia", "Moldova", "Montenegro",
+        "Bosnia and Herzegovina", "Macedonia", "Romania", "Switzerland", "Poland", "Guatemala", "Honduras", "Nicaragua",
+        "Costa Rica", "Panama", "Haiti", "Peru", "Cuba", "Chile", "Colombia", "Paraguay", "Uruguay", "Malaysia",
+        "Australia", "New Zealand", "Thailand", "East Timor", "Papua New Guinea", "Viet Nam", "Hongkong", "Macao",
+        "Afghanistan", "Lebanon", "Kuwait", "Oman", "Bahrain", "Qatar", "Mongolia"
+      ]
+    },
+    {
+      "length": 13,
+      "countries": [
+        "Morocco", "Algeria", "Senegal", "Guinea", "Ghana", "Cameroon", "Equatorial Guinea", "Republic of Congo",
+        "Democratic Republic of Congo", "Angola", "Zambia", "Sudan", "Rwanda", "Somalia", "Kenya", "Tanzania", "Uganda",
+        "Reunion", "Zimbabwe", "Belarus", "Namibia", "Malawi", "Portugal", "Luxembourg", "Ireland", "Bulgaria",
+        "Ukraine", "Serbia", "Croatia", "Slovenia", "Czech Republic", "Slovakia", "El Salvador", "Bolivia", "Ecuador",
+        "Jordan", "Saudi Arabia", "Yemen", "United Arab Emirates", "Israel", "Tajikistan", "Azerbaijan", "Georgia",
+        "Kyrgyzstan", "Uzbekistan"
+      ]
+    },
+    {
+      "length": 14,
+      "countries": ["China", "Bangladesh", "Taiwan", "Turkey"]
+    },
+    {
+      "length": 16,
+      "countries": ["Guadeloupe"]
+    }
+  ]
+}
