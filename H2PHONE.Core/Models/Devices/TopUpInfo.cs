@@ -11,16 +11,16 @@ namespace H2PHONE.Core.Models.Devices
         public string Name { get; set; } = string.Empty;
 
         public string Package { get; set; } = string.Empty;
- 
+
         public string Gmail { get; set; } = string.Empty;
- 
+
         public string Password { get; set; } = string.Empty;
 
         public int TotalTopUp { get; set; }
-        
+
         public bool IsDelay { get; set; }
-     
-        public int DelayTime { get; set; } 
+
+        public int DelayTime { get; set; }
         public bool StopRequired { get; set; }
     }
 }

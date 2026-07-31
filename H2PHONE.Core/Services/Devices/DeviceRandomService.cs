@@ -64,8 +64,8 @@ namespace H2PHONE.Core.Services.Devices
 
             if (randomInfo == null)
             {
-                string errorMessage = request.IsAutoRandom 
-                ? "Random tự động lỗi (không thể tự động sinh dữ liệu)"     
+                string errorMessage = request.IsAutoRandom
+                ? "Random tự động lỗi (không thể tự động sinh dữ liệu)"
                 : "Không tìm thấy dữ liệu mẫu trong DB";
                 await StatusNotifier.NotifyAsync(
                     onStatusChanged,
@@ -200,7 +200,7 @@ namespace H2PHONE.Core.Services.Devices
 
             RandomService.NormalizeBuildDate(randomInfo);
 
-           
+
 
             (randomInfo.Imei, randomInfo.Imei1) =
                 RandomService.GenerateImeiPair(randomInfo.Brand);
@@ -238,6 +238,6 @@ namespace H2PHONE.Core.Services.Devices
             return randomInfo;
         }
 
-      
+
     }
 }

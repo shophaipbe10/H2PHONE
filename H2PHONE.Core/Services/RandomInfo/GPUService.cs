@@ -76,6 +76,6 @@ namespace H2PHONE.Core.Services.RandomInfo
             return _manufacturerGpu;
         }
 
- 
+
     }
 }

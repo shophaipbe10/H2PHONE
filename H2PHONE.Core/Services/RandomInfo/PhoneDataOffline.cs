@@ -76,9 +76,9 @@ namespace H2PHONE.Core.Models.RandomInfo
                 }
 
                 deviceModel.SecurityPath = this.FixSecurityPatch(deviceModel.SecurityPath);
-                
 
-              
+
+
                 return deviceModel;
             });
         }

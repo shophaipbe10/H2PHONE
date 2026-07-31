@@ -8,7 +8,7 @@ namespace H2PHONE.Core.Models.RandomInfo
 {
     public class SimProperty
     {
-      
+
         public string SubScriberId { get; set; } = string.Empty;
 
         public string ICCID { get; set; } = string.Empty;

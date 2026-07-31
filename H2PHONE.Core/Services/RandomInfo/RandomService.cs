@@ -227,7 +227,7 @@ public static class RandomService
         return (imei, imei1);
     }
 
-   
+
     #endregion
 
     #region Account data
@@ -294,13 +294,13 @@ public static class RandomService
         return NormalizeBrand(brand) switch
         {
             "samsung" => $"SM-{RandomLetter()}{RandomDigits(3)}{RandomLetter()}",
-            "xiaomi"  => $"22{RandomDigits(5)}{RandomLetters(2)}",
-            "oppo"    => $"CPH{RandomDigits(4)}",
-            "vivo"    => $"V{RandomDigits(4)}",
-            "google"  => $"Pixel {Random.Shared.Next(5, 9)}" + (Random.Shared.Next(2) == 0 ? string.Empty : " Pro"),
+            "xiaomi" => $"22{RandomDigits(5)}{RandomLetters(2)}",
+            "oppo" => $"CPH{RandomDigits(4)}",
+            "vivo" => $"V{RandomDigits(4)}",
+            "google" => $"Pixel {Random.Shared.Next(5, 9)}" + (Random.Shared.Next(2) == 0 ? string.Empty : " Pro"),
             "oneplus" => Random.Shared.Next(2) == 0 ? $"CPH{RandomDigits(4)}" : $"{Pick(new[] { "KB", "LE", "NE", "IN" })}{RandomDigits(4)}",
-            "realme"  => $"RMX{RandomDigits(4)}",
-            "huawei"  => $"{Pick(new[] { "VOG", "ELE", "NOH", "ANA", "TAS", "JNY", "MAR", "STK" })}-{Pick(new[] { "L29", "AL00", "NX9", "LX1", "L09" })}",
+            "realme" => $"RMX{RandomDigits(4)}",
+            "huawei" => $"{Pick(new[] { "VOG", "ELE", "NOH", "ANA", "TAS", "JNY", "MAR", "STK" })}-{Pick(new[] { "L29", "AL00", "NX9", "LX1", "L09" })}",
             _ => throw new ArgumentException("Brand không được hỗ trợ.", nameof(brand))
         };
     }
@@ -393,12 +393,12 @@ public static class RandomService
         return normalizedBrand switch
         {
             "samsung" => Pick(["exynos7880", "exynos9820", "exynos990", "exynos2100", "exynos2200", "universal9611", "lahaina", "taro", "kalama"]),
-            "xiaomi"  => Pick(["sdm845", "sm7150", "sm7250", "sm8250", "sm8350", "sm8450", "sm8550", "alioth", "munch", "taro"]),
-            "google"  => Pick(["redfin", "oriole", "raven", "bluejay", "panther", "cheetah", "lynx", "shiba", "husky", "akita"]),
+            "xiaomi" => Pick(["sdm845", "sm7150", "sm7250", "sm8250", "sm8350", "sm8450", "sm8550", "alioth", "munch", "taro"]),
+            "google" => Pick(["redfin", "oriole", "raven", "bluejay", "panther", "cheetah", "lynx", "shiba", "husky", "akita"]),
             "oneplus" => Pick(["msm8998", "kona", "lahaina", "taro", "kalama", "pineapple", "mt6893", "mt6983"]),
-            "oppo"    => Pick(["mt6779v", "mt6853", "mt6877", "mt6889", "mt6893", "mt6983", "sm7250", "sm8250", "sm8350", "sm8550"]),
-            "vivo"    => Pick(["mt6853", "mt6877", "mt6893", "mt6983", "sm7250", "sm8250", "sm8350", "sm8550"]),
-            "realme"  => Pick(["mt6853", "mt6877", "mt6889", "sm7250", "sm8250", "sm8350", "sm8450", "sm8550"]),
+            "oppo" => Pick(["mt6779v", "mt6853", "mt6877", "mt6889", "mt6893", "mt6983", "sm7250", "sm8250", "sm8350", "sm8550"]),
+            "vivo" => Pick(["mt6853", "mt6877", "mt6893", "mt6983", "sm7250", "sm8250", "sm8350", "sm8550"]),
+            "realme" => Pick(["mt6853", "mt6877", "mt6889", "sm7250", "sm8250", "sm8350", "sm8450", "sm8550"]),
             _ => $"msm{RandomDigits(4)}"
         };
     }
@@ -464,13 +464,13 @@ public static class RandomService
         return NormalizeBrand(brand) switch
         {
             "samsung" => Pick(["SWD", "21DH", "23DK", "SEH", "R58M"]) + $"{RandomLetter()}{RandomDigits(4)}",
-            "xiaomi"  => Pick(["xiaomi.eu", "miui-ota", "c3-miui", "builder-miui", "release-miui"]) + $"-{RandomAlphaNumeric(3).ToLowerInvariant()}",
-            "google"  => Pick(["abfarm", "cbfarm", "dbfarm", "rbe-ab", "gcp-prod"]) + $"-{RandomDigits(3)}",
+            "xiaomi" => Pick(["xiaomi.eu", "miui-ota", "c3-miui", "builder-miui", "release-miui"]) + $"-{RandomAlphaNumeric(3).ToLowerInvariant()}",
+            "google" => Pick(["abfarm", "cbfarm", "dbfarm", "rbe-ab", "gcp-prod"]) + $"-{RandomDigits(3)}",
             "oneplus" => Pick(["ubuntu", "op-build", "hyd-builder", "release-host"]) + $"-{RandomDigits(2)}",
-            "oppo"    => Pick(["oppo-build", "oplus-rd", "release-host", "ota-builder"]) + $"-{RandomDigits(2)}",
-            "vivo"    => Pick(["vivo-build", "bbk-rd", "compiler", "release-host"]) + $"-{RandomDigits(2)}",
-            "realme"  => Pick(["rmx-build", "realme-rd", "compile-host"]) + $"-{RandomDigits(2)}",
-            "huawei"  => Pick(["shrd-build", "sz-builder", "bj-compile", "wbg-build"]) + $"-{RandomDigits(2)}",
+            "oppo" => Pick(["oppo-build", "oplus-rd", "release-host", "ota-builder"]) + $"-{RandomDigits(2)}",
+            "vivo" => Pick(["vivo-build", "bbk-rd", "compiler", "release-host"]) + $"-{RandomDigits(2)}",
+            "realme" => Pick(["rmx-build", "realme-rd", "compile-host"]) + $"-{RandomDigits(2)}",
+            "huawei" => Pick(["shrd-build", "sz-builder", "bj-compile", "wbg-build"]) + $"-{RandomDigits(2)}",
             _ => $"{RandomLetters(4).ToLowerInvariant()}-{RandomDigits(2)}"
         };
     }
@@ -508,13 +508,13 @@ public static class RandomService
         return NormalizeBrand(brand) switch
         {
             "samsung" => Pick(["p3s", "c2s", "a5y17lte", "beyond1", "crownlte", "star1lte", "o1s", "t2s", "d2s", "r8q", "dm1q", "dm2q", "b0q", "a54x", "m54x"]),
-            "xiaomi"  => Pick(["dipper", "alioth", "munch", "taoyao", "tucana", "zeus", "cupid", "psyche", "venus", "star", "marble", "fuxi", "ishtar", "garnet", "duchamp"]),
-            "google"  => Pick(["redfin", "oriole", "raven", "bluejay", "panther", "cheetah", "lynx", "shiba", "husky", "akita"]),
+            "xiaomi" => Pick(["dipper", "alioth", "munch", "taoyao", "tucana", "zeus", "cupid", "psyche", "venus", "star", "marble", "fuxi", "ishtar", "garnet", "duchamp"]),
+            "google" => Pick(["redfin", "oriole", "raven", "bluejay", "panther", "cheetah", "lynx", "shiba", "husky", "akita"]),
             "oneplus" => Pick(["kebab", "lemonade", "martini", "hotdog", "guacamole", "salami", "waffle", "aston", "avicii", "nord"]),
-            "oppo"    => Pick(["penn", "kunlun", "wly", "sala", "cph2025", "cph2173", "ossi", "kasi", "holi", "ivan"]),
-            "vivo"    => Pick(["pd2049", "pd2186", "pd2227", "v2130a", "v2050a", "pd2243", "pd2303", "pd2324", "v2246", "v2312"]),
-            "realme"  => Pick(["martian", "racer", "salami", "bitra", "dart", "flash", "obiwan", "monet"]),
-            "huawei"  => Pick(["vog", "ele", "noh", "ana", "tas", "jny", "mar", "stk", "wal", "alp"]),
+            "oppo" => Pick(["penn", "kunlun", "wly", "sala", "cph2025", "cph2173", "ossi", "kasi", "holi", "ivan"]),
+            "vivo" => Pick(["pd2049", "pd2186", "pd2227", "v2130a", "v2050a", "pd2243", "pd2303", "pd2324", "v2246", "v2312"]),
+            "realme" => Pick(["martian", "racer", "salami", "bitra", "dart", "flash", "obiwan", "monet"]),
+            "huawei" => Pick(["vog", "ele", "noh", "ana", "tas", "jny", "mar", "stk", "wal", "alp"]),
             _ => $"{RandomLetters(5).ToLowerInvariant()}{RandomDigits(2)}"
         };
     }
@@ -632,8 +632,15 @@ public static class RandomService
 
     public static string RandomRelease(string sdk) => sdk switch
     {
-        "26" => "8.0.0", "27" => "8.1.0", "28" => "9", "29" => "10",
-        "30" => "11", "31" or "32" => "12", "33" => "13", "34" => "14", "35" => "15",
+        "26" => "8.0.0",
+        "27" => "8.1.0",
+        "28" => "9",
+        "29" => "10",
+        "30" => "11",
+        "31" or "32" => "12",
+        "33" => "13",
+        "34" => "14",
+        "35" => "15",
         _ => throw new ArgumentException("SDK không được hỗ trợ.", nameof(sdk))
     };
 
@@ -641,8 +648,14 @@ public static class RandomService
     {
         int releaseYear = sdk switch
         {
-            "26" or "27" => 2017, "28" => 2018, "29" => 2019, "30" => 2020,
-            "31" => 2021, "32" or "33" => 2022, "34" => 2023, "35" => 2024,
+            "26" or "27" => 2017,
+            "28" => 2018,
+            "29" => 2019,
+            "30" => 2020,
+            "31" => 2021,
+            "32" or "33" => 2022,
+            "34" => 2023,
+            "35" => 2024,
             _ => throw new ArgumentException("SDK không được hỗ trợ.", nameof(sdk))
         };
 

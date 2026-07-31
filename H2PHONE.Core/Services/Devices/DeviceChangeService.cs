@@ -1,4 +1,4 @@
-﻿using H2PHONE.Core.Enums;
+using H2PHONE.Core.Enums;
 using H2PHONE.Core.Helpers;
 using H2PHONE.Core.Models.Devices;
 using H2PHONE.Core.Services.Android;
@@ -113,7 +113,7 @@ namespace H2PHONE.Core.Services.Devices
 
             await StatusNotifier.NotifyAsync(onStatusChanged, DeviceActionStatus.SaveInfo);
 
-            string twrpVersion = ADBService.getTWRPVersion(deviceId);
+            string twrpVersion = ADBService.GetTWRPVersion(deviceId);
 
             bool invalidTwrp =
                 deviceModel.PhoneType == PhoneType.SamsungS9 &&
@@ -135,7 +135,7 @@ namespace H2PHONE.Core.Services.Devices
             if (resetFactory)
             {
                 await StatusNotifier.NotifyAsync(onStatusChanged, DeviceActionStatus.ResetFactory);
-                ADBService.resetFactoryInTWRP(deviceId, deviceModel.OriginOS);
+                ADBService.ResetFactoryInTWRP(deviceId, deviceModel.OriginOS);
             }
             else
             {
@@ -148,7 +148,7 @@ namespace H2PHONE.Core.Services.Devices
 
                 if (!deviceConfigModel.IsNotWipeGGAccountOnChanger)
                 {
-                    ADBService.cleanGMSPackagesAndAccounts(
+                    ADBService.CleanGMSPackagesAndAccounts(
                         deviceModel.DeviceId,
                         deviceModel.OriginOS,
                         workFolder,
@@ -157,7 +157,7 @@ namespace H2PHONE.Core.Services.Devices
                 }
                 else
                 {
-                    ADBService.cleanSystemData(
+                    ADBService.CleanSystemData(
                         deviceModel.DeviceId,
                         deviceModel.OriginOS,
                         workFolder,
@@ -193,7 +193,7 @@ namespace H2PHONE.Core.Services.Devices
 
             await StatusNotifier.NotifyAsync(onStatusChanged, DeviceActionStatus.Rebooting);
 
-            ADBService.updateSettingsInTWRP(
+            ADBService.UpdateSettingsInTWRP(
                 deviceId,
                 _globalConfig.IsTurnOnWifiWhenPhoneBooted,
                 tempInfo.Model,
@@ -201,12 +201,12 @@ namespace H2PHONE.Core.Services.Devices
                 _globalConfig.ScreenLock
             );
 
-            ADBService.resetSEContext("/data/system", deviceId);
-            ADBService.resetSEContext("/data/data/com.android.providers.settings/*", deviceId);
+            ADBService.ResetSEContext("/data/system", deviceId);
+            ADBService.ResetSEContext("/data/data/com.android.providers.settings/*", deviceId);
 
             await Task.Delay(300);
 
-            ADBService.restartDevice(deviceId);
+            ADBService.RestartDevice(deviceId);
 
             await StatusNotifier.NotifyAsync(onStatusChanged, DeviceActionStatus.WaitingForOnline);
 
@@ -220,7 +220,7 @@ namespace H2PHONE.Core.Services.Devices
 
             await StatusNotifier.NotifyAsync(onStatusChanged, DeviceActionStatus.SaveInfo);
 
-            ADBService.enablePackage(
+            ADBService.EnablePackage(
                 Constants.PackageName.VENDING,
                 !_globalConfig.IsDisableChPlay,
                 deviceId
@@ -241,7 +241,7 @@ namespace H2PHONE.Core.Services.Devices
             {
                 try
                 {
-                    if (ADBService.isLoadCompleted(deviceId) || ADBService.isLoadCompleted2(deviceId))
+                    if (ADBService.IsBootCompleted(deviceId) || ADBService.IsBootAnimationStopped(deviceId))
                     {
                         return;
                     }
@@ -258,7 +258,7 @@ namespace H2PHONE.Core.Services.Devices
             throw new Exception("TimeOut");
         }
 
-     
+
 
         private static string[] GetChangePackages(DeviceConfigModel deviceConfigModel)
         {
@@ -362,7 +362,7 @@ namespace H2PHONE.Core.Services.Devices
                 return;
             }
 
-            while (!ADBService.isLoadCompleted2(deviceId))
+            while (!ADBService.IsBootAnimationStopped(deviceId))
             {
                 await Task.Delay(500);
             }
@@ -386,38 +386,38 @@ namespace H2PHONE.Core.Services.Devices
                 ? "Xóa tài khoản"
                 : "Remove account";
 
-            List<string> allGoogleAccount = ADBService.getAllGoogleAccount(deviceId);
+            List<string> allGoogleAccount = ADBService.GetAllGoogleAccount(deviceId);
 
             if (allGoogleAccount != null && allGoogleAccount.Count > 0)
             {
                 ADBService.ForceStopPackage("com.google.android.gms", deviceId);
-                ADBService.openClassName("android.settings.SETTINGS", deviceId);
+                ADBService.OpenClassName("android.settings.SETTINGS", deviceId);
 
                 await Task.Delay(1000);
 
-                ADBService.inputSwipeEvent(555, 1755, 555, 855, 80, deviceId);
-                ADBService.inputSwipeEvent(555, 1755, 555, 855, 80, deviceId);
+                ADBService.InputSwipeEvent(555, 1755, 555, 855, 80, deviceId);
+                ADBService.InputSwipeEvent(555, 1755, 555, 855, 80, deviceId);
 
-                ScriptOperatorService.touchByText(accountsMenuLabel, deviceId);
+                ScriptOperatorService.TouchByText(accountsMenuLabel, deviceId);
 
                 await Task.Delay(500);
 
                 foreach (string account in allGoogleAccount)
                 {
-                    if (ScriptOperatorService.touchByText(account, deviceId))
+                    if (ScriptOperatorService.TouchByText(account, deviceId))
                     {
-                        ScriptOperatorService.touchByText(removeAccountLabel, deviceId);
+                        ScriptOperatorService.TouchByText(removeAccountLabel, deviceId);
 
                         await Task.Delay(500);
 
-                        ScriptOperatorService.touchByText(removeAccountLabel, deviceId);
+                        ScriptOperatorService.TouchByText(removeAccountLabel, deviceId);
 
                         await Task.Delay(2000);
                     }
                 }
             }
 
-            ScriptOperatorService.key("HOME", deviceId);
+            ScriptOperatorService.Key("HOME", deviceId);
         }
 
         private static bool IsPixelDevice(DeviceModel device)

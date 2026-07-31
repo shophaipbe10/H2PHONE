@@ -30,7 +30,7 @@ namespace H2PHONE.Core.Services.Proxy
                         proxy,
                         note,
                         enabled
-                    FROM proxy_device_configs
+                    FROM proxy
                     ORDER BY device_id COLLATE NOCASE;
                 ";
 
@@ -164,7 +164,7 @@ namespace H2PHONE.Core.Services.Proxy
                 EnsureTable(connection);
 
                 const string sql = @"
-                    DELETE FROM proxy_device_configs
+                    DELETE FROM proxy
                     WHERE id = @id;
                 ";
 
@@ -200,7 +200,7 @@ namespace H2PHONE.Core.Services.Proxy
                 EnsureTable(connection);
 
                 const string sql = @"
-                    DELETE FROM proxy_device_configs
+                    DELETE FROM proxy
                     WHERE provider_id = @provider_id COLLATE NOCASE;
                 ";
 
@@ -235,7 +235,7 @@ namespace H2PHONE.Core.Services.Proxy
                     proxy,
                     note,
                     enabled
-                FROM proxy_device_configs
+                FROM proxy
                 WHERE device_id = @device_id COLLATE NOCASE
                 LIMIT 1;
             ";
@@ -264,7 +264,7 @@ namespace H2PHONE.Core.Services.Proxy
         {
             const string sql = @"
                 SELECT 1
-                FROM proxy_device_configs
+                FROM proxy
                 WHERE id = @id
                 LIMIT 1;
             ";
@@ -292,7 +292,7 @@ namespace H2PHONE.Core.Services.Proxy
         )
         {
             const string sql = @"
-                INSERT INTO proxy_device_configs (
+                INSERT INTO proxy (
                     id,
                     device_id,
                     provider_id,
@@ -345,7 +345,7 @@ namespace H2PHONE.Core.Services.Proxy
         )
         {
             const string sql = @"
-                UPDATE proxy_device_configs
+                UPDATE proxy
                 SET
                     device_id = @device_id,
                     provider_id = @provider_id,
@@ -465,7 +465,7 @@ namespace H2PHONE.Core.Services.Proxy
         {
             const string createTableSql = @"
                 CREATE TABLE IF NOT EXISTS
-                    proxy_device_configs (
+                    proxy (
                         id TEXT NOT NULL PRIMARY KEY,
                         device_id TEXT NOT NULL,
                         provider_id TEXT NOT NULL,
@@ -491,7 +491,7 @@ namespace H2PHONE.Core.Services.Proxy
 
             EnsureColumn(
                 connection,
-                "proxy_device_configs",
+                "proxy",
                 "provider_api_key_id",
                 "TEXT NOT NULL DEFAULT ''"
             );
@@ -499,7 +499,7 @@ namespace H2PHONE.Core.Services.Proxy
             const string deviceIndexSql = @"
                 CREATE UNIQUE INDEX IF NOT EXISTS
                     ux_proxy_device_configs_device_id
-                ON proxy_device_configs(
+                ON proxy(
                     device_id COLLATE NOCASE
                 );
             ";
@@ -518,7 +518,7 @@ namespace H2PHONE.Core.Services.Proxy
             const string providerIndexSql = @"
                 CREATE INDEX IF NOT EXISTS
                     ix_proxy_device_configs_provider_id
-                ON proxy_device_configs(
+                ON proxy(
                     provider_id
                 );
             ";

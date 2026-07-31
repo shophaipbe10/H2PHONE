@@ -1,4 +1,4 @@
-﻿using H2PHONE.Core.Models.Devices;
+using H2PHONE.Core.Models.Devices;
 using H2PHONE.Core.Services.Android;
 
 namespace H2PHONE.Core.Services.Devices
@@ -50,7 +50,7 @@ namespace H2PHONE.Core.Services.Devices
 
                 if (device == null)
                 {
-                    List<DeviceModel> currentDevices = ADBService.getCurrentDevices();
+                    List<DeviceModel> currentDevices = ADBService.GetCurrentDevices();
 
                     device = currentDevices.FirstOrDefault(x =>
                         x.DeviceId == deviceId ||
@@ -70,7 +70,7 @@ namespace H2PHONE.Core.Services.Devices
                 else
                 {
                     DeviceModel? currentStatusDevice = ADBService
-                        .getCurrentDevices()
+                        .GetCurrentDevices()
                         .FirstOrDefault(x => x.DeviceId == device.DeviceId);
 
                     if (currentStatusDevice != null)
@@ -92,7 +92,7 @@ namespace H2PHONE.Core.Services.Devices
 
         public void LoadDevices()
         {
-            List<DeviceModel> devices = ADBService.getCurrentDevices();
+            List<DeviceModel> devices = ADBService.GetCurrentDevices();
 
             foreach (DeviceModel device in devices)
             {

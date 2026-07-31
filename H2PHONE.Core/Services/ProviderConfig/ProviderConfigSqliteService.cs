@@ -254,7 +254,7 @@ namespace H2PHONE.Core.Services.ProviderConfig
 
             const string sql = @"
                 SELECT config_json
-                FROM config
+                FROM provider_config
                 WHERE config_type = @config_type
                 ORDER BY updated_at DESC
                 LIMIT 1;
@@ -381,7 +381,7 @@ namespace H2PHONE.Core.Services.ProviderConfig
         {
             const string sql = @"
                 SELECT id
-                FROM config
+                FROM provider_config
                 WHERE config_type = @config_type
                 ORDER BY updated_at DESC
                 LIMIT 1;
@@ -419,7 +419,7 @@ namespace H2PHONE.Core.Services.ProviderConfig
         )
         {
             const string sql = @"
-                INSERT INTO config (
+                INSERT INTO provider_config (
                     id,
                     config_type,
                     config_json,
@@ -479,7 +479,7 @@ namespace H2PHONE.Core.Services.ProviderConfig
         )
         {
             const string sql = @"
-                UPDATE config
+                UPDATE provider_config
                 SET
                     config_json = @config_json,
                     updated_at = @updated_at
@@ -522,7 +522,7 @@ namespace H2PHONE.Core.Services.ProviderConfig
         )
         {
             const string createTableSql = @"
-                CREATE TABLE IF NOT EXISTS config (
+                CREATE TABLE IF NOT EXISTS provider_config (
                     id TEXT NOT NULL PRIMARY KEY,
                     config_type TEXT NOT NULL,
                     config_json TEXT NOT NULL DEFAULT '{}',
@@ -544,8 +544,8 @@ namespace H2PHONE.Core.Services.ProviderConfig
 
             const string createIndexSql = @"
                 CREATE INDEX IF NOT EXISTS
-                    idx_config_config_type
-                ON config(config_type);
+                    ix_provider_config_config_type
+                ON provider_config(config_type);
             ";
 
             using SQLiteCommand createIndexCommand =

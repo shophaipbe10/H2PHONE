@@ -22,7 +22,7 @@ namespace H2PHONE.Core.Services.Android
                 process.StartInfo.RedirectStandardError = true;
                 process.StartInfo.StandardOutputEncoding = Encoding.UTF8;
                 process.StartInfo.Arguments = argument;
-                                if (timeout == 0)
+                if (timeout == 0)
                 {
                     process.Start();
                     StringBuilder stringBuilder = new StringBuilder();
@@ -136,7 +136,7 @@ namespace H2PHONE.Core.Services.Android
                 p.Start();
                 p.BeginOutputReadLine();
                 p.BeginErrorReadLine();
-                                if (p.WaitForExit(timeout) && outputWaitHandle.WaitOne(timeout) && errorWaitHandle.WaitOne(timeout))
+                if (p.WaitForExit(timeout) && outputWaitHandle.WaitOne(timeout) && errorWaitHandle.WaitOne(timeout))
                 {
                     string errorMessage = error.ToString().Trim();
                     result = ((!string.IsNullOrEmpty(errorMessage) && !forceRegular) ? errorMessage : output.ToString().Trim());

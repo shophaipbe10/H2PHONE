@@ -137,6 +137,6 @@ namespace H2PHONE.Core.BuildProp
             info.Add(BuildKeys.VendorDlkm.BUILD_VERSION_RELEASE, deviceModel.Release);
             info.Add(BuildKeys.OdmDlkm.BUILD_VERSION_RELEASE, deviceModel.Release);
         }
-       
+
     }
 }

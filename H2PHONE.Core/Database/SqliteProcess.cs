@@ -22,7 +22,7 @@ namespace H2PHONE.Core.Database
                 "H2PHONEDB.db"
             );
 
-   
+
         public static SQLiteConnection GetDeviceConnection()
         {
             if (!File.Exists(DeviceDatabasePath))
@@ -38,13 +38,13 @@ namespace H2PHONE.Core.Database
             );
         }
 
-     
+
         public static SQLiteConnection GetConnection()
         {
             return GetDeviceConnection();
         }
 
-     
+
         public static SQLiteConnection GetH2PHONEDBConnection()
         {
             EnsureH2PHONEDatabaseExists();

@@ -867,80 +867,80 @@ namespace H2PHONE.Core.Services.WorkFlow
                 }
                 catch (Exception exception)
                 {
-                onError?.Invoke(
-                    exception,
-                    $"Run node failed but continue: " +
-                    $"deviceId={deviceId}, " +
-                    $"nodeId={node.Id}, " +
-                    $"type={node.Type}"
-                );
+                    onError?.Invoke(
+                        exception,
+                        $"Run node failed but continue: " +
+                        $"deviceId={deviceId}, " +
+                        $"nodeId={node.Id}, " +
+                        $"type={node.Type}"
+                    );
 
-                await StatusNotifier.NotifyAsync(
-                    onStatusChanged,
-                    $"{actionText} thất bại",
-                    exception.Message
-                );
-
-                if (config?.NotifyTelegramOnError == true)
-                {
-                    try
-                    {
-                        List<LinkQuotaService.ProgressSnapshot>? linkProgress = null;
-                        if (
-                            variables.TryGetValue(
-                                "linkQuotaConfiguredLinks",
-                                out object? configuredLinksValue
-                            ) &&
-                            configuredLinksValue is IReadOnlyCollection<QuotaLinkItem> configuredLinks
-                        )
-                        {
-                            linkProgress = await _linkQuotaService.GetProgressAsync(
-                                configuredLinks
-                            );
-                        }
-
-                        await _telegramNotificationService.SendNodeErrorAsync(
-                            deviceId,
-                            node,
-                            exception,
-                            variables,
-                            linkProgress
-                        );
-                    }
-                    catch (Exception telegramException)
-                    {
-                        onError?.Invoke(
-                            telegramException,
-                            $"Send Telegram notification failed: " +
-                            $"deviceId={deviceId}, nodeId={node.Id}"
-                        );
-                    }
-                }
-
-                if (config?.RetryUntilSuccess == true)
-                {
                     await StatusNotifier.NotifyAsync(
                         onStatusChanged,
-                        $"{actionText} - thử lại sau 10 giây",
+                        $"{actionText} thất bại",
                         exception.Message
                     );
-                    await Task.Delay(TimeSpan.FromSeconds(10), cancellationToken);
 
-                    // Execute the whole node again. Any retry counter owned by the
-                    // node/provider is local to ExecuteAsync, so the new run starts
-                    // from its first configured attempt.
-                    continue;
-                }
+                    if (config?.NotifyTelegramOnError == true)
+                    {
+                        try
+                        {
+                            List<LinkQuotaService.ProgressSnapshot>? linkProgress = null;
+                            if (
+                                variables.TryGetValue(
+                                    "linkQuotaConfiguredLinks",
+                                    out object? configuredLinksValue
+                                ) &&
+                                configuredLinksValue is IReadOnlyCollection<QuotaLinkItem> configuredLinks
+                            )
+                            {
+                                linkProgress = await _linkQuotaService.GetProgressAsync(
+                                    configuredLinks
+                                );
+                            }
 
-                errors.Add(new
-                {
-                    nodeId = node.Id,
-                    nodeType = node.Type,
-                    actionText,
-                    message = exception.Message
-                });
+                            await _telegramNotificationService.SendNodeErrorAsync(
+                                deviceId,
+                                node,
+                                exception,
+                                variables,
+                                linkProgress
+                            );
+                        }
+                        catch (Exception telegramException)
+                        {
+                            onError?.Invoke(
+                                telegramException,
+                                $"Send Telegram notification failed: " +
+                                $"deviceId={deviceId}, nodeId={node.Id}"
+                            );
+                        }
+                    }
 
-                return false;
+                    if (config?.RetryUntilSuccess == true)
+                    {
+                        await StatusNotifier.NotifyAsync(
+                            onStatusChanged,
+                            $"{actionText} - thử lại sau 10 giây",
+                            exception.Message
+                        );
+                        await Task.Delay(TimeSpan.FromSeconds(10), cancellationToken);
+
+                        // Execute the whole node again. Any retry counter owned by the
+                        // node/provider is local to ExecuteAsync, so the new run starts
+                        // from its first configured attempt.
+                        continue;
+                    }
+
+                    errors.Add(new
+                    {
+                        nodeId = node.Id,
+                        nodeType = node.Type,
+                        actionText,
+                        message = exception.Message
+                    });
+
+                    return false;
                 }
             }
         }

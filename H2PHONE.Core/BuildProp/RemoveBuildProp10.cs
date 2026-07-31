@@ -16,6 +16,6 @@ namespace H2PHONE.BuildProp
             info.Add(BuildKeys.Common.HARDWARE_KEYSTORE);
             info.Add(BuildKeys.Common.HARDWARE_EGL);
         }
-      
+
     }
 }

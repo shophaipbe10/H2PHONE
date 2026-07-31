@@ -19,7 +19,7 @@ namespace H2PHONE.Core.Utils
                 PropertyInfo[] childProperties = properties2;
                 foreach (PropertyInfo propertyInfo2 in childProperties)
                 {
-                                        if (propertyInfo.Name == propertyInfo2.Name && propertyInfo.PropertyType == propertyInfo2.PropertyType)
+                    if (propertyInfo.Name == propertyInfo2.Name && propertyInfo.PropertyType == propertyInfo2.PropertyType)
                     {
                         propertyInfo2.SetValue(child, propertyInfo.GetValue(parent));
                         break;

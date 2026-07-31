@@ -37,7 +37,7 @@ namespace H2PHONE.Core.Database
                         transaction
                     );
 
-                    CreateConfigTable(
+                    CreateProviderConfigTable(
                         connection,
                         transaction
                     );
@@ -52,7 +52,12 @@ namespace H2PHONE.Core.Database
                         transaction
                     );
 
-                    EnsureConfigColumns(
+                    EnsureProviderConfigColumns(
+                        connection,
+                        transaction
+                    );
+
+                    MigrateLegacyConfig(
                         connection,
                         transaction
                     );
@@ -62,12 +67,17 @@ namespace H2PHONE.Core.Database
                         transaction
                     );
 
+                    MigrateLegacyProxyDeviceConfigs(
+                        connection,
+                        transaction
+                    );
+
                     CreateWorkflowIndexes(
                         connection,
                         transaction
                     );
 
-                    CreateConfigIndexes(
+                    CreateProviderConfigIndexes(
                         connection,
                         transaction
                     );
@@ -113,13 +123,13 @@ namespace H2PHONE.Core.Database
             );
         }
 
-        private static void CreateConfigTable(
+        private static void CreateProviderConfigTable(
             SQLiteConnection connection,
             SQLiteTransaction transaction
         )
         {
             const string sql = @"
-                CREATE TABLE IF NOT EXISTS config (
+                CREATE TABLE IF NOT EXISTS provider_config (
                     id TEXT NOT NULL PRIMARY KEY,
                     config_type TEXT NOT NULL,
                     config_json TEXT NOT NULL DEFAULT '{}',
@@ -203,7 +213,7 @@ namespace H2PHONE.Core.Database
             );
         }
 
-        private static void EnsureConfigColumns(
+        private static void EnsureProviderConfigColumns(
             SQLiteConnection connection,
             SQLiteTransaction transaction
         )
@@ -211,7 +221,7 @@ namespace H2PHONE.Core.Database
             EnsureColumn(
                 connection,
                 transaction,
-                tableName: "config",
+                tableName: "provider_config",
                 columnName: "config_type",
                 columnDefinition:
                     "TEXT NOT NULL DEFAULT 'provider'"
@@ -220,7 +230,7 @@ namespace H2PHONE.Core.Database
             EnsureColumn(
                 connection,
                 transaction,
-                tableName: "config",
+                tableName: "provider_config",
                 columnName: "config_json",
                 columnDefinition:
                     "TEXT NOT NULL DEFAULT '{}'"
@@ -229,7 +239,7 @@ namespace H2PHONE.Core.Database
             EnsureColumn(
                 connection,
                 transaction,
-                tableName: "config",
+                tableName: "provider_config",
                 columnName: "created_at",
                 columnDefinition:
                     "TEXT NOT NULL DEFAULT ''"
@@ -238,7 +248,7 @@ namespace H2PHONE.Core.Database
             EnsureColumn(
                 connection,
                 transaction,
-                tableName: "config",
+                tableName: "provider_config",
                 columnName: "updated_at",
                 columnDefinition:
                     "TEXT NOT NULL DEFAULT ''"
@@ -370,15 +380,192 @@ namespace H2PHONE.Core.Database
             );
         }
 
-        private static void CreateConfigIndexes(
+        private static void MigrateLegacyProxyDeviceConfigs(
+            SQLiteConnection connection,
+            SQLiteTransaction transaction
+        )
+        {
+            const string legacyTableName =
+                "proxy_device_configs";
+
+            if (!TableExists(
+                connection,
+                transaction,
+                legacyTableName
+            ))
+            {
+                return;
+            }
+
+            EnsureColumn(
+                connection,
+                transaction,
+                legacyTableName,
+                "provider_api_key_id",
+                "TEXT NOT NULL DEFAULT ''"
+            );
+
+            const string migrateSql = @"
+                INSERT INTO proxy (
+                    id,
+                    device_id,
+                    provider_id,
+                    provider_api_key_id,
+                    proxy,
+                    note,
+                    enabled,
+                    created_at,
+                    updated_at
+                )
+                SELECT
+                    legacy.id,
+                    legacy.device_id,
+                    legacy.provider_id,
+                    legacy.provider_api_key_id,
+                    legacy.proxy,
+                    legacy.note,
+                    legacy.enabled,
+                    legacy.created_at,
+                    legacy.updated_at
+                FROM proxy_device_configs AS legacy
+                WHERE legacy.rowid = (
+                    SELECT MIN(same_id.rowid)
+                    FROM proxy_device_configs AS same_id
+                    WHERE same_id.id = legacy.id
+                )
+                AND legacy.rowid = (
+                    SELECT MIN(same_device.rowid)
+                    FROM proxy_device_configs AS same_device
+                    WHERE same_device.device_id = legacy.device_id
+                        COLLATE NOCASE
+                )
+                AND NOT EXISTS (
+                    SELECT 1
+                    FROM proxy AS current
+                    WHERE current.id = legacy.id
+                        OR current.device_id = legacy.device_id
+                            COLLATE NOCASE
+                );
+            ";
+
+            Execute(
+                connection,
+                transaction,
+                migrateSql
+            );
+
+            Execute(
+                connection,
+                transaction,
+                "DROP TABLE proxy_device_configs;"
+            );
+        }
+
+        private static void MigrateLegacyConfig(
+            SQLiteConnection connection,
+            SQLiteTransaction transaction
+        )
+        {
+            const string legacyTableName = "config";
+
+            if (!TableExists(
+                connection,
+                transaction,
+                legacyTableName
+            ))
+            {
+                return;
+            }
+
+            EnsureColumn(
+                connection,
+                transaction,
+                legacyTableName,
+                "config_type",
+                "TEXT NOT NULL DEFAULT 'provider'"
+            );
+
+            EnsureColumn(
+                connection,
+                transaction,
+                legacyTableName,
+                "config_json",
+                "TEXT NOT NULL DEFAULT '{}'"
+            );
+
+            EnsureColumn(
+                connection,
+                transaction,
+                legacyTableName,
+                "created_at",
+                "TEXT NOT NULL DEFAULT ''"
+            );
+
+            EnsureColumn(
+                connection,
+                transaction,
+                legacyTableName,
+                "updated_at",
+                "TEXT NOT NULL DEFAULT ''"
+            );
+
+            const string migrateSql = @"
+                INSERT INTO provider_config (
+                    id,
+                    config_type,
+                    config_json,
+                    created_at,
+                    updated_at
+                )
+                SELECT
+                    legacy.id,
+                    legacy.config_type,
+                    legacy.config_json,
+                    legacy.created_at,
+                    legacy.updated_at
+                FROM config AS legacy
+                WHERE legacy.rowid = (
+                    SELECT MIN(same_id.rowid)
+                    FROM config AS same_id
+                    WHERE same_id.id = legacy.id
+                )
+                AND legacy.rowid = (
+                    SELECT MIN(same_type.rowid)
+                    FROM config AS same_type
+                    WHERE same_type.config_type = legacy.config_type
+                        COLLATE NOCASE
+                )
+                AND NOT EXISTS (
+                    SELECT 1
+                    FROM provider_config AS current
+                    WHERE current.id = legacy.id
+                        OR current.config_type = legacy.config_type
+                            COLLATE NOCASE
+                );
+            ";
+
+            Execute(
+                connection,
+                transaction,
+                migrateSql
+            );
+
+            Execute(
+                connection,
+                transaction,
+                "DROP TABLE config;"
+            );
+        }
+
+        private static void CreateProviderConfigIndexes(
             SQLiteConnection connection,
             SQLiteTransaction transaction
         )
         {
             const string configTypeIndexSql = @"
                 CREATE INDEX IF NOT EXISTS
-                    ix_config_config_type
-                ON config(config_type);
+                    ix_provider_config_config_type
+                ON provider_config(config_type);
             ";
 
             Execute(
@@ -522,6 +709,35 @@ namespace H2PHONE.Core.Database
             }
 
             return false;
+        }
+
+        private static bool TableExists(
+            SQLiteConnection connection,
+            SQLiteTransaction transaction,
+            string tableName
+        )
+        {
+            const string sql = @"
+                SELECT 1
+                FROM sqlite_master
+                WHERE type = 'table'
+                    AND name = @table_name COLLATE NOCASE
+                LIMIT 1;
+            ";
+
+            using SQLiteCommand command =
+                new(
+                    sql,
+                    connection,
+                    transaction
+                );
+
+            command.Parameters.AddWithValue(
+                "@table_name",
+                tableName
+            );
+
+            return command.ExecuteScalar() != null;
         }
 
         private static void Execute(

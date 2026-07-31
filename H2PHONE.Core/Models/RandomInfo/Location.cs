@@ -8,9 +8,9 @@ namespace H2PHONE.Core.Models.RandomInfo
 {
     public class Location
     {
-    
+
         public string CountryCode { get; set; } = string.Empty;
-       
+
         public string Region { get; set; } = string.Empty;
 
         public string Latitude { get; set; } = string.Empty;

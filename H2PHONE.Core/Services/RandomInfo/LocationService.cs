@@ -56,7 +56,7 @@ namespace H2PHONE.Core.Services.RandomInfo
             {
                 string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "MiChanger", "config", "locations.txt");
                 string fileContent = string.Empty;
-                                if (File.Exists(path))
+                if (File.Exists(path))
                 {
                     using (StreamReader streamReader = new StreamReader(path))
                     {
@@ -107,23 +107,23 @@ namespace H2PHONE.Core.Services.RandomInfo
         public static Location GetByCountry(string countryCode, List<Location> locationInfos)
         {
             List<Location> matchingLocations = (from x in locationInfos
-                                       where x.CountryCode.ToLower().Equals(countryCode.ToLower())
-                                       select x).ToList<Location>();
+                                                where x.CountryCode.ToLower().Equals(countryCode.ToLower())
+                                                select x).ToList<Location>();
             bool hasLocations = matchingLocations != null && matchingLocations.Count > 0;
             Location result;
             if (hasLocations)
             {
                 Location locationInfo = (from l in matchingLocations
-                                             orderby Guid.NewGuid().ToString()
-                                        select l).FirstOrDefault<Location>()!;
+                                         orderby Guid.NewGuid().ToString()
+                                         select l).FirstOrDefault<Location>()!;
                 LocationService.RandomAroundLocation(locationInfo);
                 result = locationInfo;
             }
             else
             {
                 Location locationInfo2 = (from l in locationInfos
-                                              orderby Guid.NewGuid().ToString()
-                                         select l).FirstOrDefault<Location>()!;
+                                          orderby Guid.NewGuid().ToString()
+                                          select l).FirstOrDefault<Location>()!;
                 LocationService.RandomAroundLocation(locationInfo2);
                 result = locationInfo2;
             }

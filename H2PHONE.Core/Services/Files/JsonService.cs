@@ -68,7 +68,7 @@ namespace H2PHONE.Core.Services.Files
             try
             {
                 string? directoryName = Path.GetDirectoryName(path);
-                                if (!Directory.Exists(directoryName))
+                if (!Directory.Exists(directoryName))
                 {
                     Directory.CreateDirectory(directoryName!);
                 }

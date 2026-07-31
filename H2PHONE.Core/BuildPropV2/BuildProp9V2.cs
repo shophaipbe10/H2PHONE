@@ -12,7 +12,7 @@ namespace H2PHONE.Core.BuildProp.V2
         public BuildProp9V2(DeviceModel deviceModel)
         {
             this.info = new Dictionary<string, string>();
-            string lineageOsVersion = (string)this.generateLineageOsVersion();
+            string lineageOsVersion = (string)this.GenerateLineageOsVersion();
             this.info.Add("ro.debuggable", "0");
             this.info.Add("ro.com.google.clientidbase", "android-" + deviceModel.Manufacturer);
             this.info.Add("ro.product.brand", deviceModel.Manufacturer);
@@ -97,19 +97,19 @@ namespace H2PHONE.Core.BuildProp.V2
             this.info.Add("ro.product.vendor.name", deviceModel.Product);
             this.info.Add("ro.vendor.build.security_patch", deviceModel.SecurityPath);
             this.info.Add("ro.product.board", deviceModel.Board);
-                        if (!string.IsNullOrEmpty(deviceModel.WifiMacAddress))
+            if (!string.IsNullOrEmpty(deviceModel.WifiMacAddress))
             {
                 this.info.Add("ro.lineage.wifi", deviceModel.WifiMacAddress);
                 this.info.Add("ro.lineage.bluetooth", deviceModel.BlueToothMacAddress);
             }
-                        if (!string.IsNullOrEmpty(deviceModel.WifiSSID))
+            if (!string.IsNullOrEmpty(deviceModel.WifiSSID))
             {
                 this.info.Add("ro.lineage.SSID", deviceModel.WifiSSID);
                 this.info.Add("ro.lineage.BSSID", deviceModel.WifiMacAddress);
             }
         }
 
-        private object generateLineageOsVersion()
+        private object GenerateLineageOsVersion()
         {
             return string.Format("16.0-{0}-OFFICIAL", new DateTime(2020, 1, 1).Add(new TimeSpan(((Random)this.random).Next(0, 300), ((Random)this.random).Next(0, 24), ((Random)this.random).Next(0, 60), ((Random)this.random).Next(0, 40))).ToString("yyyyMMdd"));
         }

@@ -98,6 +98,6 @@ namespace H2PHONE.Core.BuildProp
             info.Add(BuildKeys.Common.INIT_SVC_VAULTKEEPER_HAL, "running");
             info.Add(BuildKeys.Common.RIL_ICC_TYPE0, "0");
         }
-        
+
     }
 }

@@ -11,7 +11,7 @@ public static class DeviceBuildRandomService
         string? targetBrand = null
     )
     {
-      
+
 
         string brand = string.IsNullOrWhiteSpace(targetBrand)
             ? RandomService.RandomBrand(currentDevice)
@@ -20,7 +20,7 @@ public static class DeviceBuildRandomService
         string model = RandomService.RandomModel(brand);
         string code = RandomService.RandomCode(brand);
         string board = RandomService.RandomBoard(brand, code);
-        string product = RandomService.RandomProduct(brand,code);
+        string product = RandomService.RandomProduct(brand, code);
         string hardware = RandomService.RandomHardware(brand, board);
         string platform = RandomService.RandomPlatform(brand, board);
         string baseband = RandomService.RandomBaseband(brand, model, board, platform);

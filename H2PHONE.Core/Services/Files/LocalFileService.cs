@@ -13,7 +13,7 @@ namespace H2PHONE.Core.Services.Files
         {
             try
             {
-                                if (!(File.Exists(path)))
+                if (!(File.Exists(path)))
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                     using (FileStream fileStream = File.Create(path))

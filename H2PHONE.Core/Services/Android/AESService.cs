@@ -1,4 +1,4 @@
-﻿
+
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -15,7 +15,7 @@ namespace H2PHONE.Core.Services.Android
             string result;
             try
             {
-                result = Convert.ToBase64String(AESService.EncryptStringToBytes_Aes(plainText, AESService.GetBytes(AESService.KEY, 32), AESService.GetBytes(AESService.IV, 16)));
+                result = Convert.ToBase64String(AESService.EncryptStringToBytesAes(plainText, AESService.GetBytes(AESService.KEY, 32), AESService.GetBytes(AESService.IV, 16)));
             }
             catch
             {
@@ -29,7 +29,7 @@ namespace H2PHONE.Core.Services.Android
             string result;
             try
             {
-                result = AESService.DecryptStringFromBytes_Aes(Convert.FromBase64String(encryptedText), AESService.GetBytes(AESService.KEY, 32), AESService.GetBytes(AESService.IV, 16));
+                result = AESService.DecryptStringFromBytesAes(Convert.FromBase64String(encryptedText), AESService.GetBytes(AESService.KEY, 32), AESService.GetBytes(AESService.IV, 16));
             }
             catch
             {
@@ -38,15 +38,15 @@ namespace H2PHONE.Core.Services.Android
             return result;
         }
 
-        public static byte[] EncryptStringToBytes_Aes(string plainText, byte[] Key, byte[] IV)
+        public static byte[] EncryptStringToBytesAes(string plainText, byte[] Key, byte[] IV)
         {
-                        if (!(plainText != null && plainText.Length > 0))
+            if (!(plainText != null && plainText.Length > 0))
             {
                 throw new ArgumentNullException("plainText");
             }
-                        if (Key != null && Key.Length != 0)
+            if (Key != null && Key.Length != 0)
             {
-                                if (IV != null && IV.Length != 0)
+                if (IV != null && IV.Length != 0)
                 {
                     using (Aes aes = Aes.Create())
                     {
@@ -71,15 +71,15 @@ namespace H2PHONE.Core.Services.Android
             throw new ArgumentNullException("Key");
         }
 
-        private static string DecryptStringFromBytes_Aes(byte[] cipherText, byte[] Key, byte[] IV)
+        private static string DecryptStringFromBytesAes(byte[] cipherText, byte[] Key, byte[] IV)
         {
             bool hasCipherText = cipherText != null && cipherText.Length != 0;
             string result;
             if (hasCipherText)
             {
-                                if (Key != null && Key.Length != 0)
+                if (Key != null && Key.Length != 0)
                 {
-                                        if (IV != null && IV.Length != 0)
+                    if (IV != null && IV.Length != 0)
                     {
                         using (Aes aes = Aes.Create())
                         {
@@ -121,7 +121,7 @@ namespace H2PHONE.Core.Services.Android
             {
                 repeatedBytes[i] = bytes[sourceIndex];
                 sourceIndex++;
-                                if (sourceIndex >= bytes.Length)
+                if (sourceIndex >= bytes.Length)
                 {
                     sourceIndex = 0;
                 }

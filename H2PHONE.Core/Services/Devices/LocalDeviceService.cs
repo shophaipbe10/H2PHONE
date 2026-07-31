@@ -18,7 +18,7 @@ namespace H2PHONE.Core.Services.Devices
             ) ?? AppContext.BaseDirectory;
             string path = Path.Combine(baseDirectory, "devices\\device.json");
             List<DeviceModel> result = new List<DeviceModel>();
-                        if (File.Exists(path))
+            if (File.Exists(path))
             {
                 try
                 {

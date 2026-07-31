@@ -116,8 +116,8 @@ namespace H2PHONE.Core.Services.Devices
         {
             try
             {
-            List<DeviceConfigModel>? configurations = JsonService<DeviceConfigModel>
-                    .LoadConfiguration(path);
+                List<DeviceConfigModel>? configurations = JsonService<DeviceConfigModel>
+                        .LoadConfiguration(path);
 
                 return configurations ?? new List<DeviceConfigModel>();
             }

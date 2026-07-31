@@ -116,6 +116,6 @@ namespace H2PHONE.Core.BuildProp
             info.Add(BuildKeys.PixelExperience.DEVICE, deviceModel.Code);
             info.Add(BuildKeys.PixelExperience.VERSION_DISPLAY, deviceModel.BuildDisplayId);
         }
-        
+
     }
 }

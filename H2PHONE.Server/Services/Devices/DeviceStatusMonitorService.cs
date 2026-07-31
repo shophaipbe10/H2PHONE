@@ -1,4 +1,4 @@
-﻿using H2PHONE.Core.Enums;
+using H2PHONE.Core.Enums;
 using H2PHONE.Core.Models.Devices;
 using H2PHONE.Core.Services.Android;
 
@@ -12,7 +12,7 @@ namespace H2PHONE.Server.Services.Devices
         private readonly Dictionary<string, DeviceStatus>
         _lastStatusByDeviceId = new();
 
-        public DeviceStatusMonitorService(DeviceRealtimeService realtimeService,ILogger<DeviceStatusMonitorService> logger)
+        public DeviceStatusMonitorService(DeviceRealtimeService realtimeService, ILogger<DeviceStatusMonitorService> logger)
         {
             _realtimeService = realtimeService;
             _logger = logger;
@@ -24,7 +24,7 @@ namespace H2PHONE.Server.Services.Devices
             {
                 try
                 {
-                    List<DeviceModel> currentDevices = ADBService.getCurrentDevices();
+                    List<DeviceModel> currentDevices = ADBService.GetCurrentDevices();
 
                     HashSet<string> currentDeviceIds = currentDevices
                         .Where(x => !string.IsNullOrWhiteSpace(x.DeviceId))

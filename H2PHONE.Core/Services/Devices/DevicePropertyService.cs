@@ -1,4 +1,4 @@
-﻿using H2PHONE.Core.BuildProp;
+using H2PHONE.Core.BuildProp;
 using H2PHONE.Core.Enums;
 using H2PHONE.Core.Models.Devices;
 using H2PHONE.Core.Models.RandomInfo;
@@ -119,11 +119,11 @@ namespace H2PHONE.Core.Services.Devices
             }
 
             deviceModel.Imei = string.IsNullOrEmpty(imei)
-                ? ADBService.getPhoneInfo(deviceModel.DeviceId, 3, "i32 0")
+                ? ADBService.GetPhoneInfo(deviceModel.DeviceId, 3, "i32 0")
                 : imei;
 
             deviceModel.Imei1 = string.IsNullOrEmpty(imei1)
-                ? ADBService.getPhoneInfo(deviceModel.DeviceId, 3, "i32 1")
+                ? ADBService.GetPhoneInfo(deviceModel.DeviceId, 3, "i32 1")
                 : imei1;
 
             deviceModel.AndroidId = string.IsNullOrEmpty(androidId)
@@ -143,8 +143,8 @@ namespace H2PHONE.Core.Services.Devices
 
         private static void FillRecoveryDeviceInfo(DeviceModel deviceModel)
         {
-            ADBService.runCMD("shell twrp mount /system", deviceModel.DeviceId);
-            ADBService.runCMD("shell twrp mount /data", deviceModel.DeviceId);
+            ADBService.RunCMD("shell twrp mount /system", deviceModel.DeviceId);
+            ADBService.RunCMD("shell twrp mount /data", deviceModel.DeviceId);
 
             DeviceModel? deviceInfo = ADBService.GetDeviceModelFromMiInfoFolder(deviceModel.DeviceId);
 

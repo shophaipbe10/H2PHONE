@@ -55,7 +55,7 @@ namespace H2PHONE.Core.Services.Devices
             FROM device_data d
         ";
 
-    
+
         public DeviceModel GetDataV2Async(
             string serialNo,
             string brand = "",
@@ -153,7 +153,7 @@ namespace H2PHONE.Core.Services.Devices
                 )
                 ?? new DeviceModel();
 
-   
+
             return result;
         }
 

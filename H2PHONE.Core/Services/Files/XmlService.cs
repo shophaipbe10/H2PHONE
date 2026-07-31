@@ -1,4 +1,4 @@
-﻿
+
 using H2PHONE.Core.Services.RandomInfo;
 using System;
 using System.Collections.Generic;
@@ -14,7 +14,7 @@ namespace H2PHONE.Core.Services.Files
 {
     public class XmlService
     {
-        public static string getGoogleAccountFromXML(string xmlString)
+        public static string GetGoogleAccountFromXML(string xmlString)
         {
             XmlDocument xmlDocument = new XmlDocument();
             xmlDocument.LoadXml(xmlString);
@@ -24,14 +24,14 @@ namespace H2PHONE.Core.Services.Files
                 XmlAttribute xmlAttribute = xmlNode.Attributes!["type"]!;
                 XmlAttribute xmlAttribute2 = xmlNode.Attributes!["account"]!;
                 XmlAttribute xmlAttribute3 = xmlNode.Attributes!["authority"]!;
-                                if (xmlAttribute.Value.Equals("com.google") && xmlAttribute3.Value.Contains("com.google.android.gms") && Regex.IsMatch(xmlAttribute2.Value, "^(?(\")(\".+?(?<!\\\\)\"@)|(([0-9a-z]((\\.(?!\\.))|[-!#\\$%&'\\*\\+/=\\?\\^`\\{\\}\\|~\\w])*)(?<=[0-9a-z])@))(?(\\[)(\\[(\\d{1,3}\\.){3}\\d{1,3}\\])|(([0-9a-z][-0-9a-z]*[0-9a-z]*\\.)+[a-z0-9][\\-a-z0-9]{0,22}[a-z0-9]))$", RegexOptions.IgnoreCase, TimeSpan.FromMilliseconds(250.0)))
+                if (xmlAttribute.Value.Equals("com.google") && xmlAttribute3.Value.Contains("com.google.android.gms") && Regex.IsMatch(xmlAttribute2.Value, "^(?(\")(\".+?(?<!\\\\)\"@)|(([0-9a-z]((\\.(?!\\.))|[-!#\\$%&'\\*\\+/=\\?\\^`\\{\\}\\|~\\w])*)(?<=[0-9a-z])@))(?(\\[)(\\[(\\d{1,3}\\.){3}\\d{1,3}\\])|(([0-9a-z][-0-9a-z]*[0-9a-z]*\\.)+[a-z0-9][\\-a-z0-9]{0,22}[a-z0-9]))$", RegexOptions.IgnoreCase, TimeSpan.FromMilliseconds(250.0)))
                 {
                     return xmlAttribute2.Value;
                 }
             }
             return string.Empty;
         }
-        public static string editPackagesInfo(string xmlPath, string base64StringRandom = "", string userId = "", params string[] packageNameList)
+        public static string EditPackagesInfo(string xmlPath, string base64StringRandom = "", string userId = "", params string[] packageNameList)
         {
             string previousCodePath = string.Empty;
             try
@@ -39,18 +39,18 @@ namespace H2PHONE.Core.Services.Files
                 XDocument xdocument = XDocument.Load(xmlPath);
                 foreach (string packageName in packageNameList)
                 {
-                                        if (!(string.IsNullOrEmpty(packageName.Replace(" ", ""))))
+                    if (!(string.IsNullOrEmpty(packageName.Replace(" ", ""))))
                     {
                         XElement? xelement = xdocument.XPathSelectElement("//package[@name='" + packageName + "']");
-                                                if (!(xelement == null))
+                        if (!(xelement == null))
                         {
                             string value = xelement.Attribute("it")!.Value;
                             string value2 = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString("x");
                             xelement.Attribute("it")!.Value = (xelement.Attribute("ft")!.Value = (xelement.Attribute("ut")!.Value = value2));
-                                                        if (!string.IsNullOrEmpty(base64StringRandom))
+                            if (!string.IsNullOrEmpty(base64StringRandom))
                             {
                                 previousCodePath = xelement.Attribute("codePath")!.Value;
-                                                                if (previousCodePath.StartsWith("/data/app/"))
+                                if (previousCodePath.StartsWith("/data/app/"))
                                 {
                                     xelement.Attribute("codePath")!.Value = "/data/app/" + packageName + "-" + base64StringRandom;
                                     xelement.Attribute("nativeLibraryPath")!.Value = string.Concat(new string[]
@@ -67,7 +67,7 @@ namespace H2PHONE.Core.Services.Files
                                     previousCodePath = string.Empty;
                                 }
                             }
-                                                        if (!string.IsNullOrEmpty(userId))
+                            if (!string.IsNullOrEmpty(userId))
                             {
                                 xelement.Attribute("userId")!.Value = userId;
                             }
@@ -82,7 +82,7 @@ namespace H2PHONE.Core.Services.Files
             }
             return previousCodePath;
         }
-        public static void editDateTimeInstallGooglePackages(string xmlPath, params string[] packageNameList)
+        public static void EditDateTimeInstallGooglePackages(string xmlPath, params string[] packageNameList)
         {
             try
             {
@@ -101,12 +101,12 @@ namespace H2PHONE.Core.Services.Files
                 Console.WriteLine("Edit Attribute exception: " + ex.Message);
             }
         }
-        public static void editSettingsValue(string xmlPath, string name, string attr, string value)
+        public static void EditSettingsValue(string xmlPath, string name, string attr, string value)
         {
             try
             {
                 string xmlContent = File.ReadAllText(xmlPath);
-                                if (xmlContent.Contains("<namespaceHashes />"))
+                if (xmlContent.Contains("<namespaceHashes />"))
                 {
                     File.WriteAllText(xmlPath, xmlContent.Replace("<namespaceHashes />", string.Empty));
                 }
@@ -119,13 +119,13 @@ namespace H2PHONE.Core.Services.Files
                 Console.WriteLine("Edit Attribute exception: " + ex.Message);
             }
         }
-        public static void addOrEditSettingsValue(string xmlPath, string name, string attr, string value)
+        public static void AddOrEditSettingsValue(string xmlPath, string name, string attr, string value)
         {
             try
             {
                 XDocument xdocument = XDocument.Load(xmlPath);
                 XElement? xelement = xdocument.XPathSelectElement("//setting[@name='" + name + "']");
-                                if (xelement != null)
+                if (xelement != null)
                 {
                     xelement.Attribute(attr)!.Value = value;
                 }
@@ -153,14 +153,14 @@ namespace H2PHONE.Core.Services.Files
             foreach (XElement xelement in settings)
             {
                 int settingId = Convert.ToInt32(xelement.Attribute("id")!.Value);
-                                if (settingId > highestId)
+                if (settingId > highestId)
                 {
                     highestId = settingId;
                 }
             }
             return (uint)(highestId + 1);
         }
-        public static void deleteSettingsByName(string xmlPath, string name)
+        public static void DeleteSettingsByName(string xmlPath, string name)
         {
             try
             {
@@ -177,7 +177,7 @@ namespace H2PHONE.Core.Services.Files
                 Console.WriteLine("Edit Attribute exception: " + ex.Message);
             }
         }
-        public static Dictionary<string, int>? getCoordinateDumpNodeByAttr(string rawXml, string attr, string attrValue)
+        public static Dictionary<string, int>? GetCoordinateDumpNodeByAttr(string rawXml, string attr, string attrValue)
         {
             Dictionary<string, int>? coordinates = null;
             XmlDocument xmlDocument = new XmlDocument();
@@ -192,7 +192,7 @@ namespace H2PHONE.Core.Services.Files
                     attrValue.ToLower(),
                     "']"
                 }))!.Item(0);
-                                if (xmlNode != null)
+                if (xmlNode != null)
                 {
                     coordinates = new Dictionary<string, int>();
                     string[] bounds = xmlNode.Attributes!["bounds"]!.Value.Split(new char[]
@@ -230,7 +230,7 @@ namespace H2PHONE.Core.Services.Files
                 }))!)
                 {
                     XmlNode xmlNode = (XmlNode)obj;
-                                        if (xmlNode != null)
+                    if (xmlNode != null)
                     {
                         Dictionary<string, int> coordinates = new Dictionary<string, int>();
                         string[] bounds = xmlNode.Attributes!["bounds"]!.Value.Split(new char[]
@@ -253,7 +253,7 @@ namespace H2PHONE.Core.Services.Files
             }
             return coordinateList;
         }
-        public static string getGAID(string rawXML)
+        public static string GetGAID(string rawXML)
         {
             string result;
             try
@@ -273,13 +273,13 @@ namespace H2PHONE.Core.Services.Files
             }
             return result;
         }
-        public static List<XElement>? getElementsByAttributeValue(string xmlPath, string attr, string attrValue, XElement? xParent = null)
+        public static List<XElement>? GetElementsByAttributeValue(string xmlPath, string attr, string attrValue, XElement? xParent = null)
         {
             List<XElement>? result;
             try
             {
                 IEnumerable<XElement> source = XDocument.Load(xmlPath).Descendants();
-                                if (xParent != null)
+                if (xParent != null)
                 {
                     source = xParent.Descendants();
                 }

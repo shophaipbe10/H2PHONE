@@ -9,7 +9,7 @@ namespace H2PHONE.Core.Models.RandomInfo
 {
     public class SimCarrier
     {
-     
+
         [JsonPropertyName("carrier_name")]
         public string Name { get; set; } = string.Empty;
 
@@ -17,15 +17,15 @@ namespace H2PHONE.Core.Models.RandomInfo
         [JsonPropertyName("country_code")]
         public string CountryCode { get; set; } = string.Empty;
 
-   
+
         [JsonPropertyName("country_name")]
         public string CountryName { get; set; } = string.Empty;
 
-     
+
         [JsonPropertyName("country_iso")]
         public string CountryIso { get; set; } = string.Empty;
 
-   
+
         [JsonPropertyName("carrier_attribute")]
         public CarrierAttribute? Attribute { get; set; }
     }
