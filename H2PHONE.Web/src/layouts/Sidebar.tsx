@@ -92,7 +92,7 @@ export default function Sidebar({ collapsed, mobileOpen, onMobileClose }: Sideba
           <div className="mb-4 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-card)] p-3">
             <div className="mb-1 text-xs font-medium text-[var(--text-tertiary)]">Trạng thái hệ thống</div>
             <div className="flex items-center justify-between gap-3">
-              <span className="text-sm font-semibold text-[var(--text-primary)]">ADB thời gian thực</span>
+              <span className="text-sm font-semibold text-[var(--text-primary)]">SignalR</span>
               <span
                 className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-semibold ${statusMeta.className}`}
               >
