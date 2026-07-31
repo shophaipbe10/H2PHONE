@@ -86,7 +86,7 @@ public partial class Form1 : Form
             AutoSize = true,
             Anchor = AnchorStyles.None,
             Font = new Font("Segoe UI", 22, FontStyle.Bold),
-            ForeColor = Color.FromArgb(22, 163, 74),
+            ForeColor = Color.FromArgb(35, 80, 219),
             Margin = new Padding(0, 0, 0, 12),
             Text = "H2 PHONE"
         };
