@@ -93,6 +93,8 @@ namespace H2PHONE.Core.Models.ProviderConfig
     {
         public List<ProviderApiKey> ApiKeys { get; set; } = new();
 
+        public string GetProxyMethod { get; set; } = "GET";
+
         public string GetProxyUrl { get; set; } = string.Empty;
 
         public string ProxyResponsePath { get; set; } = string.Empty;
@@ -112,7 +114,11 @@ namespace H2PHONE.Core.Models.ProviderConfig
 
         public string ServiceCode { get; set; } = string.Empty;
 
+        public string GetAccountMethod { get; set; } = "GET";
+
         public string GetAccountUrl { get; set; } = string.Empty;
+
+        public string GetOtpMethod { get; set; } = "GET";
 
         public string GetOtpUrl { get; set; } = string.Empty;
 
@@ -141,7 +147,11 @@ namespace H2PHONE.Core.Models.ProviderConfig
 
         public string ServiceCode { get; set; } = string.Empty;
 
+        public string GetPhoneMethod { get; set; } = "GET";
+
         public string GetPhoneUrl { get; set; } = string.Empty;
+
+        public string GetOtpMethod { get; set; } = "GET";
 
         public string GetOtpUrl { get; set; } = string.Empty;
 

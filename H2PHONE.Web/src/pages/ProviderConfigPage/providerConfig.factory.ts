@@ -24,6 +24,7 @@ export const createBaseProvider = (name = ''): BaseProvider => ({
 export const createProxyProvider = (name = ''): ProxyProvider => ({
   ...createBaseProvider(name),
   apiKeys: [createProviderApiKey('Key 1')],
+  getProxyMethod: 'GET',
   getProxyUrl: '',
   proxyResponsePath: 'data.proxy',
   getProxyRetryPerProvider: 3,
@@ -34,7 +35,9 @@ export const createGmailProvider = (name = ''): GmailProvider => ({
   ...createBaseProvider(name),
   apiKey: '',
   serviceCode: '',
+  getAccountMethod: 'GET',
   getAccountUrl: '',
+  getOtpMethod: 'GET',
   getOtpUrl: '',
   accountResponsePath: 'data.email',
   requestIdResponsePath: 'data.id',
@@ -49,7 +52,9 @@ export const createPhoneProvider = (name = ''): PhoneProvider => ({
   ...createBaseProvider(name),
   apiKey: '',
   serviceCode: '',
+  getPhoneMethod: 'GET',
   getPhoneUrl: '',
+  getOtpMethod: 'GET',
   getOtpUrl: '',
   phoneResponsePath: 'data.phone',
   requestIdResponsePath: 'data.id',
@@ -88,7 +93,10 @@ export const createInitialProviderConfig = (): ProviderConfig => ({
 
 export const normalizeProviderConfig = (config?: ProviderConfig): ProviderConfig => ({
   proxy: {
-    providers: config?.proxy?.providers ?? [],
+    providers: (config?.proxy?.providers ?? []).map((provider) => ({
+      ...provider,
+      getProxyMethod: provider.getProxyMethod ?? 'GET',
+    })),
   },
   gmail: {
     providers: (config?.gmail?.providers ?? []).map((provider) => {
@@ -98,6 +106,8 @@ export const normalizeProviderConfig = (config?: ProviderConfig): ProviderConfig
       return {
         ...providerWithoutLegacyKeys,
         apiKey: provider.apiKey || legacyApiKeys?.[0]?.apiKey || '',
+        getAccountMethod: provider.getAccountMethod ?? 'GET',
+        getOtpMethod: provider.getOtpMethod ?? 'GET',
       }
     }),
   },
@@ -109,6 +119,8 @@ export const normalizeProviderConfig = (config?: ProviderConfig): ProviderConfig
       return {
         ...providerWithoutLegacyKeys,
         apiKey: provider.apiKey || legacyApiKeys?.[0]?.apiKey || '',
+        getPhoneMethod: provider.getPhoneMethod ?? 'GET',
+        getOtpMethod: provider.getOtpMethod ?? 'GET',
       }
     }),
   },

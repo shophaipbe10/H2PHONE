@@ -199,8 +199,9 @@ namespace H2PHONE.Core.Services.WorkFlow
                     );
 
                     ProxyResult result =
-                        await SendGetWithRetryAsync(
+                        await SendWithRetryAsync(
                             url,
+                            currentProvider.GetProxyMethod,
                             currentProvider
                                 .GetProxyRetryPerProvider,
                             currentProvider
@@ -276,8 +277,9 @@ namespace H2PHONE.Core.Services.WorkFlow
                     );
 
                     PhoneAccountResult result =
-                        await SendGetWithRetryAsync(
+                        await SendWithRetryAsync(
                             url,
+                            currentProvider.GetPhoneMethod,
                             currentProvider
                                 .GetPhoneRetryPerProvider,
                             currentProvider
@@ -370,8 +372,9 @@ namespace H2PHONE.Core.Services.WorkFlow
                     );
 
                     OtpResult result =
-                        await SendGetWithRetryAsync(
+                        await SendWithRetryAsync(
                             url,
+                            currentProvider.GetOtpMethod,
                             currentProvider
                                 .GetOtpRetryPerProvider,
                             currentProvider
@@ -434,8 +437,9 @@ namespace H2PHONE.Core.Services.WorkFlow
                     );
 
                     GmailAccountResult result =
-                        await SendGetWithRetryAsync(
+                        await SendWithRetryAsync(
                             url,
+                            currentProvider.GetAccountMethod,
                             currentProvider
                                 .GetAccountRetryPerProvider,
                             currentProvider
@@ -536,8 +540,9 @@ namespace H2PHONE.Core.Services.WorkFlow
                     );
 
                     OtpResult result =
-                        await SendGetWithRetryAsync(
+                        await SendWithRetryAsync(
                             url,
+                            currentProvider.GetOtpMethod,
                             currentProvider
                                 .GetOtpRetryPerProvider,
                             currentProvider
@@ -734,8 +739,9 @@ namespace H2PHONE.Core.Services.WorkFlow
             );
         }
 
-        private static async Task<TResult> SendGetWithRetryAsync<TResult>(
+        private static async Task<TResult> SendWithRetryAsync<TResult>(
             string url,
+            string method,
             int retryCount,
             int delaySeconds,
             string providerName,
@@ -758,8 +764,12 @@ namespace H2PHONE.Core.Services.WorkFlow
             {
                 try
                 {
+                    using HttpRequestMessage request = new(
+                        new HttpMethod(method),
+                        url
+                    );
                     using HttpResponseMessage response =
-                        await HttpClient.GetAsync(url);
+                        await HttpClient.SendAsync(request);
 
                     string responseText =
                         await response.Content

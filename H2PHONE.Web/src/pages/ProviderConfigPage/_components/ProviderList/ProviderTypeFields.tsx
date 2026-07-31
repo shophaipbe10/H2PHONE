@@ -7,6 +7,8 @@ type ProviderFieldProps = {
   fieldName: number
 }
 
+const HTTP_METHOD_OPTIONS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((value) => ({ label: value, value }))
+
 type RetryFieldsProps = ProviderFieldProps & {
   providerType: ProviderConfigTabKey
   retryName: string
@@ -19,7 +21,8 @@ export function ProxyProviderFields({ fieldName }: ProviderFieldProps) {
   return (
     <>
       <ConfigSection title="API Proxy">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-[140px_1fr_1fr]">
+          <FloatingField name={[fieldName, 'getProxyMethod']} label="Method" type="select" options={HTTP_METHOD_OPTIONS} required style={STYLES.DEFAULT} />
           <FloatingField
             name={[fieldName, 'getProxyUrl']}
             watchName={['proxy', 'providers', fieldName, 'getProxyUrl']}
@@ -52,7 +55,8 @@ export function GmailProviderFields({ fieldName }: ProviderFieldProps) {
   return (
     <>
       <ConfigSection title="API tài khoản Gmail">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-[140px_1fr_1fr]">
+          <FloatingField name={[fieldName, 'getAccountMethod']} label="Method" type="select" options={HTTP_METHOD_OPTIONS} required style={STYLES.DEFAULT} />
           <FloatingField
             name={[fieldName, 'getAccountUrl']}
             watchName={['gmail', 'providers', fieldName, 'getAccountUrl']}
@@ -70,7 +74,8 @@ export function GmailProviderFields({ fieldName }: ProviderFieldProps) {
       </ConfigSection>
 
       <ConfigSection title="API OTP Gmail">
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[140px_1fr_1fr_1fr]">
+          <FloatingField name={[fieldName, 'getOtpMethod']} label="Method" type="select" options={HTTP_METHOD_OPTIONS} required style={STYLES.DEFAULT} />
           <FloatingField
             name={[fieldName, 'getOtpUrl']}
             watchName={['gmail', 'providers', fieldName, 'getOtpUrl']}
@@ -117,7 +122,8 @@ export function PhoneProviderFields({ fieldName }: ProviderFieldProps) {
   return (
     <>
       <ConfigSection title="API số điện thoại">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-[140px_1fr_1fr]">
+          <FloatingField name={[fieldName, 'getPhoneMethod']} label="Method" type="select" options={HTTP_METHOD_OPTIONS} required style={STYLES.DEFAULT} />
           <FloatingField
             name={[fieldName, 'getPhoneUrl']}
             watchName={['phone', 'providers', fieldName, 'getPhoneUrl']}
@@ -135,7 +141,8 @@ export function PhoneProviderFields({ fieldName }: ProviderFieldProps) {
       </ConfigSection>
 
       <ConfigSection title="API OTP / SMS">
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[140px_1fr_1fr_1fr]">
+          <FloatingField name={[fieldName, 'getOtpMethod']} label="Method" type="select" options={HTTP_METHOD_OPTIONS} required style={STYLES.DEFAULT} />
           <FloatingField
             name={[fieldName, 'getOtpUrl']}
             watchName={['phone', 'providers', fieldName, 'getOtpUrl']}

@@ -732,6 +732,8 @@ namespace H2PHONE.Core.Services.ProviderConfig
                 provider.GetProxyUrl?.Trim()
                 ?? string.Empty;
 
+            provider.GetProxyMethod = NormalizeHttpMethod(provider.GetProxyMethod);
+
             provider.ProxyResponsePath =
                 provider.ProxyResponsePath?.Trim()
                 ?? string.Empty;
@@ -758,9 +760,13 @@ namespace H2PHONE.Core.Services.ProviderConfig
                 provider.GetAccountUrl?.Trim()
                 ?? string.Empty;
 
+            provider.GetAccountMethod = NormalizeHttpMethod(provider.GetAccountMethod);
+
             provider.GetOtpUrl =
                 provider.GetOtpUrl?.Trim()
                 ?? string.Empty;
+
+            provider.GetOtpMethod = NormalizeHttpMethod(provider.GetOtpMethod);
 
             provider.AccountResponsePath =
                 provider.AccountResponsePath?.Trim()
@@ -796,9 +802,13 @@ namespace H2PHONE.Core.Services.ProviderConfig
                 provider.GetPhoneUrl?.Trim()
                 ?? string.Empty;
 
+            provider.GetPhoneMethod = NormalizeHttpMethod(provider.GetPhoneMethod);
+
             provider.GetOtpUrl =
                 provider.GetOtpUrl?.Trim()
                 ?? string.Empty;
+
+            provider.GetOtpMethod = NormalizeHttpMethod(provider.GetOtpMethod);
 
             provider.PhoneResponsePath =
                 provider.PhoneResponsePath?.Trim()
@@ -1149,6 +1159,17 @@ namespace H2PHONE.Core.Services.ProviderConfig
             return string.IsNullOrWhiteSpace(id)
                 ? Guid.NewGuid().ToString("N")
                 : id.Trim();
+        }
+
+        private static string NormalizeHttpMethod(string? method)
+        {
+            string normalized = string.IsNullOrWhiteSpace(method)
+                ? "GET"
+                : method.Trim().ToUpperInvariant();
+
+            return normalized is "GET" or "POST" or "PUT" or "PATCH" or "DELETE"
+                ? normalized
+                : throw new Exception($"HTTP method khong hop le: {method}");
         }
     }
 }

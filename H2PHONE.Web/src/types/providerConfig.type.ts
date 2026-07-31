@@ -1,4 +1,5 @@
 export type ProviderConfigTabKey = 'proxy' | 'gmail' | 'phone'
+export type ProviderHttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 export type CodeSetItem = { value: string; quota: number; enabled: boolean }
 export type CodeSetConfig = { id: string; name: string; codes: CodeSetItem[] }
@@ -21,6 +22,7 @@ export type BaseProvider = {
 
 export type ProxyProvider = BaseProvider & {
   apiKeys: ProviderApiKey[]
+  getProxyMethod: ProviderHttpMethod
   getProxyUrl: string
   proxyResponsePath: string
   getProxyRetryPerProvider: number
@@ -30,7 +32,9 @@ export type ProxyProvider = BaseProvider & {
 export type GmailProvider = BaseProvider & {
   apiKey: string
   serviceCode: string
+  getAccountMethod: ProviderHttpMethod
   getAccountUrl: string
+  getOtpMethod: ProviderHttpMethod
   getOtpUrl: string
   accountResponsePath: string
   requestIdResponsePath: string
@@ -44,7 +48,9 @@ export type GmailProvider = BaseProvider & {
 export type PhoneProvider = BaseProvider & {
   apiKey: string
   serviceCode: string
+  getPhoneMethod: ProviderHttpMethod
   getPhoneUrl: string
+  getOtpMethod: ProviderHttpMethod
   getOtpUrl: string
   phoneResponsePath: string
   requestIdResponsePath: string
