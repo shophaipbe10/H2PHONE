@@ -1,5 +1,5 @@
 import { Input } from 'antd'
-import React, { useEffect, useState } from 'react'
+import React, { useState } from 'react'
 
 type DecimalInputProps = Omit<React.ComponentProps<typeof Input>, 'value' | 'onChange'> & {
   value?: number
@@ -7,20 +7,9 @@ type DecimalInputProps = Omit<React.ComponentProps<typeof Input>, 'value' | 'onC
 }
 
 export function DecimalInput({ value, onChange, ...rest }: DecimalInputProps) {
-  const [display, setDisplay] = useState<string>(
-    value !== undefined && value !== null ? String(value).replace('.', ',') : ''
-  )
-
-  useEffect(() => {
-    if (value === undefined || value === null) {
-      setDisplay('')
-      return
-    }
-
-    if (display.endsWith(',') || display.endsWith('.')) return
-
-    setDisplay(String(value).replace('.', ','))
-  }, [value, display])
+  const [draft, setDraft] = useState('')
+  const [isEditing, setIsEditing] = useState(false)
+  const formattedValue = value !== undefined && value !== null ? String(value).replace('.', ',') : ''
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     let s = e.target.value
@@ -45,7 +34,7 @@ export function DecimalInput({ value, onChange, ...rest }: DecimalInputProps) {
       s = `${integerPart}${separator}${decimalPart}`
     }
 
-    setDisplay(s)
+    setDraft(s)
 
     if (!s || s === '-') {
       onChange?.(undefined)
@@ -61,5 +50,21 @@ export function DecimalInput({ value, onChange, ...rest }: DecimalInputProps) {
     }
   }
 
-  return <Input {...rest} value={display} inputMode='decimal' onChange={handleChange} />
+  return (
+    <Input
+      {...rest}
+      value={isEditing ? draft : formattedValue}
+      inputMode='decimal'
+      onFocus={(event) => {
+        setDraft(formattedValue)
+        setIsEditing(true)
+        rest.onFocus?.(event)
+      }}
+      onBlur={(event) => {
+        setIsEditing(false)
+        rest.onBlur?.(event)
+      }}
+      onChange={handleChange}
+    />
+  )
 }

@@ -1,6 +1,6 @@
 import { TimePicker } from 'antd'
 import dayjs from 'dayjs'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 type TimeFormProps = {
   value?: any
@@ -38,34 +38,35 @@ export default function TimeForm({
   onFocus,
   onBlur
 }: TimeFormProps) {
-  const [innerValue, setInnerValue] = useState<any>(toDayjsTime(value))
-
-  useEffect(() => {
-    setInnerValue(toDayjsTime(value))
-  }, [value])
+  const [pendingValue, setPendingValue] = useState<any>(null)
+  const [isPickerOpen, setIsPickerOpen] = useState(false)
+  const pickerValue = needConfirm && isPickerOpen ? pendingValue : toDayjsTime(value)
 
   const handleChange = (time: any) => {
-    setInnerValue(time)
-
     if (!time) {
+      setPendingValue(null)
       onChange?.(undefined)
       return
     }
 
-    if (!needConfirm) {
-      onChange?.(formatSingleTime(time))
-    }
+    if (needConfirm) setPendingValue(time)
+    else onChange?.(formatSingleTime(time))
   }
 
   const handleOk = (time: any) => {
-    setInnerValue(time)
+    setPendingValue(time)
     onChange?.(formatSingleTime(time))
+  }
+
+  const handleOpenChange = (open: boolean) => {
+    setIsPickerOpen(open)
+    if (open) setPendingValue(toDayjsTime(value))
   }
 
   return (
     <TimePicker
       rootClassName={wrapCls}
-      value={innerValue}
+      value={pickerValue}
       format='HH:mm'
       minuteStep={5}
       placeholder=' '
@@ -78,6 +79,7 @@ export default function TimeForm({
       onBlur={onBlur}
       onChange={handleChange}
       onOk={handleOk}
+      onOpenChange={handleOpenChange}
     />
   )
 }

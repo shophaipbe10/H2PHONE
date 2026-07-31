@@ -1,5 +1,5 @@
 import { Input } from 'antd'
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useRef } from 'react'
 
 function formatDotGroup(n?: number | string) {
   if (n === undefined || n === null || n === '') return ''
@@ -18,12 +18,7 @@ type ThousandsInputProps = Omit<React.ComponentProps<typeof Input>, 'value' | 'o
 }
 
 export function ThousandsInput({ value, onChange, placeholder, className, disabled, ...rest }: ThousandsInputProps) {
-  const [display, setDisplay] = useState(formatDotGroup(value))
   const inputRef = useRef<any>(null)
-
-  useEffect(() => {
-    setDisplay(formatDotGroup(value))
-  }, [value])
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const raw = e.target.value ?? ''
@@ -32,7 +27,6 @@ export function ThousandsInput({ value, onChange, placeholder, className, disabl
 
     const digits = raw.replace(/\D/g, '')
     const next = formatDotGroup(digits)
-    setDisplay(next)
     onChange?.(parseDigits(digits))
 
     requestAnimationFrame(() => {
@@ -61,7 +55,9 @@ export function ThousandsInput({ value, onChange, placeholder, className, disabl
 
       try {
         el.setSelectionRange(pos, pos)
-      } catch {}
+      } catch {
+        return
+      }
     })
   }
 
@@ -74,7 +70,7 @@ export function ThousandsInput({ value, onChange, placeholder, className, disabl
       pattern='[0-9]*'
       placeholder={placeholder}
       className={className}
-      value={display}
+      value={formatDotGroup(value)}
       onChange={handleChange}
     />
   )

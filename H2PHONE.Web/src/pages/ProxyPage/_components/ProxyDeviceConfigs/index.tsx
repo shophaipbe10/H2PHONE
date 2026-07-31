@@ -1,11 +1,12 @@
 import GradientButton from '@/components/GradientButton'
 import Badge from '@/components/Badge'
 import FloatingField from '@/components/FloatingField'
+import HiddenFormField from '@/components/FloatingField/components/HiddenFormField'
 import { STYLES } from '@/components/FloatingField/floating-presets'
 import type { ProxyProvider } from '@/types/providerConfig.type'
 import type { ProxyDeviceConfigsState } from '@/types/proxy.type'
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons'
-import { Button, Empty, Form, Input, Switch } from 'antd'
+import { Button, Empty, Form, Switch } from 'antd'
 import { createProxyDeviceConfig } from '../../proxy.factory'
 
 type ProviderOption = { label: string; value: string }
@@ -67,9 +68,7 @@ export default function ProxyDeviceConfigs({
                     key={field.key}
                     className="grid grid-cols-1 gap-4 rounded-2xl border border-[#AAD6FF] bg-slate-50/60 p-4 md:grid-cols-2 xl:grid-cols-[64px_1fr_1fr_1fr_1.4fr_1fr_80px_32px] xl:items-center"
                   >
-                    <Form.Item name={[field.name, 'id']} hidden>
-                      <Input />
-                    </Form.Item>
+                    <HiddenFormField name={[field.name, 'id']} />
 
                     <div className="flex items-center justify-center">
                       <Badge tone="processing">#{index + 1}</Badge>

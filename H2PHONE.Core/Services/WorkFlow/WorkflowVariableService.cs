@@ -198,29 +198,33 @@ namespace H2PHONE.Core.Services.WorkFlow
                         variables
                     );
 
-                    string responseText =
+                    ProxyResult result =
                         await SendGetWithRetryAsync(
                             url,
                             currentProvider
                                 .GetProxyRetryPerProvider,
                             currentProvider
                                 .GetProxyDelaySeconds,
-                            currentProvider.Name
+                            currentProvider.Name,
+                            responseText =>
+                            {
+                                string proxy =
+                                    ExtractRequiredText(
+                                        responseText,
+                                        currentProvider
+                                            .ProxyResponsePath,
+                                        "proxy"
+                                    );
+
+                                return new ProxyResult
+                                {
+                                    Proxy = proxy,
+                                    ProviderApiKey = providerApiKey
+                                };
+                            }
                         );
 
-                    string proxy =
-                        ExtractRequiredText(
-                            responseText,
-                            currentProvider
-                                .ProxyResponsePath,
-                            "proxy"
-                        );
-
-                    return new ProxyResult
-                    {
-                        Proxy = proxy,
-                        ProviderApiKey = providerApiKey
-                    };
+                    return result;
                 }
             );
 
@@ -271,37 +275,41 @@ namespace H2PHONE.Core.Services.WorkFlow
                         variables
                     );
 
-                    string responseText =
+                    PhoneAccountResult result =
                         await SendGetWithRetryAsync(
                             url,
                             currentProvider
                                 .GetPhoneRetryPerProvider,
                             currentProvider
                                 .GetPhoneDelaySeconds,
-                            currentProvider.Name
+                            currentProvider.Name,
+                            responseText =>
+                            {
+                                string phone =
+                                    ExtractRequiredText(
+                                        responseText,
+                                        currentProvider
+                                            .PhoneResponsePath,
+                                        "số điện thoại"
+                                    );
+
+                                string requestId =
+                                    ExtractRequiredText(
+                                        responseText,
+                                        currentProvider
+                                            .RequestIdResponsePath,
+                                        "requestId"
+                                    );
+
+                                return new PhoneAccountResult
+                                {
+                                    Phone = phone,
+                                    RequestId = requestId
+                                };
+                            }
                         );
 
-                    string phone =
-                        ExtractRequiredText(
-                            responseText,
-                            currentProvider
-                                .PhoneResponsePath,
-                            "số điện thoại"
-                        );
-
-                    string requestId =
-                        ExtractRequiredText(
-                            responseText,
-                            currentProvider
-                                .RequestIdResponsePath,
-                            "requestId"
-                        );
-
-                    return new PhoneAccountResult
-                    {
-                        Phone = phone,
-                        RequestId = requestId
-                    };
+                    return result;
                 }
             );
 
@@ -361,28 +369,32 @@ namespace H2PHONE.Core.Services.WorkFlow
                         variables
                     );
 
-                    string responseText =
+                    OtpResult result =
                         await SendGetWithRetryAsync(
                             url,
                             currentProvider
                                 .GetOtpRetryPerProvider,
                             currentProvider
                                 .GetOtpDelaySeconds,
-                            currentProvider.Name
+                            currentProvider.Name,
+                            responseText =>
+                            {
+                                string otp =
+                                    ExtractRequiredText(
+                                        responseText,
+                                        currentProvider
+                                            .OtpResponsePath,
+                                        "OTP điện thoại"
+                                    );
+
+                                return new OtpResult
+                                {
+                                    Otp = otp
+                                };
+                            }
                         );
 
-                    string otp =
-                        ExtractRequiredText(
-                            responseText,
-                            currentProvider
-                                .OtpResponsePath,
-                            "OTP điện thoại"
-                        );
-
-                    return new OtpResult
-                    {
-                        Otp = otp
-                    };
+                    return result;
                 }
             );
 
@@ -421,43 +433,47 @@ namespace H2PHONE.Core.Services.WorkFlow
                         variables
                     );
 
-                    string responseText =
+                    GmailAccountResult result =
                         await SendGetWithRetryAsync(
                             url,
                             currentProvider
                                 .GetAccountRetryPerProvider,
                             currentProvider
                                 .GetAccountDelaySeconds,
-                            currentProvider.Name
+                            currentProvider.Name,
+                            responseText =>
+                            {
+                                string account =
+                                    ExtractRequiredText(
+                                        responseText,
+                                        currentProvider
+                                            .AccountResponsePath,
+                                        "tài khoản Gmail"
+                                    );
+
+                                string requestId =
+                                    ExtractRequiredText(
+                                        responseText,
+                                        currentProvider
+                                            .RequestIdResponsePath,
+                                        "requestId Gmail"
+                                    );
+
+                                (
+                                    string email,
+                                    _
+                                ) = ParseGmailAccount(account);
+
+                                return new GmailAccountResult
+                                {
+                                    Account = account,
+                                    Email = email,
+                                    RequestId = requestId
+                                };
+                            }
                         );
 
-                    string account =
-                        ExtractRequiredText(
-                            responseText,
-                            currentProvider
-                                .AccountResponsePath,
-                            "tài khoản Gmail"
-                        );
-
-                    string requestId =
-                        ExtractRequiredText(
-                            responseText,
-                            currentProvider
-                                .RequestIdResponsePath,
-                            "requestId Gmail"
-                        );
-
-                    (
-                        string email,
-                        _
-                    ) = ParseGmailAccount(account);
-
-                    return new GmailAccountResult
-                    {
-                        Account = account,
-                        Email = email,
-                        RequestId = requestId
-                    };
+                    return result;
                 }
             );
 
@@ -519,28 +535,32 @@ namespace H2PHONE.Core.Services.WorkFlow
                         variables
                     );
 
-                    string responseText =
+                    OtpResult result =
                         await SendGetWithRetryAsync(
                             url,
                             currentProvider
                                 .GetOtpRetryPerProvider,
                             currentProvider
                                 .GetOtpDelaySeconds,
-                            currentProvider.Name
+                            currentProvider.Name,
+                            responseText =>
+                            {
+                                string otp =
+                                    ExtractRequiredText(
+                                        responseText,
+                                        currentProvider
+                                            .OtpResponsePath,
+                                        "OTP Gmail"
+                                    );
+
+                                return new OtpResult
+                                {
+                                    Otp = otp
+                                };
+                            }
                         );
 
-                    string otp =
-                        ExtractRequiredText(
-                            responseText,
-                            currentProvider
-                                .OtpResponsePath,
-                            "OTP Gmail"
-                        );
-
-                    return new OtpResult
-                    {
-                        Otp = otp
-                    };
+                    return result;
                 }
             );
 
@@ -714,11 +734,12 @@ namespace H2PHONE.Core.Services.WorkFlow
             );
         }
 
-        private static async Task<string> SendGetWithRetryAsync(
+        private static async Task<TResult> SendGetWithRetryAsync<TResult>(
             string url,
             int retryCount,
             int delaySeconds,
-            string providerName
+            string providerName,
+            Func<string, TResult> parseResponse
         )
         {
             int safeRetryCount =
@@ -751,7 +772,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                         );
                     }
 
-                    return responseText;
+                    return parseResponse(responseText);
                 }
                 catch (Exception ex)
                 {

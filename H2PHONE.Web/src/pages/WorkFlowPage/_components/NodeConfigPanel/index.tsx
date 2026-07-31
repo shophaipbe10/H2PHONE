@@ -7,8 +7,18 @@ import { STYLES } from '@/components/FloatingField/floating-presets'
 import GradientButton from '@/components/GradientButton'
 import type { AdbFlowNodeData, AdbNodeConfig } from '../../../../types/workFlow.type'
 import ChangePhoneConfig from './ChangePhoneConfig'
-import { ADB_NODE_OPTIONS, GET_VARIABLE_OPTIONS } from '../../constants'
+import { GET_VARIABLE_OPTIONS } from '../../constants'
 import { useGetProviderConfigQuery } from '@/services/providerConfig.service'
+import {
+  apiMethodOptions,
+  buildExtractionRegex,
+  clickByOptions,
+  DelayField,
+  NodeBehaviorOptions,
+  randomTextModeOptions,
+  SelectorHelp,
+  triggerNodeTypeOptions,
+} from './NodeConfigCommon'
 
 type WorkflowNode = Node<AdbFlowNodeData, 'adbNode'>
 
@@ -27,122 +37,6 @@ type Props = {
   ) => void
   onDeleteNode: (nodeId: string) => void
   workflowOptions: { label: string; value: string }[]
-}
-
-const clickByOptions = [
-  { label: 'Văn bản', value: 'text' },
-  { label: 'Văn bản có chứa', value: 'textContains' },
-  { label: 'Resource ID', value: 'resourceId' },
-  { label: 'Resource ID Contains', value: 'resourceIdContains' },
-  { label: 'Mô tả nội dung', value: 'contentDesc' },
-  {
-    label: 'Mô tả nội dung có chứa',
-    value: 'contentDescContains',
-  },
-  { label: 'XPath', value: 'xpath' },
-  { label: 'Lớp', value: 'class' },
-]
-
-const selectorHelp: Record<string, { description: string; example: string; matches: string }> = {
-  text: {
-    description: 'Khớp chính xác toàn bộ nội dung text của phần tử.',
-    example: 'Đăng nhập',
-    matches: 'Chỉ khớp phần tử có text đúng bằng “Đăng nhập”.',
-  },
-  textContains: {
-    description: 'Khớp phần tử có text chứa từ hoặc đoạn đã nhập.',
-    example: 'ID:',
-    matches: 'Ví dụ text tìm thấy: ID: 123456',
-  },
-  resourceId: {
-    description: 'Khớp chính xác resource-id được khai báo trong ứng dụng Android.',
-    example: 'com.example.app:id/login_button',
-    matches: 'Dùng ID lấy từ Appium Inspector hoặc uiautomator dump.',
-  },
-  resourceIdContains: {
-    description: 'Khớp phần ổn định của resource-id, phù hợp khi package của app clone thay đổi.',
-    example: ':id/btn... hoặc bbtn...',
-    matches: 'Ví dụ khớp com.example.clone123:id/btnLoginOrRegister1 mà không phụ thuộc tên package.',
-  },
-  contentDesc: {
-    description: 'Khớp chính xác nội dung mô tả trợ năng content-desc.',
-    example: 'Nút đăng nhập',
-    matches: 'Phù hợp với phần tử có content-desc đúng bằng “Nút đăng nhập”.',
-  },
-  contentDescContains: {
-    description: 'Khớp phần tử có content-desc chứa đoạn đã nhập.',
-    example: 'đăng nhập',
-    matches: 'Khớp content-desc như “Nút đăng nhập tài khoản”.',
-  },
-  xpath: {
-    description: 'Tìm phần tử bằng biểu thức XPath từ cây giao diện Android.',
-    example: "//*[@class='android.widget.Button' and @text='Đăng nhập']",
-    matches: 'Dùng khi cần kết hợp nhiều thuộc tính để xác định chính xác phần tử.',
-  },
-  class: {
-    description: 'Khớp chính xác tên class Android của phần tử.',
-    example: 'android.widget.Button',
-    matches: 'Nếu có nhiều phần tử cùng class, hệ thống sử dụng phần tử khớp đầu tiên.',
-  },
-}
-
-function SelectorHelp({ by }: { by?: string }) {
-  const help = by ? selectorHelp[by] : undefined
-  if (!help) return null
-
-  return (
-    <div className="rounded-xl border border-[var(--border-default)] bg-blue-50 p-3 text-xs leading-5 text-[var(--text-secondary)]">
-      <div className="font-semibold text-[var(--text-primary)]">{help.description}</div>
-      <div className="mt-2">
-        <span className="font-semibold">Giá trị ví dụ:</span>{' '}
-        <code className="break-all rounded bg-white px-1.5 py-0.5 text-blue-700">{help.example}</code>
-      </div>
-      <div className="mt-1 text-[var(--text-tertiary)]">{help.matches}</div>
-    </div>
-  )
-}
-
-const apiMethodOptions = [
-  { label: 'GET', value: 'GET' },
-  { label: 'POST', value: 'POST' },
-  { label: 'PUT', value: 'PUT' },
-  { label: 'PATCH', value: 'PATCH' },
-  { label: 'DELETE', value: 'DELETE' },
-]
-
-const randomTextModeOptions = [
-  {
-    label: 'Họ tên + năm sinh',
-    value: 'fullNameYear',
-  },
-  {
-    label: 'Họ tên + số ngẫu nhiên',
-    value: 'fullNameNumber',
-  },
-  {
-    label: 'Tên + số ngẫu nhiên',
-    value: 'nameNumber',
-  },
-]
-
-const triggerNodeTypeOptions = ADB_NODE_OPTIONS.filter((item) => item.type !== 'workflow_cycle' && item.type !== 'end').map((item) => ({
-  label: `${item.label} (${item.type})`,
-  value: item.type,
-}))
-
-const buildExtractionRegex = (sampleInput?: string, sampleOutput?: string) => {
-  if (!sampleInput || !sampleOutput) return ''
-  const outputIndex = sampleInput.indexOf(sampleOutput)
-  if (outputIndex < 0) return ''
-  const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const prefix = escapeRegex(sampleInput.slice(0, outputIndex))
-  const suffix = escapeRegex(sampleInput.slice(outputIndex + sampleOutput.length))
-  const capture = /^\d+$/.test(sampleOutput) ? '(\\d+)' : suffix ? '(.+?)' : '(.+)'
-  return `${prefix}${capture}${suffix}`
-}
-
-function DelayField() {
-  return <FloatingField name="delaySeconds" label="Độ trễ trước khi chạy (giây)" type="number" style={STYLES.DEFAULT} />
 }
 
 export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNode, workflowOptions }: Props) {
@@ -277,57 +171,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
         <Form className="flex flex-col gap-4 [&_.ant-form-item]:mb-0" form={form} layout="vertical">
           <FloatingField name="actionText" label="Nội dung hành động" type="textarea" style={STYLES.DEFAULT} />
 
-          <section className="rounded-xl border border-[#AAD6FF] bg-white p-4">
-            {nodeType !== 'start' && nodeType !== 'end' && nodeType !== 'workflow_cycle' && (
-              <Form.Item name="isCycleCompletionNode" valuePropName="checked" initialValue={false}>
-                <Checkbox>
-                  <span className="inline-flex items-center gap-2">
-                    Chốt lượt
-                    <Tooltip title="Chọn tối đa một bước để chốt lượt. Nếu không chọn, hệ thống dùng bước Kết thúc của luồng chính; không dùng bước của luồng phụ.">
-                      <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
-                    </Tooltip>
-                  </span>
-                </Checkbox>
-              </Form.Item>
-            )}
-
-            <Form.Item
-              className={nodeType !== 'start' && nodeType !== 'end' && nodeType !== 'workflow_cycle' ? 'mt-4' : undefined}
-              name="notifyTelegramOnError"
-              valuePropName="checked"
-              initialValue={false}
-            >
-              <Checkbox>
-                <span className="inline-flex items-center gap-2">
-                  Báo Telegram khi lỗi
-                  <Tooltip
-                    title={
-                      nodeType === 'workflow_cycle'
-                        ? 'Báo lỗi khi vòng lặp dừng vì đạt số lỗi liên tiếp đã cấu hình.'
-                        : 'Chỉ gửi khi chính bước này thất bại và Telegram đã được cấu hình trên máy chủ.'
-                    }
-                  >
-                    <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
-                  </Tooltip>
-                </span>
-              </Checkbox>
-            </Form.Item>
-
-            {nodeType !== 'workflow_cycle' && (
-              <>
-                <Form.Item className="mt-4" name="retryUntilSuccess" valuePropName="checked" initialValue={false}>
-                  <Checkbox>
-                    <span className="inline-flex items-center gap-2">
-                      Tự thử lại khi lỗi
-                      <Tooltip title="Bước có thử lại: chạy hết số lần thử, chờ 10 giây rồi đặt lại bộ đếm và chạy lại. Bước không có thử lại: lỗi một lần, chờ 10 giây rồi chạy lại. Lặp tới khi thành công hoặc luồng bị dừng.">
-                        <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
-                      </Tooltip>
-                    </span>
-                  </Checkbox>
-                </Form.Item>
-              </>
-            )}
-          </section>
+          <NodeBehaviorOptions nodeType={nodeType} />
 
           {nodeType === 'start_app' && (
             <div className="flex flex-col gap-4">

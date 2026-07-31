@@ -1,16 +1,16 @@
 import { CloseOutlined, ExperimentOutlined, ThunderboltOutlined } from '@ant-design/icons'
-import { Checkbox, Form, Modal, message } from 'antd'
+import { Form, Modal, message } from 'antd'
 import { useEffect, useMemo, useRef } from 'react'
 import type { DeviceConfigModel, DeviceModel, DeviceModelWithRealtime, RandomFormValues } from '@/types/devices.types'
 import type { CarrierOption, CountryOption } from '@/types/countryOption.type'
 import { useChangeDeviceInfoMutation, useRandomDeviceInfoMutation } from '@/services/devices.service'
 import { getActionStatusColor, getActionStatusText, getDeviceKey } from '../../helper'
-import FloatingField from '@/components/FloatingField'
-import { STYLES } from '@/components/FloatingField/floating-presets'
 import Badge from '@/components/Badge'
 import GradientButton from '@/components/GradientButton'
 import { isFormValidateError, scrollToFirstError } from '@/utils/formScrollToError'
 import { notiError } from '@/utils/notiError'
+import { buildChangedDeviceInfo, buildRandomOptionsPayload, getInitialRandomFormValues, mergeRandomInfoIntoForm } from './helper'
+import RandomFormSections, { DEVICE_RANDOM_TITLE_CLASS } from './RandomFormSections'
 
 type DeviceRandomModalProps = {
   open: boolean
@@ -63,13 +63,8 @@ export default function DeviceRandomModal({
   const randomLoading = externalRandomLoading ?? isRandoming
   const changeLoading = externalChangeLoading ?? isChanging
 
-  const titleGradientClass = 'bg-[linear-gradient(135deg,var(--theme-primary)_0%,var(--theme-accent)_100%)] bg-clip-text text-transparent'
-
-  const checkboxClass = '!items-center font-medium text-slate-700'
-  const fullWidthFieldClass = 'md:col-span-2 xl:col-span-1 2xl:col-span-2'
-
   const countryOptions = useMemo(() => {
-    return countries.map((item: any) => ({
+    return countries.map((item) => ({
       label: item.countryName,
       value: item.countryCode,
     }))
@@ -79,7 +74,6 @@ export default function DeviceRandomModal({
     return carriers.map((item) => ({
       label: `${item.name}-${item.mnc}`,
       value: `${item.name}|${item.mnc}`,
-      raw: item,
     }))
   }, [carriers])
 
@@ -109,44 +103,7 @@ export default function DeviceRandomModal({
 
     form.resetFields()
 
-    form.setFieldsValue({
-      searchBrand: '',
-      searchModel: '',
-      searchRelease: '',
-      fixedSimCode: savedConfig?.fixedSimCode || '',
-
-      countryCode: initialCountryCode,
-
-      isFakeSim: savedConfig?.isFakeSim ?? true,
-      selectPassSafetyNetDevice: savedConfig?.selectPassSafetyNetDevice ?? true,
-      isFakeDeviceMacAddress: savedConfig?.isFakeDeviceMacAddress ?? true,
-      isFakeWifiMacAddress: savedConfig?.isFakeWifiMacAddress ?? true,
-      isRemoveGGAccountOnChanger: savedConfig?.isRemoveGGAccountOnChanger ?? false,
-      isNotWipeGGAccountOnChanger: savedConfig?.isNotWipeGGAccountOnChanger ?? false,
-      isUnInstallOnChanger: savedConfig?.isUnInstallOnChanger ?? false,
-      isRandomCarrier: savedConfig?.isRandomCarrier ?? true,
-      isChangeTimeZone: savedConfig?.isChangeTimeZone ?? true,
-      isFakeLocation: savedConfig?.isFakeLocation ?? true,
-      isUseManualWifiName: savedConfig?.isUseManualWifiName ?? false,
-      isAutoRandom: false,
-      resetFactory: false,
-
-      brand: selectedDevice.brand || '',
-      manufacturer: selectedDevice.manufacturer || '',
-      model: selectedDevice.model || '',
-      release: selectedDevice.release || '',
-      androidId: selectedDevice.androidId || '',
-      imei: selectedDevice.imei || '',
-      imei1: selectedDevice.imei1 || '',
-      simOperatorNumeric: selectedDevice.simOperatorNumeric || '',
-      iccid: selectedDevice.iccid || '',
-      imsi: selectedDevice.imsi || '',
-      simPhoneNumber: selectedDevice.simPhoneNumber || '',
-      latitude: selectedDevice.latitude || '',
-      longitude: selectedDevice.longitude || '',
-      wifiName: savedConfig?.wifiName || '',
-      wifiSSID: selectedDevice.wifiSSID || '',
-    })
+    form.setFieldsValue(getInitialRandomFormValues(selectedDevice, savedConfig, initialCountryCode))
 
     if (initialCountryCode) {
       onCountryChange(initialCountryCode)
@@ -194,38 +151,6 @@ export default function DeviceRandomModal({
     form.setFieldValue('carrierValue', `${nextCarrier.name}|${nextCarrier.mnc}`)
   }, [carriers, form, open, selectedDevice, savedConfig])
 
-  const buildOptionsPayload = (values: RandomFormValues) => {
-    const countryRaw = countries.find((item) => item.countryCode === values.countryCode)
-    const carrierRaw = carrierOptions.find((item) => item.value === values.carrierValue)?.raw
-
-    return {
-      brand: values.searchBrand?.trim() || '',
-      model: values.searchModel?.trim() || '',
-      release: values.searchRelease?.trim() || '',
-
-      countryCode: countryRaw?.countryCode,
-      countryName: countryRaw?.countryName,
-      carrierName: carrierRaw?.name,
-      carrierMnc: carrierRaw?.mnc,
-      fixedSimCode: values.fixedSimCode?.trim() || '',
-
-      isFakeSim: !!values.isFakeSim,
-      selectPassSafetyNetDevice: !!values.selectPassSafetyNetDevice,
-      isFakeDeviceMacAddress: !!values.isFakeDeviceMacAddress,
-      isFakeWifiMacAddress: !!values.isFakeWifiMacAddress,
-      isRemoveGGAccountOnChanger: !!values.isRemoveGGAccountOnChanger,
-      isNotWipeGGAccountOnChanger: !!values.isNotWipeGGAccountOnChanger,
-      isUnInstallOnChanger: !!values.isUnInstallOnChanger,
-      isRandomCarrier: !!values.isRandomCarrier,
-      isChangeTimeZone: !!values.isChangeTimeZone,
-      isFakeLocation: !!values.isFakeLocation,
-      isUseManualWifiName: !!values.isUseManualWifiName,
-      isAutoRandom: !!values.isAutoRandom,
-
-      wifiName: values.wifiName,
-    }
-  }
-
   const handleClose = () => {
     onClose()
   }
@@ -242,7 +167,7 @@ export default function DeviceRandomModal({
 
     try {
       const values = await form.validateFields()
-      const payload = buildOptionsPayload(values)
+      const payload = buildRandomOptionsPayload(values, countries, carriers)
 
       const info = await randomDeviceInfo({
         deviceId,
@@ -251,24 +176,7 @@ export default function DeviceRandomModal({
 
       onRandomInfoChange(info)
 
-      form.setFieldsValue({
-        ...values,
-
-        brand: info.brand ?? values.brand,
-        manufacturer: info.manufacturer ?? values.manufacturer,
-        model: info.model ?? values.model,
-        release: info.release ?? values.release,
-        androidId: info.androidId ?? values.androidId,
-        imei: info.imei ?? values.imei,
-        imei1: info.imei1 ?? values.imei1,
-        simOperatorNumeric: info.simOperatorNumeric ?? values.simOperatorNumeric,
-        iccid: info.iccid ?? values.iccid,
-        imsi: info.imsi ?? values.imsi,
-        simPhoneNumber: info.simPhoneNumber ?? values.simPhoneNumber,
-        latitude: info.latitude ?? values.latitude,
-        longitude: info.longitude ?? values.longitude,
-        wifiSSID: info.wifiSSID ?? values.wifiSSID,
-      })
+      form.setFieldsValue(mergeRandomInfoIntoForm(values, info))
 
       message.success('Tạo thông tin ngẫu nhiên thành công')
     } catch (error: any) {
@@ -302,56 +210,8 @@ export default function DeviceRandomModal({
 
     try {
       const values = await form.validateFields()
-      const options = buildOptionsPayload(values)
-
-      const tempInfo: DeviceModel = {
-        ...randomInfo,
-
-        deviceId,
-        DeviceId: deviceId,
-
-        brand: values.brand,
-        Brand: values.brand,
-
-        manufacturer: values.manufacturer,
-        Manufacturer: values.manufacturer,
-
-        model: values.model,
-        Model: values.model,
-
-        release: values.release,
-        Release: values.release,
-
-        androidId: values.androidId,
-        AndroidId: values.androidId,
-
-        imei: values.imei,
-        Imei: values.imei,
-
-        imei1: values.imei1,
-        Imei1: values.imei1,
-
-        simOperatorNumeric: values.simOperatorNumeric,
-        SimOperatorNumeric: values.simOperatorNumeric,
-
-        iccid: values.iccid,
-        ICCID: values.iccid,
-
-        imsi: values.imsi,
-        IMSI: values.imsi,
-
-        simPhoneNumber: values.simPhoneNumber,
-        SimPhoneNumber: values.simPhoneNumber,
-
-        latitude: values.latitude,
-        Latitude: values.latitude,
-
-        longitude: values.longitude,
-        Longitude: values.longitude,
-
-        wifiSSID: values.wifiSSID,
-        WifiSSID: values.wifiSSID,
-      }
+      const options = buildRandomOptionsPayload(values, countries, carriers)
+      const tempInfo = buildChangedDeviceInfo(randomInfo, values, deviceId)
 
       await changeDeviceInfo({
         deviceId,
@@ -388,7 +248,7 @@ export default function DeviceRandomModal({
             </div>
 
             <div className="min-w-0">
-              <h3 className={`m-0 truncate text-lg font-bold ${titleGradientClass}`}>Tạo và thay đổi thông tin thiết bị</h3>
+              <h3 className={`m-0 truncate text-lg font-bold ${DEVICE_RANDOM_TITLE_CLASS}`}>Tạo và thay đổi thông tin thiết bị</h3>
               <div className="mt-1 truncate text-sm font-normal text-slate-500">
                 {selectedDevice?.deviceId || selectedDevice?.serialNo || 'Chưa chọn thiết bị'}
               </div>
@@ -495,226 +355,14 @@ export default function DeviceRandomModal({
     >
       <div ref={scrollBodyRef} className="max-h-[calc(100vh-210px)] overflow-y-auto bg-slate-50 px-3 py-4 sm:px-5 sm:py-5">
         <Form form={form} layout="vertical" className="device-random-form [&_.ant-form-item]:!mb-0 [&_.ant-select-single]:!h-10">
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-            <div className="xl:col-span-4">
-              <div className="h-full rounded-3xl border border-[#AAD6FF] bg-white p-4 shadow-[0px_4px_4px_0px_#ACC9FF99]">
-                <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
-                  <div>
-                    <div className={`text-base font-bold ${titleGradientClass}`}>Bộ lọc ngẫu nhiên</div>
-
-                    <div className="mt-1 text-xs text-slate-500">Lọc brand, model, OS, SIM carrier.</div>
-                  </div>
-
-                  <Badge tone="blue">Step 1</Badge>
-                </div>
-
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
-                  <FloatingField
-                    name="searchBrand"
-                    label="Brand"
-                    style={STYLES.DEFAULT}
-                    config={{
-                      allowClear: true,
-                    }}
-                  />
-
-                  <FloatingField
-                    name="searchModel"
-                    label="Mẫu máy"
-                    style={STYLES.DEFAULT}
-                    config={{
-                      allowClear: true,
-                    }}
-                  />
-
-                  <div className="col-span-full">
-                    <FloatingField
-                      name="searchRelease"
-                      label="Android OS"
-                      style={STYLES.DEFAULT}
-                      config={{
-                        allowClear: true,
-                      }}
-                    />
-                  </div>
-
-                  <div className="col-span-full">
-                    <FloatingField
-                      name="countryCode"
-                      label="Quốc gia"
-                      type="select"
-                      options={countryOptions}
-                      style={STYLES.DEFAULT}
-                      config={{
-                        select: {
-                          showSearch: true,
-                        },
-                        loading: optionLoading,
-                      }}
-                    />
-                  </div>
-
-                  <div className="col-span-full">
-                    <FloatingField
-                      name="carrierValue"
-                      label="Nhà mạng"
-                      type="select"
-                      options={carrierOptions}
-                      style={STYLES.DEFAULT}
-                      config={{
-                        select: {
-                          showSearch: true,
-                        },
-                        loading: optionLoading,
-                      }}
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="xl:col-span-4">
-              <div className="h-full rounded-3xl border border-[#AAD6FF] bg-white p-4 shadow-[0px_4px_4px_0px_#ACC9FF99]">
-                <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
-                  <div>
-                    <div className={`text-base font-bold ${titleGradientClass}`}>Options</div>
-                    <div className="mt-1 text-xs text-slate-500">Bật/tắt các tuỳ chọn khi random và change.</div>
-                  </div>
-
-                  <Badge tone="blue">Step 2</Badge>
-                </div>
-
-                <div className="grid grid-cols-1 gap-3">
-                  <Form.Item name="isAutoRandom" valuePropName="checked" className="!mb-2">
-                    <Checkbox className={checkboxClass}>Tự random (không dùng DB)</Checkbox>
-                  </Form.Item>
-
-                  <Form.Item name="resetFactory" valuePropName="checked" className="!mb-2">
-                    <Checkbox className={checkboxClass}>Khôi phục cài đặt gốc sau khi đổi</Checkbox>
-                  </Form.Item>
-
-                  <Form.Item name="selectPassSafetyNetDevice" valuePropName="checked" className="!mb-2">
-                    <Checkbox className={checkboxClass}>Pass SafetyNet Device</Checkbox>
-                  </Form.Item>
-
-                  <Form.Item name="isFakeSim" valuePropName="checked" className="!mb-2">
-                    <Checkbox className={checkboxClass}>Fake Sim Info</Checkbox>
-                  </Form.Item>
-
-                  {isFakeSim && (
-                    <FloatingField name="fixedSimCode" label="Fixed Sim Code" style={STYLES.DEFAULT} config={{ allowClear: true }} />
-                  )}
-
-                  <Form.Item name="isFakeDeviceMacAddress" valuePropName="checked" className="!mb-2">
-                    <Checkbox className={checkboxClass}>Fake MAC Address</Checkbox>
-                  </Form.Item>
-
-                  <Form.Item name="isFakeWifiMacAddress" valuePropName="checked" className="!mb-2">
-                    <Checkbox className={checkboxClass}>Fake Wifi MAC Address</Checkbox>
-                  </Form.Item>
-
-                  <Form.Item name="isRemoveGGAccountOnChanger" valuePropName="checked" className="!mb-2">
-                    <Checkbox className={checkboxClass}>Logout gmail trước khi change</Checkbox>
-                  </Form.Item>
-
-                  <Form.Item name="isNotWipeGGAccountOnChanger" valuePropName="checked" className="!mb-2">
-                    <Checkbox className={checkboxClass}>Không wipe google data khi change</Checkbox>
-                  </Form.Item>
-
-                  <Form.Item name="isUnInstallOnChanger" valuePropName="checked" className="!mb-2">
-                    <Checkbox className={checkboxClass}>Gỡ ứng dụng khi change</Checkbox>
-                  </Form.Item>
-
-                  <Form.Item name="isRandomCarrier" valuePropName="checked" className="!mb-2">
-                    <Checkbox className={checkboxClass}>Random Carrier By Country</Checkbox>
-                  </Form.Item>
-
-                  <Form.Item name="isChangeTimeZone" valuePropName="checked" className="!mb-2">
-                    <Checkbox className={checkboxClass}>Change Timezone</Checkbox>
-                  </Form.Item>
-
-                  <Form.Item name="isFakeLocation" valuePropName="checked" className="!mb-2">
-                    <Checkbox className={checkboxClass}>Fake Location</Checkbox>
-                  </Form.Item>
-
-                  <Form.Item name="isUseManualWifiName" valuePropName="checked" className="!mb-2">
-                    <Checkbox className={checkboxClass}>Manual Wifi Name</Checkbox>
-                  </Form.Item>
-
-                  {isUseManualWifiName && (
-                    <FloatingField name="wifiName" label="Wifi Name" style={STYLES.DEFAULT} config={{ allowClear: true }} />
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div className="xl:col-span-4">
-              <div className="h-full rounded-3xl border border-[#AAD6FF] bg-white p-4 shadow-[0px_4px_4px_0px_#ACC9FF99]">
-                <div className="mb-4 flex items-center justify-between border-b border-blue-100 pb-3">
-                  <div>
-                    <div className={`text-base font-bold ${titleGradientClass}`}>Kết quả ngẫu nhiên</div>
-
-                    <div className="mt-1 text-xs text-slate-500">Thông tin có thể chỉnh trước khi change.</div>
-                  </div>
-
-                  <Badge tone={randomInfo ? 'success' : 'default'}>Kết quả</Badge>
-                </div>
-
-                {!randomInfo && (
-                  <div className="mb-4 rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 py-5 text-center text-sm text-slate-500">
-                    Bấm <span className="font-semibold text-amber-600">Tạo thông tin</span> để tạo thông tin mới.
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
-                  <FloatingField name="brand" label="Brand" style={STYLES.DEFAULT} />
-
-                  <FloatingField name="manufacturer" label="Manufacturer" style={STYLES.DEFAULT} />
-
-                  <FloatingField name="model" label="Mẫu máy" style={STYLES.DEFAULT} />
-
-                  <FloatingField name="release" label="Android Release" style={STYLES.DEFAULT} />
-
-                  <div className="col-span-full">
-                    <FloatingField name="androidId" label="Android ID" style={STYLES.DEFAULT} />
-                  </div>
-                  <div className="col-span-full">
-                    <FloatingField name="simPhoneNumber" label="Phone Number" style={STYLES.DEFAULT} />
-                  </div>
-
-                  <div className="col-span-full">
-                    <FloatingField name="imei" label="IMEI" style={STYLES.DEFAULT} />
-                  </div>
-
-                  <div className="col-span-full">
-                    <FloatingField name="imei1" label="IMEI 1" style={STYLES.DEFAULT} />
-                  </div>
-
-                  <div className="col-span-full">
-                    <FloatingField name="wifiSSID" label="Wifi SSID" style={STYLES.DEFAULT} />
-                  </div>
-
-                  <div className="col-span-full">
-                    <FloatingField name="simOperatorNumeric" label="Sim Code" style={STYLES.DEFAULT} />
-                  </div>
-
-                  <div className="col-span-full">
-                    <FloatingField name="iccid" label="ICCID" style={STYLES.DEFAULT} />
-                  </div>
-
-                  <div className="col-span-full">
-                    <FloatingField name="imsi" label="IMSI" style={STYLES.DEFAULT} />
-                  </div>
-
-                  <div className="col-span-full grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <FloatingField name="latitude" label="Latitude" style={STYLES.DEFAULT} />
-
-                    <FloatingField name="longitude" label="Longitude" style={STYLES.DEFAULT} />
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+          <RandomFormSections
+            countryOptions={countryOptions}
+            carrierOptions={carrierOptions}
+            optionLoading={optionLoading}
+            isFakeSim={isFakeSim}
+            isUseManualWifiName={isUseManualWifiName}
+            randomInfo={randomInfo}
+          />
         </Form>
       </div>
     </Modal>

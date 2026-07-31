@@ -387,7 +387,7 @@ export default function FloatingField(props: FloatingFieldProps) {
         const labelTopClass = floated ? 'top-0' : type === 'textarea' ? 'top-5' : 'top-1/2'
         const labelLeftClass = prefix && !floated ? 'left-7' : 'left-3'
         const MainContent = (
-          <div className="relative">
+          <div className={`relative ${wrapCls}`}>
             <span
               className={[
                 'pointer-events-none absolute left-3 px-1 transition-all duration-150 z-30 text-[14px] -translate-y-1/2',
@@ -470,24 +470,21 @@ export default function FloatingField(props: FloatingFieldProps) {
              }
 
              /* Disable Input  */
-             :where(.css-dev-only-do-not-override-1odpy5d).ant-input-outlined.ant-input-disabled,
-             :where(.css-dev-only-do-not-override-1odpy5d).ant-input-outlined[disabled],
-             .${wrapCls}.ant-input-disabled {
+             .${wrapCls} .ant-input.ant-input-disabled,
+             .${wrapCls} .ant-input[disabled] {
                border-color: ${baseColor} !important;
-               background-color: #f5f5f5 !important; /* hoặc màu bạn muốn */
+               background-color: #f5f5f5 !important;
              }
-             :where(.css-dev-only-do-not-override-1odpy5d).ant-input-affix-wrapper-disabled {
+             .${wrapCls} .ant-input-affix-wrapper-disabled {
                border-color: ${baseColor} !important;
              }
 
              /* Disable DatePicker (Single) và DateRangePicker */
-             :where(.css-dev-only-do-not-override-1odpy5d).ant-picker.ant-picker-disabled,
-             :where(.css-dev-only-do-not-override-1odpy5d).ant-picker-outlined.ant-picker-disabled,
-             .${wrapCls}.ant-picker-disabled {
+             .${wrapCls} .ant-picker.ant-picker-disabled {
                border-color: ${baseColor} !important;
                background-color: #f5f5f5 !important;
              }
-             :where(.css-dev-only-do-not-override-1odpy5d).ant-picker-disabled input {
+             .${wrapCls} .ant-picker-disabled input {
                color: rgba(0, 0, 0, 0.45) !important;
              }
 

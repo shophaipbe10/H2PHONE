@@ -3,12 +3,13 @@
 import GradientButton from '@/components/GradientButton'
 import Badge from '@/components/Badge'
 import FloatingField from '@/components/FloatingField'
+import HiddenFormField from '@/components/FloatingField/components/HiddenFormField'
 import { STYLES } from '@/components/FloatingField/floating-presets'
 import type { ProviderConfig, ProviderConfigTabKey, GmailProvider, PhoneProvider, ProxyProvider } from '@/types/providerConfig.type'
 import { DeleteOutlined, PlusOutlined, SettingOutlined } from '@ant-design/icons'
-import { Button, Card, Divider, Form, Input, Switch } from 'antd'
+import { Button, Card, Divider, Form, Switch } from 'antd'
 import { createProviderApiKey, createProviderByType } from '../../providerConfig.factory'
-import type { ReactNode } from 'react'
+import { ConfigSection, GmailProviderFields, PhoneProviderFields, ProxyProviderFields } from './ProviderTypeFields'
 
 type Provider = ProxyProvider | GmailProvider | PhoneProvider
 
@@ -80,9 +81,7 @@ function ProviderFields({ type, fieldName, index, onRemove }: ProviderFieldsProp
 
   return (
     <div className="rounded-2xl border border-[#AAD6FF] bg-[var(--bg-card)] p-5 shadow-[0px_4px_4px_0px_#ACC9FF99]">
-      <Form.Item name={[fieldName, 'id']} hidden>
-        <Input />
-      </Form.Item>
+      <HiddenFormField name={[fieldName, 'id']} />
 
       <div className="flex flex-col gap-5">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
@@ -188,9 +187,7 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
           <div className="flex flex-col gap-4">
             {fields.map((field, index) => (
               <div key={field.key} className="grid grid-cols-1 gap-4 rounded-xl border border-[#AAD6FF] bg-slate-50/60 p-4 md:grid-cols-[1fr_1.4fr_32px]">
-                <Form.Item name={[field.name, 'id']} hidden>
-                  <Input />
-                </Form.Item>
+                <HiddenFormField name={[field.name, 'id']} />
 
                 <FloatingField
                   name={[field.name, 'name']}
@@ -242,224 +239,6 @@ function SingleProviderApiKey({ type, fieldName }: { type: ProviderConfigTabKey;
         style={STYLES.DEFAULT}
       />
     </ConfigSection>
-  )
-}
-
-function ProxyProviderFields({ fieldName }: { fieldName: number }) {
-  return (
-    <>
-      <ConfigSection title="API Proxy">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <FloatingField
-            name={[fieldName, 'getProxyUrl']}
-            watchName={['proxy', 'providers', fieldName, 'getProxyUrl']}
-            label="API lấy proxy"
-            required
-            style={STYLES.DEFAULT}
-          />
-
-          <FloatingField
-            name={[fieldName, 'proxyResponsePath']}
-            watchName={['proxy', 'providers', fieldName, 'proxyResponsePath']}
-            label="Proxy response path"
-            style={STYLES.DEFAULT}
-          />
-        </div>
-      </ConfigSection>
-
-      <RetryFields
-        providerType="proxy"
-        fieldName={fieldName}
-        retryName="getProxyRetryPerProvider"
-        retryLabel="Retry lấy proxy"
-        delayName="getProxyDelaySeconds"
-        delayLabel="Delay lấy proxy seconds"
-      />
-    </>
-  )
-}
-
-function GmailProviderFields({ fieldName }: { fieldName: number }) {
-  return (
-    <>
-      <ConfigSection title="API tài khoản Gmail">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <FloatingField
-            name={[fieldName, 'getAccountUrl']}
-            watchName={['gmail', 'providers', fieldName, 'getAccountUrl']}
-            label="API lấy Gmail/account"
-            required
-            style={STYLES.DEFAULT}
-          />
-
-          <FloatingField
-            name={[fieldName, 'accountResponsePath']}
-            watchName={['gmail', 'providers', fieldName, 'accountResponsePath']}
-            label="Email response path"
-            style={STYLES.DEFAULT}
-          />
-        </div>
-      </ConfigSection>
-
-      <ConfigSection title="API OTP Gmail">
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          <FloatingField
-            name={[fieldName, 'getOtpUrl']}
-            watchName={['gmail', 'providers', fieldName, 'getOtpUrl']}
-            label="API lấy OTP / code Gmail"
-            required
-            style={STYLES.DEFAULT}
-          />
-
-          <FloatingField
-            name={[fieldName, 'requestIdResponsePath']}
-            watchName={['gmail', 'providers', fieldName, 'requestIdResponsePath']}
-            label="Request ID path"
-            style={STYLES.DEFAULT}
-          />
-
-          <FloatingField
-            name={[fieldName, 'otpResponsePath']}
-            watchName={['gmail', 'providers', fieldName, 'otpResponsePath']}
-            label="OTP response path"
-            style={STYLES.DEFAULT}
-          />
-        </div>
-      </ConfigSection>
-
-      <RetryFields
-        providerType="gmail"
-        fieldName={fieldName}
-        retryName="getAccountRetryPerProvider"
-        retryLabel="Retry lấy Gmail/account"
-        delayName="getAccountDelaySeconds"
-        delayLabel="Delay lấy Gmail seconds"
-      />
-
-      <RetryFields
-        providerType="gmail"
-        fieldName={fieldName}
-        retryName="getOtpRetryPerProvider"
-        retryLabel="Retry lấy OTP"
-        delayName="getOtpDelaySeconds"
-        delayLabel="Delay lấy OTP seconds"
-      />
-    </>
-  )
-}
-
-function PhoneProviderFields({ fieldName }: { fieldName: number }) {
-  return (
-    <>
-      <ConfigSection title="API số điện thoại">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <FloatingField
-            name={[fieldName, 'getPhoneUrl']}
-            watchName={['phone', 'providers', fieldName, 'getPhoneUrl']}
-            label="API lấy số điện thoại"
-            required
-            style={STYLES.DEFAULT}
-          />
-
-          <FloatingField
-            name={[fieldName, 'phoneResponsePath']}
-            watchName={['phone', 'providers', fieldName, 'phoneResponsePath']}
-            label="Phone response path"
-            style={STYLES.DEFAULT}
-          />
-        </div>
-      </ConfigSection>
-
-      <ConfigSection title="API OTP / SMS">
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          <FloatingField
-            name={[fieldName, 'getOtpUrl']}
-            watchName={['phone', 'providers', fieldName, 'getOtpUrl']}
-            label="API lấy OTP / code SMS"
-            required
-            style={STYLES.DEFAULT}
-          />
-
-          <FloatingField
-            name={[fieldName, 'requestIdResponsePath']}
-            watchName={['phone', 'providers', fieldName, 'requestIdResponsePath']}
-            label="Request ID path"
-            style={STYLES.DEFAULT}
-          />
-
-          <FloatingField
-            name={[fieldName, 'otpResponsePath']}
-            watchName={['phone', 'providers', fieldName, 'otpResponsePath']}
-            label="OTP response path"
-            style={STYLES.DEFAULT}
-          />
-        </div>
-      </ConfigSection>
-
-      <RetryFields
-        providerType="phone"
-        fieldName={fieldName}
-        retryName="getPhoneRetryPerProvider"
-        retryLabel="Retry lấy số"
-        delayName="getPhoneDelaySeconds"
-        delayLabel="Delay lấy số seconds"
-      />
-
-      <RetryFields
-        providerType="phone"
-        fieldName={fieldName}
-        retryName="getOtpRetryPerProvider"
-        retryLabel="Retry lấy OTP"
-        delayName="getOtpDelaySeconds"
-        delayLabel="Delay lấy OTP seconds"
-      />
-    </>
-  )
-}
-
-type RetryFieldsProps = {
-  providerType: ProviderConfigTabKey
-  fieldName: number
-  retryName: string
-  retryLabel: string
-  delayName: string
-  delayLabel: string
-}
-
-function RetryFields({ providerType, fieldName, retryName, retryLabel, delayName, delayLabel }: RetryFieldsProps) {
-  return (
-    <ConfigSection title="Retry và thời gian chờ">
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <FloatingField
-          name={[fieldName, retryName]}
-          label={retryLabel}
-          type="number"
-          required
-          style={STYLES.DEFAULT}
-          config={{ number: { min: 1 } }}
-          watchName={[providerType, 'providers', fieldName, retryName]}
-        />
-
-        <FloatingField
-          name={[fieldName, delayName]}
-          label={delayLabel}
-          type="number"
-          required
-          style={STYLES.DEFAULT}
-          config={{ number: { min: 0 } }}
-          watchName={[providerType, 'providers', fieldName, delayName]}
-        />
-      </div>
-    </ConfigSection>
-  )
-}
-
-function ConfigSection({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-4 rounded-xl border border-[#AAD6FF] bg-white p-4">
-      <div className="text-sm font-bold text-[var(--text-primary)]">{title}</div>
-      {children}
-    </section>
   )
 }
 
