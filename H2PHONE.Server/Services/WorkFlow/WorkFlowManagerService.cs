@@ -124,9 +124,14 @@ namespace H2PHONE.Server.Services.WorkFlow
                         ));
 
                     string status = ResolveLogStatus(descriptionStatus, errorMessage);
+                    string deviceDescriptionStatus =
+                        status == "success" &&
+                        string.Equals(node?.Type, "end", StringComparison.OrdinalIgnoreCase)
+                            ? GetFirstLine(descriptionStatus)
+                            : descriptionStatus;
                     Task deviceStatusTask = _deviceRealtimeService.SendDeviceStatusChangedAsync(
                             deviceId,
-                            descriptionStatus,
+                            deviceDescriptionStatus,
                             errorMessage
                         );
 
@@ -188,6 +193,14 @@ namespace H2PHONE.Server.Services.WorkFlow
                 return "stopped";
 
             return "running";
+        }
+
+        private static string GetFirstLine(string message)
+        {
+            int lineBreakIndex = message.IndexOfAny(new[] { '\r', '\n' });
+            return lineBreakIndex >= 0
+                ? message[..lineBreakIndex]
+                : message;
         }
     }
 }
