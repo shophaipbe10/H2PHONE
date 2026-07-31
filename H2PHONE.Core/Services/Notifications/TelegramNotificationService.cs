@@ -25,7 +25,6 @@ namespace H2PHONE.Core.Services.Notifications
             WorkflowNodeRequest node,
             Exception exception,
             IReadOnlyDictionary<string, object?>? variables = null,
-            IReadOnlyCollection<LinkQuotaService.ProgressSnapshot>? linkProgress = null,
             CancellationToken cancellationToken = default
         )
         {
@@ -53,14 +52,6 @@ namespace H2PHONE.Core.Services.Notifications
             if (!string.IsNullOrWhiteSpace(linkCode))
             {
                 messageLines.Add($"Link đang chạy: {linkCode}");
-            }
-
-            if (linkProgress?.Count > 0)
-            {
-                messageLines.Add("Thống kê toàn bộ link:");
-                messageLines.AddRange(linkProgress.Select(item =>
-                    $"• {item.Url}: {item.Current} / {item.Target}"
-                ));
             }
 
             messageLines.Add($"Thời gian: {FormatTelegramTime()}");

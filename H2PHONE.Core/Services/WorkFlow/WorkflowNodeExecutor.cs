@@ -531,12 +531,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             variables["linkCode"] = reservation.Url;
             variables["linkQuotaToken"] = reservation.Token;
             variables["linkRunNumber"] = reservation.Sequence;
-            variables["linkQuotaTarget"] = config.Links
-                .FirstOrDefault(item => string.Equals(
-                    item.Url?.Trim(),
-                    reservation.Url,
-                    StringComparison.OrdinalIgnoreCase
-                ))?.Target;
+            variables["linkQuotaTarget"] = reservation.Target;
             variables["linkQuotaConfiguredLinks"] = config.Links;
         }
 

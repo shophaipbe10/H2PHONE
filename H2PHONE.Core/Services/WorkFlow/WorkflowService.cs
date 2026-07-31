@@ -489,6 +489,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                 {
                     Url = item.Value,
                     Target = item.Quota,
+                    MinTarget = item.QuotaMin,
+                    MaxTarget = item.QuotaMax,
                     CycleLength = schedule.CycleLength,
                     EnableChildWorkflowTrigger = config.EnableChildWorkflowTrigger,
                     DefaultWorkflowId = config.DefaultWorkflowId,
@@ -534,7 +536,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                     ["linkCode"] = reservation.Url,
                     ["linkQuotaToken"] = reservation.Token,
                     ["linkRunNumber"] = reservation.Sequence,
-                    ["linkQuotaTarget"] = linkConfig.Target,
+                    ["linkQuotaTarget"] = reservation.Target,
                     ["linkQuotaConfiguredLinks"] = configuredLinks,
                     ["cyclePosition"] = position
                 };
@@ -629,8 +631,6 @@ namespace H2PHONE.Core.Services.WorkFlow
                         {
                             try
                             {
-                                List<LinkQuotaService.ProgressSnapshot> progress =
-                                    await _linkQuotaService.GetProgressAsync(configuredLinks);
                                 Dictionary<string, object?> notificationVariables = new()
                                 {
                                     ["linkCode"] = reservation.Url
@@ -640,7 +640,6 @@ namespace H2PHONE.Core.Services.WorkFlow
                                     node,
                                     cycleException,
                                     notificationVariables,
-                                    progress,
                                     cancellationToken
                                 );
                             }
@@ -885,26 +884,11 @@ namespace H2PHONE.Core.Services.WorkFlow
                     {
                         try
                         {
-                            List<LinkQuotaService.ProgressSnapshot>? linkProgress = null;
-                            if (
-                                variables.TryGetValue(
-                                    "linkQuotaConfiguredLinks",
-                                    out object? configuredLinksValue
-                                ) &&
-                                configuredLinksValue is IReadOnlyCollection<QuotaLinkItem> configuredLinks
-                            )
-                            {
-                                linkProgress = await _linkQuotaService.GetProgressAsync(
-                                    configuredLinks
-                                );
-                            }
-
                             await _telegramNotificationService.SendNodeErrorAsync(
                                 deviceId,
                                 node,
                                 exception,
-                                variables,
-                                linkProgress
+                                variables
                             );
                         }
                         catch (Exception telegramException)

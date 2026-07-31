@@ -116,6 +116,8 @@ export const normalizeProviderConfig = (config?: ProviderConfig): ProviderConfig
     ...codeConfig,
     codes: codeConfig.codes.map((code) => ({
       ...code,
+      quotaMin: code.quotaMin ?? code.quota,
+      quotaMax: code.quotaMax ?? code.quota,
       enabled: code.enabled ?? true,
     })),
   })),

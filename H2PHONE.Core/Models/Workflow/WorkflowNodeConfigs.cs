@@ -86,6 +86,8 @@
     {
         public string? Url { get; set; }
         public int Target { get; set; }
+        public int? MinTarget { get; set; }
+        public int? MaxTarget { get; set; }
     }
 
     public class SaveDataConfigWrapper : NodeBaseConfig

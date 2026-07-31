@@ -34,6 +34,8 @@ namespace H2PHONE.Core.Models.ProviderConfig
     {
         public string Value { get; set; } = string.Empty;
         public int Quota { get; set; } = 1;
+        public int? QuotaMin { get; set; }
+        public int? QuotaMax { get; set; }
         public bool Enabled { get; set; } = true;
     }
 

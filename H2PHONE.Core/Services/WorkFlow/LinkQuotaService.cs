@@ -29,13 +29,17 @@ namespace H2PHONE.Core.Services.WorkFlow
                 foreach (QuotaLinkItem configured in configuredLinks)
                 {
                     string url = configured.Url?.Trim() ?? string.Empty;
-                    if (string.IsNullOrWhiteSpace(url) || configured.Target <= 0) continue;
+                    (int minimumTarget, int maximumTarget) = ResolveTargetRange(configured);
+                    if (string.IsNullOrWhiteSpace(url) || maximumTarget <= 0) continue;
                     if (!progress.TryGetValue(url, out LinkProgress? link))
                     {
                         link = new LinkProgress();
                         progress[url] = link;
                     }
-                    link.Target = configured.Target;
+                    if (link.Target <= 0)
+                    {
+                        link.Target = Random.Shared.Next(minimumTarget, maximumTarget + 1);
+                    }
                     int reserved = _reservations.Values.Count(item => item.Date == date && item.Url.Equals(url, StringComparison.OrdinalIgnoreCase));
                     int remaining = link.Target - link.SavedData.Count - reserved;
                     int completed = link.SavedData.Count + reserved;
@@ -74,7 +78,13 @@ namespace H2PHONE.Core.Services.WorkFlow
                     _lastRandomUrlByScope[randomScope] = selected.Url;
                 }
 
-                Reservation reservation = new(Guid.NewGuid().ToString("N"), date, selected.Url, selected.NextSequence);
+                Reservation reservation = new(
+                    Guid.NewGuid().ToString("N"),
+                    date,
+                    selected.Url,
+                    selected.NextSequence,
+                    selected.Target
+                );
                 _reservations[reservation.Token] = reservation;
                 return reservation;
             }
@@ -163,15 +173,10 @@ namespace H2PHONE.Core.Services.WorkFlow
                     {
                         QuotaLinkItem configured = group.First();
                         progress.TryGetValue(group.Key, out LinkProgress? link);
-                        int reserved = _reservations.Values.Count(item =>
-                            item.Date == date &&
-                            item.Url.Equals(group.Key, StringComparison.OrdinalIgnoreCase)
-                        );
-
                         return new ProgressSnapshot(
                             group.Key,
-                            (link?.SavedData.Count ?? 0) + reserved,
-                            configured.Target
+                            link?.SavedData.Count ?? 0,
+                            link?.Target ?? configured.Target
                         );
                     })
                     .ToList();
@@ -260,6 +265,14 @@ namespace H2PHONE.Core.Services.WorkFlow
         }
 
         private string GetFilePath(string date) => Path.Combine(_directoryPath, $"{date}.json");
+        private static (int Minimum, int Maximum) ResolveTargetRange(QuotaLinkItem configured)
+        {
+            int fallback = Math.Max(1, configured.Target);
+            int minimum = Math.Max(1, configured.MinTarget ?? fallback);
+            int maximum = Math.Max(1, configured.MaxTarget ?? fallback);
+            return minimum <= maximum ? (minimum, maximum) : (maximum, minimum);
+        }
+
         private static string BuildRandomScope(string date, IReadOnlyCollection<QuotaLinkItem> configuredLinks)
         {
             string linksKey = string.Join(
@@ -272,7 +285,13 @@ namespace H2PHONE.Core.Services.WorkFlow
             return $"{date}:{linksKey}";
         }
 
-        public sealed record Reservation(string Token, string Date, string Url, int Sequence);
+        public sealed record Reservation(
+            string Token,
+            string Date,
+            string Url,
+            int Sequence,
+            int Target
+        );
         public sealed record ProgressSnapshot(string Url, int Current, int Target);
         public sealed record DailyStatistics(
             string Date,

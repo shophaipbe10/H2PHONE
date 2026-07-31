@@ -619,6 +619,12 @@ namespace H2PHONE.Core.Services.ProviderConfig
                     codeConfig.Codes = codeConfig.LegacyCodes;
                 }
                 codeConfig.LegacyCodes = null;
+                foreach (CodeSetItem code in codeConfig.Codes)
+                {
+                    code.Quota = Math.Max(1, code.Quota);
+                    code.QuotaMin ??= code.Quota;
+                    code.QuotaMax ??= code.Quota;
+                }
             }
             config.ScheduleConfigs ??= new List<ScheduleConfig>();
 
@@ -657,6 +663,8 @@ namespace H2PHONE.Core.Services.ProviderConfig
                 {
                     code.Value = code.Value?.Trim() ?? string.Empty;
                     code.Quota = Math.Max(1, code.Quota);
+                    code.QuotaMin = Math.Max(1, code.QuotaMin ?? code.Quota);
+                    code.QuotaMax = Math.Max(code.QuotaMin.Value, code.QuotaMax ?? code.Quota);
                 }
             }
 
@@ -913,6 +921,8 @@ namespace H2PHONE.Core.Services.ProviderConfig
                 if (string.IsNullOrWhiteSpace(codeConfig.Name)) throw new Exception("Tên bộ code không được để trống");
                 if (codeConfig.Codes.Count == 0) throw new Exception($"Bộ code {codeConfig.Name} chưa có code");
                 if (codeConfig.Codes.Any(item => string.IsNullOrWhiteSpace(item.Value))) throw new Exception($"Bộ code {codeConfig.Name} có giá trị code trống");
+                if (codeConfig.Codes.Any(item => (item.QuotaMin ?? item.Quota) > (item.QuotaMax ?? item.Quota)))
+                    throw new Exception($"Bộ code {codeConfig.Name} có quota từ lớn hơn quota đến");
                 if (codeConfig.Codes.GroupBy(item => item.Value, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1))
                     throw new Exception($"Bộ code {codeConfig.Name} có code bị trùng");
             }
