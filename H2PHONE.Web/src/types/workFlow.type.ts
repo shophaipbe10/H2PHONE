@@ -73,7 +73,25 @@ export type GetVariableConfig = {
   variableType?: GetVariableType
 }
 
-export type RandomTextMode = 'randomAll' | 'fullNameYear' | 'fullNameNumber' | 'nameNumber'
+export type RandomTextMode =
+  | 'randomAll'
+  | 'fullName'
+  | 'fullNameYear'
+  | 'fullNameNumber'
+  | 'firstLast'
+  | 'firstLastYear'
+  | 'firstLastNumber'
+  | 'firstMiddle'
+  | 'firstMiddleYear'
+  | 'firstMiddleNumber'
+  | 'lastFirst'
+  | 'lastFirstYear'
+  | 'lastFirstNumber'
+  | 'middleFirst'
+  | 'middleFirstYear'
+  | 'middleFirstNumber'
+  | 'nameYear'
+  | 'nameNumber'
 
 export type RandomTextConfig = {
   variableName?: string

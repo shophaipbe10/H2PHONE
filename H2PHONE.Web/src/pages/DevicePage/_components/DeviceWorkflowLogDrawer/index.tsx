@@ -20,6 +20,20 @@ const consoleStatus: Record<WorkflowLogStatus, { label: string; className: strin
   stopped: { label: 'STOP', className: 'text-amber-700' },
 }
 
+const splitWorkflowLogMessage = (message: string) => {
+  const contextMarker = '\n└─ Code:'
+  const contextIndex = message.indexOf(contextMarker)
+
+  if (contextIndex < 0) {
+    return { message, context: null }
+  }
+
+  return {
+    message: message.slice(0, contextIndex),
+    context: message.slice(contextIndex + 2),
+  }
+}
+
 export default function DeviceWorkflowLogDrawer({ open, deviceId, onClose }: Props) {
   const consoleRef = useRef<HTMLDivElement | null>(null)
   const { data: logs = [], isLoading, isFetching, refetch } = useGetWorkflowLogsQuery(undefined, { skip: !open })
@@ -95,6 +109,7 @@ export default function DeviceWorkflowLogDrawer({ open, deviceId, onClose }: Pro
             deviceLogs.map((item: WorkflowLogItem) => {
               const status = consoleStatus[item.status] || consoleStatus.running
               const isWorkflowEnded = (item.nodeType === 'end' && item.status === 'success') || item.status === 'stopped'
+              const logContent = splitWorkflowLogMessage(item.message)
 
               return (
                 <div key={item.id}>
@@ -104,8 +119,11 @@ export default function DeviceWorkflowLogDrawer({ open, deviceId, onClose }: Pro
                       <span className="font-bold">[{status.label}]</span>
                       <span>[{item.workflowName || 'chưa lưu'}]</span>
                       <span className="font-semibold">[{item.actionText || item.nodeId || 'node'}]</span>
-                      <span>{item.message}</span>
+                      <span>{logContent.message}</span>
                     </div>
+                    {logContent.context && (
+                      <div className="whitespace-pre-wrap pl-1 font-semibold text-slate-600">{logContent.context}</div>
+                    )}
                     {item.errorMessage && <div className="whitespace-pre-wrap pl-1 font-semibold text-red-700">└─ {item.errorMessage}</div>}
                   </div>
                   {isWorkflowEnded && (

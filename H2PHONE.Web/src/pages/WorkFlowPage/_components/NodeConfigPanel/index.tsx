@@ -383,7 +383,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
           {nodeType === 'random_text' && (
             <div className="flex flex-col gap-4">
               <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
-                Tạo ngẫu nhiên văn bản hoặc mật khẩu và lưu vào biến của luồng. Bước Nhập văn bản có thể dùng {'{{password}}'}.
+                Tạo ngẫu nhiên văn bản hoặc mật khẩu với độ dài mục tiêu từ 8 đến 12 ký tự và lưu vào biến của luồng. Hệ thống có thể bổ sung số, chữ hoặc chữ kết hợp số ở giữa tên và dãy số hoặc ở cuối. Bước Nhập văn bản có thể dùng {'{{password}}'}.
               </div>
 
               <FloatingField name={['randomText', 'variableName']} label="Tên biến" style={STYLES.DEFAULT} />

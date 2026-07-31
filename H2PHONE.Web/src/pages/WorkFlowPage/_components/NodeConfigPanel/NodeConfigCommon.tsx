@@ -85,8 +85,22 @@ export const apiMethodOptions = [
 
 export const randomTextModeOptions = [
   { label: 'Ngẫu nhiên', value: 'randomAll' },
+  { label: 'Họ + tên đệm + tên', value: 'fullName' },
   { label: 'Họ tên + năm sinh', value: 'fullNameYear' },
   { label: 'Họ tên + số ngẫu nhiên', value: 'fullNameNumber' },
+  { label: 'Tên + họ', value: 'firstLast' },
+  { label: 'Tên + họ + năm sinh', value: 'firstLastYear' },
+  { label: 'Tên + họ + số ngẫu nhiên', value: 'firstLastNumber' },
+  { label: 'Tên + tên đệm', value: 'firstMiddle' },
+  { label: 'Tên + tên đệm + năm sinh', value: 'firstMiddleYear' },
+  { label: 'Tên + tên đệm + số ngẫu nhiên', value: 'firstMiddleNumber' },
+  { label: 'Họ + tên', value: 'lastFirst' },
+  { label: 'Họ + tên + năm sinh', value: 'lastFirstYear' },
+  { label: 'Họ + tên + số ngẫu nhiên', value: 'lastFirstNumber' },
+  { label: 'Tên đệm + tên', value: 'middleFirst' },
+  { label: 'Tên đệm + tên + năm sinh', value: 'middleFirstYear' },
+  { label: 'Tên đệm + tên + số ngẫu nhiên', value: 'middleFirstNumber' },
+  { label: 'Tên + năm sinh', value: 'nameYear' },
   { label: 'Tên + số ngẫu nhiên', value: 'nameNumber' },
 ]
 

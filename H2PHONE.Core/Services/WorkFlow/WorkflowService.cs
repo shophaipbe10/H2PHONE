@@ -266,6 +266,16 @@ namespace H2PHONE.Core.Services.WorkFlow
         )
         {
             Dictionary<string, object?> variables = sharedVariables ?? new();
+            Func<string, string?, Task>? contextualStatusChanged =
+                onStatusChanged == null
+                    ? null
+                    : (message, errorMessage) => onStatusChanged(
+                        errorMessage == null &&
+                        message.EndsWith("thành công", StringComparison.OrdinalIgnoreCase)
+                            ? AppendWorkflowContext(message, variables)
+                            : message,
+                        errorMessage
+                    );
             List<object> errors = new();
             CancellationToken cancellationToken = _workflowCancellationService.GetToken(deviceId);
 
@@ -348,7 +358,9 @@ namespace H2PHONE.Core.Services.WorkFlow
                         changeDeviceInfoAsync,
                         onError,
                         onWarning,
-                        onStatusChanged
+                        currentNode.Type.Equals("end", StringComparison.OrdinalIgnoreCase)
+                            ? contextualStatusChanged
+                            : onStatusChanged
                     );
 
                     if (nodeSucceeded && onNodeSucceeded != null)
@@ -1102,6 +1114,46 @@ namespace H2PHONE.Core.Services.WorkFlow
                     StringComparer.OrdinalIgnoreCase
                 )
                 .ToDictionary(group => group.Key, group => group.ToList(), StringComparer.OrdinalIgnoreCase);
+        }
+
+        private static string AppendWorkflowContext(
+            string message,
+            IReadOnlyDictionary<string, object?> variables
+        )
+        {
+            if (message.Contains("\n└─ Code:", StringComparison.Ordinal))
+            {
+                return message;
+            }
+
+            static string GetValue(
+                IReadOnlyDictionary<string, object?> source,
+                params string[] keys
+            )
+            {
+                foreach (string key in keys)
+                {
+                    KeyValuePair<string, object?> match = source.FirstOrDefault(item =>
+                        string.Equals(item.Key, key, StringComparison.OrdinalIgnoreCase)
+                    );
+                    string value = match.Value?.ToString()?.Trim() ?? string.Empty;
+                    if (!string.IsNullOrWhiteSpace(value))
+                    {
+                        return value;
+                    }
+                }
+
+                return "--";
+            }
+
+            string account = GetValue(variables, "account", "gmail");
+            string otp = GetValue(variables, "otp");
+            string password = GetValue(variables, "password");
+            string code = GetValue(variables, "linkCode", "code");
+
+            return
+                $"{message}{Environment.NewLine}" +
+                $"└─ Code: {code} | Account: {account} | OTP: {otp} | Password: {password}";
         }
     }
 }

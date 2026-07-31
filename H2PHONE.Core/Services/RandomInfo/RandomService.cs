@@ -214,7 +214,26 @@ public static class RandomService
         mode = string.IsNullOrWhiteSpace(mode) ? "fullNameNumber" : mode;
         if (mode.Equals("randomAll", StringComparison.OrdinalIgnoreCase))
         {
-            string[] modes = ["fullNameYear", "fullNameNumber", "nameNumber"];
+            string[] modes =
+            [
+                "fullName",
+                "fullNameYear",
+                "fullNameNumber",
+                "firstLast",
+                "firstLastYear",
+                "firstLastNumber",
+                "firstMiddle",
+                "firstMiddleYear",
+                "firstMiddleNumber",
+                "lastFirst",
+                "lastFirstYear",
+                "lastFirstNumber",
+                "middleFirst",
+                "middleFirstYear",
+                "middleFirstNumber",
+                "nameYear",
+                "nameNumber"
+            ];
             mode = modes[Random.Shared.Next(modes.Length)];
         }
 
@@ -228,12 +247,40 @@ public static class RandomService
         var year = RandomInRange(minYear, maxYear + 1);
         var number = RandomDigits(numberLength);
 
-        return mode switch
+        string result = mode switch
         {
+            "fullName" => $"{lastName}{middleName}{firstName}",
             "fullNameYear" => $"{lastName}{middleName}{firstName}{year}",
+            "firstLast" => $"{firstName}{lastName}",
+            "firstLastYear" => $"{firstName}{lastName}{year}",
+            "firstLastNumber" => $"{firstName}{lastName}{number}",
+            "firstMiddle" => $"{firstName}{middleName}",
+            "firstMiddleYear" => $"{firstName}{middleName}{year}",
+            "firstMiddleNumber" => $"{firstName}{middleName}{number}",
+            "lastFirst" => $"{lastName}{firstName}",
+            "lastFirstYear" => $"{lastName}{firstName}{year}",
+            "lastFirstNumber" => $"{lastName}{firstName}{number}",
+            "middleFirst" => $"{middleName}{firstName}",
+            "middleFirstYear" => $"{middleName}{firstName}{year}",
+            "middleFirstNumber" => $"{middleName}{firstName}{number}",
+            "nameYear" => $"{firstName}{year}",
             "nameNumber" => $"{firstName}{number}",
             _ => $"{lastName}{middleName}{firstName}{number}"
         };
+
+        int targetLength = Random.Shared.Next(8, 13);
+        if (result.Length < targetLength)
+        {
+            string padding = GeneratePasswordSuffix(targetLength - result.Length);
+            bool endsWithYear = mode.EndsWith("Year", StringComparison.OrdinalIgnoreCase);
+            bool endsWithNumber = mode.EndsWith("Number", StringComparison.OrdinalIgnoreCase);
+            string trailingValue = endsWithYear ? year.ToString() : number;
+            result = (endsWithYear || endsWithNumber) && Random.Shared.Next(2) == 0
+                ? $"{result[..^trailingValue.Length]}{padding}{trailingValue}"
+                : result + padding;
+        }
+
+        return result;
     }
 
     public static string GenerateNote() => "null";
@@ -699,6 +746,35 @@ public static class RandomService
             Enumerable.Range(0, length)
                 .Select(_ => AlphaNumericCharacters[Random.Shared.Next(AlphaNumericCharacters.Length)]).ToArray()
         );
+    }
+
+    private static string GeneratePasswordSuffix(int length)
+    {
+        if (length <= 0)
+        {
+            return string.Empty;
+        }
+
+        return Random.Shared.Next(3) switch
+        {
+            0 => RandomDigits(length),
+            1 => RandomLetters(length).ToLowerInvariant(),
+            _ when length == 1 => Random.Shared.Next(2) == 0
+                ? RandomDigits(1)
+                : RandomLetters(1).ToLowerInvariant(),
+            _ => GenerateMixedPasswordSuffix(length)
+        };
+    }
+
+    private static string GenerateMixedPasswordSuffix(int length)
+    {
+        int letterCount = Random.Shared.Next(1, length);
+        string letters = RandomLetters(letterCount).ToLowerInvariant();
+        string digits = RandomDigits(length - letterCount);
+
+        return Random.Shared.Next(2) == 0
+            ? letters + digits
+            : digits + letters;
     }
 
     private static string RandomDigits(int length)
