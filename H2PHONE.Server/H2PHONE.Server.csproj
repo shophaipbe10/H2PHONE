@@ -4,6 +4,7 @@
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationIcon>meo.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
@@ -17,6 +18,9 @@
 	<ItemGroup>
 		<None Include="Resources\**\*.*" CopyToOutputDirectory="PreserveNewest" />
 		<None Include="Database\**\*.*" CopyToOutputDirectory="PreserveNewest" />
+	</ItemGroup>
+	<ItemGroup>
+	  <Content Include="meo.ico" />
 	</ItemGroup>
 
 </Project>
