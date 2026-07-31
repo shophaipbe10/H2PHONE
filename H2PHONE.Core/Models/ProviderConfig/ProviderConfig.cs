@@ -96,6 +96,9 @@ namespace H2PHONE.Core.Models.ProviderConfig
         public List<ProviderApiKey> ApiKeys { get; set; } = new();
 
         public string GetProxyMethod { get; set; } = "GET";
+        public string GetProxyBearerToken { get; set; } = string.Empty;
+        public string GetProxyHeaders { get; set; } = string.Empty;
+        public string GetProxyBody { get; set; } = string.Empty;
 
         public string GetProxyUrl { get; set; } = string.Empty;
 
@@ -117,16 +120,22 @@ namespace H2PHONE.Core.Models.ProviderConfig
         public string ServiceCode { get; set; } = string.Empty;
 
         public string GetAccountMethod { get; set; } = "GET";
+        public string GetAccountBearerToken { get; set; } = string.Empty;
+        public string GetAccountHeaders { get; set; } = string.Empty;
+        public string GetAccountBody { get; set; } = string.Empty;
 
         public string GetAccountUrl { get; set; } = string.Empty;
 
         public string GetOtpMethod { get; set; } = "GET";
+        public string GetOtpBearerToken { get; set; } = string.Empty;
+        public string GetOtpHeaders { get; set; } = string.Empty;
+        public string GetOtpBody { get; set; } = string.Empty;
 
         public string GetOtpUrl { get; set; } = string.Empty;
 
         public string AccountResponsePath { get; set; } = string.Empty;
 
-        public string RequestIdResponsePath { get; set; } = string.Empty;
+        public string GetAccountRequestIdResponsePath { get; set; } = string.Empty;
 
         public string OtpResponsePath { get; set; } = string.Empty;
 
@@ -150,16 +159,22 @@ namespace H2PHONE.Core.Models.ProviderConfig
         public string ServiceCode { get; set; } = string.Empty;
 
         public string GetPhoneMethod { get; set; } = "GET";
+        public string GetPhoneBearerToken { get; set; } = string.Empty;
+        public string GetPhoneHeaders { get; set; } = string.Empty;
+        public string GetPhoneBody { get; set; } = string.Empty;
 
         public string GetPhoneUrl { get; set; } = string.Empty;
 
         public string GetOtpMethod { get; set; } = "GET";
+        public string GetOtpBearerToken { get; set; } = string.Empty;
+        public string GetOtpHeaders { get; set; } = string.Empty;
+        public string GetOtpBody { get; set; } = string.Empty;
 
         public string GetOtpUrl { get; set; } = string.Empty;
 
         public string PhoneResponsePath { get; set; } = string.Empty;
 
-        public string RequestIdResponsePath { get; set; } = string.Empty;
+        public string GetPhoneRequestIdResponsePath { get; set; } = string.Empty;
 
         public string OtpResponsePath { get; set; } = string.Empty;
 

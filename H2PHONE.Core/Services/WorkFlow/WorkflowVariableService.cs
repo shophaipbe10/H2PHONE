@@ -6,6 +6,9 @@ using H2PHONE.Core.Services.ProviderConfig;
 using H2PHONE.Core.Services.Proxy;
 using H2PHONE.Core.Services.WorkFlow.Helpers;
 using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
 
 namespace H2PHONE.Core.Services.WorkFlow
 {
@@ -202,6 +205,9 @@ namespace H2PHONE.Core.Services.WorkFlow
                         await SendWithRetryAsync(
                             url,
                             currentProvider.GetProxyMethod,
+                            BuildRequestValue(currentProvider.GetProxyBearerToken, providerApiKey.ApiKey, null, deviceId, null, variables),
+                            BuildRequestValue(currentProvider.GetProxyHeaders, providerApiKey.ApiKey, null, deviceId, null, variables),
+                            BuildRequestValue(currentProvider.GetProxyBody, providerApiKey.ApiKey, null, deviceId, null, variables),
                             currentProvider
                                 .GetProxyRetryPerProvider,
                             currentProvider
@@ -280,6 +286,9 @@ namespace H2PHONE.Core.Services.WorkFlow
                         await SendWithRetryAsync(
                             url,
                             currentProvider.GetPhoneMethod,
+                            BuildRequestValue(currentProvider.GetPhoneBearerToken, currentProvider.ApiKey, currentProvider.ServiceCode, deviceId, null, variables),
+                            BuildRequestValue(currentProvider.GetPhoneHeaders, currentProvider.ApiKey, currentProvider.ServiceCode, deviceId, null, variables),
+                            BuildRequestValue(currentProvider.GetPhoneBody, currentProvider.ApiKey, currentProvider.ServiceCode, deviceId, null, variables),
                             currentProvider
                                 .GetPhoneRetryPerProvider,
                             currentProvider
@@ -299,7 +308,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                                     ExtractRequiredText(
                                         responseText,
                                         currentProvider
-                                            .RequestIdResponsePath,
+                                            .GetPhoneRequestIdResponsePath,
                                         "requestId"
                                     );
 
@@ -375,6 +384,9 @@ namespace H2PHONE.Core.Services.WorkFlow
                         await SendWithRetryAsync(
                             url,
                             currentProvider.GetOtpMethod,
+                            BuildRequestValue(currentProvider.GetOtpBearerToken, currentProvider.ApiKey, currentProvider.ServiceCode, deviceId, requestId, variables),
+                            BuildRequestValue(currentProvider.GetOtpHeaders, currentProvider.ApiKey, currentProvider.ServiceCode, deviceId, requestId, variables),
+                            BuildRequestValue(currentProvider.GetOtpBody, currentProvider.ApiKey, currentProvider.ServiceCode, deviceId, requestId, variables),
                             currentProvider
                                 .GetOtpRetryPerProvider,
                             currentProvider
@@ -440,6 +452,9 @@ namespace H2PHONE.Core.Services.WorkFlow
                         await SendWithRetryAsync(
                             url,
                             currentProvider.GetAccountMethod,
+                            BuildRequestValue(currentProvider.GetAccountBearerToken, currentProvider.ApiKey, currentProvider.ServiceCode, deviceId, null, variables),
+                            BuildRequestValue(currentProvider.GetAccountHeaders, currentProvider.ApiKey, currentProvider.ServiceCode, deviceId, null, variables),
+                            BuildRequestValue(currentProvider.GetAccountBody, currentProvider.ApiKey, currentProvider.ServiceCode, deviceId, null, variables),
                             currentProvider
                                 .GetAccountRetryPerProvider,
                             currentProvider
@@ -459,7 +474,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                                     ExtractRequiredText(
                                         responseText,
                                         currentProvider
-                                            .RequestIdResponsePath,
+                                            .GetAccountRequestIdResponsePath,
                                         "requestId Gmail"
                                     );
 
@@ -543,6 +558,9 @@ namespace H2PHONE.Core.Services.WorkFlow
                         await SendWithRetryAsync(
                             url,
                             currentProvider.GetOtpMethod,
+                            BuildRequestValue(currentProvider.GetOtpBearerToken, currentProvider.ApiKey, currentProvider.ServiceCode, deviceId, requestId, variables),
+                            BuildRequestValue(currentProvider.GetOtpHeaders, currentProvider.ApiKey, currentProvider.ServiceCode, deviceId, requestId, variables),
+                            BuildRequestValue(currentProvider.GetOtpBody, currentProvider.ApiKey, currentProvider.ServiceCode, deviceId, requestId, variables),
                             currentProvider
                                 .GetOtpRetryPerProvider,
                             currentProvider
@@ -742,6 +760,9 @@ namespace H2PHONE.Core.Services.WorkFlow
         private static async Task<TResult> SendWithRetryAsync<TResult>(
             string url,
             string method,
+            string bearerToken,
+            string headersJson,
+            string body,
             int retryCount,
             int delaySeconds,
             string providerName,
@@ -768,6 +789,34 @@ namespace H2PHONE.Core.Services.WorkFlow
                         new HttpMethod(method),
                         url
                     );
+
+                    if (!string.IsNullOrWhiteSpace(body))
+                    {
+                        request.Content = new StringContent(body, Encoding.UTF8, "application/json");
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(bearerToken))
+                    {
+                        string token = bearerToken.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
+                            ? bearerToken[7..].Trim()
+                            : bearerToken.Trim();
+                        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(headersJson))
+                    {
+                        Dictionary<string, JsonElement>? headers = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(headersJson);
+                        foreach ((string name, JsonElement value) in headers ?? new())
+                        {
+                            string headerValue = value.ValueKind == JsonValueKind.String ? value.GetString() ?? string.Empty : value.ToString();
+                            if (!request.Headers.TryAddWithoutValidation(name, headerValue))
+                            {
+                                request.Content ??= new StringContent(string.Empty);
+                                request.Content.Headers.Remove(name);
+                                request.Content.Headers.TryAddWithoutValidation(name, headerValue);
+                            }
+                        }
+                    }
                     using HttpResponseMessage response =
                         await HttpClient.SendAsync(request);
 
@@ -878,6 +927,23 @@ namespace H2PHONE.Core.Services.WorkFlow
             }
 
             return extractedValue;
+        }
+
+        private static string BuildRequestValue(
+            string? template,
+            string? apiKey,
+            string? serviceCode,
+            string deviceId,
+            string? requestId,
+            IReadOnlyDictionary<string, object?> variables
+        )
+        {
+            return WorkflowVariableHelper.ReplaceVariables(template, variables)
+                .Replace("{{apiKey}}", apiKey ?? string.Empty, StringComparison.OrdinalIgnoreCase)
+                .Replace("{{serviceCode}}", serviceCode ?? string.Empty, StringComparison.OrdinalIgnoreCase)
+                .Replace("{{deviceId}}", deviceId, StringComparison.OrdinalIgnoreCase)
+                .Replace("{{requestId}}", requestId ?? string.Empty, StringComparison.OrdinalIgnoreCase)
+                .Trim();
         }
 
         private static (

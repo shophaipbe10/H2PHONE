@@ -29,6 +29,9 @@ export type BaseProvider = {
 export type ProxyProvider = BaseProvider & {
   apiKeys: ProviderApiKey[]
   getProxyMethod: ProviderHttpMethod
+  getProxyBearerToken: string
+  getProxyHeaders: string
+  getProxyBody: string
   getProxyUrl: string
   proxyResponsePath: string
   getProxyRetryPerProvider: number
@@ -39,11 +42,17 @@ export type GmailProvider = BaseProvider & {
   apiKey: string
   serviceCode: string
   getAccountMethod: ProviderHttpMethod
+  getAccountBearerToken: string
+  getAccountHeaders: string
+  getAccountBody: string
   getAccountUrl: string
   getOtpMethod: ProviderHttpMethod
+  getOtpBearerToken: string
+  getOtpHeaders: string
+  getOtpBody: string
   getOtpUrl: string
   accountResponsePath: string
-  requestIdResponsePath: string
+  getAccountRequestIdResponsePath: string
   otpResponsePath: string
   getAccountRetryPerProvider: number
   getAccountDelaySeconds: number
@@ -55,11 +64,17 @@ export type PhoneProvider = BaseProvider & {
   apiKey: string
   serviceCode: string
   getPhoneMethod: ProviderHttpMethod
+  getPhoneBearerToken: string
+  getPhoneHeaders: string
+  getPhoneBody: string
   getPhoneUrl: string
   getOtpMethod: ProviderHttpMethod
+  getOtpBearerToken: string
+  getOtpHeaders: string
+  getOtpBody: string
   getOtpUrl: string
   phoneResponsePath: string
-  requestIdResponsePath: string
+  getPhoneRequestIdResponsePath: string
   otpResponsePath: string
   getPhoneRetryPerProvider: number
   getPhoneDelaySeconds: number

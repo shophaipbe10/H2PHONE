@@ -5,13 +5,11 @@ import Badge from '@/components/Badge'
 import FloatingField from '@/components/FloatingField'
 import HiddenFormField from '@/components/FloatingField/components/HiddenFormField'
 import { STYLES } from '@/components/FloatingField/floating-presets'
-import type { ProviderConfig, ProviderConfigTabKey, GmailProvider, PhoneProvider, ProxyProvider } from '@/types/providerConfig.type'
+import type { ProviderConfig, ProviderConfigTabKey } from '@/types/providerConfig.type'
 import { DeleteOutlined, PlusOutlined, SettingOutlined } from '@ant-design/icons'
 import { Button, Card, Divider, Form, Switch } from 'antd'
 import { createProviderApiKey, createProviderByType } from '../../providerConfig.factory'
 import { ConfigSection, GmailProviderFields, PhoneProviderFields, ProxyProviderFields } from './ProviderTypeFields'
-
-type Provider = ProxyProvider | GmailProvider | PhoneProvider
 
 type Props = {
   title: string
@@ -77,7 +75,8 @@ export default function ProviderList({ title, description, type }: Props) {
 function ProviderFields({ type, fieldName, index, onRemove }: ProviderFieldsProps) {
   const form = Form.useFormInstance<ProviderConfig>()
 
-  const provider = Form.useWatch([type, 'providers', fieldName], form) as Provider | undefined
+  const providerName = Form.useWatch([type, 'providers', fieldName, 'name'], form)
+  const providerEnabled = Form.useWatch([type, 'providers', fieldName, 'enabled'], form)
 
   return (
     <div className="rounded-2xl border border-[#AAD6FF] bg-[var(--bg-card)] p-5 shadow-[0px_4px_4px_0px_#ACC9FF99]">
@@ -86,10 +85,10 @@ function ProviderFields({ type, fieldName, index, onRemove }: ProviderFieldsProp
       <div className="flex flex-col gap-5">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="flex items-center gap-3">
-            <Badge tone={provider?.enabled ? 'success' : 'default'}>{provider?.enabled ? 'Đang bật' : 'Đã tắt'}</Badge>
+            <Badge tone={providerEnabled ? 'success' : 'default'}>{providerEnabled ? 'Đang bật' : 'Đã tắt'}</Badge>
 
             <span className="font-semibold text-[var(--text-primary)]">
-              {provider?.name || `${type.toUpperCase()} Provider ${index + 1}`}
+              {providerName || `${type.toUpperCase()} Provider ${index + 1}`}
             </span>
           </div>
 

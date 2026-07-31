@@ -346,8 +346,17 @@ export default function FloatingField(props: FloatingFieldProps) {
     )
   }
 
+  const shouldUpdateField = (previousValues: any, currentValues: any) => {
+    if (!watchName) return true
+
+    const path = Array.isArray(watchName) ? watchName : [watchName]
+    const getValue = (values: any) => path.reduce((current: any, key: any) => current?.[key], values)
+
+    return getValue(previousValues) !== getValue(currentValues)
+  }
+
   return (
-    <Form.Item shouldUpdate noStyle>
+    <Form.Item shouldUpdate={shouldUpdateField} noStyle>
       {() => {
         const path: NamePath = (watchName as any) ?? (name as any)
 

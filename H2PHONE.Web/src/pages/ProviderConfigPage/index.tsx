@@ -57,13 +57,11 @@ export default function ProviderConfigPage() {
 
   const [saveProviderConfig, { isLoading: isSaving }] = useSaveProviderConfigMutation()
 
-  const proxyProviders = Form.useWatch(['proxy', 'providers'], form) ?? []
-
-  const gmailProviders = Form.useWatch(['gmail', 'providers'], form) ?? []
-
-  const phoneProviders = Form.useWatch(['phone', 'providers'], form) ?? []
-  const codeConfigs = Form.useWatch('codeConfigs', form) ?? []
-  const scheduleConfigs = Form.useWatch('scheduleConfigs', form) ?? []
+  const proxyProviderCount = Form.useWatch((values) => values.proxy?.providers?.length ?? 0, form)
+  const gmailProviderCount = Form.useWatch((values) => values.gmail?.providers?.length ?? 0, form)
+  const phoneProviderCount = Form.useWatch((values) => values.phone?.providers?.length ?? 0, form)
+  const codeConfigCount = Form.useWatch((values) => values.codeConfigs?.length ?? 0, form)
+  const scheduleConfigCount = Form.useWatch((values) => values.scheduleConfigs?.length ?? 0, form)
 
   useEffect(() => {
     if (!providerConfigResponse) {
@@ -131,7 +129,7 @@ export default function ProviderConfigPage() {
                 key: 'proxy',
                 forceRender: true,
 
-                label: <ConfigTabLabel icon={<ApiOutlined />} label="Proxy" count={proxyProviders.length} />,
+                label: <ConfigTabLabel icon={<ApiOutlined />} label="Proxy" count={proxyProviderCount} />,
 
                 children: <ProxyConfigTab />,
               },
@@ -140,7 +138,7 @@ export default function ProviderConfigPage() {
                 key: 'gmail',
                 forceRender: true,
 
-                label: <ConfigTabLabel icon={<MailOutlined />} label="Gmail" count={gmailProviders.length} />,
+                label: <ConfigTabLabel icon={<MailOutlined />} label="Gmail" count={gmailProviderCount} />,
 
                 children: <GmailConfigTab />,
               },
@@ -149,20 +147,20 @@ export default function ProviderConfigPage() {
                 key: 'phone',
                 forceRender: true,
 
-                label: <ConfigTabLabel icon={<MobileOutlined />} label="Điện thoại / OTP" count={phoneProviders.length} />,
+                label: <ConfigTabLabel icon={<MobileOutlined />} label="Điện thoại / OTP" count={phoneProviderCount} />,
 
                 children: <PhoneConfigTab />,
               },
               {
                 key: 'codes',
                 forceRender: true,
-                label: <ConfigTabLabel icon={<CodeOutlined />} label="Mã" count={codeConfigs.length} />,
+                label: <ConfigTabLabel icon={<CodeOutlined />} label="Mã" count={codeConfigCount} />,
                 children: <CodeConfigTab />,
               },
               {
                 key: 'schedules',
                 forceRender: true,
-                label: <ConfigTabLabel icon={<OrderedListOutlined />} label="Cấu hình lượt" count={scheduleConfigs.length} />,
+                label: <ConfigTabLabel icon={<OrderedListOutlined />} label="Cấu hình lượt" count={scheduleConfigCount} />,
                 children: <ScheduleConfigTab />,
               },
             ]}

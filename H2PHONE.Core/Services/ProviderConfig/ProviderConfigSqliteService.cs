@@ -741,6 +741,9 @@ namespace H2PHONE.Core.Services.ProviderConfig
                 ?? string.Empty;
 
             provider.GetProxyMethod = NormalizeHttpMethod(provider.GetProxyMethod);
+            provider.GetProxyBearerToken = provider.GetProxyBearerToken?.Trim() ?? string.Empty;
+            provider.GetProxyHeaders = provider.GetProxyHeaders?.Trim() ?? string.Empty;
+            provider.GetProxyBody = provider.GetProxyBody?.Trim() ?? string.Empty;
 
             provider.ProxyResponsePath =
                 provider.ProxyResponsePath?.Trim()
@@ -769,19 +772,25 @@ namespace H2PHONE.Core.Services.ProviderConfig
                 ?? string.Empty;
 
             provider.GetAccountMethod = NormalizeHttpMethod(provider.GetAccountMethod);
+            provider.GetAccountBearerToken = provider.GetAccountBearerToken?.Trim() ?? string.Empty;
+            provider.GetAccountHeaders = provider.GetAccountHeaders?.Trim() ?? string.Empty;
+            provider.GetAccountBody = provider.GetAccountBody?.Trim() ?? string.Empty;
 
             provider.GetOtpUrl =
                 provider.GetOtpUrl?.Trim()
                 ?? string.Empty;
 
             provider.GetOtpMethod = NormalizeHttpMethod(provider.GetOtpMethod);
+            provider.GetOtpBearerToken = provider.GetOtpBearerToken?.Trim() ?? string.Empty;
+            provider.GetOtpHeaders = provider.GetOtpHeaders?.Trim() ?? string.Empty;
+            provider.GetOtpBody = provider.GetOtpBody?.Trim() ?? string.Empty;
 
             provider.AccountResponsePath =
                 provider.AccountResponsePath?.Trim()
                 ?? string.Empty;
 
-            provider.RequestIdResponsePath =
-                provider.RequestIdResponsePath?.Trim()
+            provider.GetAccountRequestIdResponsePath =
+                provider.GetAccountRequestIdResponsePath?.Trim()
                 ?? string.Empty;
 
             provider.OtpResponsePath =
@@ -811,19 +820,25 @@ namespace H2PHONE.Core.Services.ProviderConfig
                 ?? string.Empty;
 
             provider.GetPhoneMethod = NormalizeHttpMethod(provider.GetPhoneMethod);
+            provider.GetPhoneBearerToken = provider.GetPhoneBearerToken?.Trim() ?? string.Empty;
+            provider.GetPhoneHeaders = provider.GetPhoneHeaders?.Trim() ?? string.Empty;
+            provider.GetPhoneBody = provider.GetPhoneBody?.Trim() ?? string.Empty;
 
             provider.GetOtpUrl =
                 provider.GetOtpUrl?.Trim()
                 ?? string.Empty;
 
             provider.GetOtpMethod = NormalizeHttpMethod(provider.GetOtpMethod);
+            provider.GetOtpBearerToken = provider.GetOtpBearerToken?.Trim() ?? string.Empty;
+            provider.GetOtpHeaders = provider.GetOtpHeaders?.Trim() ?? string.Empty;
+            provider.GetOtpBody = provider.GetOtpBody?.Trim() ?? string.Empty;
 
             provider.PhoneResponsePath =
                 provider.PhoneResponsePath?.Trim()
                 ?? string.Empty;
 
-            provider.RequestIdResponsePath =
-                provider.RequestIdResponsePath?.Trim()
+            provider.GetPhoneRequestIdResponsePath =
+                provider.GetPhoneRequestIdResponsePath?.Trim()
                 ?? string.Empty;
 
             provider.OtpResponsePath =
