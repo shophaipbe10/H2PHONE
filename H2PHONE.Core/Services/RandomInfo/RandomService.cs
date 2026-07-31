@@ -212,6 +212,12 @@ public static class RandomService
     public static string GeneratePasswordText(string mode = "fullNameNumber", int minYear = 1990, int maxYear = 2005, int numberLength = 4)
     {
         mode = string.IsNullOrWhiteSpace(mode) ? "fullNameNumber" : mode;
+        if (mode.Equals("randomAll", StringComparison.OrdinalIgnoreCase))
+        {
+            string[] modes = ["fullNameYear", "fullNameNumber", "nameNumber"];
+            mode = modes[Random.Shared.Next(modes.Length)];
+        }
+
         minYear = minYear <= 0 ? 1990 : minYear;
         maxYear = maxYear <= 0 ? 2005 : Math.Max(maxYear, minYear);
         numberLength = numberLength <= 0 ? 4 : numberLength;

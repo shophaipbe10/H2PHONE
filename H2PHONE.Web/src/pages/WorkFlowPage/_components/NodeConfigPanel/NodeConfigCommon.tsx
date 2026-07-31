@@ -84,17 +84,18 @@ export const apiMethodOptions = [
 ]
 
 export const randomTextModeOptions = [
+  { label: 'Ngẫu nhiên', value: 'randomAll' },
   { label: 'Họ tên + năm sinh', value: 'fullNameYear' },
   { label: 'Họ tên + số ngẫu nhiên', value: 'fullNameNumber' },
   { label: 'Tên + số ngẫu nhiên', value: 'nameNumber' },
 ]
 
-export const triggerNodeTypeOptions = ADB_NODE_OPTIONS.filter(
-  (item) => item.type !== 'workflow_cycle' && item.type !== 'end',
-).map((item) => ({
-  label: `${item.label} (${item.type})`,
-  value: item.type,
-}))
+export const triggerNodeTypeOptions = ADB_NODE_OPTIONS.filter((item) => item.type !== 'workflow_cycle' && item.type !== 'end').map(
+  (item) => ({
+    label: `${item.label} (${item.type})`,
+    value: item.type,
+  }),
+)
 
 export const buildExtractionRegex = (sampleInput?: string, sampleOutput?: string) => {
   if (!sampleInput || !sampleOutput) return ''
@@ -129,7 +130,12 @@ export function NodeBehaviorOptions({ nodeType }: { nodeType: AdbNodeType }) {
         </Form.Item>
       )}
 
-      <Form.Item className={canCompleteCycle ? 'mt-4' : undefined} name="notifyTelegramOnError" valuePropName="checked" initialValue={false}>
+      <Form.Item
+        className={canCompleteCycle ? 'mt-4' : undefined}
+        name="notifyTelegramOnError"
+        valuePropName="checked"
+        initialValue={false}
+      >
         <Checkbox>
           <span className="inline-flex items-center gap-2">
             Báo Telegram khi lỗi

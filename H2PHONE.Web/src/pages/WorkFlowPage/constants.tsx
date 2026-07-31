@@ -312,7 +312,7 @@ export const DEFAULT_NODE_CONFIG: Record<AdbNodeType, any> = {
     delaySeconds: 1,
     randomText: {
       variableName: 'password',
-      mode: 'fullNameNumber',
+      mode: 'randomAll',
       minYear: 1990,
       maxYear: 2005,
       numberLength: 4,

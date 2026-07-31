@@ -226,7 +226,7 @@
     public class RandomTextConfig
     {
         public string? VariableName { get; set; }
-        public string? Mode { get; set; }
+        public string? Mode { get; set; } = "randomAll";
         public int MinYear { get; set; } = 1980;
         public int MaxYear { get; set; } = 2005;
         public int NumberLength { get; set; } = 4;

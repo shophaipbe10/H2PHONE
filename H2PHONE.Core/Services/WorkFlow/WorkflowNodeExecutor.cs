@@ -1154,7 +1154,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 RandomService.GeneratePasswordText(
                     mode:
                         config.Mode
-                        ?? "fullNameNumber",
+                        ?? "randomAll",
 
                     minYear:
                         config.MinYear,
