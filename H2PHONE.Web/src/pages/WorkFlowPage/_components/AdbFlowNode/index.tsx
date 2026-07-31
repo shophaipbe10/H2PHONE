@@ -29,7 +29,6 @@ const iconMap: Record<AdbNodeType, ReactNode> = {
   end: <PoweroffOutlined />,
   start_app: <PlayCircleOutlined />,
   open_web: <GlobalOutlined />,
-  random_link: <GlobalOutlined />,
   save_data: <TagsOutlined />,
   workflow_cycle: <SwapOutlined />,
   install_app: <AppstoreAddOutlined />,
@@ -50,7 +49,6 @@ const iconMap: Record<AdbNodeType, ReactNode> = {
 }
 
 const subTextMap: Record<AdbNodeType, string> = {
-  random_link: 'Chọn code còn quota',
   save_data: 'Ghi dữ liệu và tăng bộ đếm',
   workflow_cycle: 'Tự chọn mã và luồng theo lượt',
   start: 'Bắt đầu',

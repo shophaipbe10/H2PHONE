@@ -3,7 +3,6 @@ export type AdbNodeType =
   | 'end'
   | 'start_app'
   | 'open_web'
-  | 'random_link'
   | 'save_data'
   | 'workflow_cycle'
   | 'install_app'
@@ -105,7 +104,6 @@ export type QuotaLinkItem = {
   minTarget?: number
   maxTarget?: number
 }
-export type RandomQuotaLinkConfig = { mode?: 'random' | 'sequential'; links?: QuotaLinkItem[] }
 export type SaveDataConfig = { variableName?: string }
 export type WorkflowCycleRule = {
   scheduleGroupId?: string
@@ -152,6 +150,9 @@ export type AdbNodeConfig = {
   /** Giữ workflow tại node và thử lại cho tới khi thành công. */
   retryUntilSuccess?: boolean
 
+  /** Khi node lỗi, kết thúc lượt hiện tại để workflow_cycle chạy lượt mới. */
+  restartCycleOnError?: boolean
+
   /** Delay trước khi chạy node, đơn vị giây. */
   delaySeconds?: number
 
@@ -161,7 +162,6 @@ export type AdbNodeConfig = {
 
   /** Open Web */
   openWeb?: OpenWebConfig
-  randomQuotaLink?: RandomQuotaLinkConfig
   saveData?: SaveDataConfig
   workflowCycle?: WorkflowCycleConfig
 

@@ -8,6 +8,8 @@
 
         public bool RetryUntilSuccess { get; set; }
 
+        public bool RestartCycleOnError { get; set; }
+
         public bool IsCycleCompletionNode { get; set; }
     }
 
@@ -69,17 +71,6 @@
         public double TimeoutSeconds { get; set; } = 5;
         public bool AutoScroll { get; set; }
         public int MaxScrollAttempts { get; set; } = 5;
-    }
-
-    public class RandomQuotaLinkConfigWrapper : NodeBaseConfig
-    {
-        public RandomQuotaLinkConfig? RandomQuotaLink { get; set; }
-    }
-
-    public class RandomQuotaLinkConfig
-    {
-        public string? Mode { get; set; } = "random";
-        public List<QuotaLinkItem> Links { get; set; } = new();
     }
 
     public class QuotaLinkItem

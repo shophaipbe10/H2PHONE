@@ -6,14 +6,14 @@ import type { AdbNodeType } from '@/types/workFlow.type'
 import { ADB_NODE_OPTIONS } from '../../constants'
 
 export const clickByOptions = [
-  { label: 'Văn bản', value: 'text' },
-  { label: 'Văn bản có chứa', value: 'textContains' },
+  { label: 'Text', value: 'text' },
+  { label: 'Text Contains', value: 'textContains' },
   { label: 'Resource ID', value: 'resourceId' },
   { label: 'Resource ID Contains', value: 'resourceIdContains' },
-  { label: 'Mô tả nội dung', value: 'contentDesc' },
-  { label: 'Mô tả nội dung có chứa', value: 'contentDescContains' },
+  { label: 'Content Description', value: 'contentDesc' },
+  { label: 'Content Description Contains', value: 'contentDescContains' },
   { label: 'XPath', value: 'xpath' },
-  { label: 'Lớp', value: 'class' },
+  { label: 'Class', value: 'class' },
 ]
 
 const selectorHelp: Record<string, { description: string; example: string; matches: string }> = {
@@ -152,6 +152,19 @@ export function NodeBehaviorOptions({ nodeType }: { nodeType: AdbNodeType }) {
             <span className="inline-flex items-center gap-2">
               Tự thử lại khi lỗi
               <Tooltip title="Sau khi chạy hết một chu kỳ retry mà vẫn lỗi, chờ 10 giây, đặt lại bộ đếm và bắt đầu chu kỳ retry mới. Lặp tới khi thành công hoặc luồng bị dừng.">
+                <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
+              </Tooltip>
+            </span>
+          </Checkbox>
+        </Form.Item>
+      )}
+
+      {canCompleteCycle && (
+        <Form.Item className="mt-4" name="restartCycleOnError" valuePropName="checked" initialValue={false}>
+          <Checkbox>
+            <span className="inline-flex items-center gap-2">
+              Lỗi thì chạy lại vòng lặp ngay
+              <Tooltip title="Sau khi node chạy hết retry mà vẫn lỗi, bỏ các node còn lại của lượt hiện tại và bắt đầu lượt workflow_cycle mới.">
                 <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
               </Tooltip>
             </span>

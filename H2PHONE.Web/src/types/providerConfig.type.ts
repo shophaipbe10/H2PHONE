@@ -58,6 +58,7 @@ export type GmailProvider = BaseProvider & {
   getAccountDelaySeconds: number
   getOtpRetryPerProvider: number
   getOtpDelaySeconds: number
+  getOtpFailedCyclesBeforeSwitch: number
 }
 
 export type PhoneProvider = BaseProvider & {

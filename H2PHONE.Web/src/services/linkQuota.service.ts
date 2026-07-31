@@ -6,6 +6,7 @@ export type LinkQuotaSavedData = {
   account: string
   password: string
   deviceId: string
+  saveMode: 'auto' | 'manual'
   createdAt: string
 }
 
@@ -32,11 +33,11 @@ export const linkQuotaApi = createApi({
   reducerPath: 'linkQuotaApi',
   baseQuery: axiosBaseQuery({ baseUrl: '/api/link-quota' }),
   endpoints: (builder) => ({
-    getLinkQuotaStatistics: builder.query<LinkQuotaDailyStatistics, string>({
-      query: (date) => ({
+    getLinkQuotaStatistics: builder.query<LinkQuotaDailyStatistics, { date: string; mode: 'all' | 'auto' | 'manual' }>({
+      query: ({ date, mode }) => ({
         url: '',
         method: 'GET',
-        params: { date },
+        params: { date, mode },
       }),
     }),
   }),

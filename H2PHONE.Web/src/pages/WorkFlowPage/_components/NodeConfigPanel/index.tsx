@@ -452,67 +452,6 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
             </div>
           )}
 
-          {nodeType === 'random_link' && (
-            <div className="flex flex-col gap-4">
-              <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
-                Bước chọn mã và lưu cố định vào biến linkCode, không tự mở trang web. Mỗi mã có hạn mức và dữ liệu riêng trong tệp của ngày
-                hiện tại. Khi tất cả code đủ quota, điện thoại tiếp theo tự dừng.
-              </div>
-              <FloatingField
-                name={['randomQuotaLink', 'mode']}
-                label="Cách chọn code"
-                type="select"
-                options={[
-                  { label: 'Ngẫu nhiên theo quota còn lại', value: 'random' },
-                  { label: 'Tuần tự: đủ code 1 rồi đến code 2', value: 'sequential' },
-                ]}
-                required
-                style={STYLES.DEFAULT}
-              />
-
-              <Form.List name={['randomQuotaLink', 'links']}>
-                {(fields, { add, remove }) => (
-                  <div className="flex flex-col gap-3">
-                    {fields.map((field, index) => (
-                      <section key={field.key} className="flex flex-col gap-4 rounded-xl border border-[#AAD6FF] bg-white p-4">
-                        <div className="text-sm font-semibold text-[var(--text-primary)]">Code {index + 1}</div>
-                        <FloatingField
-                          name={[field.name, 'url']}
-                          watchName={['randomQuotaLink', 'links', field.name, 'url']}
-                          label="Code"
-                          required
-                          style={STYLES.DEFAULT}
-                        />
-                        <FloatingField
-                          name={[field.name, 'minTarget']}
-                          watchName={['randomQuotaLink', 'links', field.name, 'minTarget']}
-                          label="Quota từ"
-                          type="number"
-                          rules={[{ type: 'number', min: 1, message: 'Quota phải từ 1 trở lên' }]}
-                          style={STYLES.DEFAULT}
-                        />
-                        <FloatingField
-                          name={[field.name, 'maxTarget']}
-                          watchName={['randomQuotaLink', 'links', field.name, 'maxTarget']}
-                          label="Quota đến"
-                          type="number"
-                          rules={[{ type: 'number', min: 1, message: 'Quota phải từ 1 trở lên' }]}
-                          style={STYLES.DEFAULT}
-                        />
-                        <GradientButton variant="danger" onClick={() => remove(field.name)}>
-                          Xóa code
-                        </GradientButton>
-                      </section>
-                    ))}
-                    <GradientButton variant="secondary" onClick={() => add({ url: '', target: 1, minTarget: 1, maxTarget: 1 })}>
-                      + Thêm code
-                    </GradientButton>
-                  </div>
-                )}
-              </Form.List>
-            </div>
-          )}
-
           {nodeType === 'workflow_cycle' && (
             <div className="flex flex-col gap-4">
               <div className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--text-secondary)]">

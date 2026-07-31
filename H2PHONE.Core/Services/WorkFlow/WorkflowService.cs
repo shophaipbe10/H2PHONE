@@ -354,6 +354,14 @@ namespace H2PHONE.Core.Services.WorkFlow
                     if (nodeSucceeded && onNodeSucceeded != null)
                         await onNodeSucceeded(currentNode);
 
+                    if (
+                        variables.Remove("restartWorkflowCycle") &&
+                        !nodeSucceeded
+                    )
+                    {
+                        break;
+                    }
+
                     if (variables.TryGetValue("workflowQuotaCompleted", out object? completed) && completed is true)
                     {
                         break;
@@ -701,9 +709,8 @@ namespace H2PHONE.Core.Services.WorkFlow
             WorkflowFileItem? workflow = await _workflowSqliteService.GetByIdAsync(workflowId);
             if (workflow == null) throw new Exception($"Không tìm thấy workflow con: {workflowId}");
             if (workflow.Nodes.Any(item =>
-                item.Type.Equals("workflow_cycle", StringComparison.OrdinalIgnoreCase) ||
-                item.Type.Equals("random_link", StringComparison.OrdinalIgnoreCase)))
-                throw new Exception("Workflow con không được chứa node vòng lặp hoặc Random code");
+                item.Type.Equals("workflow_cycle", StringComparison.OrdinalIgnoreCase)))
+                throw new Exception("Workflow con không được chứa node vòng lặp");
             if (requireCompletionNode)
             {
                 int completionNodeCount = workflow.Nodes.Count(item =>
@@ -888,8 +895,13 @@ namespace H2PHONE.Core.Services.WorkFlow
                                 deviceId,
                                 node,
                                 exception,
-                                variables
+                                variables,
+                                cancellationToken
                             );
+                        }
+                        catch (OperationCanceledException)
+                        {
+                            throw;
                         }
                         catch (Exception telegramException)
                         {
@@ -901,7 +913,11 @@ namespace H2PHONE.Core.Services.WorkFlow
                         }
                     }
 
-                    if (config?.RetryUntilSuccess == true)
+                    if (config?.RestartCycleOnError == true)
+                    {
+                        variables["restartWorkflowCycle"] = true;
+                    }
+                    else if (config?.RetryUntilSuccess == true)
                     {
                         await StatusNotifier.NotifyAsync(
                             onStatusChanged,

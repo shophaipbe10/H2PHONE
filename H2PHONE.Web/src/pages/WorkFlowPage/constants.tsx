@@ -81,11 +81,6 @@ export const ADB_NODE_OPTIONS: {
     icon: <SearchOutlined />,
   },
   {
-    type: 'random_link',
-    label: 'Chọn mã ngẫu nhiên',
-    icon: <GlobalOutlined />,
-  },
-  {
     type: 'save_data',
     label: 'Lưu dữ liệu',
     icon: <TagsOutlined />,
@@ -214,14 +209,6 @@ export const DEFAULT_NODE_CONFIG: Record<AdbNodeType, any> = {
     timeoutSeconds: 5,
     autoScroll: false,
     maxScrollAttempts: 5,
-  },
-
-  random_link: {
-    delaySeconds: 0,
-    randomQuotaLink: {
-      mode: 'random',
-      links: [{ url: '', target: 1, minTarget: 1, maxTarget: 1 }],
-    },
   },
 
   save_data: {

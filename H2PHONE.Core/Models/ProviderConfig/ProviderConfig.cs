@@ -146,6 +146,8 @@ namespace H2PHONE.Core.Models.ProviderConfig
         public int GetOtpRetryPerProvider { get; set; } = 1;
 
         public int GetOtpDelaySeconds { get; set; }
+
+        public int GetOtpFailedCyclesBeforeSwitch { get; set; } = 1;
     }
 
     public sealed class PhoneProvider : BaseProvider

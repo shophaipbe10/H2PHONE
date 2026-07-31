@@ -1083,6 +1083,12 @@ namespace H2PHONE.Core.Services.ProviderConfig
                 provider.GetOtpDelaySeconds,
                 "lấy OTP Gmail"
             );
+            if (provider.GetOtpFailedCyclesBeforeSwitch < 1)
+            {
+                throw new Exception(
+                    "Số lượt OTP Gmail lỗi để đổi Provider phải lớn hơn hoặc bằng 1"
+                );
+            }
         }
 
         private static void ValidatePhoneProvider(

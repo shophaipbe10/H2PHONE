@@ -55,6 +55,7 @@ export const createGmailProvider = (name = ''): GmailProvider => ({
   getAccountDelaySeconds: 3,
   getOtpRetryPerProvider: 10,
   getOtpDelaySeconds: 5,
+  getOtpFailedCyclesBeforeSwitch: 1,
 })
 
 export const createPhoneProvider = (name = ''): PhoneProvider => ({
@@ -123,6 +124,7 @@ export const normalizeProviderConfig = (config?: ProviderConfig): ProviderConfig
         apiKey: provider.apiKey || legacyApiKeys?.[0]?.apiKey || '',
         getAccountMethod: provider.getAccountMethod ?? 'GET',
         getOtpMethod: provider.getOtpMethod ?? 'GET',
+        getOtpFailedCyclesBeforeSwitch: provider.getOtpFailedCyclesBeforeSwitch ?? 1,
       }
     }),
   },

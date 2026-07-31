@@ -6,6 +6,7 @@ using H2PHONE.Core.Services.ProviderConfig;
 using H2PHONE.Core.Services.Proxy;
 using H2PHONE.Core.Services.Notifications;
 using H2PHONE.Core.Services.WorkFlow.Helpers;
+using System.Collections.Concurrent;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
@@ -16,20 +17,25 @@ namespace H2PHONE.Core.Services.WorkFlow
     public sealed class WorkflowVariableService
     {
         private static readonly HttpClient HttpClient = new();
+        private readonly ConcurrentDictionary<string, int> _gmailOtpFailedCycles =
+            new(StringComparer.OrdinalIgnoreCase);
 
         private readonly ProviderConfigService _providerConfigService;
         private readonly ProxyService _proxyService;
         private readonly TelegramNotificationService _telegramNotificationService;
+        private readonly WorkflowCancellationService _workflowCancellationService;
 
         public WorkflowVariableService(
             ProviderConfigService providerConfigService,
             ProxyService proxyService,
-            TelegramNotificationService telegramNotificationService
+            TelegramNotificationService telegramNotificationService,
+            WorkflowCancellationService workflowCancellationService
         )
         {
             _providerConfigService = providerConfigService;
             _proxyService = proxyService;
             _telegramNotificationService = telegramNotificationService;
+            _workflowCancellationService = workflowCancellationService;
         }
 
         public async Task GetVariableAsync(
@@ -219,6 +225,7 @@ namespace H2PHONE.Core.Services.WorkFlow
 
                     ProxyResult result =
                         await SendWithRetryAsync(
+                            deviceId,
                             url,
                             currentProvider.GetProxyMethod,
                             BuildRequestValue(currentProvider.GetProxyBearerToken, providerApiKey.ApiKey, null, deviceId, null, variables),
@@ -301,6 +308,7 @@ namespace H2PHONE.Core.Services.WorkFlow
 
                     PhoneAccountResult result =
                         await SendWithRetryAsync(
+                            deviceId,
                             url,
                             currentProvider.GetPhoneMethod,
                             BuildRequestValue(currentProvider.GetPhoneBearerToken, currentProvider.ApiKey, currentProvider.ServiceCode, deviceId, null, variables),
@@ -400,6 +408,7 @@ namespace H2PHONE.Core.Services.WorkFlow
 
                     OtpResult result =
                         await SendWithRetryAsync(
+                            deviceId,
                             url,
                             currentProvider.GetOtpMethod,
                             BuildRequestValue(currentProvider.GetOtpBearerToken, currentProvider.ApiKey, currentProvider.ServiceCode, deviceId, requestId, variables),
@@ -451,6 +460,37 @@ namespace H2PHONE.Core.Services.WorkFlow
                 await _providerConfigService
                     .GetEnabledGmailProvidersAsync();
 
+            GmailProvider? providerToSwitch = providers.FirstOrDefault(provider =>
+                _gmailOtpFailedCycles.TryGetValue(
+                    BuildGmailOtpFailureKey(deviceId, provider.Id),
+                    out int failedCycles
+                ) &&
+                failedCycles >= Math.Max(1, provider.GetOtpFailedCyclesBeforeSwitch)
+            );
+
+            if (providerToSwitch != null && providers.Count > 1)
+            {
+                _gmailOtpFailedCycles.TryRemove(
+                    BuildGmailOtpFailureKey(deviceId, providerToSwitch.Id),
+                    out _
+                );
+
+                providers = providers
+                    .Where(provider =>
+                        !string.Equals(
+                            provider.Id,
+                            providerToSwitch.Id,
+                            StringComparison.OrdinalIgnoreCase
+                        ))
+                    .Concat(providers.Where(provider =>
+                        string.Equals(
+                            provider.Id,
+                            providerToSwitch.Id,
+                            StringComparison.OrdinalIgnoreCase
+                        )))
+                    .ToList();
+            }
+
             (
                 GmailAccountResult result,
                 GmailProvider provider
@@ -469,6 +509,7 @@ namespace H2PHONE.Core.Services.WorkFlow
 
                     GmailAccountResult result =
                         await SendWithRetryAsync(
+                            deviceId,
                             url,
                             currentProvider.GetAccountMethod,
                             BuildRequestValue(currentProvider.GetAccountBearerToken, currentProvider.ApiKey, currentProvider.ServiceCode, deviceId, null, variables),
@@ -546,64 +587,103 @@ namespace H2PHONE.Core.Services.WorkFlow
             string providerId =
                 WorkflowVariableHelper.GetText(
                     variables,
-                    "providerId"
+                    "providerId",
+                    required: true
                 );
 
             List<GmailProvider> providers =
                 await _providerConfigService
                     .GetEnabledGmailProvidersAsync();
 
-            providers = PrioritizeProvider(
-                providers,
-                providerId
-            );
+            GmailProvider? accountProvider =
+                providers.FirstOrDefault(
+                    provider =>
+                        string.Equals(
+                            provider.Id,
+                            providerId.Trim(),
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                );
 
-            (
-                OtpResult result,
-                GmailProvider provider
-            ) = await ExecuteProvidersAsync(
-                providers,
-                async currentProvider =>
-                {
-                    string url = BuildUrl(
-                        currentProvider.GetOtpUrl,
-                        currentProvider.ApiKey,
-                        currentProvider.ServiceCode,
-                        deviceId,
-                        requestId,
-                        variables
-                    );
+            if (accountProvider == null)
+            {
+                throw new Exception(
+                    $"Provider Gmail {providerId} đã cấp account không tồn tại hoặc đang tắt"
+                );
+            }
 
-                    OtpResult result =
-                        await SendWithRetryAsync(
-                            url,
-                            currentProvider.GetOtpMethod,
-                            BuildRequestValue(currentProvider.GetOtpBearerToken, currentProvider.ApiKey, currentProvider.ServiceCode, deviceId, requestId, variables),
-                            BuildRequestValue(currentProvider.GetOtpHeaders, currentProvider.ApiKey, currentProvider.ServiceCode, deviceId, requestId, variables),
-                            BuildRequestValue(currentProvider.GetOtpBody, currentProvider.ApiKey, currentProvider.ServiceCode, deviceId, requestId, variables),
-                            currentProvider.GetOtpRetryPerProvider,
-                            currentProvider.GetOtpDelaySeconds,
-                            currentProvider.Name,
-                            responseText =>
-                            {
-                                string otp =
-                                    ExtractRequiredText(
-                                        responseText,
-                                        currentProvider
-                                            .OtpResponsePath,
-                                        "OTP Gmail"
-                                    );
+            // OTP phải được lấy từ đúng provider đã cấp account/requestId.
+            // Chỉ node lấy account mới được phép chuyển sang provider khác.
+            providers = new List<GmailProvider> { accountProvider };
 
-                                return new OtpResult
-                                {
-                                    Otp = otp
-                                };
-                            }
+            OtpResult result;
+            GmailProvider provider;
+
+            try
+            {
+                (result, provider) = await ExecuteProvidersAsync(
+                    providers,
+                    async currentProvider =>
+                    {
+                        string url = BuildUrl(
+                            currentProvider.GetOtpUrl,
+                            currentProvider.ApiKey,
+                            currentProvider.ServiceCode,
+                            deviceId,
+                            requestId,
+                            variables
                         );
 
-                    return result;
-                },
-                (provider, exception) => NotifyProviderFailureAsync(deviceId, node, provider, exception, variables, notifyTelegramOnError)
+                        OtpResult otpResult =
+                            await SendWithRetryAsync(
+                                deviceId,
+                                url,
+                                currentProvider.GetOtpMethod,
+                                BuildRequestValue(currentProvider.GetOtpBearerToken, currentProvider.ApiKey, currentProvider.ServiceCode, deviceId, requestId, variables),
+                                BuildRequestValue(currentProvider.GetOtpHeaders, currentProvider.ApiKey, currentProvider.ServiceCode, deviceId, requestId, variables),
+                                BuildRequestValue(currentProvider.GetOtpBody, currentProvider.ApiKey, currentProvider.ServiceCode, deviceId, requestId, variables),
+                                currentProvider.GetOtpRetryPerProvider,
+                                currentProvider.GetOtpDelaySeconds,
+                                currentProvider.Name,
+                                responseText =>
+                                {
+                                    string otp =
+                                        ExtractRequiredText(
+                                            responseText,
+                                            currentProvider
+                                                .OtpResponsePath,
+                                            "OTP Gmail"
+                                        );
+
+                                    return new OtpResult
+                                    {
+                                        Otp = otp
+                                    };
+                                }
+                            );
+
+                        return otpResult;
+                    },
+                    (failedProvider, exception) => NotifyProviderFailureAsync(deviceId, node, failedProvider, exception, variables, notifyTelegramOnError)
+                );
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch
+            {
+                _gmailOtpFailedCycles.AddOrUpdate(
+                    BuildGmailOtpFailureKey(deviceId, accountProvider.Id),
+                    1,
+                    (_, failedCycles) => failedCycles + 1
+                );
+                throw;
+            }
+
+            _gmailOtpFailedCycles.TryRemove(
+                BuildGmailOtpFailureKey(deviceId, accountProvider.Id),
+                out _
             );
 
             variables["otp"] =
@@ -616,6 +696,11 @@ namespace H2PHONE.Core.Services.WorkFlow
                 provider.Name;
         }
 
+
+        private static string BuildGmailOtpFailureKey(
+            string deviceId,
+            string providerId
+        ) => $"{deviceId}\u001f{providerId}";
 
         private static ProviderApiKey ResolveProviderApiKey(
             ProxyProvider provider,
@@ -753,6 +838,10 @@ namespace H2PHONE.Core.Services.WorkFlow
 
                     return (result, provider);
                 }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
                 catch (Exception ex)
                 {
                     errors.Add($"{provider.Name}: {ex.Message}");
@@ -782,6 +871,11 @@ namespace H2PHONE.Core.Services.WorkFlow
             bool notifyTelegramOnError
         ) where TProvider : BaseProvider
         {
+            CancellationToken cancellationToken =
+                _workflowCancellationService.GetToken(deviceId);
+
+            cancellationToken.ThrowIfCancellationRequested();
+
             if (!notifyTelegramOnError || node == null)
             {
                 return;
@@ -794,8 +888,13 @@ namespace H2PHONE.Core.Services.WorkFlow
                     node,
                     provider.Name,
                     exception,
-                    variables
+                    variables,
+                    cancellationToken
                 );
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
             }
             catch
             {
@@ -803,7 +902,8 @@ namespace H2PHONE.Core.Services.WorkFlow
             }
         }
 
-        private static async Task<TResult> SendWithRetryAsync<TResult>(
+        private async Task<TResult> SendWithRetryAsync<TResult>(
+            string deviceId,
             string url,
             string method,
             string bearerToken,
@@ -815,6 +915,9 @@ namespace H2PHONE.Core.Services.WorkFlow
             Func<string, TResult> parseResponse
         )
         {
+            CancellationToken cancellationToken =
+                _workflowCancellationService.GetToken(deviceId);
+
             int safeRetryCount =
                 Math.Max(1, retryCount);
 
@@ -829,6 +932,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                 attempt++
             )
             {
+                cancellationToken.ThrowIfCancellationRequested();
+
                 try
                 {
                     using HttpRequestMessage request = new(
@@ -864,11 +969,11 @@ namespace H2PHONE.Core.Services.WorkFlow
                         }
                     }
                     using HttpResponseMessage response =
-                        await HttpClient.SendAsync(request);
+                        await HttpClient.SendAsync(request, cancellationToken);
 
                     string responseText =
                         await response.Content
-                            .ReadAsStringAsync();
+                            .ReadAsStringAsync(cancellationToken);
 
                     if (!response.IsSuccessStatusCode)
                     {
@@ -878,6 +983,10 @@ namespace H2PHONE.Core.Services.WorkFlow
                     }
 
                     return parseResponse(responseText);
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
                 }
                 catch (Exception ex)
                 {
@@ -891,7 +1000,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                         await Task.Delay(
                             TimeSpan.FromSeconds(
                                 safeDelaySeconds
-                            )
+                            ),
+                            cancellationToken
                         );
                     }
                 }

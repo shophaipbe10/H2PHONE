@@ -116,9 +116,57 @@ namespace H2PHONE.Core.Services.WorkFlow
                     Account = account,
                     Password = password,
                     DeviceId = deviceId,
+                    SaveMode = "auto",
                     CreatedAt = DateTimeOffset.Now
                 });
                 await WriteAsync(reservation.Date, progress);
+            }
+            finally { _lock.Release(); }
+        }
+
+        public async Task CommitStandaloneAsync(
+            string linkCode,
+            string data,
+            string deviceId,
+            string account,
+            string password
+        )
+        {
+            string normalizedLinkCode = linkCode.Trim();
+            if (string.IsNullOrWhiteSpace(normalizedLinkCode))
+                throw new Exception("Thiếu linkCode để lưu dữ liệu chạy độc lập");
+
+            await _lock.WaitAsync();
+            try
+            {
+                string date = DateTime.Now.ToString("yyyy-MM-dd");
+                LinkProgressFile progress = await ReadManualAsync(date);
+
+                if (progress.Values.SelectMany(link => link.SavedData).Any(item =>
+                    item.Data.Equals(data, StringComparison.OrdinalIgnoreCase)))
+                    throw new Exception($"Dữ liệu đã tồn tại trong file tiến độ: {data}");
+
+                if (!progress.TryGetValue(normalizedLinkCode, out LinkProgress? link))
+                {
+                    link = new LinkProgress { Target = 1 };
+                    progress[normalizedLinkCode] = link;
+                }
+                else
+                {
+                    link.Target = 1;
+                }
+
+                link.SavedData.Add(new SavedDataRecord
+                {
+                    Data = data,
+                    Account = account,
+                    Password = password,
+                    DeviceId = deviceId,
+                    SaveMode = "manual",
+                    CreatedAt = DateTimeOffset.Now
+                });
+
+                await WriteManualAsync(date, progress);
             }
             finally { _lock.Release(); }
         }
@@ -138,6 +186,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 {
                     Data = $"__cycle__:{reservation.Url}:{reservation.Sequence}",
                     DeviceId = deviceId,
+                    SaveMode = "auto",
                     CreatedAt = DateTimeOffset.Now
                 });
                 await WriteAsync(reservation.Date, progress);
@@ -184,7 +233,10 @@ namespace H2PHONE.Core.Services.WorkFlow
             finally { _lock.Release(); }
         }
 
-        public async Task<DailyStatistics> GetDailyStatisticsAsync(string? requestedDate = null)
+        public async Task<DailyStatistics> GetDailyStatisticsAsync(
+            string? requestedDate = null,
+            string? requestedMode = null
+        )
         {
             string date = string.IsNullOrWhiteSpace(requestedDate)
                 ? DateTime.Now.ToString("yyyy-MM-dd")
@@ -199,10 +251,26 @@ namespace H2PHONE.Core.Services.WorkFlow
             ))
                 throw new ArgumentException("Ngày phải có định dạng yyyy-MM-dd");
 
+            string mode = requestedMode?.Trim().ToLowerInvariant() ?? "all";
+            if (mode is not ("all" or "auto" or "manual"))
+                throw new ArgumentException("Chế độ thống kê phải là all, auto hoặc manual");
+
             await _lock.WaitAsync();
             try
             {
-                LinkProgressFile progress = await ReadAsync(date);
+                LinkProgressFile progress = mode == "manual"
+                    ? new LinkProgressFile()
+                    : await ReadAsync(date);
+                LinkProgressFile manualProgress = mode == "auto"
+                    ? new LinkProgressFile()
+                    : await ReadManualAsync(date);
+
+                foreach ((string linkCode, LinkProgress manualLink) in manualProgress)
+                {
+                    string displayKey = mode == "manual" ? linkCode : $"[Tay] {linkCode}";
+                    progress[displayKey] = manualLink;
+                }
+
                 List<LinkStatistics> links = progress
                     .Select(item =>
                     {
@@ -217,6 +285,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                                 record.Account,
                                 record.Password,
                                 record.DeviceId,
+                                record.SaveMode,
                                 record.CreatedAt
                             ))
                             .ToList();
@@ -248,7 +317,17 @@ namespace H2PHONE.Core.Services.WorkFlow
 
         private async Task<LinkProgressFile> ReadAsync(string date)
         {
-            string filePath = GetFilePath(date);
+            string filePath = GetAutoFilePath(date);
+
+            if (!File.Exists(filePath))
+            {
+                string legacyFilePath = GetLegacyFilePath(date);
+                if (File.Exists(legacyFilePath))
+                {
+                    filePath = legacyFilePath;
+                }
+            }
+
             if (!File.Exists(filePath)) return new LinkProgressFile();
             await using FileStream stream = File.OpenRead(filePath);
             return await JsonSerializer.DeserializeAsync<LinkProgressFile>(stream, JsonOptions) ?? new LinkProgressFile();
@@ -256,15 +335,35 @@ namespace H2PHONE.Core.Services.WorkFlow
 
         private async Task WriteAsync(string date, LinkProgressFile progress)
         {
-            Directory.CreateDirectory(_directoryPath);
-            string filePath = GetFilePath(date);
+            string filePath = GetAutoFilePath(date);
+            Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
             string temporaryPath = filePath + ".tmp";
             await using (FileStream stream = File.Create(temporaryPath))
                 await JsonSerializer.SerializeAsync(stream, progress, JsonOptions);
             File.Move(temporaryPath, filePath, true);
         }
 
-        private string GetFilePath(string date) => Path.Combine(_directoryPath, $"{date}.json");
+        private async Task<LinkProgressFile> ReadManualAsync(string date)
+        {
+            string filePath = GetManualFilePath(date);
+            if (!File.Exists(filePath)) return new LinkProgressFile();
+            await using FileStream stream = File.OpenRead(filePath);
+            return await JsonSerializer.DeserializeAsync<LinkProgressFile>(stream, JsonOptions) ?? new LinkProgressFile();
+        }
+
+        private async Task WriteManualAsync(string date, LinkProgressFile progress)
+        {
+            string filePath = GetManualFilePath(date);
+            Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
+            string temporaryPath = filePath + ".tmp";
+            await using (FileStream stream = File.Create(temporaryPath))
+                await JsonSerializer.SerializeAsync(stream, progress, JsonOptions);
+            File.Move(temporaryPath, filePath, true);
+        }
+
+        private string GetAutoFilePath(string date) => Path.Combine(_directoryPath, date, "auto.json");
+        private string GetManualFilePath(string date) => Path.Combine(_directoryPath, date, "manual.json");
+        private string GetLegacyFilePath(string date) => Path.Combine(_directoryPath, $"{date}.json");
         private static (int Minimum, int Maximum) ResolveTargetRange(QuotaLinkItem configured)
         {
             int fallback = Math.Max(1, configured.Target);
@@ -315,6 +414,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             string Account,
             string Password,
             string DeviceId,
+            string SaveMode,
             DateTimeOffset CreatedAt
         );
         private sealed class LinkProgressFile : Dictionary<string, LinkProgress> { }
@@ -325,6 +425,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             public string Account { get; set; } = string.Empty;
             public string Password { get; set; } = string.Empty;
             public string DeviceId { get; set; } = string.Empty;
+            public string SaveMode { get; set; } = "auto";
             public DateTimeOffset CreatedAt { get; set; }
         }
     }

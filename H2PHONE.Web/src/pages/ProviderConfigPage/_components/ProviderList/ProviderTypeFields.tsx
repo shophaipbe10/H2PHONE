@@ -117,6 +117,17 @@ export function GmailProviderFields({ fieldName }: ProviderFieldProps) {
         delayName="getOtpDelaySeconds"
         delayLabel="Delay lấy OTP seconds"
       />
+      <ConfigSection title="Điều kiện đổi Provider Gmail">
+        <FloatingField
+          name={[fieldName, 'getOtpFailedCyclesBeforeSwitch']}
+          watchName={['gmail', 'providers', fieldName, 'getOtpFailedCyclesBeforeSwitch']}
+          label="Số lượt OTP lỗi liên tiếp để đổi Provider"
+          type="number"
+          required
+          style={STYLES.DEFAULT}
+          config={{ number: { min: 1 } }}
+        />
+      </ConfigSection>
     </>
   )
 }

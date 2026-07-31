@@ -93,10 +93,6 @@ namespace H2PHONE.Core.Services.WorkFlow
                     );
                     return;
 
-                case "random_link":
-                    await RunRandomQuotaLinkNodeAsync(node, variables);
-                    return;
-
                 case "captcha":
                     await RunCaptchaNodeAsync(
                         deviceId,
@@ -511,30 +507,6 @@ namespace H2PHONE.Core.Services.WorkFlow
             return _linkQuotaService.ReleaseAsync(token?.ToString());
         }
 
-        private async Task RunRandomQuotaLinkNodeAsync(WorkflowNodeRequest node, Dictionary<string, object?> variables)
-        {
-            RandomQuotaLinkConfig? config = WorkflowNodeConfigParser
-                .Parse<RandomQuotaLinkConfigWrapper>(node)?.RandomQuotaLink;
-            string mode = config?.Mode?.Trim() ?? "random";
-            if (config?.Links == null || config.Links.Count == 0)
-                throw new Exception("Chưa cấu hình code và quota");
-
-            LinkQuotaService.Reservation? reservation =
-                await _linkQuotaService.ReserveAsync(config.Links, mode);
-            if (reservation == null)
-            {
-                variables["workflowQuotaCompleted"] = true;
-                variables["quotaMessage"] = "Tất cả code đã đủ quota trong ngày";
-                return;
-            }
-
-            variables["linkCode"] = reservation.Url;
-            variables["linkQuotaToken"] = reservation.Token;
-            variables["linkRunNumber"] = reservation.Sequence;
-            variables["linkQuotaTarget"] = reservation.Target;
-            variables["linkQuotaConfiguredLinks"] = config.Links;
-        }
-
         private async Task RunSaveDataNodeAsync(string deviceId, WorkflowNodeRequest node, Dictionary<string, object?> variables)
         {
             SaveDataConfig? config = WorkflowNodeConfigParser
@@ -544,9 +516,24 @@ namespace H2PHONE.Core.Services.WorkFlow
             string account = WorkflowVariableHelper.GetText(variables, "account").Trim();
             string password = WorkflowVariableHelper.GetText(variables, "password").Trim();
             string token = variables.TryGetValue("linkQuotaToken", out object? tokenValue) ? tokenValue?.ToString() ?? string.Empty : string.Empty;
+            string linkCode = WorkflowVariableHelper.GetText(variables, "linkCode").Trim();
             if (string.IsNullOrWhiteSpace(data)) throw new Exception($"Biến {{{{{variableName}}}}} chưa có dữ liệu");
-            if (string.IsNullOrWhiteSpace(token)) throw new Exception("Thiếu lượt giữ quota; cần chạy node Random code trước");
-            await _linkQuotaService.CommitAsync(token, data, deviceId, account, password);
+
+            if (string.IsNullOrWhiteSpace(token))
+            {
+                await _linkQuotaService.CommitStandaloneAsync(
+                    linkCode,
+                    data,
+                    deviceId,
+                    account,
+                    password
+                );
+            }
+            else
+            {
+                await _linkQuotaService.CommitAsync(token, data, deviceId, account, password);
+            }
+
             variables.Remove("linkQuotaToken");
             variables["savedData"] = data;
         }

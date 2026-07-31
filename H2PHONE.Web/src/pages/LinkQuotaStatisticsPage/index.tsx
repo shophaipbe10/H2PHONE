@@ -16,7 +16,8 @@ const today = dayjs().format('YYYY-MM-DD')
 
 export default function LinkQuotaStatisticsPage() {
   const [selectedDate, setSelectedDate] = useState(today)
-  const { data, isLoading, isFetching, refetch } = useGetLinkQuotaStatisticsQuery(selectedDate)
+  const [selectedMode, setSelectedMode] = useState<'all' | 'auto' | 'manual'>('all')
+  const { data, isLoading, isFetching, refetch } = useGetLinkQuotaStatisticsQuery({ date: selectedDate, mode: selectedMode })
 
   const summaryItems: Array<{ label: string; value: number; tone: StatisticCardTone }> = [
     { label: 'Tổng link', value: data?.totalLinks ?? 0, tone: 'blue' },
@@ -42,6 +43,20 @@ export default function LinkQuotaStatisticsPage() {
                 style={STYLES.DEFAULT}
                 config={{ allowClear: false, date: { format: 'DD/MM/YYYY' } }}
                 onChange={(value) => setSelectedDate(formatDate(value, 'ymd-dash') || today)}
+              />
+            </Form>
+            <Form initialValues={{ mode: 'all' }} className="w-full sm:min-w-[180px] lg:w-[200px] [&_.ant-form-item]:!mb-0">
+              <FloatingField
+                name="mode"
+                label="Chế độ lưu"
+                type="select"
+                style={STYLES.DEFAULT}
+                options={[
+                  { label: 'Tất cả', value: 'all' },
+                  { label: 'Auto', value: 'auto' },
+                  { label: 'Bằng tay', value: 'manual' },
+                ]}
+                onChange={(value) => setSelectedMode((value as 'all' | 'auto' | 'manual') || 'all')}
               />
             </Form>
             <GradientButton icon={<ReloadOutlined />} loading={isFetching} onClick={() => refetch()}>
@@ -101,6 +116,7 @@ export default function LinkQuotaStatisticsPage() {
                       <thead>
                         <tr>
                           <th className="w-16">#</th>
+                          <th className="w-28">Chế độ</th>
                           <th>Dữ liệu</th>
                           <th>Tài khoản</th>
                           <th>Mật khẩu</th>
@@ -112,6 +128,11 @@ export default function LinkQuotaStatisticsPage() {
                         {link.savedData.map((record, recordIndex) => (
                           <tr key={`${record.data}:${record.deviceId}:${record.createdAt}`}>
                             <td className="tabular-nums text-[var(--text-tertiary)]">{recordIndex + 1}</td>
+                            <td>
+                              <Badge tone={record.saveMode === 'manual' ? 'warning' : 'processing'} className="px-2 py-1">
+                                {record.saveMode === 'manual' ? 'Tay' : 'Auto'}
+                              </Badge>
+                            </td>
                             <td className="break-all font-mono text-xs text-[var(--text-primary)]">{record.data}</td>
                             <td className="break-all font-mono text-xs text-[var(--text-primary)]">{record.account || '--'}</td>
                             <td className="break-all font-mono text-xs text-[var(--text-primary)]">{record.password || '--'}</td>
