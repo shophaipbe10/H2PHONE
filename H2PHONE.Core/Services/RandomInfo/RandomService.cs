@@ -280,6 +280,17 @@ public static class RandomService
                 : result + padding;
         }
 
+        if (!result.Any(char.IsDigit))
+        {
+            int digitLength = Random.Shared.Next(1, Math.Min(4, result.Length) + 1);
+            int digitIndex = Random.Shared.Next(result.Length - digitLength + 1);
+            result = string.Concat(
+                result.AsSpan(0, digitIndex),
+                RandomDigits(digitLength),
+                result.AsSpan(digitIndex + digitLength)
+            );
+        }
+
         return result;
     }
 

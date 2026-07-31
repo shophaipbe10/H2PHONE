@@ -6,10 +6,13 @@ namespace H2PHONE.Core.Services.WorkFlow
     {
         private readonly ConcurrentDictionary<string, CancellationTokenSource> _sources =
             new(StringComparer.OrdinalIgnoreCase);
+        private readonly ConcurrentDictionary<string, CancellationTokenSource> _stopAfterCycleRequests =
+            new(StringComparer.OrdinalIgnoreCase);
 
         public CancellationTokenSource Start(string deviceId)
         {
             CancellationTokenSource source = new();
+            _stopAfterCycleRequests.TryRemove(deviceId, out _);
             _sources.AddOrUpdate(deviceId, source, (_, current) =>
             {
                 current.Cancel();
@@ -23,6 +26,23 @@ namespace H2PHONE.Core.Services.WorkFlow
             if (!_sources.TryGetValue(deviceId, out CancellationTokenSource? source)) return false;
             source.Cancel();
             return true;
+        }
+
+        public bool StopAfterCurrentCycle(string deviceId)
+        {
+            if (!_sources.TryGetValue(deviceId, out CancellationTokenSource? source) ||
+                source.IsCancellationRequested)
+                return false;
+
+            _stopAfterCycleRequests[deviceId] = source;
+            return true;
+        }
+
+        public bool ShouldStopAfterCurrentCycle(string deviceId)
+        {
+            return _sources.TryGetValue(deviceId, out CancellationTokenSource? source) &&
+                _stopAfterCycleRequests.TryGetValue(deviceId, out CancellationTokenSource? requestedSource) &&
+                ReferenceEquals(source, requestedSource);
         }
 
         public CancellationToken GetToken(string deviceId)
@@ -44,6 +64,8 @@ namespace H2PHONE.Core.Services.WorkFlow
         public void Complete(string deviceId, CancellationTokenSource source)
         {
             ((ICollection<KeyValuePair<string, CancellationTokenSource>>)_sources)
+                .Remove(new KeyValuePair<string, CancellationTokenSource>(deviceId, source));
+            ((ICollection<KeyValuePair<string, CancellationTokenSource>>)_stopAfterCycleRequests)
                 .Remove(new KeyValuePair<string, CancellationTokenSource>(deviceId, source));
             source.Dispose();
         }

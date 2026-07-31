@@ -1,4 +1,4 @@
-import { ExperimentOutlined, FileSearchOutlined, StopOutlined, ThunderboltOutlined } from '@ant-design/icons'
+import { ExperimentOutlined, FileSearchOutlined, PauseCircleOutlined, StopOutlined, ThunderboltOutlined } from '@ant-design/icons'
 import { Button, Empty, Spin, Table, Tooltip } from 'antd'
 import Badge from '@/components/Badge'
 import type { ColumnsType } from 'antd/es/table'
@@ -11,12 +11,14 @@ type DeviceTableProps = {
   loading: boolean
   randomLoading: boolean
   workflowStopping?: boolean
+  workflowGracefulStopping?: boolean
   runningWorkflowDeviceIds?: string[]
   selectedDevice: DeviceModelWithRealtime | null
   onOpenRandom: (device: DeviceModelWithRealtime) => void
   onOpenWorkflow: (device: DeviceModelWithRealtime) => void
   onOpenLogs: (device: DeviceModelWithRealtime) => void
   onStopWorkflow: (device: DeviceModelWithRealtime) => void
+  onStopWorkflowAfterCycle: (device: DeviceModelWithRealtime) => void
 }
 
 export default function DeviceTable({
@@ -24,12 +26,14 @@ export default function DeviceTable({
   loading,
   randomLoading,
   workflowStopping = false,
+  workflowGracefulStopping = false,
   runningWorkflowDeviceIds = [],
   selectedDevice,
   onOpenRandom,
   onOpenWorkflow,
   onOpenLogs,
   onStopWorkflow,
+  onStopWorkflowAfterCycle,
 }: DeviceTableProps) {
   const renderActions = (record: DeviceModelWithRealtime) => {
     const currentDeviceId = getDeviceKey(record)
@@ -42,7 +46,8 @@ export default function DeviceTable({
         <Tooltip title="Tạo / Thay đổi thông tin thiết bị"><Button type="primary" shape="circle" icon={<ExperimentOutlined />} loading={isRandomLoading} disabled={isWorkflowLoading} onClick={() => onOpenRandom(record)} className="!h-10 !w-10 !min-w-10 !border-0 !shadow-[0_4px_12px_rgba(var(--theme-primary-rgb),0.28)]" style={{ background: 'linear-gradient(135deg, var(--theme-primary) 0%, var(--theme-accent) 100%)', color: 'var(--text-on-primary)' }} /></Tooltip>
         <Tooltip title="Chạy luồng"><Button shape="circle" icon={<ThunderboltOutlined />} loading={isWorkflowLoading} disabled={isWorkflowLoading} onClick={() => onOpenWorkflow(record)} className="!h-10 !w-10 !min-w-10 !border-amber-300 !bg-amber-50 !text-amber-700 hover:!border-amber-400 hover:!bg-amber-100" /></Tooltip>
         <Tooltip title="Xem nhật ký luồng chạy"><Button shape="circle" icon={<FileSearchOutlined />} onClick={() => onOpenLogs(record)} className="!h-10 !w-10 !min-w-10 !border-blue-300 !bg-blue-50 !text-blue-700 hover:!border-blue-500 hover:!bg-blue-100" /></Tooltip>
-        {isWorkflowLoading && <Tooltip title="Dừng luồng"><Button danger shape="circle" icon={<StopOutlined />} loading={workflowStopping} onClick={() => onStopWorkflow(record)} aria-label="Dừng luồng" className="!h-10 !w-10 !min-w-10" /></Tooltip>}
+        {isWorkflowLoading && <Tooltip title="Dừng sau khi chạy xong lượt hiện tại"><Button shape="circle" icon={<PauseCircleOutlined />} loading={workflowGracefulStopping} disabled={workflowStopping} onClick={() => onStopWorkflowAfterCycle(record)} aria-label="Dừng vòng lặp sau lượt hiện tại" className="!h-10 !w-10 !min-w-10 !border-amber-300 !bg-amber-50 !text-amber-700 hover:!border-amber-400 hover:!bg-amber-100" /></Tooltip>}
+        {isWorkflowLoading && <Tooltip title="Dừng ngay"><Button danger shape="circle" icon={<StopOutlined />} loading={workflowStopping} disabled={workflowGracefulStopping} onClick={() => onStopWorkflow(record)} aria-label="Dừng ngay" className="!h-10 !w-10 !min-w-10" /></Tooltip>}
       </div>
     )
   }
@@ -103,7 +108,7 @@ export default function DeviceTable({
     {
       title: 'Thao tác',
       key: 'actions',
-      width: 260,
+      width: 310,
       align: 'center',
       fixed: 'right',
       render: (_: unknown, record) => <div className="flex justify-center">{renderActions(record)}</div>,

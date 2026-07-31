@@ -41,8 +41,9 @@ namespace H2PHONE.Core.Services.WorkFlow
                         link.Target = Random.Shared.Next(minimumTarget, maximumTarget + 1);
                     }
                     int reserved = _reservations.Values.Count(item => item.Date == date && item.Url.Equals(url, StringComparison.OrdinalIgnoreCase));
-                    int remaining = link.Target - link.SavedData.Count - reserved;
-                    int completed = link.SavedData.Count + reserved;
+                    int completedCount = GetCompletedCount(link);
+                    int remaining = link.Target - completedCount - reserved;
+                    int completed = completedCount + reserved;
                     if (remaining > 0) available.Add((url, remaining, completed + 1, completed, link.Target));
                 }
 
@@ -120,7 +121,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                     CreatedAt = DateTimeOffset.Now
                 });
                 await WriteAsync(reservation.Date, progress);
-                return link.SavedData.Count;
+                return GetCompletedCount(link);
             }
             finally { _lock.Release(); }
         }
@@ -172,7 +173,15 @@ namespace H2PHONE.Core.Services.WorkFlow
             finally { _lock.Release(); }
         }
 
-        public async Task<int> CompleteCycleAsync(string token, string deviceId)
+        public async Task ReleaseAsync(string? token)
+        {
+            if (string.IsNullOrWhiteSpace(token)) return;
+            await _lock.WaitAsync();
+            try { _reservations.Remove(token); }
+            finally { _lock.Release(); }
+        }
+
+        public async Task<int> CompleteCycleAsync(string token)
         {
             await _lock.WaitAsync();
             try
@@ -183,24 +192,10 @@ namespace H2PHONE.Core.Services.WorkFlow
                 if (!progress.TryGetValue(reservation.Url, out LinkProgress? link))
                     throw new Exception($"Không tìm thấy link trong file tiến độ: {reservation.Url}");
 
-                link.SavedData.Add(new SavedDataRecord
-                {
-                    Data = $"__cycle__:{reservation.Url}:{reservation.Sequence}",
-                    DeviceId = deviceId,
-                    SaveMode = "auto",
-                    CreatedAt = DateTimeOffset.Now
-                });
+                link.CompletedCycles++;
                 await WriteAsync(reservation.Date, progress);
-                return link.SavedData.Count;
+                return GetCompletedCount(link);
             }
-            finally { _lock.Release(); }
-        }
-
-        public async Task ReleaseAsync(string? token)
-        {
-            if (string.IsNullOrWhiteSpace(token)) return;
-            await _lock.WaitAsync();
-            try { _reservations.Remove(token); }
             finally { _lock.Release(); }
         }
 
@@ -226,7 +221,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                         progress.TryGetValue(group.Key, out LinkProgress? link);
                         return new ProgressSnapshot(
                             group.Key,
-                            link?.SavedData.Count ?? 0,
+                            link == null ? 0 : GetCompletedCount(link),
                             link?.Target ?? configured.Target
                         );
                     })
@@ -281,6 +276,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                             reservation.Url.Equals(item.Key, StringComparison.OrdinalIgnoreCase)
                         );
                         List<SavedDataStatistics> savedData = item.Value.SavedData
+                            .Where(record => !IsLegacyCycleRecord(record))
                             .OrderByDescending(record => record.CreatedAt)
                             .Select(record => new SavedDataStatistics(
                                 record.Data,
@@ -295,9 +291,9 @@ namespace H2PHONE.Core.Services.WorkFlow
                         return new LinkStatistics(
                             item.Key,
                             item.Value.Target,
-                            savedData.Count,
+                            GetCompletedCount(item.Value),
                             reserved,
-                            Math.Max(0, item.Value.Target - savedData.Count - reserved),
+                            Math.Max(0, item.Value.Target - GetCompletedCount(item.Value) - reserved),
                             savedData
                         );
                     })
@@ -420,7 +416,18 @@ namespace H2PHONE.Core.Services.WorkFlow
             DateTimeOffset CreatedAt
         );
         private sealed class LinkProgressFile : Dictionary<string, LinkProgress> { }
-        private sealed class LinkProgress { public int Target { get; set; } public List<SavedDataRecord> SavedData { get; set; } = new(); }
+        private static int GetCompletedCount(LinkProgress link) =>
+            link.SavedData.Count + Math.Max(0, link.CompletedCycles);
+
+        private static bool IsLegacyCycleRecord(SavedDataRecord record) =>
+            record.Data.StartsWith("__cycle__:", StringComparison.OrdinalIgnoreCase);
+
+        private sealed class LinkProgress
+        {
+            public int Target { get; set; }
+            public int CompletedCycles { get; set; }
+            public List<SavedDataRecord> SavedData { get; set; } = new();
+        }
         private sealed class SavedDataRecord
         {
             public string Data { get; set; } = string.Empty;

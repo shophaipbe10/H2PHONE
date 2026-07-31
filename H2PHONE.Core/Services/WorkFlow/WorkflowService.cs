@@ -412,6 +412,7 @@ namespace H2PHONE.Core.Services.WorkFlow
 
                 bool hasError =
                     errors.Count > 0;
+                variables["workflowRunSucceeded"] = !hasError;
 
                 return new
                 {
@@ -428,6 +429,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             }
             catch (OperationCanceledException)
             {
+                variables["workflowRunSucceeded"] = false;
                 await StatusNotifier.NotifyAsync(onStatusChanged, "Đã dừng workflow");
 
                 return new
@@ -444,6 +446,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             }
             catch (Exception exception)
             {
+                variables["workflowRunSucceeded"] = false;
                 onError?.Invoke(
                     exception,
                     $"Run workflow failed: {deviceId}"
@@ -470,7 +473,11 @@ namespace H2PHONE.Core.Services.WorkFlow
             }
             finally
             {
-                await _workflowNodeExecutor.ReleaseLinkQuotaReservationAsync(variables);
+                bool deferLinkQuotaRelease =
+                    variables.TryGetValue("deferLinkQuotaRelease", out object? deferValue) &&
+                    deferValue is true;
+                if (!deferLinkQuotaRelease)
+                    await _workflowNodeExecutor.ReleaseLinkQuotaReservationAsync(variables);
             }
         }
 
@@ -529,6 +536,14 @@ namespace H2PHONE.Core.Services.WorkFlow
             while (consecutiveErrors < maxErrors)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (_workflowCancellationService.ShouldStopAfterCurrentCycle(deviceId))
+                {
+                    await StatusNotifier.NotifyAsync(
+                        onStatusChanged,
+                        "Đã dừng vòng lặp sau khi hoàn tất lượt hiện tại"
+                    );
+                    return;
+                }
                 LinkQuotaService.Reservation? reservation = await _linkQuotaService
                     .ReserveAsync(configuredLinks, config.Mode ?? "random");
                 if (reservation == null) return;
@@ -557,7 +572,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                     ["linkRunNumber"] = reservation.Sequence,
                     ["linkQuotaTarget"] = reservation.Target,
                     ["linkQuotaConfiguredLinks"] = configuredLinks,
-                    ["cyclePosition"] = position
+                    ["cyclePosition"] = position,
+                    ["deferLinkQuotaRelease"] = true
                 };
 
                 HashSet<string> triggeredAfterWorkflows = new(StringComparer.OrdinalIgnoreCase);
@@ -578,51 +594,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                         if (isCompletionNode && !completionNodeReached)
                         {
                             completionNodeReached = true;
-                            int activeLinkSavedCount = 0;
-                            if (childVariables.TryGetValue("linkQuotaToken", out object? tokenValue))
-                            {
-                                activeLinkSavedCount = await _linkQuotaService.CompleteCycleAsync(
-                                    tokenValue?.ToString() ?? string.Empty,
-                                    deviceId
-                                );
-                                childVariables.Remove("linkQuotaToken");
-                            }
-                            else if (
-                                childVariables.TryGetValue("linkQuotaCurrent", out object? currentValue) &&
-                                currentValue is int current
-                            )
-                            {
-                                activeLinkSavedCount = current;
-                            }
                             childVariables["cycleCompleted"] = true;
-
-                            int telegramProgressInterval = Math.Max(0, config.TelegramProgressInterval);
-                            if (
-                                telegramProgressInterval > 0 &&
-                                activeLinkSavedCount > 0 &&
-                                activeLinkSavedCount % telegramProgressInterval == 0
-                            )
-                            {
-                                try
-                                {
-                                    List<LinkQuotaService.ProgressSnapshot> progress =
-                                        await _linkQuotaService.GetProgressAsync(configuredLinks);
-                                    await _telegramNotificationService.SendCycleProgressAsync(
-                                        deviceId,
-                                        node,
-                                        reservation.Url,
-                                        progress,
-                                        cancellationToken
-                                    );
-                                }
-                                catch (Exception telegramException)
-                                {
-                                    onError?.Invoke(
-                                        telegramException,
-                                        $"Send workflow cycle progress notification failed: deviceId={deviceId}"
-                                    );
-                                }
-                            }
                         }
                         WorkflowCycleRule? triggerRule = linkConfig.EnableChildWorkflowTrigger
                             ? linkConfig.TriggerRule
@@ -647,8 +619,11 @@ namespace H2PHONE.Core.Services.WorkFlow
                         }
                     }
                 );
+
                 if (!saved || !completionNodeReached)
                 {
+                    await _linkQuotaService.ReleaseAsync(reservation.Token);
+                    childVariables.Remove("linkQuotaToken");
                     consecutiveErrors++;
                     if (consecutiveErrors >= maxErrors)
                     {
@@ -686,6 +661,50 @@ namespace H2PHONE.Core.Services.WorkFlow
                     continue;
                 }
 
+                int activeLinkSavedCount = 0;
+                if (childVariables.TryGetValue("linkQuotaToken", out object? tokenValue))
+                {
+                    activeLinkSavedCount = await _linkQuotaService.CompleteCycleAsync(
+                        tokenValue?.ToString() ?? string.Empty
+                    );
+                    childVariables.Remove("linkQuotaToken");
+                }
+                else if (
+                    childVariables.TryGetValue("linkQuotaCurrent", out object? currentValue) &&
+                    currentValue is int current
+                )
+                {
+                    activeLinkSavedCount = current;
+                }
+
+                int telegramProgressInterval = Math.Max(0, config.TelegramProgressInterval);
+                if (
+                    telegramProgressInterval > 0 &&
+                    activeLinkSavedCount > 0 &&
+                    activeLinkSavedCount % telegramProgressInterval == 0
+                )
+                {
+                    try
+                    {
+                        List<LinkQuotaService.ProgressSnapshot> progress =
+                            await _linkQuotaService.GetProgressAsync(configuredLinks);
+                        await _telegramNotificationService.SendCycleProgressAsync(
+                            deviceId,
+                            node,
+                            reservation.Url,
+                            progress,
+                            cancellationToken
+                        );
+                    }
+                    catch (Exception telegramException)
+                    {
+                        onError?.Invoke(
+                            telegramException,
+                            $"Send workflow cycle progress notification failed: deviceId={deviceId}"
+                        );
+                    }
+                }
+
                 consecutiveErrors = 0;
 
                 // Trigger rules are collected while the parent workflow runs, but child
@@ -700,6 +719,15 @@ namespace H2PHONE.Core.Services.WorkFlow
                         randomDeviceInfoAsync, changeDeviceInfoAsync, onError, onWarning,
                         onStatusChanged, requireCompletionNode: false
                     );
+                }
+
+                if (_workflowCancellationService.ShouldStopAfterCurrentCycle(deviceId))
+                {
+                    await StatusNotifier.NotifyAsync(
+                        onStatusChanged,
+                        "Đã dừng vòng lặp sau khi hoàn tất lượt hiện tại"
+                    );
+                    return;
                 }
 
                 // RunSavedWorkflowAsync only returns after the main child workflow and every
@@ -744,12 +772,18 @@ namespace H2PHONE.Core.Services.WorkFlow
                 item.Type.Equals("start", StringComparison.OrdinalIgnoreCase));
             if (start == null) throw new Exception($"Workflow con {workflow.Name} không có node Start");
 
+            variables.Remove("workflowRunSucceeded");
             await RunDeviceWorkflowAsync(
                 deviceId, start, BuildNodeDictionary(workflow.Nodes),
                 BuildEdgesBySourceDictionary(workflow.Edges), randomDeviceInfoAsync,
                 changeDeviceInfoAsync, onError, onWarning, onStatusChanged, variables, onNodeSucceeded
             );
-            return !requireCompletionNode || variables.ContainsKey("cycleCompleted");
+            bool workflowRunSucceeded =
+                variables.TryGetValue("workflowRunSucceeded", out object? succeededValue) &&
+                succeededValue is true;
+            variables.Remove("workflowRunSucceeded");
+            return workflowRunSucceeded &&
+                (!requireCompletionNode || variables.ContainsKey("cycleCompleted"));
         }
 
         private static (string WorkflowId, string ChildWorkflowId) ResolveScheduledWorkflowPair(

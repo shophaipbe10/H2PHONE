@@ -16,6 +16,7 @@ import {
   useGetRunningWorkflowsQuery,
   useGetWorkflowsQuery,
   useRunWorkflowMutation,
+  useStopWorkflowAfterCycleMutation,
   useStopWorkflowMutation,
 } from '@/services/workFlow.service'
 import { getDeviceKey } from './helper'
@@ -51,6 +52,7 @@ export default function DevicePage() {
 
   const [runWorkflow] = useRunWorkflowMutation()
   const [stopWorkflow, { isLoading: isStoppingWorkflow }] = useStopWorkflowMutation()
+  const [stopWorkflowAfterCycle, { isLoading: isStoppingWorkflowAfterCycle }] = useStopWorkflowAfterCycleMutation()
 
   const {
     data: savedConfig,
@@ -169,6 +171,19 @@ export default function DevicePage() {
     }
   }
 
+  const handleStopWorkflowAfterCycle = async (device: DeviceModelWithRealtime) => {
+    const deviceId = getDeviceKey(device)
+    if (!deviceId) return
+
+    try {
+      const result = await stopWorkflowAfterCycle(deviceId).unwrap()
+      if (result.success) message.info(result.message)
+      else message.warning(result.message)
+    } catch (error: any) {
+      notiError(error, 'Yêu cầu dừng vòng lặp thất bại')
+    }
+  }
+
   const handleCloseModal = () => {
     setOpen(false)
   }
@@ -196,11 +211,13 @@ export default function DevicePage() {
         randomLoading={randomLoading}
         selectedDevice={selectedDevice}
         workflowStopping={isStoppingWorkflow}
+        workflowGracefulStopping={isStoppingWorkflowAfterCycle}
         runningWorkflowDeviceIds={runningWorkflowDeviceIds}
         onOpenRandom={handleOpenRandom}
         onOpenWorkflow={handleOpenWorkflowModal}
         onOpenLogs={handleOpenLogs}
         onStopWorkflow={handleStopWorkflow}
+        onStopWorkflowAfterCycle={handleStopWorkflowAfterCycle}
       />
 
       <DeviceWorkflowLogDrawer open={!!logDeviceId} deviceId={logDeviceId} onClose={() => setLogDeviceId('')} />

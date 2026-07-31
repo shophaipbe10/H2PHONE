@@ -256,5 +256,21 @@ namespace H2PHONE.Server.Controllers
                 message = stopped ? "Đã gửi lệnh dừng workflow" : "Device không có workflow đang chạy"
             });
         }
+
+        [HttpPost("stop-after-cycle/{deviceId}")]
+        public IActionResult StopAfterCurrentCycle(string deviceId)
+        {
+            if (string.IsNullOrWhiteSpace(deviceId))
+                return BadRequest(new { message = "Thiếu deviceId" });
+
+            bool requested = _workFlowManagerService.StopAfterCurrentCycle(deviceId.Trim());
+            return Ok(new
+            {
+                success = requested,
+                message = requested
+                    ? "Đã yêu cầu dừng sau khi hoàn tất lượt hiện tại"
+                    : "Device không có workflow đang chạy"
+            });
+        }
     }
 }
