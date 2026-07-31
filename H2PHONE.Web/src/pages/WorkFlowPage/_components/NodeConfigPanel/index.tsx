@@ -484,11 +484,18 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                           style={STYLES.DEFAULT}
                         />
                         <FloatingField
-                          name={[field.name, 'target']}
-                          watchName={['randomQuotaLink', 'links', field.name, 'target']}
-                          label="Số tài khoản"
+                          name={[field.name, 'minTarget']}
+                          watchName={['randomQuotaLink', 'links', field.name, 'minTarget']}
+                          label="Quota từ"
                           type="number"
-                          required
+                          rules={[{ type: 'number', min: 1, message: 'Quota phải từ 1 trở lên' }]}
+                          style={STYLES.DEFAULT}
+                        />
+                        <FloatingField
+                          name={[field.name, 'maxTarget']}
+                          watchName={['randomQuotaLink', 'links', field.name, 'maxTarget']}
+                          label="Quota đến"
+                          type="number"
                           rules={[{ type: 'number', min: 1, message: 'Quota phải từ 1 trở lên' }]}
                           style={STYLES.DEFAULT}
                         />
@@ -497,7 +504,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                         </GradientButton>
                       </section>
                     ))}
-                    <GradientButton variant="secondary" onClick={() => add({ url: '', target: 1 })}>
+                    <GradientButton variant="secondary" onClick={() => add({ url: '', target: 1, minTarget: 1, maxTarget: 1 })}>
                       + Thêm code
                     </GradientButton>
                   </div>
@@ -684,11 +691,19 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                               style={STYLES.DEFAULT}
                             />
                             <FloatingField
-                              name={[linkField.name, 'target']}
-                              watchName={['workflowCycle', 'links', linkField.name, 'target']}
-                              label="Quota"
+                              name={[linkField.name, 'minTarget']}
+                              watchName={['workflowCycle', 'links', linkField.name, 'minTarget']}
+                              label="Quota từ"
                               type="number"
-                              required
+                              rules={[{ type: 'number', min: 1, message: 'Quota phải từ 1 trở lên' }]}
+                              style={STYLES.DEFAULT}
+                            />
+                            <FloatingField
+                              name={[linkField.name, 'maxTarget']}
+                              watchName={['workflowCycle', 'links', linkField.name, 'maxTarget']}
+                              label="Quota đến"
+                              type="number"
+                              rules={[{ type: 'number', min: 1, message: 'Quota phải từ 1 trở lên' }]}
                               style={STYLES.DEFAULT}
                             />
                             <FloatingField

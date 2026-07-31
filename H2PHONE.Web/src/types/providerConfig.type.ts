@@ -1,7 +1,13 @@
 export type ProviderConfigTabKey = 'proxy' | 'gmail' | 'phone'
 export type ProviderHttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
-export type CodeSetItem = { value: string; quota: number; enabled: boolean }
+export type CodeSetItem = {
+  value: string
+  quota: number
+  quotaMin?: number
+  quotaMax?: number
+  enabled: boolean
+}
 export type CodeSetConfig = { id: string; name: string; codes: CodeSetItem[] }
 export type ScheduleGroup = { id: string; name: string; positions: string }
 export type ScheduleConfig = { id: string; name: string; cycleLength: number; groups: ScheduleGroup[] }

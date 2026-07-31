@@ -218,7 +218,10 @@ export const DEFAULT_NODE_CONFIG: Record<AdbNodeType, any> = {
 
   random_link: {
     delaySeconds: 0,
-    randomQuotaLink: { mode: 'random', links: [{ url: '', target: 1 }] },
+    randomQuotaLink: {
+      mode: 'random',
+      links: [{ url: '', target: 1, minTarget: 1, maxTarget: 1 }],
+    },
   },
 
   save_data: {

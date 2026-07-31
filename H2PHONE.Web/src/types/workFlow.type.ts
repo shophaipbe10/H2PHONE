@@ -99,7 +99,12 @@ export type OpenWebConfig = {
   fallbackCode?: string
 }
 
-export type QuotaLinkItem = { url?: string; target?: number }
+export type QuotaLinkItem = {
+  url?: string
+  target?: number
+  minTarget?: number
+  maxTarget?: number
+}
 export type RandomQuotaLinkConfig = { mode?: 'random' | 'sequential'; links?: QuotaLinkItem[] }
 export type SaveDataConfig = { variableName?: string }
 export type WorkflowCycleRule = {

@@ -23,7 +23,7 @@ export default function CodeConfigTab() {
               const config = configs[index]
               return <button key={field.key} type="button" onClick={() => setSelectedIndex(index)} className={`rounded-xl border p-3 text-left ${index === activeIndex ? 'border-blue-400 bg-blue-50' : 'border-[#AAD6FF] bg-white hover:bg-[var(--bg-hover)]'}`}><div className="flex justify-between gap-2"><span className="truncate text-sm font-semibold">{config?.name || `Bộ code ${index + 1}`}</span><Badge tone={index === activeIndex ? 'blue' : 'default'}>{config?.codes?.length ?? 0} code</Badge></div></button>
             })}
-            <GradientButton variant="secondary" onClick={() => { add({ id: crypto.randomUUID(), name: `Bộ code ${fields.length + 1}`, codes: [{ value: '', quota: 1, enabled: true }] }); setSelectedIndex(fields.length) }}>+ Tạo bộ code</GradientButton>
+            <GradientButton variant="secondary" onClick={() => { add({ id: crypto.randomUUID(), name: `Bộ code ${fields.length + 1}`, codes: [{ value: '', quota: 1, quotaMin: 1, quotaMax: 1, enabled: true }] }); setSelectedIndex(fields.length) }}>+ Tạo bộ code</GradientButton>
           </aside>
 
           {fields.length === 0 ? (
@@ -38,10 +38,11 @@ export default function CodeConfigTab() {
                     {codeFields.map((field, index) => (
                       <div
                         key={field.key}
-                        className="grid gap-4 rounded-xl border border-[#AAD6FF] bg-[var(--bg-layout)] p-4 lg:grid-cols-[minmax(0,1fr)_160px_80px_32px] lg:items-center"
+                        className="grid gap-4 rounded-xl border border-[#AAD6FF] bg-[var(--bg-layout)] p-4 lg:grid-cols-[minmax(0,1fr)_130px_130px_80px_32px] lg:items-center"
                       >
                         <FloatingField name={[field.name, 'value']} watchName={['codeConfigs', activeIndex, 'codes', field.name, 'value']} label={`Code ${index + 1}`} required style={STYLES.DEFAULT} />
-                        <FloatingField name={[field.name, 'quota']} watchName={['codeConfigs', activeIndex, 'codes', field.name, 'quota']} label="Quota" type="number" required rules={[{ type: 'number', min: 1, message: 'Quota phải từ 1 trở lên' }]} style={STYLES.DEFAULT} />
+                        <FloatingField name={[field.name, 'quotaMin']} watchName={['codeConfigs', activeIndex, 'codes', field.name, 'quotaMin']} label="Quota từ" type="number" required rules={[{ type: 'number', min: 1, message: 'Quota phải từ 1 trở lên' }]} style={STYLES.DEFAULT} />
+                        <FloatingField name={[field.name, 'quotaMax']} watchName={['codeConfigs', activeIndex, 'codes', field.name, 'quotaMax']} label="Quota đến" type="number" required rules={[{ type: 'number', min: 1, message: 'Quota phải từ 1 trở lên' }]} style={STYLES.DEFAULT} />
                         <div className="flex items-center justify-center">
                           <Form.Item name={[field.name, 'enabled']} valuePropName="checked" className="!mb-0">
                             <Switch aria-label={`Bật hoặc tắt code ${index + 1}`} />
@@ -59,7 +60,7 @@ export default function CodeConfigTab() {
                         </Tooltip>
                       </div>
                     ))}
-                    <GradientButton variant="secondary" onClick={() => addCode({ value: '', quota: 1, enabled: true })}>+ Thêm code</GradientButton>
+                    <GradientButton variant="secondary" onClick={() => addCode({ value: '', quota: 1, quotaMin: 1, quotaMax: 1, enabled: true })}>+ Thêm code</GradientButton>
                   </div>
                 )}
               </Form.List>

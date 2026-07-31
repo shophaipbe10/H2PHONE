@@ -11,6 +11,9 @@
 
   <ItemGroup>
     <Content Include="meo.ico" />
+    <Content Include="meo.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
 
   <ItemGroup>
