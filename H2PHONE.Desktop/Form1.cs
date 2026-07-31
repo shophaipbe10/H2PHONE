@@ -1,5 +1,5 @@
 using H2PHONE.Desktop.Services;
-using Microsoft.Web.WebView2.WinForms;
+
 
 namespace H2PHONE.Desktop;
 
@@ -28,6 +28,20 @@ public partial class Form1 : Form
 
         Shown += Form1_Shown;
         FormClosing += Form1_FormClosing;
+    }
+    private static bool IsWebView2RuntimeInstalled()
+    {
+        try
+        {
+            string version =
+                CoreWebView2Environment.GetAvailableBrowserVersionString();
+
+            return !string.IsNullOrWhiteSpace(version);
+        }
+        catch (WebView2RuntimeNotFoundException)
+        {
+            return false;
+        }
     }
 
     private void InitializeLoadingView()
@@ -266,4 +280,6 @@ public partial class Form1 : Form
         _serverService.Dispose();
         _shutdownCts.Dispose();
     }
+
+
 }
