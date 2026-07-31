@@ -4,6 +4,7 @@ using H2PHONE.Core.Models.WorkFlow;
 using H2PHONE.Core.Requests.WorkFlow;
 using H2PHONE.Core.Services.ProviderConfig;
 using H2PHONE.Core.Services.Proxy;
+using H2PHONE.Core.Services.Notifications;
 using H2PHONE.Core.Services.WorkFlow.Helpers;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -18,14 +19,17 @@ namespace H2PHONE.Core.Services.WorkFlow
 
         private readonly ProviderConfigService _providerConfigService;
         private readonly ProxyService _proxyService;
+        private readonly TelegramNotificationService _telegramNotificationService;
 
         public WorkflowVariableService(
             ProviderConfigService providerConfigService,
-            ProxyService proxyService
+            ProxyService proxyService,
+            TelegramNotificationService telegramNotificationService
         )
         {
             _providerConfigService = providerConfigService;
             _proxyService = proxyService;
+            _telegramNotificationService = telegramNotificationService;
         }
 
         public async Task GetVariableAsync(
@@ -34,10 +38,10 @@ namespace H2PHONE.Core.Services.WorkFlow
             Dictionary<string, object?> variables
         )
         {
-            GetVariableConfig? config =
+            GetVariableConfigWrapper? configWrapper =
                 WorkflowNodeConfigParser
-                    .Parse<GetVariableConfigWrapper>(node)?
-                    .GetVariable;
+                    .Parse<GetVariableConfigWrapper>(node);
+            GetVariableConfig? config = configWrapper?.GetVariable;
 
             if (config == null)
             {
@@ -57,35 +61,45 @@ namespace H2PHONE.Core.Services.WorkFlow
                 case "proxy":
                     await GetProxyAsync(
                         deviceId,
-                        variables
+                        variables,
+                        node,
+                        configWrapper?.NotifyTelegramOnError == true
                     );
                     return;
 
                 case "phone":
                     await GetPhoneAsync(
                         deviceId,
-                        variables
+                        variables,
+                        node,
+                        configWrapper?.NotifyTelegramOnError == true
                     );
                     return;
 
                 case "phone_otp":
                     await GetPhoneOtpAsync(
                         deviceId,
-                        variables
+                        variables,
+                        node,
+                        configWrapper?.NotifyTelegramOnError == true
                     );
                     return;
 
                 case "gmail":
                     await GetGmailAsync(
                         deviceId,
-                        variables
+                        variables,
+                        node,
+                        configWrapper?.NotifyTelegramOnError == true
                     );
                     return;
 
                 case "gmail_otp":
                     await GetGmailOtpAsync(
                         deviceId,
-                        variables
+                        variables,
+                        node,
+                        configWrapper?.NotifyTelegramOnError == true
                     );
                     return;
 
@@ -126,7 +140,9 @@ namespace H2PHONE.Core.Services.WorkFlow
 
         private async Task GetProxyAsync(
             string deviceId,
-            Dictionary<string, object?> variables
+            Dictionary<string, object?> variables,
+            WorkflowNodeRequest? node = null,
+            bool notifyTelegramOnError = false
         )
         {
             ProxyDeviceConfig? deviceConfig =
@@ -208,10 +224,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                             BuildRequestValue(currentProvider.GetProxyBearerToken, providerApiKey.ApiKey, null, deviceId, null, variables),
                             BuildRequestValue(currentProvider.GetProxyHeaders, providerApiKey.ApiKey, null, deviceId, null, variables),
                             BuildRequestValue(currentProvider.GetProxyBody, providerApiKey.ApiKey, null, deviceId, null, variables),
-                            currentProvider
-                                .GetProxyRetryPerProvider,
-                            currentProvider
-                                .GetProxyDelaySeconds,
+                            currentProvider.GetProxyRetryPerProvider,
+                            currentProvider.GetProxyDelaySeconds,
                             currentProvider.Name,
                             responseText =>
                             {
@@ -232,7 +246,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                         );
 
                     return result;
-                }
+                },
+                (provider, exception) => NotifyProviderFailureAsync(deviceId, node, provider, exception, variables, notifyTelegramOnError)
             );
 
             variables["proxy"] =
@@ -259,7 +274,9 @@ namespace H2PHONE.Core.Services.WorkFlow
 
         private async Task GetPhoneAsync(
             string deviceId,
-            Dictionary<string, object?> variables
+            Dictionary<string, object?> variables,
+            WorkflowNodeRequest node,
+            bool notifyTelegramOnError
         )
         {
             List<PhoneProvider> providers =
@@ -289,10 +306,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                             BuildRequestValue(currentProvider.GetPhoneBearerToken, currentProvider.ApiKey, currentProvider.ServiceCode, deviceId, null, variables),
                             BuildRequestValue(currentProvider.GetPhoneHeaders, currentProvider.ApiKey, currentProvider.ServiceCode, deviceId, null, variables),
                             BuildRequestValue(currentProvider.GetPhoneBody, currentProvider.ApiKey, currentProvider.ServiceCode, deviceId, null, variables),
-                            currentProvider
-                                .GetPhoneRetryPerProvider,
-                            currentProvider
-                                .GetPhoneDelaySeconds,
+                            currentProvider.GetPhoneRetryPerProvider,
+                            currentProvider.GetPhoneDelaySeconds,
                             currentProvider.Name,
                             responseText =>
                             {
@@ -321,7 +336,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                         );
 
                     return result;
-                }
+                },
+                (provider, exception) => NotifyProviderFailureAsync(deviceId, node, provider, exception, variables, notifyTelegramOnError)
             );
 
             variables["account"] =
@@ -339,7 +355,9 @@ namespace H2PHONE.Core.Services.WorkFlow
 
         private async Task GetPhoneOtpAsync(
             string deviceId,
-            Dictionary<string, object?> variables
+            Dictionary<string, object?> variables,
+            WorkflowNodeRequest node,
+            bool notifyTelegramOnError
         )
         {
             string requestId =
@@ -387,10 +405,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                             BuildRequestValue(currentProvider.GetOtpBearerToken, currentProvider.ApiKey, currentProvider.ServiceCode, deviceId, requestId, variables),
                             BuildRequestValue(currentProvider.GetOtpHeaders, currentProvider.ApiKey, currentProvider.ServiceCode, deviceId, requestId, variables),
                             BuildRequestValue(currentProvider.GetOtpBody, currentProvider.ApiKey, currentProvider.ServiceCode, deviceId, requestId, variables),
-                            currentProvider
-                                .GetOtpRetryPerProvider,
-                            currentProvider
-                                .GetOtpDelaySeconds,
+                            currentProvider.GetOtpRetryPerProvider,
+                            currentProvider.GetOtpDelaySeconds,
                             currentProvider.Name,
                             responseText =>
                             {
@@ -410,7 +426,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                         );
 
                     return result;
-                }
+                },
+                (provider, exception) => NotifyProviderFailureAsync(deviceId, node, provider, exception, variables, notifyTelegramOnError)
             );
 
             variables["otp"] =
@@ -425,7 +442,9 @@ namespace H2PHONE.Core.Services.WorkFlow
 
         private async Task GetGmailAsync(
             string deviceId,
-            Dictionary<string, object?> variables
+            Dictionary<string, object?> variables,
+            WorkflowNodeRequest node,
+            bool notifyTelegramOnError
         )
         {
             List<GmailProvider> providers =
@@ -455,10 +474,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                             BuildRequestValue(currentProvider.GetAccountBearerToken, currentProvider.ApiKey, currentProvider.ServiceCode, deviceId, null, variables),
                             BuildRequestValue(currentProvider.GetAccountHeaders, currentProvider.ApiKey, currentProvider.ServiceCode, deviceId, null, variables),
                             BuildRequestValue(currentProvider.GetAccountBody, currentProvider.ApiKey, currentProvider.ServiceCode, deviceId, null, variables),
-                            currentProvider
-                                .GetAccountRetryPerProvider,
-                            currentProvider
-                                .GetAccountDelaySeconds,
+                            currentProvider.GetAccountRetryPerProvider,
+                            currentProvider.GetAccountDelaySeconds,
                             currentProvider.Name,
                             responseText =>
                             {
@@ -493,7 +510,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                         );
 
                     return result;
-                }
+                },
+                (provider, exception) => NotifyProviderFailureAsync(deviceId, node, provider, exception, variables, notifyTelegramOnError)
             );
 
             variables["account"] =
@@ -513,7 +531,9 @@ namespace H2PHONE.Core.Services.WorkFlow
 
         private async Task GetGmailOtpAsync(
             string deviceId,
-            Dictionary<string, object?> variables
+            Dictionary<string, object?> variables,
+            WorkflowNodeRequest node,
+            bool notifyTelegramOnError
         )
         {
             string requestId =
@@ -561,10 +581,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                             BuildRequestValue(currentProvider.GetOtpBearerToken, currentProvider.ApiKey, currentProvider.ServiceCode, deviceId, requestId, variables),
                             BuildRequestValue(currentProvider.GetOtpHeaders, currentProvider.ApiKey, currentProvider.ServiceCode, deviceId, requestId, variables),
                             BuildRequestValue(currentProvider.GetOtpBody, currentProvider.ApiKey, currentProvider.ServiceCode, deviceId, requestId, variables),
-                            currentProvider
-                                .GetOtpRetryPerProvider,
-                            currentProvider
-                                .GetOtpDelaySeconds,
+                            currentProvider.GetOtpRetryPerProvider,
+                            currentProvider.GetOtpDelaySeconds,
                             currentProvider.Name,
                             responseText =>
                             {
@@ -584,7 +602,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                         );
 
                     return result;
-                }
+                },
+                (provider, exception) => NotifyProviderFailureAsync(deviceId, node, provider, exception, variables, notifyTelegramOnError)
             );
 
             variables["otp"] =
@@ -712,7 +731,8 @@ namespace H2PHONE.Core.Services.WorkFlow
         private static async Task<(TResult Result, TProvider Provider)>
             ExecuteProvidersAsync<TProvider, TResult>(
                 List<TProvider> providers,
-                Func<TProvider, Task<TResult>> action
+                Func<TProvider, Task<TResult>> action,
+                Func<TProvider, Exception, Task> onProviderFailed
             )
             where TProvider : BaseProvider
         {
@@ -729,19 +749,15 @@ namespace H2PHONE.Core.Services.WorkFlow
             {
                 try
                 {
-                    TResult result =
-                        await action(provider);
+                    TResult result = await action(provider);
 
-                    return (
-                        result,
-                        provider
-                    );
+                    return (result, provider);
                 }
                 catch (Exception ex)
                 {
-                    errors.Add(
-                        $"{provider.Name}: {ex.Message}"
-                    );
+                    errors.Add($"{provider.Name}: {ex.Message}");
+
+                    await onProviderFailed(provider, ex);
 
                     if (!provider.SwitchProviderWhenFailed)
                     {
@@ -755,6 +771,36 @@ namespace H2PHONE.Core.Services.WorkFlow
                     ? "Không lấy được dữ liệu từ Provider"
                     : string.Join(" | ", errors)
             );
+        }
+
+        private async Task NotifyProviderFailureAsync<TProvider>(
+            string deviceId,
+            WorkflowNodeRequest? node,
+            TProvider provider,
+            Exception exception,
+            IReadOnlyDictionary<string, object?> variables,
+            bool notifyTelegramOnError
+        ) where TProvider : BaseProvider
+        {
+            if (!notifyTelegramOnError || node == null)
+            {
+                return;
+            }
+
+            try
+            {
+                await _telegramNotificationService.SendProviderErrorAsync(
+                    deviceId,
+                    node,
+                    provider.Name,
+                    exception,
+                    variables
+                );
+            }
+            catch
+            {
+                // Telegram failure must not prevent switching to the next provider.
+            }
         }
 
         private static async Task<TResult> SendWithRetryAsync<TResult>(
