@@ -51,6 +51,7 @@ export const devicesApi = createApi({
         url: '',
         method: 'GET',
       }),
+      keepUnusedDataFor: 60 * 60,
       transformResponse: (response: ApiResponse<DeviceModelWithRealtime[]>) => {
         return response.data || []
       },
