@@ -186,7 +186,7 @@ Do not use dark hard-coded colors such as `#020617`, `#0b1220`, `#111827`, `bg-s
 
 ## Buttons
 
-- Prefer `src/components/GradientButton` for user-facing actions.
+- Prefer `src/components/ActionButton` for user-facing actions.
 - Available variants:
   - `primary`: main save/change/run action.
   - `secondary`: alternate blue action.
@@ -226,7 +226,7 @@ Do not use dark hard-coded colors such as `#020617`, `#0b1220`, `#111827`, `bg-s
 - Modal surfaces are white with blue accents, `#AAD6FF` borders, and scoped classes.
 - All modals in the same feature must use one consistent shell: gradient header with icon/title and the standard red close button, padded light body containing bordered white sections, and a white bordered footer with neutral cancel plus primary action buttons. Reuse an existing feature modal as the visual reference; do not invent a separate modal layout for a new action.
 - Modal content should be split into clear sections with `gap-4`.
-- Use `FloatingField` for supported visible fields, `Badge` for metadata/status, and `GradientButton` for footer actions.
+- Use `FloatingField` for supported visible fields, `Badge` for metadata/status, and `ActionButton` for footer actions.
 - Modal portal styling must be scoped using `rootClassName`; Select dropdowns must use a stable popup class when page-specific styling is needed.
 - Every destructive delete confirmation must use `src/components/DeleteConfirmModal`. Do not create page-local delete modals, call `Modal.confirm`, or introduce `Popconfirm` for deletion flows.
 
@@ -287,7 +287,7 @@ When creating or substantially redesigning a page, use the existing application 
 ### Shared visual building blocks
 
 - Use `PageSectionHeader` for the standard page introduction/header instead of recreating its icon/title/description shell.
-- Use `PageSkeleton`, `WrapTable`, `TablePagination`, `ListCardTable`, `GradientButton`, `Badge`, `FloatingField`, and `DeleteConfirmModal` through their shared APIs whenever the matching UI is needed.
+- Use `PageSkeleton`, `WrapTable`, `TablePagination`, `ListCardTable`, `ActionButton`, `Badge`, `FloatingField`, and `DeleteConfirmModal` through their shared APIs whenever the matching UI is needed.
 - Use `ProgressIndicator`, `ProgressPercentBadge`, or `ProgressBar` for completion percentages. Keep the shared thresholds: 0-30 red, greater than 30-50 amber, greater than 50-80 blue, and greater than 80 green.
 - Do not copy shared component JSX or styling into a page. Extend the shared component with a backwards-compatible prop when multiple consumers need a legitimate variation.
 - Page sections and outer cards must use `rounded-2xl`; do not introduce `rounded-3xl`. Nested controls and compact inner groups may use `rounded-xl`.
@@ -312,7 +312,7 @@ Before handing off UI changes:
 1. Confirm no business logic or payload names changed unintentionally.
 2. Search for new unscoped AntD selectors and generated AntD hash selectors.
 3. Confirm new visible fields use `FloatingField` where supported.
-4. Confirm statuses/counts use `Badge` and actions use `GradientButton` where appropriate.
+4. Confirm statuses/counts use `Badge` and actions use `ActionButton` where appropriate.
 5. Confirm sections use `gap-4`, `#AAD6FF` borders, and the standard blue shadow where applicable.
 6. Run ESLint on changed files.
 7. Run `npx vite build`.

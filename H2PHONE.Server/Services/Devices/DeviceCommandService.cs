@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using H2PHONE.Core.Services.Android;
 
 namespace H2PHONE.Server.Services.Devices
 {
@@ -23,7 +24,7 @@ namespace H2PHONE.Server.Services.Devices
             return normalizedTool switch
             {
                 "adb" => await RunAdbAsync(deviceId, arguments, cancellationToken),
-                "scrcpy" => StartScrcpy(deviceId, arguments),
+                "scrcpy" => OpenScrcpy(deviceId, arguments),
                 _ => throw new ArgumentException("Chỉ hỗ trợ công cụ adb hoặc scrcpy.", nameof(tool))
             };
         }
@@ -89,29 +90,14 @@ namespace H2PHONE.Server.Services.Devices
             return result.Length > 0 ? result : "Lệnh đã chạy thành công (không có output).";
         }
 
-        private static string StartScrcpy(string deviceId, IReadOnlyList<string> commandArguments)
+        private static string OpenScrcpy(string deviceId, IReadOnlyList<string> commandArguments)
         {
-            string scrcpyPath = Path.Combine(AppContext.BaseDirectory, "Resources", "scrcpy", "scrcpy.exe");
-            if (!File.Exists(scrcpyPath))
-                throw new FileNotFoundException("Không tìm thấy scrcpy.exe tại: " + scrcpyPath, scrcpyPath);
-
             var arguments = commandArguments.ToList();
             if (arguments.Count > 0 && (arguments[0].Equals("scrcpy", StringComparison.OrdinalIgnoreCase) ||
                                         arguments[0].Equals("scry", StringComparison.OrdinalIgnoreCase)))
                 arguments.RemoveAt(0);
 
-            var startInfo = new ProcessStartInfo
-            {
-                FileName = scrcpyPath,
-                WorkingDirectory = Path.GetDirectoryName(scrcpyPath)!,
-                UseShellExecute = false
-            };
-            startInfo.ArgumentList.Add("-s");
-            startInfo.ArgumentList.Add(deviceId);
-            foreach (string argument in arguments)
-                startInfo.ArgumentList.Add(argument);
-
-            Process.Start(startInfo);
+            ScrcpyService.OpenDeviceScreen(deviceId, arguments);
             return "Đã mở scrcpy cho thiết bị.";
         }
 

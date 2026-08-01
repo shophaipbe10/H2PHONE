@@ -1,5 +1,5 @@
 import Badge from '@/components/Badge'
-import GradientButton from '@/components/GradientButton'
+import ActionButton from '@/components/ActionButton'
 import PageSectionHeader from '@/components/PageSectionHeader'
 import {
   useDeleteProxyDeviceConfigMutation,
@@ -38,11 +38,14 @@ export default function ProxyPage() {
     [devices],
   )
 
-  const prepareProxyDeviceConfigs = useCallback((configs: ProxyDeviceConfigsState['deviceConfigs']) => {
-    if (!isDeepEqual(form.getFieldValue('deviceConfigs'), configs)) {
-      form.setFieldsValue({ deviceConfigs: configs })
-    }
-  }, [form])
+  const prepareProxyDeviceConfigs = useCallback(
+    (configs: ProxyDeviceConfigsState['deviceConfigs']) => {
+      if (!isDeepEqual(form.getFieldValue('deviceConfigs'), configs)) {
+        form.setFieldsValue({ deviceConfigs: configs })
+      }
+    },
+    [form],
+  )
   const preparedProxyDeviceConfigs = useDeferredRenderValue(proxyDeviceConfigs, prepareProxyDeviceConfigs)
   const formReady = Boolean(preparedProxyDeviceConfigs)
 
@@ -84,9 +87,9 @@ export default function ProxyPage() {
           actions={
             <>
               <Badge tone="blue">{deviceConfigs.length} cấu hình</Badge>
-              <GradientButton onClick={handleSave} icon={<SaveOutlined />} loading={isSaving} disabled={isFetching}>
+              <ActionButton onClick={handleSave} icon={<SaveOutlined />} loading={isSaving} disabled={isFetching}>
                 Lưu cấu hình
-              </GradientButton>
+              </ActionButton>
             </>
           }
         />

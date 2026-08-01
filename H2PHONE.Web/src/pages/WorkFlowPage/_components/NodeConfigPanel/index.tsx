@@ -4,7 +4,7 @@ import { useDeferredValue, useEffect, useMemo, useRef } from 'react'
 import type { Node } from '@xyflow/react'
 import FloatingField from '@/components/FloatingField'
 import { STYLES } from '@/components/FloatingField/floating-presets'
-import GradientButton from '@/components/GradientButton'
+import ActionButton from '@/components/ActionButton'
 import type { AdbFlowNodeData, AdbNodeConfig } from '../../../../types/workFlow.type'
 import ChangePhoneConfig from './ChangePhoneConfig'
 import { GET_VARIABLE_OPTIONS } from '../../constants'
@@ -127,7 +127,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
 
   if (!selectedNode) {
     return (
-      <div className="h-[180px] w-full shrink-0 border-t border-[var(--border-default)] bg-white p-4 lg:h-full lg:w-[320px] lg:border-l lg:border-t-0">
+      <div className="h-[180px] w-full shrink-0 border-t border-[var(--border-default)] bg-white p-4 2xl:h-full 2xl:w-[320px] 2xl:border-l 2xl:border-t-0">
         <div className="text-base font-bold text-[var(--text-primary)]">Cấu hình bước</div>
 
         <div className="mt-4 rounded-xl border border-dashed border-[var(--border-default)] bg-[var(--bg-layout)] p-4 text-sm leading-6 text-[var(--text-tertiary)]">
@@ -166,714 +166,765 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
 
   return (
     <>
-    <div className="flex h-[460px] w-full shrink-0 flex-col border-t border-[var(--border-default)] bg-white lg:h-full lg:w-[320px] lg:border-l lg:border-t-0">
-      <div className="border-b border-[var(--border-default)] p-4">
-        <div className="text-base font-bold text-[var(--text-primary)]">Cấu hình bước</div>
+      <div className="flex h-[460px] w-full shrink-0 flex-col border-t border-[var(--border-default)] bg-white 2xl:h-full 2xl:w-[320px] 2xl:border-l 2xl:border-t-0">
+        <div className="border-b border-[var(--border-default)] p-4">
+          <div className="text-base font-bold text-[var(--text-primary)]">Cấu hình bước</div>
 
-        <div className="mt-1 text-xs text-[#94A3B8]">{selectedNode.data.label}</div>
-      </div>
+          <div className="mt-1 text-xs text-[#94A3B8]">{selectedNode.data.label}</div>
+        </div>
 
-      <div className="flex-1 overflow-y-auto p-4">
-        <Form className="flex flex-col gap-4 [&_.ant-form-item]:mb-0" form={form} layout="vertical">
-          <FloatingField name="actionText" label="Nội dung hành động" type="textarea" style={STYLES.DEFAULT} />
+        <div className="flex-1 overflow-y-auto p-4">
+          <Form className="flex flex-col gap-4 [&_.ant-form-item]:mb-0" form={form} layout="vertical">
+            <FloatingField name="actionText" label="Nội dung hành động" type="textarea" style={STYLES.DEFAULT} />
 
-          <NodeBehaviorOptions nodeType={nodeType} />
+            <NodeBehaviorOptions nodeType={nodeType} />
 
-          {nodeType === 'start_app' && (
-            <div className="flex flex-col gap-4">
-              <FloatingField name="packageName" label="Tên gói ứng dụng" required style={STYLES.DEFAULT} />
+            {nodeType === 'start_app' && (
+              <div className="flex flex-col gap-4">
+                <FloatingField name="packageName" label="Tên gói ứng dụng" required style={STYLES.DEFAULT} />
 
-              <FloatingField name="activityName" label="Tên Activity" style={STYLES.DEFAULT} />
-            </div>
-          )}
-
-          {nodeType === 'touch' && (
-            <div className="grid grid-cols-2 gap-3">
-              <FloatingField name="x" label="X" type="number" style={STYLES.DEFAULT} />
-
-              <FloatingField name="y" label="Y" type="number" style={STYLES.DEFAULT} />
-            </div>
-          )}
-
-          {nodeType === 'click_element' && (
-            <div className="flex flex-col gap-4">
-              <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
-                Click theo text, resource-id, content-desc hoặc xpath từ Appium Inspector / uiautomator dump.
+                <FloatingField name="activityName" label="Tên Activity" style={STYLES.DEFAULT} />
               </div>
+            )}
 
-              <FloatingField name="by" label="Tìm theo" type="select" options={clickByOptions} style={STYLES.DEFAULT} />
-
-              <SelectorHelp by={selectedBy} />
-
-              <FloatingField name="value" label="Giá trị" type="textarea" style={STYLES.DEFAULT} />
-
-              <FloatingField
-                name="timeoutSeconds"
-                label="Thời gian thử tìm mỗi vị trí (giây)"
-                type="number"
-                rules={[
-                  {
-                    type: 'number',
-                    min: 1,
-                    message: 'Timeout phải lớn hơn hoặc bằng 1 giây',
-                  },
-                ]}
-                style={STYLES.DEFAULT}
-              />
-
-              <Form.Item name="autoScroll" valuePropName="checked" initialValue={false}>
-                <Checkbox>
-                  <span className="inline-flex items-center gap-2">
-                    Tự cuộn xuống khi chưa tìm thấy
-                    <Tooltip title="Hệ thống thử tìm hết thời gian ở vị trí hiện tại, sau đó mới cuộn một lượt và thử tìm lại.">
-                      <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
-                    </Tooltip>
-                  </span>
-                </Checkbox>
-              </Form.Item>
-
-              <FloatingField
-                name="maxScrollAttempts"
-                label="Số lần cuộn tối đa"
-                type="number"
-                rules={[{ type: 'number', min: 1, max: 20, message: 'Số lần cuộn phải từ 1 đến 20' }]}
-                style={STYLES.DEFAULT}
-              />
-            </div>
-          )}
-
-          {nodeType === 'type_text' && <FloatingField name="text" label="Văn bản" type="textarea" style={STYLES.DEFAULT} />}
-
-          {nodeType === 'swipe' && (
-            <div className="flex flex-col gap-4">
+            {nodeType === 'touch' && (
               <div className="grid grid-cols-2 gap-3">
-                <FloatingField name="x1" label="X1" type="number" style={STYLES.DEFAULT} />
+                <FloatingField name="x" label="X" type="number" style={STYLES.DEFAULT} />
 
-                <FloatingField name="y1" label="Y1" type="number" style={STYLES.DEFAULT} />
-
-                <FloatingField name="x2" label="X2" type="number" style={STYLES.DEFAULT} />
-
-                <FloatingField name="y2" label="Y2" type="number" style={STYLES.DEFAULT} />
+                <FloatingField name="y" label="Y" type="number" style={STYLES.DEFAULT} />
               </div>
+            )}
 
-              <FloatingField name="duration" label="Thời lượng (mili giây)" type="number" style={STYLES.DEFAULT} />
-            </div>
-          )}
+            {nodeType === 'click_element' && (
+              <div className="flex flex-col gap-4">
+                <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
+                  Click theo text, resource-id, content-desc hoặc xpath từ Appium Inspector / uiautomator dump.
+                </div>
 
-          {nodeType === 'press_key' && <FloatingField name="keyCode" label="Mã phím" type="number" style={STYLES.DEFAULT} />}
+                <FloatingField name="by" label="Tìm theo" type="select" options={clickByOptions} style={STYLES.DEFAULT} />
 
-          {nodeType === 'shell' && <FloatingField name="command" label="Lệnh Shell" type="textarea" style={STYLES.DEFAULT} />}
+                <SelectorHelp by={selectedBy} />
 
-          {nodeType === 'api_request' && (
-            <div className="flex flex-col gap-4">
-              <FloatingField name={['api', 'method']} label="Phương thức" type="select" options={apiMethodOptions} style={STYLES.DEFAULT} />
+                <FloatingField name="value" label="Giá trị" type="textarea" style={STYLES.DEFAULT} />
 
-              <FloatingField name={['api', 'url']} label="API URL" style={STYLES.DEFAULT} />
+                <FloatingField
+                  name="timeoutSeconds"
+                  label="Thời gian thử tìm mỗi vị trí (giây)"
+                  type="number"
+                  rules={[
+                    {
+                      type: 'number',
+                      min: 1,
+                      message: 'Timeout phải lớn hơn hoặc bằng 1 giây',
+                    },
+                  ]}
+                  style={STYLES.DEFAULT}
+                />
 
-              <div className="rounded-xl border border-[var(--border-default)] bg-white p-3">
-                <div className="mb-3 text-sm font-semibold text-[var(--text-secondary)]">Các tiêu đề yêu cầu</div>
+                <Form.Item name="autoScroll" valuePropName="checked" initialValue={false}>
+                  <Checkbox>
+                    <span className="inline-flex items-center gap-2">
+                      Tự cuộn xuống khi chưa tìm thấy
+                      <Tooltip title="Hệ thống thử tìm hết thời gian ở vị trí hiện tại, sau đó mới cuộn một lượt và thử tìm lại.">
+                        <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
+                      </Tooltip>
+                    </span>
+                  </Checkbox>
+                </Form.Item>
 
-                <Form.List name={['api', 'headers']}>
-                  {(fields, { add, remove }) => (
-                    <div className="flex flex-col gap-3">
-                      {fields.map((field) => (
-                        <div
-                          key={field.key}
-                          className="flex flex-col gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3"
-                        >
-                          <FloatingField
-                            name={[field.name, 'key']}
-                            watchName={['api', 'headers', field.name, 'key']}
-                            label="Khóa tiêu đề"
-                            style={STYLES.DEFAULT}
-                          />
+                <FloatingField
+                  name="maxScrollAttempts"
+                  label="Số lần cuộn tối đa"
+                  type="number"
+                  rules={[{ type: 'number', min: 1, max: 20, message: 'Số lần cuộn phải từ 1 đến 20' }]}
+                  style={STYLES.DEFAULT}
+                />
+              </div>
+            )}
 
-                          <FloatingField
-                            name={[field.name, 'value']}
-                            watchName={['api', 'headers', field.name, 'value']}
-                            label="Giá trị tiêu đề"
-                            style={STYLES.DEFAULT}
-                          />
+            {nodeType === 'type_text' && <FloatingField name="text" label="Văn bản" type="textarea" style={STYLES.DEFAULT} />}
 
-                          <button
-                            type="button"
-                            onClick={() =>
-                              confirmDelete({
-                                title: 'Xoá header?',
-                                description: 'Header này sẽ bị xoá khỏi cấu hình request.',
-                                confirmText: 'Xoá header',
-                                onConfirm: () => remove(field.name),
-                              })
-                            }
-                            className="h-9 w-full rounded-xl border border-[#7F1D1D] bg-[#2A1111] px-3 text-xs font-semibold text-[#FCA5A5]"
+            {nodeType === 'swipe' && (
+              <div className="flex flex-col gap-4">
+                <div className="grid grid-cols-2 gap-3">
+                  <FloatingField name="x1" label="X1" type="number" style={STYLES.DEFAULT} />
+
+                  <FloatingField name="y1" label="Y1" type="number" style={STYLES.DEFAULT} />
+
+                  <FloatingField name="x2" label="X2" type="number" style={STYLES.DEFAULT} />
+
+                  <FloatingField name="y2" label="Y2" type="number" style={STYLES.DEFAULT} />
+                </div>
+
+                <FloatingField name="duration" label="Thời lượng (mili giây)" type="number" style={STYLES.DEFAULT} />
+              </div>
+            )}
+
+            {nodeType === 'press_key' && <FloatingField name="keyCode" label="Mã phím" type="number" style={STYLES.DEFAULT} />}
+
+            {nodeType === 'shell' && <FloatingField name="command" label="Lệnh Shell" type="textarea" style={STYLES.DEFAULT} />}
+
+            {nodeType === 'api_request' && (
+              <div className="flex flex-col gap-4">
+                <FloatingField
+                  name={['api', 'method']}
+                  label="Phương thức"
+                  type="select"
+                  options={apiMethodOptions}
+                  style={STYLES.DEFAULT}
+                />
+
+                <FloatingField name={['api', 'url']} label="API URL" style={STYLES.DEFAULT} />
+
+                <div className="rounded-xl border border-[var(--border-default)] bg-white p-3">
+                  <div className="mb-3 text-sm font-semibold text-[var(--text-secondary)]">Các tiêu đề yêu cầu</div>
+
+                  <Form.List name={['api', 'headers']}>
+                    {(fields, { add, remove }) => (
+                      <div className="flex flex-col gap-3">
+                        {fields.map((field) => (
+                          <div
+                            key={field.key}
+                            className="flex flex-col gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3"
                           >
-                            Xoá header
-                          </button>
-                        </div>
-                      ))}
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          add({
-                            key: '',
-                            value: '',
-                          })
-                        }
-                        className="h-10 rounded-xl border border-blue-200 bg-blue-50 text-sm font-semibold text-blue-700 hover:bg-blue-100"
-                      >
-                        + Thêm tiêu đề
-                      </button>
-                    </div>
-                  )}
-                </Form.List>
-              </div>
-
-              <FloatingField name={['api', 'body']} label="Nội dung JSON" type="textarea" style={STYLES.DEFAULT} />
-
-              <FloatingField name={['api', 'saveAs']} label="Lưu thành biến" style={STYLES.DEFAULT} />
-
-              <FloatingField name={['api', 'responsePath']} label="Đường dẫn dữ liệu phản hồi" style={STYLES.DEFAULT} />
-            </div>
-          )}
-
-          {nodeType === 'set_variable' && (
-            <div className="flex flex-col gap-4">
-              <FloatingField name={['variable', 'variableName']} label="Tên biến" style={STYLES.DEFAULT} />
-
-              <FloatingField name={['variable', 'value']} label="Giá trị" type="textarea" style={STYLES.DEFAULT} />
-            </div>
-          )}
-
-          {nodeType === 'extract_element' && (
-            <div className="flex flex-col gap-4">
-              <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
-                Tìm phần tử như bước Nhấn phần tử, đọc toàn bộ văn bản rồi tự tạo biểu thức chính quy từ dữ liệu mẫu và kết quả mong muốn.
-              </div>
-
-              <FloatingField name="by" label="Tìm theo" type="select" options={clickByOptions} required style={STYLES.DEFAULT} />
-              <SelectorHelp by={selectedBy} />
-              <FloatingField name="value" label="Từ hoặc selector nhận diện" type="textarea" required style={STYLES.DEFAULT} />
-              <FloatingField name="sampleInput" label="Dữ liệu mẫu (ví dụ: ID: 123456)" type="textarea" required style={STYLES.DEFAULT} />
-              <FloatingField
-                name="sampleOutput"
-                label="Kết quả mẫu muốn lấy (ví dụ: 123456)"
-                required
-                rules={[
-                  {
-                    validator: (_, value) =>
-                      !value || !sampleInput || sampleInput.includes(value)
-                        ? Promise.resolve()
-                        : Promise.reject(new Error('Kết quả mẫu phải nằm trong dữ liệu mẫu')),
-                  },
-                ]}
-                style={STYLES.DEFAULT}
-              />
-              <FloatingField name="regex" label="Regex tự sinh" type="textarea" style={STYLES.DEFAULT} />
-              <FloatingField name="saveAs" label="Tên biến lưu (ví dụ: customerId)" required style={STYLES.DEFAULT} />
-              <FloatingField name="timeoutSeconds" label="Thời gian chờ tìm phần tử (giây)" type="number" style={STYLES.DEFAULT} />
-            </div>
-          )}
-
-          {nodeType === 'get_variable' && getVariableOptions.length > 0 && (
-            <div className="flex flex-col gap-4">
-              <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
-                Chỉ chọn tác vụ cần chạy. Provider và API key sẽ được BE tự ưu tiên theo cấu hình.
-              </div>
-
-              <FloatingField
-                name={['getVariable', 'variableType']}
-                label="Tác vụ"
-                type="select"
-                options={getVariableOptions}
-                onChange={handleGetVariableTypeChange}
-                required
-                style={STYLES.DEFAULT}
-              />
-            </div>
-          )}
-
-          {nodeType === 'random_text' && (
-            <div className="flex flex-col gap-4">
-              <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
-                Tạo ngẫu nhiên văn bản hoặc mật khẩu với độ dài mục tiêu từ 8 đến 12 ký tự và lưu vào biến của luồng. Hệ thống có thể bổ
-                sung số, chữ hoặc chữ kết hợp số ở giữa tên và dãy số hoặc ở cuối. Bước Nhập văn bản có thể dùng {'{{password}}'}.
-              </div>
-
-              <FloatingField name={['randomText', 'variableName']} label="Tên biến" style={STYLES.DEFAULT} />
-
-              <FloatingField
-                name={['randomText', 'mode']}
-                label="Chế độ"
-                type="select"
-                options={randomTextModeOptions}
-                style={STYLES.DEFAULT}
-              />
-
-              <div className="grid grid-cols-2 gap-3">
-                <FloatingField name={['randomText', 'minYear']} label="Năm nhỏ nhất" type="number" style={STYLES.DEFAULT} />
-
-                <FloatingField name={['randomText', 'maxYear']} label="Năm lớn nhất" type="number" style={STYLES.DEFAULT} />
-              </div>
-
-              <FloatingField
-                name={['randomText', 'numberLength']}
-                label="Độ dài dãy số"
-                type="number"
-                rules={[
-                  {
-                    type: 'number',
-                    min: 1,
-                    message: 'Độ dài phải lớn hơn hoặc bằng 1',
-                  },
-                ]}
-                style={STYLES.DEFAULT}
-              />
-            </div>
-          )}
-
-          {nodeType === 'captcha' && (
-            <div className="flex flex-col gap-4">
-              <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
-                Ghi âm CAPTCHA tiếng Anh từ thiết bị, giải bằng Whisper và lưu văn bản vào biến của luồng.
-              </div>
-
-              <FloatingField name={['captcha', 'variableName']} label="Tên biến" required style={STYLES.DEFAULT} />
-
-              <FloatingField
-                name={['captcha', 'timeLimitSeconds']}
-                label="Thời gian ghi âm (giây)"
-                type="number"
-                rules={[{ type: 'number', min: 1, message: 'Thời gian phải lớn hơn hoặc bằng 1 giây' }]}
-                style={STYLES.DEFAULT}
-              />
-
-              <Form.Item name={['captcha', 'playAudioOnComputer']} valuePropName="checked" initialValue={false}>
-                <Checkbox>Phát âm thanh CAPTCHA trên máy tính</Checkbox>
-              </Form.Item>
-            </div>
-          )}
-
-          {nodeType === 'open_web' && (
-            <div className="flex flex-col gap-4">
-              <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
-                Nhập URL dạng https://domain.com/?code={'{{linkCode}}'}. Nếu không chạy qua vòng lặp, mã fallback sẽ được gán vào biến
-                linkCode.
-              </div>
-
-              <FloatingField name={['openWeb', 'url']} label="Link URL" required style={STYLES.DEFAULT} />
-              <FloatingField name={['openWeb', 'fallbackCode']} label="Mã fallback" style={STYLES.DEFAULT} />
-            </div>
-          )}
-
-          {nodeType === 'workflow_cycle' && (
-            <div className="flex flex-col gap-4">
-              <div className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--text-secondary)]">
-                Hướng dẫn vòng lặp
-                <Tooltip title="Mỗi thiết bị tự lấy lượt tiếp theo và chọn luồng theo vị trí trong chu kỳ. Có thể chọn một bước Chốt lượt; nếu bỏ trống hệ thống dùng bước Kết thúc của luồng chính.">
-                  <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
-                </Tooltip>
-              </div>
-              <FloatingField
-                name={['workflowCycle', 'mode']}
-                label="Cách chọn code"
-                type="select"
-                options={[
-                  { label: 'Ngẫu nhiên', value: 'random' },
-                  { label: 'Tuần tự', value: 'sequential' },
-                ]}
-                style={STYLES.DEFAULT}
-              />
-              <FloatingField
-                name={['workflowCycle', 'maxConsecutiveErrors']}
-                label="Dừng sau số lỗi liên tiếp"
-                type="number"
-                required
-                style={STYLES.DEFAULT}
-              />
-              <FloatingField
-                name={['workflowCycle', 'telegramProgressInterval']}
-                label="Gửi thống kê Telegram mỗi (lượt)"
-                type="number"
-                rules={[{ type: 'number', min: 0, message: 'Nhập 0 để tắt hoặc số lượt lớn hơn 0' }]}
-                style={STYLES.DEFAULT}
-              />
-              <section className="flex flex-col gap-4 rounded-2xl border border-[#AAD6FF] bg-white p-4">
-                <div>
-                  <div className="text-sm font-bold text-[var(--text-primary)]">Nguồn code và lịch lượt</div>
-                  <div className="mt-1 text-xs text-[var(--text-tertiary)]">
-                    Mã, hạn mức và tên lượt lấy từ trang Cấu hình nhà cung cấp; bước này chỉ chọn cấu hình và gán luồng chạy.
-                  </div>
-                </div>
-                <FloatingField
-                  name={['workflowCycle', 'codeConfigId']}
-                  label="Bộ code mặc định"
-                  type="select"
-                  options={codeConfigOptions}
-                  required
-                  style={STYLES.DEFAULT}
-                />
-                <FloatingField
-                  name={['workflowCycle', 'scheduleConfigId']}
-                  label="Mẫu lượt"
-                  type="select"
-                  options={scheduleConfigOptions}
-                  required
-                  style={STYLES.DEFAULT}
-                />
-              </section>
-
-              <section className="flex flex-col gap-4 rounded-2xl border border-[#AAD6FF] bg-white p-4">
-                <div>
-                  <div className="text-sm font-bold">Phân công luồng chạy</div>
-                  <div className="mt-1 text-xs text-[var(--text-tertiary)]">Luồng mặc định chạy ở các lượt không có quy tắc riêng.</div>
-                </div>
-                <Form.Item name={['workflowCycle', 'defaultRunType']} label="Loại lượt mặc định" initialValue="reg">
-                  <Radio.Group
-                    className="flex flex-wrap gap-x-6 gap-y-2"
-                    options={[
-                      { label: 'Reg', value: 'reg' },
-                      { label: 'No Reg', value: 'no_reg' },
-                    ]}
-                  />
-                </Form.Item>
-                <FloatingField
-                  name={['workflowCycle', 'defaultWorkflowId']}
-                  label="Luồng mặc định"
-                  type="select"
-                  options={workflowOptions}
-                  required
-                  style={STYLES.DEFAULT}
-                />
-                <FloatingField
-                  name={['workflowCycle', 'defaultChildWorkflowId']}
-                  label="Luồng con mặc định"
-                  type="select"
-                  options={workflowOptions}
-                  required={Boolean(enableChildWorkflowTrigger)}
-                  style={STYLES.DEFAULT}
-                />
-                <div className="border-t border-[#AAD6FF] pt-4">
-                  <div className="text-sm font-bold">Luồng chạy theo tên lượt</div>
-                  <div className="mt-1 text-xs text-[var(--text-tertiary)]">Chọn tên lượt từ mẫu rồi gán luồng cần chạy.</div>
-                </div>
-                <Form.List name={['workflowCycle', 'rules']}>
-                  {(ruleFields, { add, remove }) => (
-                    <div className="flex flex-col gap-3">
-                      {ruleFields.map((ruleField) => (
-                        <div key={ruleField.key} className="flex flex-col gap-3 rounded-xl bg-[var(--bg-layout)] p-3">
-                          <FloatingField
-                            name={[ruleField.name, 'scheduleGroupId']}
-                            watchName={['workflowCycle', 'rules', ruleField.name, 'scheduleGroupId']}
-                            label="Tên lượt"
-                            type="select"
-                            options={scheduleGroupOptions}
-                            required
-                            style={STYLES.DEFAULT}
-                          />
-                          <Form.Item name={[ruleField.name, 'runType']} label="Loại lượt" initialValue="reg">
-                            <Radio.Group
-                              className="flex flex-wrap gap-x-6 gap-y-2"
-                              options={[
-                                { label: 'Reg', value: 'reg' },
-                                { label: 'No Reg', value: 'no_reg' },
-                              ]}
-                            />
-                          </Form.Item>
-                          <FloatingField
-                            name={[ruleField.name, 'codeConfigId']}
-                            watchName={['workflowCycle', 'rules', ruleField.name, 'codeConfigId']}
-                            label="Bộ code"
-                            type="select"
-                            options={codeConfigOptions}
-                            required
-                            style={STYLES.DEFAULT}
-                          />
-                          <FloatingField
-                            name={[ruleField.name, 'workflowId']}
-                            watchName={['workflowCycle', 'rules', ruleField.name, 'workflowId']}
-                            label="Luồng chạy"
-                            type="select"
-                            options={workflowOptions}
-                            required
-                            style={STYLES.DEFAULT}
-                          />
-                          <FloatingField
-                            name={[ruleField.name, 'childWorkflowId']}
-                            watchName={['workflowCycle', 'rules', ruleField.name, 'childWorkflowId']}
-                            label="Luồng con"
-                            type="select"
-                            options={workflowOptions}
-                            required={Boolean(enableChildWorkflowTrigger)}
-                            style={STYLES.DEFAULT}
-                          />
-                          <GradientButton variant="danger" onClick={() => confirmDelete({ title: 'Xoá quy tắc?', description: 'Quy tắc phân công luồng chạy này sẽ bị xoá.', confirmText: 'Xoá quy tắc', onConfirm: () => remove(ruleField.name) })}>
-                            Xóa quy tắc
-                          </GradientButton>
-                        </div>
-                      ))}
-                      <GradientButton
-                        variant="secondary"
-                        disabled={!selectedSchedule}
-                        onClick={() => add({ scheduleGroupId: '', runType: 'reg', codeConfigId: '', workflowId: '', childWorkflowId: '' })}
-                      >
-                        + Gán luồng cho tên lượt
-                      </GradientButton>
-                    </div>
-                  )}
-                </Form.List>
-              </section>
-
-              <section className="flex flex-col gap-4 rounded-2xl border border-[#AAD6FF] bg-white p-4">
-                <div className="inline-flex items-center gap-2">
-                  <div className="text-sm font-bold">Luồng kích hoạt theo bước</div>
-                  <Tooltip title="Đánh dấu đúng một node 'Mốc chạy luồng con' trong flow cha. Khi node đó hoàn thành, luồng con chạy ngay rồi flow cha mới tiếp tục. Nếu không đánh dấu, luồng con chạy sau khi flow cha kết thúc.">
-                    <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
-                  </Tooltip>
-                </div>
-                <Form.Item name={['workflowCycle', 'enableChildWorkflowTrigger']} valuePropName="checked" initialValue={false}>
-                  <Checkbox>Kích hoạt luồng con theo bước</Checkbox>
-                </Form.Item>
-                {enableChildWorkflowTrigger && (
-                  <div className="flex flex-col gap-3">
-                    <FloatingField
-                      name={['workflowCycle', 'triggerRule', 'scheduleGroupId']}
-                      label="Chỉ áp dụng cho tên lượt"
-                      type="select"
-                      options={scheduleGroupOptions}
-                      style={STYLES.DEFAULT}
-                    />
-                  </div>
-                )}
-              </section>
-              {showLegacyWorkflowCycleConfig && (
-                <div>
-                  <Form.List name={['workflowCycle', 'links']}>
-                    {(linkFields, { add: addLink, remove: removeLink }) => (
-                      <div className="flex flex-col gap-4">
-                        {linkFields.map((linkField, linkIndex) => (
-                          <section key={linkField.key} className="flex flex-col gap-4 rounded-2xl border border-[#AAD6FF] bg-white p-4">
-                            <div className="text-sm font-bold">Link {linkIndex + 1}</div>
                             <FloatingField
-                              name={[linkField.name, 'url']}
-                              watchName={['workflowCycle', 'links', linkField.name, 'url']}
-                              label="Giá trị link"
-                              required
+                              name={[field.name, 'key']}
+                              watchName={['api', 'headers', field.name, 'key']}
+                              label="Khóa tiêu đề"
                               style={STYLES.DEFAULT}
                             />
+
                             <FloatingField
-                              name={[linkField.name, 'minTarget']}
-                              watchName={['workflowCycle', 'links', linkField.name, 'minTarget']}
-                              label="Quota từ"
-                              type="number"
-                              rules={[{ type: 'number', min: 1, message: 'Quota phải từ 1 trở lên' }]}
+                              name={[field.name, 'value']}
+                              watchName={['api', 'headers', field.name, 'value']}
+                              label="Giá trị tiêu đề"
                               style={STYLES.DEFAULT}
                             />
-                            <FloatingField
-                              name={[linkField.name, 'maxTarget']}
-                              watchName={['workflowCycle', 'links', linkField.name, 'maxTarget']}
-                              label="Quota đến"
-                              type="number"
-                              rules={[{ type: 'number', min: 1, message: 'Quota phải từ 1 trở lên' }]}
-                              style={STYLES.DEFAULT}
-                            />
-                            <FloatingField
-                              name={[linkField.name, 'scheduleId']}
-                              watchName={['workflowCycle', 'links', linkField.name, 'scheduleId']}
-                              label="Mẫu lượt"
-                              type="select"
-                              options={scheduleConfigOptions}
-                              required
-                              style={STYLES.DEFAULT}
-                            />
-                            <FloatingField
-                              name={[linkField.name, 'defaultWorkflowId']}
-                              watchName={['workflowCycle', 'links', linkField.name, 'defaultWorkflowId']}
-                              label="Luồng mặc định"
-                              type="select"
-                              options={workflowOptions}
-                              required
-                              style={STYLES.DEFAULT}
-                            />
-                            <FloatingField
-                              name={[linkField.name, 'defaultChildWorkflowId']}
-                              watchName={['workflowCycle', 'links', linkField.name, 'defaultChildWorkflowId']}
-                              label="Luồng con mặc định"
-                              type="select"
-                              options={workflowOptions}
-                              style={STYLES.DEFAULT}
-                            />
-                            <div className="flex flex-col gap-4 border-t border-[#AAD6FF] pt-4">
-                              <div>
-                                <div className="text-xs font-semibold text-[var(--text-secondary)]">Gán luồng cho tên lượt</div>
-                                <div className="mt-1 text-xs text-[var(--text-tertiary)]">
-                                  Tên lượt và vị trí lấy từ mẫu đã chọn; luồng vẫn được cấu hình riêng tại bước này.
-                                </div>
-                              </div>
-                              <Form.List name={[linkField.name, 'rules']}>
-                                {(ruleFields, { add, remove }) => (
-                                  <div className="flex flex-col gap-3">
-                                    {ruleFields.map((ruleField) => (
-                                      <div key={ruleField.key} className="flex flex-col gap-3 rounded-xl bg-[var(--bg-layout)] p-3">
-                                        <FloatingField
-                                          name={[ruleField.name, 'positions']}
-                                          watchName={['workflowCycle', 'links', linkField.name, 'rules', ruleField.name, 'positions']}
-                                          label="Tên lượt"
-                                          type="select"
-                                          options={scheduleGroupOptions}
-                                          required
-                                          style={STYLES.DEFAULT}
-                                        />
-                                        <FloatingField
-                                          name={[ruleField.name, 'workflowId']}
-                                          watchName={['workflowCycle', 'links', linkField.name, 'rules', ruleField.name, 'workflowId']}
-                                          label="Luồng chạy"
-                                          type="select"
-                                          options={workflowOptions}
-                                          required
-                                          style={STYLES.DEFAULT}
-                                        />
-                                        <FloatingField
-                                          name={[ruleField.name, 'childWorkflowId']}
-                                          watchName={['workflowCycle', 'links', linkField.name, 'rules', ruleField.name, 'childWorkflowId']}
-                                          label="Luồng con"
-                                          type="select"
-                                          options={workflowOptions}
-                                          style={STYLES.DEFAULT}
-                                        />
-                                        <GradientButton variant="danger" onClick={() => confirmDelete({ title: 'Xoá quy tắc?', description: 'Quy tắc luồng chạy này sẽ bị xoá.', confirmText: 'Xoá quy tắc', onConfirm: () => remove(ruleField.name) })}>
-                                          Xóa quy tắc
-                                        </GradientButton>
-                                      </div>
-                                    ))}
-                                    <GradientButton
-                                      variant="secondary"
-                                      onClick={() => add({ positions: '', workflowId: '', childWorkflowId: '' })}
-                                    >
-                                      + Gán luồng cho tên lượt
-                                    </GradientButton>
-                                  </div>
-                                )}
-                              </Form.List>
-                            </div>
-                            <div className="flex flex-col gap-4 border-t border-[#AAD6FF] pt-4">
-                              <div className="text-xs font-semibold text-[var(--text-secondary)]">
-                                Luồng được gọi sau khi một loại bước chạy thành công
-                              </div>
-                              <div className="grid gap-3 rounded-xl bg-[var(--bg-layout)] p-3">
-                                <FloatingField
-                                  name={[linkField.name, 'triggerRule', 'positions']}
-                                  label="Chỉ áp dụng cho các lượt"
-                                  style={STYLES.DEFAULT}
-                                />
-                              </div>
-                            </div>
-                            <div className="border-t border-[#AAD6FF] pt-4">
-                              <GradientButton className="w-full" variant="danger" onClick={() => confirmDelete({ title: 'Xoá code?', description: `Cấu hình code Link ${linkIndex + 1} sẽ bị xoá.`, confirmText: 'Xoá code', onConfirm: () => removeLink(linkField.name) })}>
-                                Xóa code
-                              </GradientButton>
-                            </div>
-                          </section>
+
+                            <button
+                              type="button"
+                              onClick={() =>
+                                confirmDelete({
+                                  title: 'Xoá header?',
+                                  description: 'Header này sẽ bị xoá khỏi cấu hình request.',
+                                  confirmText: 'Xoá header',
+                                  onConfirm: () => remove(field.name),
+                                })
+                              }
+                              className="h-9 w-full rounded-xl border border-[#7F1D1D] bg-[#2A1111] px-3 text-xs font-semibold text-[#FCA5A5]"
+                            >
+                              Xoá header
+                            </button>
+                          </div>
                         ))}
-                        <GradientButton
-                          variant="secondary"
+
+                        <button
+                          type="button"
                           onClick={() =>
-                            addLink({
-                              url: '',
-                              target: 1,
-                              scheduleId: '',
-                              cycleLength: 20,
-                              defaultWorkflowId: '',
-                              defaultChildWorkflowId: '',
-                              rules: [],
-                              triggerRule: { positions: '' },
+                            add({
+                              key: '',
+                              value: '',
                             })
                           }
+                          className="h-10 rounded-xl border border-blue-200 bg-blue-50 text-sm font-semibold text-blue-700 hover:bg-blue-100"
                         >
-                          + Thêm code
-                        </GradientButton>
+                          + Thêm tiêu đề
+                        </button>
                       </div>
                     )}
                   </Form.List>
                 </div>
-              )}
-            </div>
-          )}
 
-          {nodeType === 'save_data' && (
-            <div className="flex flex-col gap-4">
-              <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
-                Lưu giá trị của biến vào file tiến độ chung rồi cộng một lượt cho link. Dữ liệu có thể là ID, username, mã tài khoản hoặc
-                bất kỳ giá trị nào lấy từ bước trước.
+                <FloatingField name={['api', 'body']} label="Nội dung JSON" type="textarea" style={STYLES.DEFAULT} />
+
+                <FloatingField name={['api', 'saveAs']} label="Lưu thành biến" style={STYLES.DEFAULT} />
+
+                <FloatingField name={['api', 'responsePath']} label="Đường dẫn dữ liệu phản hồi" style={STYLES.DEFAULT} />
               </div>
-              <FloatingField name={['saveData', 'variableName']} label="Tên biến cần lưu" required style={STYLES.DEFAULT} />
-            </div>
-          )}
+            )}
 
-          {nodeType === 'install_app' && (
-            <div className="flex flex-col gap-4">
-              <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
-                Nhập đường dẫn APK trong thư mục tài nguyên. Ví dụ APK/fb.apk. Hệ thống sẽ chờ ADB trả về thành công rồi mới chạy bước tiếp
-                theo.
+            {nodeType === 'set_variable' && (
+              <div className="flex flex-col gap-4">
+                <FloatingField name={['variable', 'variableName']} label="Tên biến" style={STYLES.DEFAULT} />
+
+                <FloatingField name={['variable', 'value']} label="Giá trị" type="textarea" style={STYLES.DEFAULT} />
               </div>
+            )}
 
-              <FloatingField name={['installApp', 'apkPath']} label="Đường dẫn APK" required style={STYLES.DEFAULT} />
-            </div>
-          )}
+            {nodeType === 'extract_element' && (
+              <div className="flex flex-col gap-4">
+                <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
+                  Tìm phần tử như bước Nhấn phần tử, đọc toàn bộ văn bản rồi tự tạo biểu thức chính quy từ dữ liệu mẫu và kết quả mong muốn.
+                </div>
 
-          {nodeType === 'set_proxy' && (
-            <div className="flex flex-col gap-4">
-              <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
-                Nhập proxy dạng host:port, sử dụng biến {'{{proxy}}'}, nhập :0 để xoá proxy hoặc bỏ trống để lấy tự động từ provider.
+                <FloatingField name="by" label="Tìm theo" type="select" options={clickByOptions} required style={STYLES.DEFAULT} />
+                <SelectorHelp by={selectedBy} />
+                <FloatingField name="value" label="Từ hoặc selector nhận diện" type="textarea" required style={STYLES.DEFAULT} />
+                <FloatingField name="sampleInput" label="Dữ liệu mẫu (ví dụ: ID: 123456)" type="textarea" required style={STYLES.DEFAULT} />
+                <FloatingField
+                  name="sampleOutput"
+                  label="Kết quả mẫu muốn lấy (ví dụ: 123456)"
+                  required
+                  rules={[
+                    {
+                      validator: (_, value) =>
+                        !value || !sampleInput || sampleInput.includes(value)
+                          ? Promise.resolve()
+                          : Promise.reject(new Error('Kết quả mẫu phải nằm trong dữ liệu mẫu')),
+                    },
+                  ]}
+                  style={STYLES.DEFAULT}
+                />
+                <FloatingField name="regex" label="Regex tự sinh" type="textarea" style={STYLES.DEFAULT} />
+                <FloatingField name="saveAs" label="Tên biến lưu (ví dụ: customerId)" required style={STYLES.DEFAULT} />
+                <FloatingField name="timeoutSeconds" label="Thời gian chờ tìm phần tử (giây)" type="number" style={STYLES.DEFAULT} />
               </div>
+            )}
 
-              <FloatingField name={['setProxy', 'proxy']} label="Proxy" style={STYLES.DEFAULT} />
+            {nodeType === 'get_variable' && getVariableOptions.length > 0 && (
+              <div className="flex flex-col gap-4">
+                <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
+                  Chỉ chọn tác vụ cần chạy. Provider và API key sẽ được BE tự ưu tiên theo cấu hình.
+                </div>
+
+                <FloatingField
+                  name={['getVariable', 'variableType']}
+                  label="Tác vụ"
+                  type="select"
+                  options={getVariableOptions}
+                  onChange={handleGetVariableTypeChange}
+                  required
+                  style={STYLES.DEFAULT}
+                />
+              </div>
+            )}
+
+            {nodeType === 'random_text' && (
+              <div className="flex flex-col gap-4">
+                <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
+                  Tạo ngẫu nhiên văn bản hoặc mật khẩu với độ dài mục tiêu từ 8 đến 12 ký tự và lưu vào biến của luồng. Hệ thống có thể bổ
+                  sung số, chữ hoặc chữ kết hợp số ở giữa tên và dãy số hoặc ở cuối. Bước Nhập văn bản có thể dùng {'{{password}}'}.
+                </div>
+
+                <FloatingField name={['randomText', 'variableName']} label="Tên biến" style={STYLES.DEFAULT} />
+
+                <FloatingField
+                  name={['randomText', 'mode']}
+                  label="Chế độ"
+                  type="select"
+                  options={randomTextModeOptions}
+                  style={STYLES.DEFAULT}
+                />
+
+                <div className="grid grid-cols-2 gap-3">
+                  <FloatingField name={['randomText', 'minYear']} label="Năm nhỏ nhất" type="number" style={STYLES.DEFAULT} />
+
+                  <FloatingField name={['randomText', 'maxYear']} label="Năm lớn nhất" type="number" style={STYLES.DEFAULT} />
+                </div>
+
+                <FloatingField
+                  name={['randomText', 'numberLength']}
+                  label="Độ dài dãy số"
+                  type="number"
+                  rules={[
+                    {
+                      type: 'number',
+                      min: 1,
+                      message: 'Độ dài phải lớn hơn hoặc bằng 1',
+                    },
+                  ]}
+                  style={STYLES.DEFAULT}
+                />
+              </div>
+            )}
+
+            {nodeType === 'captcha' && (
+              <div className="flex flex-col gap-4">
+                <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
+                  Ghi âm CAPTCHA tiếng Anh từ thiết bị, giải bằng Whisper và lưu văn bản vào biến của luồng.
+                </div>
+
+                <FloatingField name={['captcha', 'variableName']} label="Tên biến" required style={STYLES.DEFAULT} />
+
+                <FloatingField
+                  name={['captcha', 'timeLimitSeconds']}
+                  label="Thời gian ghi âm (giây)"
+                  type="number"
+                  rules={[{ type: 'number', min: 1, message: 'Thời gian phải lớn hơn hoặc bằng 1 giây' }]}
+                  style={STYLES.DEFAULT}
+                />
+
+                <Form.Item name={['captcha', 'playAudioOnComputer']} valuePropName="checked" initialValue={false}>
+                  <Checkbox>Phát âm thanh CAPTCHA trên máy tính</Checkbox>
+                </Form.Item>
+              </div>
+            )}
+
+            {nodeType === 'open_web' && (
+              <div className="flex flex-col gap-4">
+                <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
+                  Nhập URL dạng https://domain.com/?code={'{{linkCode}}'}. Nếu không chạy qua vòng lặp, mã fallback sẽ được gán vào biến
+                  linkCode.
+                </div>
+
+                <FloatingField name={['openWeb', 'url']} label="Link URL" required style={STYLES.DEFAULT} />
+                <FloatingField name={['openWeb', 'fallbackCode']} label="Mã fallback" style={STYLES.DEFAULT} />
+              </div>
+            )}
+
+            {nodeType === 'workflow_cycle' && (
+              <div className="flex flex-col gap-4">
+                <div className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--text-secondary)]">
+                  Hướng dẫn vòng lặp
+                  <Tooltip title="Mỗi thiết bị tự lấy lượt tiếp theo và chọn luồng theo vị trí trong chu kỳ. Có thể chọn một bước Chốt lượt; nếu bỏ trống hệ thống dùng bước Kết thúc của luồng chính.">
+                    <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
+                  </Tooltip>
+                </div>
+                <FloatingField
+                  name={['workflowCycle', 'mode']}
+                  label="Cách chọn code"
+                  type="select"
+                  options={[
+                    { label: 'Ngẫu nhiên', value: 'random' },
+                    { label: 'Tuần tự', value: 'sequential' },
+                  ]}
+                  style={STYLES.DEFAULT}
+                />
+                <FloatingField
+                  name={['workflowCycle', 'maxConsecutiveErrors']}
+                  label="Dừng sau số lỗi liên tiếp"
+                  type="number"
+                  required
+                  style={STYLES.DEFAULT}
+                />
+                <FloatingField
+                  name={['workflowCycle', 'telegramProgressInterval']}
+                  label="Gửi thống kê Telegram mỗi (lượt)"
+                  type="number"
+                  rules={[{ type: 'number', min: 0, message: 'Nhập 0 để tắt hoặc số lượt lớn hơn 0' }]}
+                  style={STYLES.DEFAULT}
+                />
+                <section className="flex flex-col gap-4 rounded-2xl border border-[#AAD6FF] bg-white p-4">
+                  <div>
+                    <div className="text-sm font-bold text-[var(--text-primary)]">Nguồn code và lịch lượt</div>
+                    <div className="mt-1 text-xs text-[var(--text-tertiary)]">
+                      Mã, hạn mức và tên lượt lấy từ trang Cấu hình nhà cung cấp; bước này chỉ chọn cấu hình và gán luồng chạy.
+                    </div>
+                  </div>
+                  <FloatingField
+                    name={['workflowCycle', 'codeConfigId']}
+                    label="Bộ code mặc định"
+                    type="select"
+                    options={codeConfigOptions}
+                    required
+                    style={STYLES.DEFAULT}
+                  />
+                  <FloatingField
+                    name={['workflowCycle', 'scheduleConfigId']}
+                    label="Mẫu lượt"
+                    type="select"
+                    options={scheduleConfigOptions}
+                    required
+                    style={STYLES.DEFAULT}
+                  />
+                </section>
+
+                <section className="flex flex-col gap-4 rounded-2xl border border-[#AAD6FF] bg-white p-4">
+                  <div>
+                    <div className="text-sm font-bold">Phân công luồng chạy</div>
+                    <div className="mt-1 text-xs text-[var(--text-tertiary)]">Luồng mặc định chạy ở các lượt không có quy tắc riêng.</div>
+                  </div>
+                  <Form.Item name={['workflowCycle', 'defaultRunType']} label="Loại lượt mặc định" initialValue="reg">
+                    <Radio.Group
+                      className="flex flex-wrap gap-x-6 gap-y-2"
+                      options={[
+                        { label: 'Reg', value: 'reg' },
+                        { label: 'No Reg', value: 'no_reg' },
+                      ]}
+                    />
+                  </Form.Item>
+                  <FloatingField
+                    name={['workflowCycle', 'defaultWorkflowId']}
+                    label="Luồng mặc định"
+                    type="select"
+                    options={workflowOptions}
+                    required
+                    style={STYLES.DEFAULT}
+                  />
+                  <FloatingField
+                    name={['workflowCycle', 'defaultChildWorkflowId']}
+                    label="Luồng con mặc định"
+                    type="select"
+                    options={workflowOptions}
+                    required={Boolean(enableChildWorkflowTrigger)}
+                    style={STYLES.DEFAULT}
+                  />
+                  <div className="border-t border-[#AAD6FF] pt-4">
+                    <div className="text-sm font-bold">Luồng chạy theo tên lượt</div>
+                    <div className="mt-1 text-xs text-[var(--text-tertiary)]">Chọn tên lượt từ mẫu rồi gán luồng cần chạy.</div>
+                  </div>
+                  <Form.List name={['workflowCycle', 'rules']}>
+                    {(ruleFields, { add, remove }) => (
+                      <div className="flex flex-col gap-3">
+                        {ruleFields.map((ruleField) => (
+                          <div key={ruleField.key} className="flex flex-col gap-3 rounded-xl bg-[var(--bg-layout)] p-3">
+                            <FloatingField
+                              name={[ruleField.name, 'scheduleGroupId']}
+                              watchName={['workflowCycle', 'rules', ruleField.name, 'scheduleGroupId']}
+                              label="Tên lượt"
+                              type="select"
+                              options={scheduleGroupOptions}
+                              required
+                              style={STYLES.DEFAULT}
+                            />
+                            <Form.Item name={[ruleField.name, 'runType']} label="Loại lượt" initialValue="reg">
+                              <Radio.Group
+                                className="flex flex-wrap gap-x-6 gap-y-2"
+                                options={[
+                                  { label: 'Reg', value: 'reg' },
+                                  { label: 'No Reg', value: 'no_reg' },
+                                ]}
+                              />
+                            </Form.Item>
+                            <FloatingField
+                              name={[ruleField.name, 'codeConfigId']}
+                              watchName={['workflowCycle', 'rules', ruleField.name, 'codeConfigId']}
+                              label="Bộ code"
+                              type="select"
+                              options={codeConfigOptions}
+                              required
+                              style={STYLES.DEFAULT}
+                            />
+                            <FloatingField
+                              name={[ruleField.name, 'workflowId']}
+                              watchName={['workflowCycle', 'rules', ruleField.name, 'workflowId']}
+                              label="Luồng chạy"
+                              type="select"
+                              options={workflowOptions}
+                              required
+                              style={STYLES.DEFAULT}
+                            />
+                            <FloatingField
+                              name={[ruleField.name, 'childWorkflowId']}
+                              watchName={['workflowCycle', 'rules', ruleField.name, 'childWorkflowId']}
+                              label="Luồng con"
+                              type="select"
+                              options={workflowOptions}
+                              required={Boolean(enableChildWorkflowTrigger)}
+                              style={STYLES.DEFAULT}
+                            />
+                            <ActionButton
+                              variant="danger"
+                              onClick={() =>
+                                confirmDelete({
+                                  title: 'Xoá quy tắc?',
+                                  description: 'Quy tắc phân công luồng chạy này sẽ bị xoá.',
+                                  confirmText: 'Xoá quy tắc',
+                                  onConfirm: () => remove(ruleField.name),
+                                })
+                              }
+                            >
+                              Xóa quy tắc
+                            </ActionButton>
+                          </div>
+                        ))}
+                        <ActionButton
+                          variant="secondary"
+                          disabled={!selectedSchedule}
+                          onClick={() =>
+                            add({ scheduleGroupId: '', runType: 'reg', codeConfigId: '', workflowId: '', childWorkflowId: '' })
+                          }
+                        >
+                          + Gán luồng cho tên lượt
+                        </ActionButton>
+                      </div>
+                    )}
+                  </Form.List>
+                </section>
+
+                <section className="flex flex-col gap-4 rounded-2xl border border-[#AAD6FF] bg-white p-4">
+                  <div className="inline-flex items-center gap-2">
+                    <div className="text-sm font-bold">Luồng kích hoạt theo bước</div>
+                    <Tooltip title="Đánh dấu đúng một node 'Mốc chạy luồng con' trong flow cha. Khi node đó hoàn thành, luồng con chạy ngay rồi flow cha mới tiếp tục. Nếu không đánh dấu, luồng con chạy sau khi flow cha kết thúc.">
+                      <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
+                    </Tooltip>
+                  </div>
+                  <Form.Item name={['workflowCycle', 'enableChildWorkflowTrigger']} valuePropName="checked" initialValue={false}>
+                    <Checkbox>Kích hoạt luồng con theo bước</Checkbox>
+                  </Form.Item>
+                  {enableChildWorkflowTrigger && (
+                    <div className="flex flex-col gap-3">
+                      <FloatingField
+                        name={['workflowCycle', 'triggerRule', 'scheduleGroupId']}
+                        label="Chỉ áp dụng cho tên lượt"
+                        type="select"
+                        options={scheduleGroupOptions}
+                        style={STYLES.DEFAULT}
+                      />
+                    </div>
+                  )}
+                </section>
+                {showLegacyWorkflowCycleConfig && (
+                  <div>
+                    <Form.List name={['workflowCycle', 'links']}>
+                      {(linkFields, { add: addLink, remove: removeLink }) => (
+                        <div className="flex flex-col gap-4">
+                          {linkFields.map((linkField, linkIndex) => (
+                            <section key={linkField.key} className="flex flex-col gap-4 rounded-2xl border border-[#AAD6FF] bg-white p-4">
+                              <div className="text-sm font-bold">Link {linkIndex + 1}</div>
+                              <FloatingField
+                                name={[linkField.name, 'url']}
+                                watchName={['workflowCycle', 'links', linkField.name, 'url']}
+                                label="Giá trị link"
+                                required
+                                style={STYLES.DEFAULT}
+                              />
+                              <FloatingField
+                                name={[linkField.name, 'minTarget']}
+                                watchName={['workflowCycle', 'links', linkField.name, 'minTarget']}
+                                label="Quota từ"
+                                type="number"
+                                rules={[{ type: 'number', min: 1, message: 'Quota phải từ 1 trở lên' }]}
+                                style={STYLES.DEFAULT}
+                              />
+                              <FloatingField
+                                name={[linkField.name, 'maxTarget']}
+                                watchName={['workflowCycle', 'links', linkField.name, 'maxTarget']}
+                                label="Quota đến"
+                                type="number"
+                                rules={[{ type: 'number', min: 1, message: 'Quota phải từ 1 trở lên' }]}
+                                style={STYLES.DEFAULT}
+                              />
+                              <FloatingField
+                                name={[linkField.name, 'scheduleId']}
+                                watchName={['workflowCycle', 'links', linkField.name, 'scheduleId']}
+                                label="Mẫu lượt"
+                                type="select"
+                                options={scheduleConfigOptions}
+                                required
+                                style={STYLES.DEFAULT}
+                              />
+                              <FloatingField
+                                name={[linkField.name, 'defaultWorkflowId']}
+                                watchName={['workflowCycle', 'links', linkField.name, 'defaultWorkflowId']}
+                                label="Luồng mặc định"
+                                type="select"
+                                options={workflowOptions}
+                                required
+                                style={STYLES.DEFAULT}
+                              />
+                              <FloatingField
+                                name={[linkField.name, 'defaultChildWorkflowId']}
+                                watchName={['workflowCycle', 'links', linkField.name, 'defaultChildWorkflowId']}
+                                label="Luồng con mặc định"
+                                type="select"
+                                options={workflowOptions}
+                                style={STYLES.DEFAULT}
+                              />
+                              <div className="flex flex-col gap-4 border-t border-[#AAD6FF] pt-4">
+                                <div>
+                                  <div className="text-xs font-semibold text-[var(--text-secondary)]">Gán luồng cho tên lượt</div>
+                                  <div className="mt-1 text-xs text-[var(--text-tertiary)]">
+                                    Tên lượt và vị trí lấy từ mẫu đã chọn; luồng vẫn được cấu hình riêng tại bước này.
+                                  </div>
+                                </div>
+                                <Form.List name={[linkField.name, 'rules']}>
+                                  {(ruleFields, { add, remove }) => (
+                                    <div className="flex flex-col gap-3">
+                                      {ruleFields.map((ruleField) => (
+                                        <div key={ruleField.key} className="flex flex-col gap-3 rounded-xl bg-[var(--bg-layout)] p-3">
+                                          <FloatingField
+                                            name={[ruleField.name, 'positions']}
+                                            watchName={['workflowCycle', 'links', linkField.name, 'rules', ruleField.name, 'positions']}
+                                            label="Tên lượt"
+                                            type="select"
+                                            options={scheduleGroupOptions}
+                                            required
+                                            style={STYLES.DEFAULT}
+                                          />
+                                          <FloatingField
+                                            name={[ruleField.name, 'workflowId']}
+                                            watchName={['workflowCycle', 'links', linkField.name, 'rules', ruleField.name, 'workflowId']}
+                                            label="Luồng chạy"
+                                            type="select"
+                                            options={workflowOptions}
+                                            required
+                                            style={STYLES.DEFAULT}
+                                          />
+                                          <FloatingField
+                                            name={[ruleField.name, 'childWorkflowId']}
+                                            watchName={[
+                                              'workflowCycle',
+                                              'links',
+                                              linkField.name,
+                                              'rules',
+                                              ruleField.name,
+                                              'childWorkflowId',
+                                            ]}
+                                            label="Luồng con"
+                                            type="select"
+                                            options={workflowOptions}
+                                            style={STYLES.DEFAULT}
+                                          />
+                                          <ActionButton
+                                            variant="danger"
+                                            onClick={() =>
+                                              confirmDelete({
+                                                title: 'Xoá quy tắc?',
+                                                description: 'Quy tắc luồng chạy này sẽ bị xoá.',
+                                                confirmText: 'Xoá quy tắc',
+                                                onConfirm: () => remove(ruleField.name),
+                                              })
+                                            }
+                                          >
+                                            Xóa quy tắc
+                                          </ActionButton>
+                                        </div>
+                                      ))}
+                                      <ActionButton
+                                        variant="secondary"
+                                        onClick={() => add({ positions: '', workflowId: '', childWorkflowId: '' })}
+                                      >
+                                        + Gán luồng cho tên lượt
+                                      </ActionButton>
+                                    </div>
+                                  )}
+                                </Form.List>
+                              </div>
+                              <div className="flex flex-col gap-4 border-t border-[#AAD6FF] pt-4">
+                                <div className="text-xs font-semibold text-[var(--text-secondary)]">
+                                  Luồng được gọi sau khi một loại bước chạy thành công
+                                </div>
+                                <div className="grid gap-3 rounded-xl bg-[var(--bg-layout)] p-3">
+                                  <FloatingField
+                                    name={[linkField.name, 'triggerRule', 'positions']}
+                                    label="Chỉ áp dụng cho các lượt"
+                                    style={STYLES.DEFAULT}
+                                  />
+                                </div>
+                              </div>
+                              <div className="border-t border-[#AAD6FF] pt-4">
+                                <ActionButton
+                                  className="w-full"
+                                  variant="danger"
+                                  onClick={() =>
+                                    confirmDelete({
+                                      title: 'Xoá code?',
+                                      description: `Cấu hình code Link ${linkIndex + 1} sẽ bị xoá.`,
+                                      confirmText: 'Xoá code',
+                                      onConfirm: () => removeLink(linkField.name),
+                                    })
+                                  }
+                                >
+                                  Xóa code
+                                </ActionButton>
+                              </div>
+                            </section>
+                          ))}
+                          <ActionButton
+                            variant="secondary"
+                            onClick={() =>
+                              addLink({
+                                url: '',
+                                target: 1,
+                                scheduleId: '',
+                                cycleLength: 20,
+                                defaultWorkflowId: '',
+                                defaultChildWorkflowId: '',
+                                rules: [],
+                                triggerRule: { positions: '' },
+                              })
+                            }
+                          >
+                            + Thêm code
+                          </ActionButton>
+                        </div>
+                      )}
+                    </Form.List>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {nodeType === 'save_data' && (
+              <div className="flex flex-col gap-4">
+                <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
+                  Lưu giá trị của biến vào file tiến độ chung rồi cộng một lượt cho link. Dữ liệu có thể là ID, username, mã tài khoản hoặc
+                  bất kỳ giá trị nào lấy từ bước trước.
+                </div>
+                <FloatingField name={['saveData', 'variableName']} label="Tên biến cần lưu" required style={STYLES.DEFAULT} />
+              </div>
+            )}
+
+            {nodeType === 'install_app' && (
+              <div className="flex flex-col gap-4">
+                <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
+                  Nhập đường dẫn APK trong thư mục tài nguyên. Ví dụ APK/fb.apk. Hệ thống sẽ chờ ADB trả về thành công rồi mới chạy bước
+                  tiếp theo.
+                </div>
+
+                <FloatingField name={['installApp', 'apkPath']} label="Đường dẫn APK" required style={STYLES.DEFAULT} />
+              </div>
+            )}
+
+            {nodeType === 'set_proxy' && (
+              <div className="flex flex-col gap-4">
+                <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
+                  Nhập proxy dạng host:port, sử dụng biến {'{{proxy}}'}, nhập :0 để xoá proxy hoặc bỏ trống để lấy tự động từ provider.
+                </div>
+
+                <FloatingField name={['setProxy', 'proxy']} label="Proxy" style={STYLES.DEFAULT} />
+              </div>
+            )}
+
+            {(nodeType === 'start' || nodeType === 'end') && (
+              <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-4 text-sm leading-6 text-[var(--text-tertiary)]">
+                Bước này chỉ cần nội dung hành động, không có cấu hình ADB.
+              </div>
+            )}
+
+            {nodeType !== 'start' && nodeType !== 'end' && <DelayField />}
+            {nodeType === 'workflow_cycle' && (
+              <FloatingField
+                name={['workflowCycle', 'delayBetweenCyclesSeconds']}
+                label="Chờ trước khi chạy lượt tiếp theo (giây)"
+                type="number"
+                style={STYLES.DEFAULT}
+              />
+            )}
+          </Form>
+
+          {nodeType === 'change_phone' && (
+            <div className="mt-4">
+              <ChangePhoneConfig value={config.changePhone} onChange={handleChangePhoneConfig} />
             </div>
           )}
+        </div>
 
-          {(nodeType === 'start' || nodeType === 'end') && (
-            <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-4 text-sm leading-6 text-[var(--text-tertiary)]">
-              Bước này chỉ cần nội dung hành động, không có cấu hình ADB.
-            </div>
-          )}
-
-          {nodeType !== 'start' && nodeType !== 'end' && <DelayField />}
-          {nodeType === 'workflow_cycle' && (
-            <FloatingField
-              name={['workflowCycle', 'delayBetweenCyclesSeconds']}
-              label="Chờ trước khi chạy lượt tiếp theo (giây)"
-              type="number"
-              style={STYLES.DEFAULT}
-            />
-          )}
-        </Form>
-
-        {nodeType === 'change_phone' && (
-          <div className="mt-4">
-            <ChangePhoneConfig value={config.changePhone} onChange={handleChangePhoneConfig} />
+        {nodeType !== 'start' && (
+          <div className="border-t border-[var(--border-default)] p-4">
+            <ActionButton
+              className="w-full"
+              variant="danger"
+              onClick={() =>
+                confirmDelete({
+                  title: 'Xoá bước?',
+                  description: (
+                    <>
+                      Bước <strong>“{selectedNode.data.actionText || selectedNode.data.label}”</strong> và các đường nối liên quan sẽ bị
+                      xoá.
+                    </>
+                  ),
+                  confirmText: 'Xoá bước',
+                  onConfirm: () => onDeleteNode(selectedNode.id),
+                })
+              }
+            >
+              Xoá bước
+            </ActionButton>
           </div>
         )}
       </div>
-
-      {nodeType !== 'start' && (
-        <div className="border-t border-[var(--border-default)] p-4">
-          <GradientButton
-            className="w-full"
-            variant="danger"
-            onClick={() =>
-              confirmDelete({
-                title: 'Xoá bước?',
-                description: <>Bước <strong>“{selectedNode.data.actionText || selectedNode.data.label}”</strong> và các đường nối liên quan sẽ bị xoá.</>,
-                confirmText: 'Xoá bước',
-                onConfirm: () => onDeleteNode(selectedNode.id),
-              })
-            }
-          >
-            Xoá bước
-          </GradientButton>
-        </div>
-      )}
-    </div>
     </>
   )
 }

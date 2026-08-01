@@ -2,7 +2,7 @@ import { PlusOutlined } from '@ant-design/icons'
 import type { ReactNode } from 'react'
 import { ADB_NODE_OPTIONS } from '../../constants'
 import type { AdbNodeConfig, AdbNodeType } from '../../../../types/workFlow.type'
-import GradientButton from '@/components/GradientButton'
+import ActionButton from '@/components/ActionButton'
 
 type Props = {
   onAddNode: (type: AdbNodeType, label: string, config?: AdbNodeConfig) => void
@@ -46,7 +46,7 @@ const PALETTE_NODE_OPTIONS = ADB_NODE_OPTIONS.flatMap<PaletteNodeOption>((item) 
 
 export default function NodePalette({ onAddNode }: Props) {
   return (
-    <div className="workflow-node-palette flex max-h-[260px] w-full shrink-0 flex-col border-b border-[var(--border-default)] bg-white lg:h-full lg:max-h-none lg:w-[260px] lg:border-b-0 lg:border-r">
+    <div className="workflow-node-palette flex max-h-[260px] w-full shrink-0 flex-col border-b border-[var(--border-default)] bg-white 2xl:h-full 2xl:max-h-none 2xl:w-[260px] 2xl:border-b-0 2xl:border-r">
       <div className="shrink-0 border-b border-[var(--border-default)] p-4">
         <div className="text-base font-bold text-[var(--text-primary)]">Các bước ADB</div>
         <div className="mt-1 text-xs text-[#94A3B8]">Chọn hành động để thêm vào luồng chạy</div>
@@ -79,8 +79,7 @@ export default function NodePalette({ onAddNode }: Props) {
       </div>
 
       <div className="shrink-0 border-t border-[var(--border-default)] p-4">
-        <div className="flex justify-center">
-        </div>
+        <div className="flex justify-center"></div>
       </div>
     </div>
   )

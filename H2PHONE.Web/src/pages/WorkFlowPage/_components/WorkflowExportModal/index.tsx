@@ -3,7 +3,7 @@ import { Form, Modal } from 'antd'
 import Badge from '@/components/Badge'
 import FloatingField from '@/components/FloatingField'
 import { STYLES } from '@/components/FloatingField/floating-presets'
-import GradientButton from '@/components/GradientButton'
+import ActionButton from '@/components/ActionButton'
 import { isFormValidateError, scrollToFirstError } from '@/utils/formScrollToError'
 import { notiError } from '@/utils/notiError'
 
@@ -91,12 +91,12 @@ export default function WorkflowExportModal({
         <div className="flex flex-col gap-3 border-t border-[#AAD6FF] bg-white px-5 py-4 shadow-[0px_-2px_4px_0px_#C0E0FF] sm:flex-row sm:items-center sm:justify-between">
           <div className="text-xs leading-5 text-slate-500">Xuất nhiều luồng</div>
           <div className="flex justify-end gap-2">
-            <GradientButton variant="neutral" onClick={handleClose} className="border border-[#AAD6FF] hover:border-[#2350DB]">
+            <ActionButton variant="neutral" onClick={handleClose} className="border border-[#AAD6FF] hover:border-[#2350DB]">
               Huỷ
-            </GradientButton>
-            <GradientButton variant="primary" icon={<DownloadOutlined />} onClick={handleExport}>
+            </ActionButton>
+            <ActionButton variant="primary" icon={<DownloadOutlined />} onClick={handleExport}>
               Xuất JSON
-            </GradientButton>
+            </ActionButton>
           </div>
         </div>
       }

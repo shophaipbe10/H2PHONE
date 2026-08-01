@@ -1,4 +1,4 @@
-import GradientButton from '@/components/GradientButton'
+import ActionButton from '@/components/ActionButton'
 import PageSectionHeader from '@/components/PageSectionHeader'
 import Badge from '@/components/Badge'
 import FloatingField from '@/components/FloatingField'
@@ -276,14 +276,14 @@ export default function DevicePage() {
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap gap-3">
-            <GradientButton
+            <ActionButton
               icon={<PlayCircleOutlined />}
               disabled={!selectedDeviceIds.length || !!bulkAction}
               onClick={handleOpenBulkWorkflowModal}
             >
               Chạy luồng
-            </GradientButton>
-            <GradientButton
+            </ActionButton>
+            <ActionButton
               variant="warning"
               icon={<PauseCircleOutlined />}
               loading={bulkAction === 'graceful-stop'}
@@ -291,8 +291,8 @@ export default function DevicePage() {
               onClick={() => runBulkAction('graceful-stop')}
             >
               Dừng sau lượt hiện tại
-            </GradientButton>
-            <GradientButton
+            </ActionButton>
+            <ActionButton
               variant="success"
               icon={<PlayCircleOutlined />}
               loading={bulkAction === 'continue'}
@@ -300,8 +300,8 @@ export default function DevicePage() {
               onClick={() => runBulkAction('continue')}
             >
               Tiếp tục
-            </GradientButton>
-            <GradientButton
+            </ActionButton>
+            <ActionButton
               variant="danger"
               icon={<StopOutlined />}
               loading={bulkAction === 'stop'}
@@ -309,25 +309,20 @@ export default function DevicePage() {
               onClick={() => runBulkAction('stop')}
             >
               Dừng ngay
-            </GradientButton>
-            <GradientButton
+            </ActionButton>
+            <ActionButton
               variant="secondary"
               icon={<CodeOutlined />}
               disabled={!selectedDeviceIds.length || !!bulkAction}
               onClick={() => setCommandDrawerOpen(true)}
             >
               ADB / Scrcpy
-            </GradientButton>
+            </ActionButton>
           </div>
 
-          <GradientButton
-            icon={<ReloadOutlined />}
-            loading={loading}
-            onClick={() => refetchDevices()}
-            className="w-full shrink-0 sm:w-auto"
-          >
+          <ActionButton icon={<ReloadOutlined />} loading={loading} onClick={() => refetchDevices()} className="w-full shrink-0 sm:w-auto">
             Tải thiết bị
-          </GradientButton>
+          </ActionButton>
         </div>
       </section>
 
@@ -413,21 +408,17 @@ export default function DevicePage() {
             <div className="text-xs leading-5 text-slate-500">Chọn luồng đã lưu để chạy trên thiết bị này.</div>
 
             <div className="flex flex-wrap justify-end gap-2">
-              <GradientButton
-                variant="neutral"
-                onClick={handleCloseWorkflowModal}
-                className="border border-[#AAD6FF] hover:border-[#2350DB]"
-              >
+              <ActionButton variant="neutral" onClick={handleCloseWorkflowModal} className="border border-[#AAD6FF] hover:border-[#2350DB]">
                 Huỷ
-              </GradientButton>
-              <GradientButton
+              </ActionButton>
+              <ActionButton
                 variant="primary"
                 icon={<PlayCircleOutlined />}
                 disabled={!selectedWorkflowId || isLoadingWorkflows}
                 onClick={handleRunWorkflow}
               >
                 Chạy luồng
-              </GradientButton>
+              </ActionButton>
             </div>
           </div>
         }

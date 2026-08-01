@@ -142,11 +142,13 @@ export default function DeviceTable({
       title: 'Mã thiết bị',
       dataIndex: 'deviceId',
       key: 'deviceId',
+      width: 220,
+      className: 'device-id-column',
       mobile: { visible: true, className: 'min-[420px]:col-span-2' },
       render: (_: unknown, record) => (
         <div>
-          <div className="font-semibold text-[var(--text-primary)]">{getDeviceKey(record) || 'Không rõ'}</div>
-          <div className="text-xs text-[var(--text-tertiary)]">
+          <div className="whitespace-nowrap font-semibold text-[var(--text-primary)]">{getDeviceKey(record) || 'Không rõ'}</div>
+          <div className="whitespace-nowrap text-xs text-[var(--text-tertiary)]">
             PhoneType: {record.phoneType ?? '-'} | OS: {record.originOS ?? '-'}
           </div>
         </div>

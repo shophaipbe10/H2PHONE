@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 
-type GradientButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type'> & {
+type ActionButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type'> & {
   children?: ReactNode
   icon?: ReactNode
   size?: 'sm' | 'md'
@@ -20,7 +20,7 @@ const variants = {
   neutral: { background: 'linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%)', color: '#334155', shadow: '148, 163, 184' },
 } as const
 
-export default function GradientButton({
+export default function ActionButton({
   children,
   icon,
   iconPosition = 'left',
@@ -31,7 +31,7 @@ export default function GradientButton({
   loading = false,
   responsiveIconOnly = false,
   ...props
-}: GradientButtonProps) {
+}: ActionButtonProps) {
   const sizeClass = size === 'sm' ? 'h-8 px-3 text-xs' : 'h-10 px-3 text-sm md:px-4'
   const variantStyle = variants[variant]
   const disabled = props.disabled || loading
@@ -45,7 +45,7 @@ export default function GradientButton({
         'flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg font-medium transition-all',
         'disabled:cursor-not-allowed disabled:opacity-60',
         sizeClass,
-        responsiveIconOnly ? '!w-10 !p-0 2xl:!w-auto 2xl:!px-4' : '',
+        responsiveIconOnly ? '!w-10 !p-0 lg:!w-auto lg:!px-4' : '',
         className,
       ].join(' ')}
       style={{
@@ -85,10 +85,12 @@ export default function GradientButton({
       )}
 
       {children !== undefined && children !== null && children !== false && (
-        <span className={responsiveIconOnly ? 'hidden min-w-0 2xl:inline' : 'min-w-0'}>{children}</span>
+        <span className={responsiveIconOnly ? 'hidden min-w-0 lg:inline' : 'min-w-0'}>{children}</span>
       )}
 
-      {!loading && icon && iconPosition === 'right' && <span className="flex h-4 w-4 shrink-0 items-center justify-center leading-none">{icon}</span>}
+      {!loading && icon && iconPosition === 'right' && (
+        <span className="flex h-4 w-4 shrink-0 items-center justify-center leading-none">{icon}</span>
+      )}
     </button>
   )
 }

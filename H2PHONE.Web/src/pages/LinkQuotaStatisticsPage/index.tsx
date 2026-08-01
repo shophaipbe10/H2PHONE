@@ -5,7 +5,7 @@ import { Empty, Form } from 'antd'
 import Badge from '@/components/Badge'
 import FloatingField from '@/components/FloatingField'
 import { STYLES } from '@/components/FloatingField/floating-presets'
-import GradientButton from '@/components/GradientButton'
+import ActionButton from '@/components/ActionButton'
 import type { ListCardColumn } from '@/components/ListCardTable'
 import PageSectionHeader from '@/components/PageSectionHeader'
 import StatisticCard, { type StatisticCardTone } from '@/components/StatisticCard'
@@ -40,62 +40,65 @@ export default function LinkQuotaStatisticsPage() {
     { label: 'Còn lại', value: resolvedData?.totalRemaining ?? 0, tone: 'cyan' },
   ]
 
-  const columns = useMemo<ListCardColumn<LinkQuotaSavedData>[]>(() => [
-    {
-      title: '#',
-      key: 'index',
-      width: 64,
-      mobile: { visible: true },
-      render: (_: unknown, _record, index) => <span className="tabular-nums text-[var(--text-tertiary)]">{index + 1}</span>,
-    },
-    {
-      title: 'Chế độ',
-      dataIndex: 'saveMode',
-      key: 'saveMode',
-      width: 112,
-      mobile: { visible: true },
-      render: (saveMode: LinkQuotaSavedData['saveMode']) => (
-        <Badge tone={saveMode === 'manual' ? 'warning' : 'processing'} className="px-2 py-1">
-          {saveMode === 'manual' ? 'Tay' : 'Auto'}
-        </Badge>
-      ),
-    },
-    {
-      title: 'Dữ liệu',
-      dataIndex: 'data',
-      key: 'data',
-      mobile: { visible: true, className: 'min-[420px]:col-span-2' },
-      render: (value: string) => <div className="break-all font-semibold text-[var(--text-primary)]">{value}</div>,
-    },
-    {
-      title: 'Tài khoản',
-      dataIndex: 'account',
-      key: 'account',
-      render: (value: string) => <div className="break-all font-semibold text-[var(--text-primary)]">{value || '--'}</div>,
-    },
-    {
-      title: 'Mật khẩu',
-      dataIndex: 'password',
-      key: 'password',
-      render: (value: string) => <div className="break-all font-semibold text-[var(--text-primary)]">{value || '--'}</div>,
-    },
-    {
-      title: 'Thiết bị',
-      dataIndex: 'deviceId',
-      key: 'deviceId',
-      width: 224,
-      render: (value: string) => <div className="break-all font-semibold text-[var(--text-primary)]">{value || '--'}</div>,
-    },
-    {
-      title: 'Thời gian',
-      dataIndex: 'createdAt',
-      key: 'createdAt',
-      width: 208,
-      render: (value: string) => (
-        <div className="whitespace-nowrap font-semibold text-[var(--text-primary)]">{formatDate(value, 'date-time') || '--'}</div>
-      ),
-    },
-  ], [])
+  const columns = useMemo<ListCardColumn<LinkQuotaSavedData>[]>(
+    () => [
+      {
+        title: '#',
+        key: 'index',
+        width: 64,
+        mobile: { visible: true },
+        render: (_: unknown, _record, index) => <span className="tabular-nums text-[var(--text-tertiary)]">{index + 1}</span>,
+      },
+      {
+        title: 'Chế độ',
+        dataIndex: 'saveMode',
+        key: 'saveMode',
+        width: 112,
+        mobile: { visible: true },
+        render: (saveMode: LinkQuotaSavedData['saveMode']) => (
+          <Badge tone={saveMode === 'manual' ? 'warning' : 'processing'} className="px-2 py-1">
+            {saveMode === 'manual' ? 'Tay' : 'Auto'}
+          </Badge>
+        ),
+      },
+      {
+        title: 'Dữ liệu',
+        dataIndex: 'data',
+        key: 'data',
+        mobile: { visible: true, className: 'min-[420px]:col-span-2' },
+        render: (value: string) => <div className="break-all font-semibold text-[var(--text-primary)]">{value}</div>,
+      },
+      {
+        title: 'Tài khoản',
+        dataIndex: 'account',
+        key: 'account',
+        render: (value: string) => <div className="break-all font-semibold text-[var(--text-primary)]">{value || '--'}</div>,
+      },
+      {
+        title: 'Mật khẩu',
+        dataIndex: 'password',
+        key: 'password',
+        render: (value: string) => <div className="break-all font-semibold text-[var(--text-primary)]">{value || '--'}</div>,
+      },
+      {
+        title: 'Thiết bị',
+        dataIndex: 'deviceId',
+        key: 'deviceId',
+        width: 224,
+        render: (value: string) => <div className="break-all font-semibold text-[var(--text-primary)]">{value || '--'}</div>,
+      },
+      {
+        title: 'Thời gian',
+        dataIndex: 'createdAt',
+        key: 'createdAt',
+        width: 208,
+        render: (value: string) => (
+          <div className="whitespace-nowrap font-semibold text-[var(--text-primary)]">{formatDate(value, 'date-time') || '--'}</div>
+        ),
+      },
+    ],
+    [],
+  )
 
   return (
     <div className="link-quota-statistics-page flex flex-col gap-5">
@@ -129,30 +132,30 @@ export default function LinkQuotaStatisticsPage() {
               />
             </Form>
             {selectedRunType === 'reg' && (
-            <Form initialValues={{ mode: 'all' }} className="w-full sm:min-w-[180px] lg:w-[200px] [&_.ant-form-item]:!mb-0">
-              <FloatingField
-                name="mode"
-                label="Chế độ lưu"
-                type="select"
-                style={STYLES.DEFAULT}
-                options={[
-                  { label: 'Tất cả', value: 'all' },
-                  { label: 'Auto', value: 'auto' },
-                  { label: 'Bằng tay', value: 'manual' },
-                ]}
-                onChange={(value) => setSelectedMode((value as 'all' | 'auto' | 'manual') || 'all')}
-              />
-            </Form>
+              <Form initialValues={{ mode: 'all' }} className="w-full sm:min-w-[180px] lg:w-[200px] [&_.ant-form-item]:!mb-0">
+                <FloatingField
+                  name="mode"
+                  label="Chế độ lưu"
+                  type="select"
+                  style={STYLES.DEFAULT}
+                  options={[
+                    { label: 'Tất cả', value: 'all' },
+                    { label: 'Auto', value: 'auto' },
+                    { label: 'Bằng tay', value: 'manual' },
+                  ]}
+                  onChange={(value) => setSelectedMode((value as 'all' | 'auto' | 'manual') || 'all')}
+                />
+              </Form>
             )}
-            <GradientButton icon={<ReloadOutlined />} loading={isFetching} onClick={() => refetch()}>
+            <ActionButton icon={<ReloadOutlined />} loading={isFetching} onClick={() => refetch()}>
               Làm mới
-            </GradientButton>
+            </ActionButton>
           </>
         }
       />
 
       {!isPreparingData && (
-        <section className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 lg:grid-cols-5">
+        <section className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 md:grid-cols-3 2xl:grid-cols-5">
           {summaryItems.map((item) => (
             <StatisticCard key={item.label} label={item.label} value={item.value} tone={item.tone} badge="Quota" />
           ))}

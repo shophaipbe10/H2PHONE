@@ -26,7 +26,7 @@ export const devicesApi = baseApi.injectEndpoints({
       },
       providesTags: ['Devices'],
 
-      async onCacheEntryAdded(_arg, { updateCachedData, cacheDataLoaded, cacheEntryRemoved }) {
+      async onCacheEntryAdded(_arg, { dispatch, updateCachedData, cacheDataLoaded, cacheEntryRemoved }) {
         await cacheDataLoaded
 
         const connection = await startSignalRConnection({
@@ -44,9 +44,14 @@ export const devicesApi = baseApi.injectEndpoints({
         const handleDeviceConnectionChanged = (payload: DeviceConnectionPayload) => {
           if (!payload?.deviceId) return
 
+          let isNewDevice = false
           updateCachedData((draft) => {
-            patchDeviceConnectionStatus(draft, payload)
+            isNewDevice = patchDeviceConnectionStatus(draft, payload)
           })
+
+          if (isNewDevice) {
+            dispatch(devicesApi.util.invalidateTags(['Devices']))
+          }
         }
 
         const handleDeviceModelChanged = (payload: DeviceModelChangedPayload) => {

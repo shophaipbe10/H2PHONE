@@ -22,7 +22,7 @@ export default function PageSectionHeader({
         className,
       ].join(' ')}
     >
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-4 2xl:flex-row 2xl:items-center 2xl:justify-between">
         <div className="flex min-w-0 items-center gap-3">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-blue-600 text-lg text-white">
             {icon}
@@ -33,7 +33,7 @@ export default function PageSectionHeader({
           </div>
         </div>
 
-        {actions ? <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center lg:w-auto">{actions}</div> : null}
+        {actions ? <div className="flex w-full flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center 2xl:w-auto 2xl:flex-nowrap">{actions}</div> : null}
       </div>
     </section>
   )

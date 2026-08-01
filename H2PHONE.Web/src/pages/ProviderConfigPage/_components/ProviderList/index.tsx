@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import GradientButton from '@/components/GradientButton'
+import ActionButton from '@/components/ActionButton'
 import Badge from '@/components/Badge'
 import FloatingField from '@/components/FloatingField'
 import HiddenFormField from '@/components/FloatingField/components/HiddenFormField'
@@ -45,9 +45,9 @@ export default function ProviderList({ title, description, type }: Props) {
                 <div className="mt-2 text-sm text-[var(--text-tertiary)]">{description}</div>
               </div>
 
-              <GradientButton htmlType="button" icon={<PlusOutlined />} onClick={() => add(createProviderByType(type, fields.length))}>
+              <ActionButton htmlType="button" icon={<PlusOutlined />} onClick={() => add(createProviderByType(type, fields.length))}>
                 Thêm provider
-              </GradientButton>
+              </ActionButton>
             </div>
 
             {fields.length === 0 ? (
@@ -278,14 +278,14 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
                 </div>
               ))}
 
-              <GradientButton
+              <ActionButton
                 htmlType="button"
                 variant="secondary"
                 icon={<PlusOutlined />}
                 onClick={() => add(createProviderApiKey(`Key ${fields.length + 1}`))}
               >
                 Thêm key
-              </GradientButton>
+              </ActionButton>
             </div>
           )}
         </Form.List>

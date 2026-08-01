@@ -27,6 +27,38 @@ namespace H2PHONE.Core.Services.Android
             return scrcpyPath;
         }
 
+        public static void OpenDeviceScreen(
+            string deviceId,
+            IEnumerable<string>? options = null
+        )
+        {
+            if (string.IsNullOrWhiteSpace(deviceId))
+            {
+                throw new ArgumentException("Thiếu deviceId.", nameof(deviceId));
+            }
+
+            string scrcpyPath = GetScrcpyPath();
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = scrcpyPath,
+                WorkingDirectory = Path.GetDirectoryName(scrcpyPath)!,
+                UseShellExecute = false
+            };
+
+            startInfo.ArgumentList.Add("-s");
+            startInfo.ArgumentList.Add(deviceId);
+
+            if (options != null)
+            {
+                foreach (string option in options.Where(value => !string.IsNullOrWhiteSpace(value)))
+                {
+                    startInfo.ArgumentList.Add(option);
+                }
+            }
+
+            Process.Start(startInfo);
+        }
+
         public static string RecordDeviceAudio(
             string deviceId,
             int timeLimitSeconds = DefaultAudioTimeLimitSeconds,

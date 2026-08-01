@@ -2,7 +2,7 @@ import { CloseOutlined, SaveOutlined } from '@ant-design/icons'
 import { Form, Modal } from 'antd'
 import FloatingField from '@/components/FloatingField'
 import { STYLES } from '@/components/FloatingField/floating-presets'
-import GradientButton from '@/components/GradientButton'
+import ActionButton from '@/components/ActionButton'
 import { isFormValidateError, scrollToFirstError } from '@/utils/formScrollToError'
 import { notiError } from '@/utils/notiError'
 
@@ -55,7 +55,9 @@ export default function WorkflowSaveModal({ open, defaultValue, isUpdate, loadin
                 <SaveOutlined />
               </div>
               <div>
-                <h3 className="m-0 text-lg font-bold text-[var(--text-primary)]">{isUpdate ? 'Cập nhật luồng chạy' : 'Lưu luồng chạy mới'}</h3>
+                <h3 className="m-0 text-lg font-bold text-[var(--text-primary)]">
+                  {isUpdate ? 'Cập nhật luồng chạy' : 'Lưu luồng chạy mới'}
+                </h3>
                 <div className="mt-1 text-sm font-normal text-slate-500">Đặt tên dễ nhận biết cho luồng chạy.</div>
               </div>
             </div>
@@ -72,17 +74,17 @@ export default function WorkflowSaveModal({ open, defaultValue, isUpdate, loadin
       }
       footer={
         <div className="flex justify-end gap-2 border-t border-[#AAD6FF] bg-white px-5 py-4 shadow-[0px_-2px_4px_0px_#C0E0FF]">
-          <GradientButton
+          <ActionButton
             variant="neutral"
             onClick={handleClose}
             disabled={loading}
             className="border border-[#AAD6FF] hover:border-[#2350DB]"
           >
             Huỷ
-          </GradientButton>
-          <GradientButton variant="primary" icon={<SaveOutlined />} loading={loading} onClick={handleSubmit}>
+          </ActionButton>
+          <ActionButton variant="primary" icon={<SaveOutlined />} loading={loading} onClick={handleSubmit}>
             {isUpdate ? 'Cập nhật' : 'Lưu luồng chạy'}
-          </GradientButton>
+          </ActionButton>
         </div>
       }
       styles={{

@@ -2,7 +2,7 @@ import { Checkbox, Empty, Spin } from 'antd'
 import type { ColumnType } from 'antd/es/table'
 import { type Key, type ReactNode, useMemo, useState } from 'react'
 import { TiArrowSortedDown } from 'react-icons/ti'
-import GradientButton from '@/components/GradientButton'
+import ActionButton from '@/components/ActionButton'
 
 export type ListCardColumn<RecordType> = ColumnType<RecordType> & {
   mobile?: {
@@ -165,7 +165,7 @@ export default function ListCardTable<RecordType extends object>({
 
               {hiddenColumns.length > 0 && (
                 <div className={`mt-3 border-t border-[#AAD6FF] pt-3 `}>
-                  <GradientButton
+                  <ActionButton
                     variant="neutral"
                     size="sm"
                     className="w-full border border-[#AAD6FF]"
@@ -177,7 +177,7 @@ export default function ListCardTable<RecordType extends object>({
                     }}
                   >
                     {isExpanded ? 'Thu gọn' : `Xem thêm (${hiddenColumns.length})`}
-                  </GradientButton>
+                  </ActionButton>
                 </div>
               )}
 

@@ -1,6 +1,6 @@
 'use client'
 
-import GradientButton from '@/components/GradientButton'
+import ActionButton from '@/components/ActionButton'
 import NavigationTabs from '@/components/NavigationTabs'
 import PageSectionHeader from '@/components/PageSectionHeader'
 import { useGetProviderConfigQuery, useSaveProviderConfigMutation } from '@/services/providerConfig.service'
@@ -48,12 +48,15 @@ export default function ProviderConfigPage() {
   const codeConfigCount = Form.useWatch((values) => values.codeConfigs?.length ?? 0, watchOptions)
   const scheduleConfigCount = Form.useWatch((values) => values.scheduleConfigs?.length ?? 0, watchOptions)
 
-  const prepareProviderConfig = useCallback((response: ProviderConfig) => {
-    const normalizedConfig = normalizeProviderConfig(response)
-    if (!isDeepEqual(form.getFieldsValue(true), normalizedConfig)) {
-      form.setFieldsValue(normalizedConfig)
-    }
-  }, [form])
+  const prepareProviderConfig = useCallback(
+    (response: ProviderConfig) => {
+      const normalizedConfig = normalizeProviderConfig(response)
+      if (!isDeepEqual(form.getFieldsValue(true), normalizedConfig)) {
+        form.setFieldsValue(normalizedConfig)
+      }
+    },
+    [form],
+  )
   const preparedProviderConfig = useDeferredRenderValue(providerConfigResponse, prepareProviderConfig)
   const formReady = Boolean(preparedProviderConfig)
 
@@ -98,9 +101,9 @@ export default function ProviderConfigPage() {
           title="Cấu hình hệ thống"
           description="Quản lý nhà cung cấp, bộ mã và mẫu lượt dùng trong luồng chạy."
           actions={
-            <GradientButton onClick={handleSave} disabled={isFetching || isSaving} icon={<SaveOutlined />}>
+            <ActionButton onClick={handleSave} disabled={isFetching || isSaving} icon={<SaveOutlined />}>
               {isSaving ? 'Đang lưu...' : 'Lưu cấu hình'}
-            </GradientButton>
+            </ActionButton>
           }
         />
 
@@ -113,32 +116,42 @@ export default function ProviderConfigPage() {
             items={[
               {
                 key: 'proxy',
-                label: 'Proxy', icon: <ApiOutlined />, count: proxyProviderCount,
+                label: 'Proxy',
+                icon: <ApiOutlined />,
+                count: proxyProviderCount,
 
                 children: <ProxyConfigTab />,
               },
 
               {
                 key: 'gmail',
-                label: 'Gmail', icon: <MailOutlined />, count: gmailProviderCount,
+                label: 'Gmail',
+                icon: <MailOutlined />,
+                count: gmailProviderCount,
 
                 children: <GmailConfigTab />,
               },
 
               {
                 key: 'phone',
-                label: 'Điện thoại / OTP', icon: <MobileOutlined />, count: phoneProviderCount,
+                label: 'Điện thoại / OTP',
+                icon: <MobileOutlined />,
+                count: phoneProviderCount,
 
                 children: <PhoneConfigTab />,
               },
               {
                 key: 'codes',
-                label: 'Mã', icon: <CodeOutlined />, count: codeConfigCount,
+                label: 'Mã',
+                icon: <CodeOutlined />,
+                count: codeConfigCount,
                 children: <CodeConfigTab />,
               },
               {
                 key: 'schedules',
-                label: 'Cấu hình lượt', icon: <OrderedListOutlined />, count: scheduleConfigCount,
+                label: 'Cấu hình lượt',
+                icon: <OrderedListOutlined />,
+                count: scheduleConfigCount,
                 children: <ScheduleConfigTab />,
               },
             ]}

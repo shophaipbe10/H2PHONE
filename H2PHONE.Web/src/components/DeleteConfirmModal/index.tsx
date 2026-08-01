@@ -1,7 +1,7 @@
 import { CloseOutlined, DeleteOutlined } from '@ant-design/icons'
 import { Modal } from 'antd'
 import type { ReactNode } from 'react'
-import GradientButton from '@/components/GradientButton'
+import ActionButton from '@/components/ActionButton'
 
 type DeleteConfirmModalProps = {
   open: boolean
@@ -56,15 +56,15 @@ export default function DeleteConfirmModal({
       }
       footer={
         <div className="flex flex-col-reverse gap-3 border-t border-[#AAD6FF] bg-white px-5 py-4 shadow-[0px_-2px_4px_0px_#C0E0FF] sm:flex-row sm:justify-end">
-          <GradientButton
+          <ActionButton
             variant="neutral"
             onClick={onCancel}
             disabled={loading}
             className="w-full border border-[#AAD6FF] hover:border-[#2350DB] sm:w-auto"
           >
             Huỷ
-          </GradientButton>
-          <GradientButton
+          </ActionButton>
+          <ActionButton
             variant="danger"
             icon={<DeleteOutlined />}
             loading={loading}
@@ -73,7 +73,7 @@ export default function DeleteConfirmModal({
             className="w-full sm:w-auto"
           >
             {confirmText}
-          </GradientButton>
+          </ActionButton>
         </div>
       }
       styles={{

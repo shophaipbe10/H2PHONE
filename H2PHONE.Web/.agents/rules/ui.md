@@ -32,7 +32,7 @@
 - Reuse `STYLES.DEFAULT`; do not alter `FloatingField` for a single page.
 - Keep its established border/focus colors unless explicitly requested.
 - Keep unsupported Checkbox, Switch, upload, and hidden ID controls as AntD.
-- Use `GradientButton` for visible actions. Select variants semantically: `primary`, `secondary`, `success`, `warning`, `danger`, `neutral`.
+- Use `ActionButton` for visible actions. Select variants semantically: `primary`, `secondary`, `success`, `warning`, `danger`, `neutral`.
 - Use `Badge` instead of AntD `Tag` for statuses, metadata, steps, and counts.
 - Use `formatDate(value, 'date-time')` for table timestamps.
 

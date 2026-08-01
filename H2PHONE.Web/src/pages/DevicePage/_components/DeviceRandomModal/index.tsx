@@ -6,7 +6,7 @@ import type { CarrierOption, CountryOption } from '@/types/countryOption.type'
 import { useChangeDeviceInfoMutation, useRandomDeviceInfoMutation } from '@/services/devices.service'
 import { getActionStatusColor, getActionStatusText, getDeviceKey } from '../../helper'
 import Badge from '@/components/Badge'
-import GradientButton from '@/components/GradientButton'
+import ActionButton from '@/components/ActionButton'
 import { isFormValidateError, scrollToFirstError } from '@/utils/formScrollToError'
 import { notiError } from '@/utils/notiError'
 import { buildChangedDeviceInfo, buildRandomOptionsPayload, getInitialRandomFormValues, mergeRandomInfoIntoForm } from './helper'
@@ -290,11 +290,11 @@ export default function DeviceRandomModal({
       </div>
 
       <div className="flex flex-wrap justify-end gap-2">
-        <GradientButton variant="danger" onClick={handleClose} disabled={randomLoading || changeLoading}>
+        <ActionButton variant="danger" onClick={handleClose} disabled={randomLoading || changeLoading}>
           Đóng
-        </GradientButton>
+        </ActionButton>
 
-        <GradientButton
+        <ActionButton
           variant="warning"
           icon={<ThunderboltOutlined />}
           loading={randomLoading}
@@ -302,9 +302,9 @@ export default function DeviceRandomModal({
           onClick={handleRandom}
         >
           Tạo thông tin
-        </GradientButton>
+        </ActionButton>
 
-        <GradientButton
+        <ActionButton
           variant="primary"
           icon={<ExperimentOutlined />}
           loading={changeLoading}
@@ -312,7 +312,7 @@ export default function DeviceRandomModal({
           onClick={handleChange}
         >
           Thay đổi thiết bị
-        </GradientButton>
+        </ActionButton>
       </div>
     </div>
   )

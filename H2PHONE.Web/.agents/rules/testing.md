@@ -3,7 +3,7 @@
 1. Inspect `git diff` and preserve unrelated user changes.
 2. Search changed UI for generated AntD hashes and unscoped AntD selectors.
 3. Confirm visible supported fields use `FloatingField`.
-4. Confirm statuses/counts use `Badge` and actions use `GradientButton` where appropriate.
+4. Confirm statuses/counts use `Badge` and actions use `ActionButton` where appropriate.
 5. Confirm responsive layouts and `gap-4` section spacing.
 6. Run ESLint on changed files.
 7. Run `npx vite build`.

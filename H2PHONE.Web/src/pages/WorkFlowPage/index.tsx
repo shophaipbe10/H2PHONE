@@ -29,7 +29,7 @@ import WorkflowSaveModal from './_components/WorkflowSaveModal'
 import { DEFAULT_NODE_CONFIG, getNodeLabel } from './constants'
 import FloatingField from '@/components/FloatingField'
 import { STYLES } from '@/components/FloatingField/floating-presets'
-import GradientButton from '@/components/GradientButton'
+import ActionButton from '@/components/ActionButton'
 import { useDeleteConfirmAction } from '@/hooks/useDeleteConfirmAction'
 
 import type { AdbFlowNodeData, AdbNodeConfig, AdbNodeType, AdbWorkflowEdge, AdbWorkflowNode } from '../../types/workFlow.type'
@@ -122,10 +122,7 @@ export default function WorkFlowPage() {
     }))
   }, [workflows])
 
-  const defaultExportWorkflowIds = useMemo(
-    () => (selectedWorkflowId ? [selectedWorkflowId] : []),
-    [selectedWorkflowId],
-  )
+  const defaultExportWorkflowIds = useMemo(() => (selectedWorkflowId ? [selectedWorkflowId] : []), [selectedWorkflowId])
 
   const deviceOptions = useMemo(() => {
     return devices
@@ -521,14 +518,8 @@ export default function WorkFlowPage() {
       })
     })
 
-    setNodes((currentNodes) => [
-      ...currentNodes.map((node) => ({ ...node, selected: false })),
-      ...copiedNodes,
-    ])
-    setEdges((currentEdges) => [
-      ...currentEdges.map((edge) => ({ ...edge, selected: false })),
-      ...copiedEdges,
-    ])
+    setNodes((currentNodes) => [...currentNodes.map((node) => ({ ...node, selected: false })), ...copiedNodes])
+    setEdges((currentEdges) => [...currentEdges.map((edge) => ({ ...edge, selected: false })), ...copiedEdges])
     setSelectedNodeId(copiedNodes.length === 1 ? copiedNodes[0].id : null)
     message.success(`Đã dán ${copiedNodes.length} bước`)
     return true
@@ -536,9 +527,7 @@ export default function WorkFlowPage() {
 
   useEffect(() => {
     const handlePointerDown = (event: PointerEvent) => {
-      workflowCanvasActiveRef.current = Boolean(
-        event.target instanceof Node && workflowCanvasRef.current?.contains(event.target),
-      )
+      workflowCanvasActiveRef.current = Boolean(event.target instanceof Node && workflowCanvasRef.current?.contains(event.target))
     }
 
     const handleClipboardShortcut = (event: KeyboardEvent) => {
@@ -696,8 +685,8 @@ export default function WorkFlowPage() {
   }
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-2xl border border-[#AAD6FF] bg-white shadow-[0px_4px_4px_0px_#ACC9FF99] lg:h-[calc(100vh-82px)] lg:flex-row">
-      <div className="hidden h-full lg:block">
+    <div className="flex flex-col overflow-hidden rounded-2xl border border-[#AAD6FF] bg-white shadow-[0px_4px_4px_0px_#ACC9FF99] 2xl:h-[calc(100vh-82px)] 2xl:flex-row">
+      <div className="hidden h-full 2xl:block">
         <NodePalette onAddNode={handleAddNode} />
       </div>
 
@@ -722,7 +711,7 @@ export default function WorkFlowPage() {
         onClose={() => setNodePaletteOpen(false)}
         closable={false}
         destroyOnHidden
-        className="lg:hidden"
+        className="2xl:hidden"
         styles={{ body: { padding: 0, overflow: 'hidden' } }}
       >
         <NodePalette
@@ -733,7 +722,7 @@ export default function WorkFlowPage() {
         />
       </Drawer>
 
-      <div className="relative flex min-w-0 flex-1 flex-col lg:h-auto lg:min-h-0">
+      <div className="relative flex min-w-0 flex-1 flex-col 2xl:h-auto 2xl:min-h-0">
         <input ref={importInputRef} type="file" accept="application/json,.json" className="hidden" onChange={handleImport} />
 
         <div className="z-10 flex shrink-0 flex-col items-start gap-2 border-b border-[var(--border-default)] bg-white/95 p-3 backdrop-blur-sm sm:p-4">
@@ -755,7 +744,7 @@ export default function WorkFlowPage() {
             </Form>
 
             <Tooltip title="Tạo flow mới">
-              <GradientButton
+              <ActionButton
                 aria-label="Tạo flow mới"
                 variant="secondary"
                 icon={<FileAddOutlined />}
@@ -764,7 +753,7 @@ export default function WorkFlowPage() {
               />
             </Tooltip>
             <Tooltip title="Xóa flow">
-              <GradientButton
+              <ActionButton
                 aria-label="Xóa flow"
                 variant="danger"
                 icon={<DeleteOutlined />}
@@ -789,7 +778,7 @@ export default function WorkFlowPage() {
           />
         </div>
 
-        <div ref={workflowCanvasRef} className="relative h-[460px] min-h-[460px] w-full shrink-0 lg:h-auto lg:min-h-0 lg:flex-1">
+        <div ref={workflowCanvasRef} className="relative h-[460px] min-h-[460px] w-full shrink-0 2xl:h-auto 2xl:min-h-0 2xl:flex-1">
           <ReactFlow<WorkflowNode, Edge>
             nodes={nodes}
             edges={normalizedEdges}
@@ -861,7 +850,6 @@ export default function WorkFlowPage() {
         onClose={() => setExportModalOpen(false)}
         onExport={handleConfirmExport}
       />
-
     </div>
   )
 }

@@ -1,4 +1,4 @@
-import GradientButton from '@/components/GradientButton'
+import ActionButton from '@/components/ActionButton'
 import {
   ApartmentOutlined,
   AppstoreAddOutlined,
@@ -47,22 +47,22 @@ export default function FlowToolbar({
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <GradientButton
-        className="!w-10 !p-0 lg:hidden"
+      <ActionButton
+        className="!w-10 !p-0 2xl:hidden"
         icon={<AppstoreAddOutlined />}
         onClick={onOpenNodePalette}
         aria-label="Mở danh sách bước"
       />
 
-      <GradientButton icon={<PlayCircleOutlined />} responsiveIconOnly onClick={onRun} disabled={runLoading} aria-label="Chạy thử">
+      <ActionButton icon={<PlayCircleOutlined />} responsiveIconOnly onClick={onRun} disabled={runLoading} aria-label="Chạy thử">
         {runLoading ? 'Đang chạy...' : 'Chạy thử'}
-      </GradientButton>
+      </ActionButton>
 
-      <GradientButton icon={<SaveOutlined />} responsiveIconOnly onClick={onSave} disabled={saveLoading} aria-label="Lưu luồng chạy">
+      <ActionButton icon={<SaveOutlined />} responsiveIconOnly onClick={onSave} disabled={saveLoading} aria-label="Lưu luồng chạy">
         {saveLoading ? 'Đang lưu...' : 'Lưu'}
-      </GradientButton>
+      </ActionButton>
 
-      <GradientButton
+      <ActionButton
         icon={<CopyOutlined />}
         responsiveIconOnly
         variant="secondary"
@@ -71,20 +71,20 @@ export default function FlowToolbar({
         aria-label="Sao chép luồng chạy"
       >
         Sao chép
-      </GradientButton>
+      </ActionButton>
 
-      <GradientButton icon={<DownloadOutlined />} responsiveIconOnly onClick={onExport} aria-label="Xuất JSON">
+      <ActionButton icon={<DownloadOutlined />} responsiveIconOnly onClick={onExport} aria-label="Xuất JSON">
         Xuất JSON
-      </GradientButton>
+      </ActionButton>
 
-      <GradientButton icon={<UploadOutlined />} responsiveIconOnly variant="secondary" onClick={onImport} aria-label="Nhập JSON">
+      <ActionButton icon={<UploadOutlined />} responsiveIconOnly variant="secondary" onClick={onImport} aria-label="Nhập JSON">
         Nhập JSON
-      </GradientButton>
+      </ActionButton>
 
       <Dropdown menu={arrangeMenu} trigger={['click']}>
-        <GradientButton responsiveIconOnly variant="secondary" icon={<ApartmentOutlined />} aria-label="Sắp xếp các bước">
+        <ActionButton responsiveIconOnly variant="secondary" icon={<ApartmentOutlined />} aria-label="Sắp xếp các bước">
           Sắp xếp bước
-        </GradientButton>
+        </ActionButton>
       </Dropdown>
     </div>
   )

@@ -1,4 +1,4 @@
-import GradientButton from '@/components/GradientButton'
+import ActionButton from '@/components/ActionButton'
 import Badge from '@/components/Badge'
 import FloatingField from '@/components/FloatingField'
 import { STYLES } from '@/components/FloatingField/floating-presets'
@@ -114,10 +114,10 @@ export default function DeviceCommandDrawer({ open, deviceIds, onClose }: Props)
         <div className="flex flex-col-reverse gap-3 border-t border-[#AAD6FF] bg-white px-4 py-4 shadow-[0px_-2px_4px_0px_#C0E0FF] sm:flex-row sm:items-center sm:justify-between sm:px-5">
           <div className="text-xs text-[var(--text-tertiary)]">Lệnh chạy trực tiếp trên thiết bị</div>
           <div className="flex flex-col-reverse gap-3 sm:flex-row">
-            <GradientButton variant="neutral" onClick={onClose} className="w-full border border-[#AAD6FF] hover:border-[#2350DB] sm:w-auto">
+            <ActionButton variant="neutral" onClick={onClose} className="w-full border border-[#AAD6FF] hover:border-[#2350DB] sm:w-auto">
               Đóng
-            </GradientButton>
-            <GradientButton
+            </ActionButton>
+            <ActionButton
               className="w-full sm:w-auto"
               icon={<PlayCircleOutlined />}
               loading={isLoading}
@@ -125,7 +125,7 @@ export default function DeviceCommandDrawer({ open, deviceIds, onClose }: Props)
               onClick={execute}
             >
               {tool === 'adb' ? `Chạy trên ${deviceIds.length} thiết bị` : `Mở ${deviceIds.length} cửa sổ scrcpy`}
-            </GradientButton>
+            </ActionButton>
           </div>
         </div>
       }

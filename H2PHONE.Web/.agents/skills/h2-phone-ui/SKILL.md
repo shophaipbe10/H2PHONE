@@ -15,7 +15,7 @@ Read these repository rules before editing:
 
 1. Inspect the current component and nearby components before editing; source style overrides older examples.
 2. Preserve business logic, form field paths, API payloads, hooks, state, and types.
-3. Reuse `FloatingField`, `GradientButton`, and `Badge` for supported UI.
+3. Reuse `FloatingField`, `ActionButton`, and `Badge` for supported UI.
 4. Build white cards with `#AAD6FF` borders, blue shadows, rounded corners, and `gap-4`.
 5. Split dense forms into named sections with responsive grids.
 6. Scope Ant Design CSS through stable page/component classes. Never use generated AntD hashes.
