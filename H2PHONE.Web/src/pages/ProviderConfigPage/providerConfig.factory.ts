@@ -19,7 +19,16 @@ export const createBaseProvider = (name = ''): BaseProvider => ({
   name,
   enabled: true,
   priority: 0,
+  baseUrl: '',
   switchProviderWhenFailed: true,
+  balanceEnabled: false,
+  getBalanceMethod: 'GET',
+  getBalanceUrl: '',
+  getBalanceBearerToken: '',
+  getBalanceHeaders: '',
+  getBalanceBody: '',
+  balanceResponsePath: 'data.balance',
+  balanceCurrency: 'VND',
 })
 
 export const createProxyProvider = (name = ''): ProxyProvider => ({
@@ -108,9 +117,22 @@ export const createInitialProviderConfig = (): ProviderConfig => ({
   scheduleConfigs: [],
 })
 
+const normalizeBaseProvider = <T extends BaseProvider>(provider: T): T => ({
+  ...provider,
+  baseUrl: provider.baseUrl ?? '',
+  balanceEnabled: provider.balanceEnabled ?? false,
+  getBalanceMethod: provider.getBalanceMethod ?? 'GET',
+  getBalanceUrl: provider.getBalanceUrl ?? '',
+  getBalanceBearerToken: provider.getBalanceBearerToken ?? '',
+  getBalanceHeaders: provider.getBalanceHeaders ?? '',
+  getBalanceBody: provider.getBalanceBody ?? '',
+  balanceResponsePath: provider.balanceResponsePath ?? 'data.balance',
+  balanceCurrency: provider.balanceCurrency ?? 'VND',
+})
+
 export const normalizeProviderConfig = (config?: ProviderConfig): ProviderConfig => ({
   proxy: {
-    providers: (config?.proxy?.providers ?? []).map((provider) => ({
+    providers: (config?.proxy?.providers ?? []).map((provider) => normalizeBaseProvider({
       ...provider,
       getProxyMethod: provider.getProxyMethod ?? 'GET',
     })),
@@ -120,13 +142,13 @@ export const normalizeProviderConfig = (config?: ProviderConfig): ProviderConfig
       const legacyProvider = provider as GmailProvider & { apiKeys?: ProviderApiKey[] }
       const { apiKeys: legacyApiKeys, ...providerWithoutLegacyKeys } = legacyProvider
 
-      return {
+      return normalizeBaseProvider({
         ...providerWithoutLegacyKeys,
         apiKey: provider.apiKey || legacyApiKeys?.[0]?.apiKey || '',
         getAccountMethod: provider.getAccountMethod ?? 'GET',
         getOtpMethod: provider.getOtpMethod ?? 'GET',
         getOtpFailedCyclesBeforeSwitch: provider.getOtpFailedCyclesBeforeSwitch ?? 1,
-      }
+      })
     }),
   },
   phone: {
@@ -134,12 +156,12 @@ export const normalizeProviderConfig = (config?: ProviderConfig): ProviderConfig
       const legacyProvider = provider as PhoneProvider & { apiKeys?: ProviderApiKey[] }
       const { apiKeys: legacyApiKeys, ...providerWithoutLegacyKeys } = legacyProvider
 
-      return {
+      return normalizeBaseProvider({
         ...providerWithoutLegacyKeys,
         apiKey: provider.apiKey || legacyApiKeys?.[0]?.apiKey || '',
         getPhoneMethod: provider.getPhoneMethod ?? 'GET',
         getOtpMethod: provider.getOtpMethod ?? 'GET',
-      }
+      })
     }),
   },
   codeConfigs: (config?.codeConfigs ?? []).map((codeConfig) => ({

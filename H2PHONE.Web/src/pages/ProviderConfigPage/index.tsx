@@ -41,11 +41,12 @@ export default function ProviderConfigPage() {
 
   const [saveProviderConfig, { isLoading: isSaving }] = useSaveProviderConfigMutation()
 
-  const proxyProviderCount = Form.useWatch((values) => values.proxy?.providers?.length ?? 0, form)
-  const gmailProviderCount = Form.useWatch((values) => values.gmail?.providers?.length ?? 0, form)
-  const phoneProviderCount = Form.useWatch((values) => values.phone?.providers?.length ?? 0, form)
-  const codeConfigCount = Form.useWatch((values) => values.codeConfigs?.length ?? 0, form)
-  const scheduleConfigCount = Form.useWatch((values) => values.scheduleConfigs?.length ?? 0, form)
+  const watchOptions = { form, preserve: true }
+  const proxyProviderCount = Form.useWatch((values) => values.proxy?.providers?.length ?? 0, watchOptions)
+  const gmailProviderCount = Form.useWatch((values) => values.gmail?.providers?.length ?? 0, watchOptions)
+  const phoneProviderCount = Form.useWatch((values) => values.phone?.providers?.length ?? 0, watchOptions)
+  const codeConfigCount = Form.useWatch((values) => values.codeConfigs?.length ?? 0, watchOptions)
+  const scheduleConfigCount = Form.useWatch((values) => values.scheduleConfigs?.length ?? 0, watchOptions)
 
   const prepareProviderConfig = useCallback((response: ProviderConfig) => {
     const normalizedConfig = normalizeProviderConfig(response)

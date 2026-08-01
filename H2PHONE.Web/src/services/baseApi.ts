@@ -9,6 +9,7 @@ export const apiTagTypes = [
   'RunningWorkflows',
   'Options',
   'ProviderConfig',
+  'ProviderBalances',
   'ProxyDeviceConfigs',
   'LinkQuota',
 ] as const

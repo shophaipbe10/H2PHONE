@@ -56,6 +56,7 @@ builder.Services.AddHostedService<DeviceStatusMonitorService>();
 
 builder.Services.AddSingleton<CoreProviderConfigSqliteService>();
 builder.Services.AddSingleton<CoreProviderConfigService>();
+builder.Services.AddSingleton<H2PHONE.Core.Services.ProviderConfig.ProviderBalanceService>();
 
 
 // ================================

@@ -211,6 +211,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                         );
 
                     string url = BuildUrl(
+                        currentProvider.BaseUrl,
                         currentProvider.GetProxyUrl,
                         providerApiKey.ApiKey,
                         serviceCode: null,
@@ -294,6 +295,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 async currentProvider =>
                 {
                     string url = BuildUrl(
+                        currentProvider.BaseUrl,
                         currentProvider.GetPhoneUrl,
                         currentProvider.ApiKey,
                         currentProvider.ServiceCode,
@@ -394,6 +396,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 async currentProvider =>
                 {
                     string url = BuildUrl(
+                        currentProvider.BaseUrl,
                         currentProvider.GetOtpUrl,
                         currentProvider.ApiKey,
                         currentProvider.ServiceCode,
@@ -495,6 +498,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 async currentProvider =>
                 {
                     string url = BuildUrl(
+                        currentProvider.BaseUrl,
                         currentProvider.GetAccountUrl,
                         currentProvider.ApiKey,
                         currentProvider.ServiceCode,
@@ -622,6 +626,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                     async currentProvider =>
                     {
                         string url = BuildUrl(
+                            currentProvider.BaseUrl,
                             currentProvider.GetOtpUrl,
                             currentProvider.ApiKey,
                             currentProvider.ServiceCode,
@@ -970,6 +975,7 @@ namespace H2PHONE.Core.Services.WorkFlow
         }
 
         private static string BuildUrl(
+            string? baseUrl,
             string? template,
             string? apiKey,
             string? serviceCode,
@@ -992,7 +998,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 );
             }
 
-            return url
+            string resolvedEndpoint = url
                 .Replace(
                     "{{apiKey}}",
                     Uri.EscapeDataString(apiKey ?? string.Empty),
@@ -1013,6 +1019,11 @@ namespace H2PHONE.Core.Services.WorkFlow
                     Uri.EscapeDataString(requestId ?? string.Empty),
                     StringComparison.OrdinalIgnoreCase
                 );
+
+            return ProviderUrlResolver.Resolve(
+                baseUrl,
+                resolvedEndpoint
+            );
         }
 
         private static string ExtractRequiredText(

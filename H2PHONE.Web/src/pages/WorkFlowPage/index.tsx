@@ -75,6 +75,8 @@ export default function WorkFlowPage() {
   const nodesRef = useRef<WorkflowNode[]>(initialNodes)
   const edgesRef = useRef<Edge[]>(initialEdges)
   const importInputRef = useRef<HTMLInputElement | null>(null)
+  const workflowCanvasRef = useRef<HTMLDivElement | null>(null)
+  const workflowCanvasActiveRef = useRef(false)
   const reactFlowRef = useRef<ReactFlowInstance<WorkflowNode, Edge> | null>(null)
   const workflowClipboardRef = useRef<{ nodes: WorkflowNode[]; edges: Edge[]; pasteCount: number } | null>(null)
 
@@ -533,6 +535,12 @@ export default function WorkFlowPage() {
   }, [setEdges, setNodes])
 
   useEffect(() => {
+    const handlePointerDown = (event: PointerEvent) => {
+      workflowCanvasActiveRef.current = Boolean(
+        event.target instanceof Node && workflowCanvasRef.current?.contains(event.target),
+      )
+    }
+
     const handleClipboardShortcut = (event: KeyboardEvent) => {
       if ((!event.ctrlKey && !event.metaKey) || event.altKey) return
 
@@ -546,21 +554,30 @@ export default function WorkFlowPage() {
 
       const key = event.key.toLocaleLowerCase()
       if (key === 'c') {
-        const selectedText = window.getSelection()?.toString() ?? ''
+        const selection = window.getSelection()
+        const selectedText = selection?.toString() ?? ''
         if (selectedText.length > 0) {
-          message.warning('Không sao chép node vì đang chọn văn bản')
+          if (workflowCanvasActiveRef.current) {
+            message.warning('Không sao chép node vì đang chọn văn bản')
+          }
+
           return
         }
 
+        if (!workflowCanvasActiveRef.current) return
         if (copySelectedNodesToClipboard()) event.preventDefault()
         return
       }
 
-      if (key === 'v' && pasteCopiedNodes()) event.preventDefault()
+      if (key === 'v' && workflowCanvasActiveRef.current && pasteCopiedNodes()) event.preventDefault()
     }
 
+    document.addEventListener('pointerdown', handlePointerDown, true)
     window.addEventListener('keydown', handleClipboardShortcut)
-    return () => window.removeEventListener('keydown', handleClipboardShortcut)
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown, true)
+      window.removeEventListener('keydown', handleClipboardShortcut)
+    }
   }, [copySelectedNodesToClipboard, pasteCopiedNodes])
 
   const handleExport = () => {
@@ -772,7 +789,7 @@ export default function WorkFlowPage() {
           />
         </div>
 
-        <div className="relative h-[460px] min-h-[460px] w-full shrink-0 lg:h-auto lg:min-h-0 lg:flex-1">
+        <div ref={workflowCanvasRef} className="relative h-[460px] min-h-[460px] w-full shrink-0 lg:h-auto lg:min-h-0 lg:flex-1">
           <ReactFlow<WorkflowNode, Edge>
             nodes={nodes}
             edges={normalizedEdges}

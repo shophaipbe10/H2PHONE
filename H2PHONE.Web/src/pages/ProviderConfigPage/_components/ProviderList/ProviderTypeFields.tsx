@@ -2,12 +2,18 @@ import type { ReactNode } from 'react'
 import FloatingField from '@/components/FloatingField'
 import { STYLES } from '@/components/FloatingField/floating-presets'
 import type { ProviderConfigTabKey } from '@/types/providerConfig.type'
+import { Form, Switch } from 'antd'
 
 type ProviderFieldProps = {
   fieldName: number
 }
 
-const HTTP_METHOD_OPTIONS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((value) => ({ label: value, value }))
+export const HTTP_METHOD_OPTIONS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((value) => ({ label: value, value }))
+
+const BALANCE_CURRENCY_OPTIONS = [
+  { label: 'VND (₫)', value: 'VND' },
+  { label: 'USD ($)', value: 'USD' },
+]
 
 type RetryFieldsProps = ProviderFieldProps & {
   providerType: ProviderConfigTabKey
@@ -198,6 +204,64 @@ export function PhoneProviderFields({ fieldName }: ProviderFieldProps) {
         delayLabel="Delay lấy OTP seconds"
       />
     </>
+  )
+}
+
+export function ProviderGetMeFields({ providerType, fieldName }: ProviderFieldProps & { providerType: ProviderConfigTabKey }) {
+  const balanceEnabled = Form.useWatch([providerType, 'providers', fieldName, 'balanceEnabled'])
+
+  return (
+    <ConfigSection title="API kiểm tra số dư">
+      <Form.Item
+        name={[fieldName, 'balanceEnabled']}
+        label={<span className="font-semibold text-[var(--text-primary)]">Hiển thị số dư trên Sidebar</span>}
+        valuePropName="checked"
+        className="!mb-0"
+      >
+        <Switch />
+      </Form.Item>
+
+      {balanceEnabled && (
+        <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[140px_1fr_1fr_160px]">
+            <FloatingField
+              name={[fieldName, 'getBalanceMethod']}
+              watchName={[providerType, 'providers', fieldName, 'getBalanceMethod']}
+              label="Method"
+              type="select"
+              options={HTTP_METHOD_OPTIONS}
+              required
+              style={STYLES.DEFAULT}
+            />
+            <FloatingField
+              name={[fieldName, 'getBalanceUrl']}
+              watchName={[providerType, 'providers', fieldName, 'getBalanceUrl']}
+              label="API số dư"
+              required
+              style={STYLES.DEFAULT}
+            />
+            <FloatingField
+              name={[fieldName, 'balanceResponsePath']}
+              watchName={[providerType, 'providers', fieldName, 'balanceResponsePath']}
+              label="Balance response path"
+              style={STYLES.DEFAULT}
+            />
+            <FloatingField
+              name={[fieldName, 'balanceCurrency']}
+              watchName={[providerType, 'providers', fieldName, 'balanceCurrency']}
+              label="Đơn vị tiền"
+              type="select"
+              options={BALANCE_CURRENCY_OPTIONS}
+              required
+              style={STYLES.DEFAULT}
+            />
+          </div>
+
+          <RequestExtraFields providerType={providerType} fieldName={fieldName} prefix="getBalance" />
+
+        </div>
+      )}
+    </ConfigSection>
   )
 }
 

@@ -23,7 +23,27 @@ export type BaseProvider = {
   name: string
   enabled: boolean
   priority: number
+  baseUrl: string
   switchProviderWhenFailed: boolean
+  balanceEnabled: boolean
+  getBalanceMethod: ProviderHttpMethod
+  getBalanceUrl: string
+  getBalanceBearerToken: string
+  getBalanceHeaders: string
+  getBalanceBody: string
+  balanceResponsePath: string
+  balanceCurrency: string
+}
+
+export type ProviderBalance = {
+  providerId: string
+  providerName: string
+  providerType: ProviderConfigTabKey
+  balance?: number | null
+  currency: string
+  success: boolean
+  errorMessage: string
+  checkedAt: string
 }
 
 export type ProxyProvider = BaseProvider & {

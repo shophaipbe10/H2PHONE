@@ -1,5 +1,5 @@
 import type { ApiResponse } from '@/types/apiResponse.type'
-import type { ProviderConfig } from '@/types/providerConfig.type'
+import type { ProviderBalance, ProviderConfig } from '@/types/providerConfig.type'
 import { baseApi } from './baseApi'
 import { getResponseData } from '@/utils/apiResponse'
 
@@ -29,7 +29,20 @@ export const providerConfigApi = baseApi.injectEndpoints({
         return getResponseData(response)
       },
 
-      invalidatesTags: ['ProviderConfig'],
+      invalidatesTags: ['ProviderConfig', 'ProviderBalances'],
+    }),
+
+    getProviderBalances: builder.query<ProviderBalance[], void>({
+      query: () => ({
+        url: '/provider-config/balances',
+        method: 'GET',
+      }),
+
+      transformResponse: (response: ApiResponse<ProviderBalance[]>) => {
+        return getResponseData(response)
+      },
+
+      providesTags: ['ProviderBalances'],
     }),
 
   }),
@@ -37,5 +50,6 @@ export const providerConfigApi = baseApi.injectEndpoints({
 
 export const {
   useGetProviderConfigQuery,
+  useGetProviderBalancesQuery,
   useSaveProviderConfigMutation,
 } = providerConfigApi

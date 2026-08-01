@@ -88,7 +88,25 @@ namespace H2PHONE.Core.Models.ProviderConfig
 
         public int Priority { get; set; }
 
+        public string BaseUrl { get; set; } = string.Empty;
+
         public bool SwitchProviderWhenFailed { get; set; } = true;
+
+        public bool BalanceEnabled { get; set; }
+
+        public string GetBalanceMethod { get; set; } = "GET";
+
+        public string GetBalanceUrl { get; set; } = string.Empty;
+
+        public string GetBalanceBearerToken { get; set; } = string.Empty;
+
+        public string GetBalanceHeaders { get; set; } = string.Empty;
+
+        public string GetBalanceBody { get; set; } = string.Empty;
+
+        public string BalanceResponsePath { get; set; } = string.Empty;
+
+        public string BalanceCurrency { get; set; } = "VND";
     }
 
     public sealed class ProxyProvider : BaseProvider

@@ -718,6 +718,38 @@ namespace H2PHONE.Core.Services.ProviderConfig
                 provider.Name?.Trim()
                 ?? string.Empty;
 
+            provider.BaseUrl =
+                provider.BaseUrl?.Trim().TrimEnd('/')
+                ?? string.Empty;
+
+            provider.GetBalanceMethod =
+                NormalizeHttpMethod(provider.GetBalanceMethod);
+
+            provider.GetBalanceUrl =
+                provider.GetBalanceUrl?.Trim()
+                ?? string.Empty;
+
+            provider.GetBalanceBearerToken =
+                provider.GetBalanceBearerToken?.Trim()
+                ?? string.Empty;
+
+            provider.GetBalanceHeaders =
+                provider.GetBalanceHeaders?.Trim()
+                ?? string.Empty;
+
+            provider.GetBalanceBody =
+                provider.GetBalanceBody?.Trim()
+                ?? string.Empty;
+
+            provider.BalanceResponsePath =
+                provider.BalanceResponsePath?.Trim()
+                ?? string.Empty;
+
+            provider.BalanceCurrency =
+                string.IsNullOrWhiteSpace(provider.BalanceCurrency)
+                    ? "VND"
+                    : provider.BalanceCurrency.Trim().ToUpperInvariant();
+
         }
 
         private static void NormalizeProxyProvider(
@@ -932,6 +964,45 @@ namespace H2PHONE.Core.Services.ProviderConfig
                 );
             }
 
+            if (
+                !string.IsNullOrWhiteSpace(provider.BaseUrl) &&
+                (
+                    !Uri.TryCreate(provider.BaseUrl, UriKind.Absolute, out Uri? baseUri) ||
+                    (baseUri.Scheme != Uri.UriSchemeHttp && baseUri.Scheme != Uri.UriSchemeHttps)
+                )
+            )
+            {
+                throw new Exception(
+                    $"Base URL của Provider {provider.Name} không hợp lệ"
+                );
+            }
+
+            if (
+                provider.BalanceEnabled &&
+                string.IsNullOrWhiteSpace(provider.GetBalanceUrl)
+            )
+            {
+                throw new Exception(
+                    $"Provider {provider.Name} chưa cấu hình URL kiểm tra số dư"
+                );
+            }
+
+            if (provider.BalanceEnabled)
+            {
+                if (provider.BalanceCurrency is not ("VND" or "USD"))
+                {
+                    throw new Exception(
+                        $"Đơn vị tiền của Provider {provider.Name} chỉ hỗ trợ VND hoặc USD"
+                    );
+                }
+
+                ValidateProviderEndpoint(
+                    provider,
+                    provider.GetBalanceUrl,
+                    "URL kiểm tra số dư"
+                );
+            }
+
         }
 
         private static void ValidateWorkflowConfigs(global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config)
@@ -1030,6 +1101,8 @@ namespace H2PHONE.Core.Services.ProviderConfig
                 );
             }
 
+            ValidateProviderEndpoint(provider, provider.GetProxyUrl, "URL lấy Proxy");
+
             ValidateRetryAndDelay(
                 provider.GetProxyRetryPerProvider,
                 provider.GetProxyDelaySeconds,
@@ -1061,6 +1134,8 @@ namespace H2PHONE.Core.Services.ProviderConfig
                 );
             }
 
+            ValidateProviderEndpoint(provider, provider.GetAccountUrl, "URL lấy tài khoản Gmail");
+
             if (
                 string.IsNullOrWhiteSpace(
                     provider.GetOtpUrl
@@ -1071,6 +1146,8 @@ namespace H2PHONE.Core.Services.ProviderConfig
                     "URL lấy OTP Gmail không được để trống"
                 );
             }
+
+            ValidateProviderEndpoint(provider, provider.GetOtpUrl, "URL lấy OTP Gmail");
 
             ValidateRetryAndDelay(
                 provider.GetAccountRetryPerProvider,
@@ -1115,6 +1192,8 @@ namespace H2PHONE.Core.Services.ProviderConfig
                 );
             }
 
+            ValidateProviderEndpoint(provider, provider.GetPhoneUrl, "URL lấy số điện thoại");
+
             if (
                 string.IsNullOrWhiteSpace(
                     provider.GetOtpUrl
@@ -1125,6 +1204,8 @@ namespace H2PHONE.Core.Services.ProviderConfig
                     "URL lấy OTP điện thoại không được để trống"
                 );
             }
+
+            ValidateProviderEndpoint(provider, provider.GetOtpUrl, "URL lấy OTP điện thoại");
 
             ValidateRetryAndDelay(
                 provider.GetPhoneRetryPerProvider,
@@ -1156,6 +1237,24 @@ namespace H2PHONE.Core.Services.ProviderConfig
             {
                 throw new Exception(
                     $"Thời gian chờ {title} không được nhỏ hơn 0"
+                );
+            }
+        }
+
+        private static void ValidateProviderEndpoint(
+            BaseProvider provider,
+            string endpoint,
+            string title
+        )
+        {
+            try
+            {
+                ProviderUrlResolver.Resolve(provider.BaseUrl, endpoint);
+            }
+            catch (Exception)
+            {
+                throw new Exception(
+                    $"{title} phải là URL đầy đủ hoặc Provider {provider.Name} phải có Base URL hợp lệ"
                 );
             }
         }

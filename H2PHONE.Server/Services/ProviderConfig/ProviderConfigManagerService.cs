@@ -9,14 +9,17 @@ namespace H2PHONE.Server.Services.ProviderConfig
     public sealed class ProviderConfigManagerService
     {
         private readonly CoreProviderConfigService _providerConfigService;
+        private readonly H2PHONE.Core.Services.ProviderConfig.ProviderBalanceService _providerBalanceService;
         private readonly ProxyService _proxyService;
 
         public ProviderConfigManagerService(
             CoreProviderConfigService providerConfigService,
+            H2PHONE.Core.Services.ProviderConfig.ProviderBalanceService providerBalanceService,
             ProxyService proxyService
         )
         {
             _providerConfigService = providerConfigService;
+            _providerBalanceService = providerBalanceService;
             _proxyService = proxyService;
         }
 
@@ -30,6 +33,13 @@ namespace H2PHONE.Server.Services.ProviderConfig
         )
         {
             return _providerConfigService.SaveProviderConfigAsync(request);
+        }
+
+        public Task<List<ProviderBalance>> GetProviderBalancesAsync(
+            CancellationToken cancellationToken = default
+        )
+        {
+            return _providerBalanceService.GetBalancesAsync(cancellationToken);
         }
 
         public Task<ProxyProvider> SaveProxyProviderAsync(

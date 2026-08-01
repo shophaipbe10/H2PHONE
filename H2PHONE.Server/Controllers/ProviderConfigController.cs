@@ -73,6 +73,37 @@ namespace H2PHONE.Server.Controllers
             }
         }
 
+        [HttpGet("balances")]
+        public async Task<IActionResult> GetProviderBalances(
+            CancellationToken cancellationToken
+        )
+        {
+            try
+            {
+                List<ProviderBalance> balances =
+                    await _providerConfigManagerService
+                        .GetProviderBalancesAsync(cancellationToken);
+
+                return Ok(new
+                {
+                    success = true,
+                    data = balances
+                });
+            }
+            catch (OperationCanceledException)
+            {
+                return StatusCode(499);
+            }
+            catch (Exception exception)
+            {
+                return StatusCode(500, new
+                {
+                    success = false,
+                    message = exception.Message
+                });
+            }
+        }
+
         [HttpPost("proxy/providers")]
         public async Task<IActionResult>
             SaveProxyProvider(

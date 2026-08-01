@@ -1,7 +1,6 @@
 import { ROUTES } from '@/constants/routes'
 import { IMAGES } from '@/constants/IMAGES'
 import {
-  ApiOutlined,
   AppstoreOutlined,
   BarChartOutlined,
   CloudServerOutlined,
@@ -12,6 +11,8 @@ import { Drawer, Image, Layout, Menu } from 'antd'
 import { Link, useLocation } from 'react-router-dom'
 import { HUBS } from '@/constants/hubs'
 import { useSignalRStatus, type RealtimeStatus } from '@/hooks/useSignalRStatus'
+import { useGetProviderBalancesQuery } from '@/services/providerConfig.service'
+import ProviderBalanceCard from './_components/ProviderBalanceCard'
 
 const { Sider: AntSider } = Layout
 
@@ -32,6 +33,11 @@ const menuItems = [
     label: <Link to={ROUTES.DEVICES}>Thiết bị</Link>,
   },
   {
+    key: ROUTES.STATISTICS,
+    icon: <BarChartOutlined />,
+    label: <Link to={ROUTES.STATISTICS}>Thống kê</Link>,
+  },
+  {
     key: ROUTES.WORKFLOW,
     icon: <PlayCircleOutlined />,
     label: <Link to={ROUTES.WORKFLOW}>Luồng chạy</Link>,
@@ -46,16 +52,7 @@ const menuItems = [
     icon: <SettingOutlined />,
     label: <Link to={ROUTES.PROVIDER_CONFIG}>Cấu hình Provider</Link>,
   },
-  {
-    key: ROUTES.STATISTICS,
-    icon: <BarChartOutlined />,
-    label: <Link to={ROUTES.STATISTICS}>Thống kê</Link>,
-  },
-  {
-    key: ROUTES.API,
-    icon: <ApiOutlined />,
-    label: <Link to={ROUTES.API}>API</Link>,
-  },
+
 ]
 
 type SidebarProps = {
@@ -64,15 +61,23 @@ type SidebarProps = {
   onMobileClose: () => void
 }
 
+const PROVIDER_BALANCE_POLLING_INTERVAL_MS = 5 * 60 * 1000
+
 export default function Sidebar({ collapsed, mobileOpen, onMobileClose }: SidebarProps) {
   const location = useLocation()
   const realtimeStatus = useSignalRStatus(HUBS.devices)
   const statusMeta = realtimeStatusMeta[realtimeStatus]
+  const {
+    data: providerBalances = [],
+    isLoading: providerBalancesLoading,
+    isFetching: providerBalancesFetching,
+    refetch: refetchProviderBalances,
+  } = useGetProviderBalancesQuery(undefined, { pollingInterval: PROVIDER_BALANCE_POLLING_INTERVAL_MS })
 
   const selectedKey = menuItems.find((item) => location.pathname.startsWith(item.key))?.key || ROUTES.DEVICES
 
   const sidebarContent = (isCollapsed: boolean, onNavigate?: () => void) => (
-    <>
+    <div className="flex h-full flex-col">
       <div
         className={[
           'flex h-16 items-center border-b border-[var(--border-default)] px-4',
@@ -87,7 +92,7 @@ export default function Sidebar({ collapsed, mobileOpen, onMobileClose }: Sideba
           </div>
         )}
       </div>
-      <div className={isCollapsed ? 'px-2 py-4' : 'px-3 py-4'}>
+      <div className={`flex min-h-0 flex-1 flex-col overflow-y-auto ${isCollapsed ? 'px-2 py-4' : 'px-3 py-4'}`}>
         {!isCollapsed && (
           <div className="mb-4 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-card)] p-3">
             <div className="mb-1 text-xs font-medium text-[var(--text-tertiary)]">Trạng thái hệ thống</div>
@@ -110,8 +115,17 @@ export default function Sidebar({ collapsed, mobileOpen, onMobileClose }: Sideba
           onClick={onNavigate}
           className="custom-sidebar-menu !border-none !bg-transparent"
         />
+        {!isCollapsed && (
+          <ProviderBalanceCard
+            balances={providerBalances}
+            loading={providerBalancesLoading}
+            refreshing={providerBalancesFetching && !providerBalancesLoading}
+            pollingIntervalMs={PROVIDER_BALANCE_POLLING_INTERVAL_MS}
+            onRefresh={() => refetchProviderBalances()}
+          />
+        )}
       </div>
-    </>
+    </div>
   )
 
   return (

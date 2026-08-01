@@ -1,15 +1,16 @@
 'use client'
 
+import { useState } from 'react'
 import GradientButton from '@/components/GradientButton'
 import Badge from '@/components/Badge'
 import FloatingField from '@/components/FloatingField'
 import HiddenFormField from '@/components/FloatingField/components/HiddenFormField'
 import { STYLES } from '@/components/FloatingField/floating-presets'
 import type { ProviderConfig, ProviderConfigTabKey } from '@/types/providerConfig.type'
-import { DeleteOutlined, PlusOutlined, SettingOutlined } from '@ant-design/icons'
+import { DeleteOutlined, DownOutlined, PlusOutlined, SettingOutlined } from '@ant-design/icons'
 import { Button, Card, Divider, Form, Switch } from 'antd'
 import { createProviderApiKey, createProviderByType } from '../../providerConfig.factory'
-import { ConfigSection, GmailProviderFields, PhoneProviderFields, ProxyProviderFields } from './ProviderTypeFields'
+import { ConfigSection, GmailProviderFields, PhoneProviderFields, ProviderGetMeFields, ProxyProviderFields } from './ProviderTypeFields'
 import { useDeleteConfirmAction } from '@/hooks/useDeleteConfirmAction'
 
 type Props = {
@@ -76,118 +77,149 @@ export default function ProviderList({ title, description, type }: Props) {
 function ProviderFields({ type, fieldName, index, onRemove }: ProviderFieldsProps) {
   const form = Form.useFormInstance<ProviderConfig>()
   const { confirmDelete } = useDeleteConfirmAction()
+  const [expanded, setExpanded] = useState(index === 0)
 
   const providerName = Form.useWatch([type, 'providers', fieldName, 'name'], form)
   const providerEnabled = Form.useWatch([type, 'providers', fieldName, 'enabled'], form)
 
   return (
     <>
-    <div className="rounded-2xl border border-[#AAD6FF] bg-[var(--bg-card)] p-5 shadow-[0px_4px_4px_0px_#ACC9FF99]">
-      <HiddenFormField name={[fieldName, 'id']} />
+      <div className="rounded-2xl border border-[#AAD6FF] bg-[var(--bg-card)] p-5 shadow-[0px_4px_4px_0px_#ACC9FF99]">
+        <HiddenFormField name={[fieldName, 'id']} />
 
-      <div className="flex flex-col gap-5">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <div className="flex items-center gap-3">
-            <Badge tone={providerEnabled ? 'success' : 'default'}>{providerEnabled ? 'Đang bật' : 'Đã tắt'}</Badge>
+        <div className="flex flex-col gap-5">
+          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <button
+              type="button"
+              aria-expanded={expanded}
+              onClick={() => setExpanded((current) => !current)}
+              className="flex min-w-0 items-center gap-3 text-left"
+            >
+              <Badge tone={providerEnabled ? 'success' : 'default'}>{providerEnabled ? 'Đang bật' : 'Đã tắt'}</Badge>
 
-            <span className="font-semibold text-[var(--text-primary)]">
-              {providerName || `${type.toUpperCase()} Provider ${index + 1}`}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Form.Item name={[fieldName, 'enabled']} valuePropName="checked" className="!mb-0">
-              <Switch />
-            </Form.Item>
-
-            <Button
-              danger
-              htmlType="button"
-              icon={<DeleteOutlined />}
-              aria-label="Xoá provider"
-              className="!inline-flex !h-8 !w-8 !min-w-8 !items-center !justify-center !p-0 [&_.ant-btn-icon]:!m-0 [&_.ant-btn-icon]:!inline-flex [&_.ant-btn-icon]:!items-center [&_.ant-btn-icon]:!justify-center [&_.ant-btn-icon]:!leading-none"
-              onClick={() =>
-                confirmDelete({
-                  title: 'Xoá provider?',
-                  description: <>Provider <strong>“{providerName || `${type.toUpperCase()} Provider ${index + 1}`}”</strong> sẽ bị xoá khỏi cấu hình.</>,
-                  confirmText: 'Xoá provider',
-                  onConfirm: onRemove,
-                })
-              }
-            />
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-4">
-          <ConfigSection title="Thông tin provider">
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-              <FloatingField
-                name={[fieldName, 'name']}
-                watchName={[type, 'providers', fieldName, 'name']}
-                label="Tên provider"
-                required
-                style={STYLES.DEFAULT}
+              <span className="min-w-0 truncate font-semibold text-[var(--text-primary)]">
+                {providerName || `${type.toUpperCase()} Provider ${index + 1}`}
+              </span>
+              <DownOutlined
+                className={`shrink-0 text-xs text-[var(--theme-primary)] transition-transform ${expanded ? 'rotate-180' : ''}`}
               />
+            </button>
 
-              {type !== 'proxy' && (
-                <FloatingField
-                  name={[fieldName, 'serviceCode']}
-                  watchName={[type, 'providers', fieldName, 'serviceCode']}
-                  label="Service code"
-                  style={STYLES.DEFAULT}
-                />
-              )}
-
-              <FloatingField
-                name={[fieldName, 'priority']}
-                label="Priority"
-                type="number"
-                required
-                style={STYLES.DEFAULT}
-                config={{ number: { min: 0 } }}
-                watchName={[type, 'providers', fieldName, 'priority']}
-              />
-            </div>
-          </ConfigSection>
-
-          {type === 'proxy' ? <ProviderApiKeys type={type} fieldName={fieldName} /> : <SingleProviderApiKey type={type} fieldName={fieldName} />}
-
-          {type === 'proxy' && <ProxyProviderFields fieldName={fieldName} />}
-
-          {type === 'gmail' && <GmailProviderFields fieldName={fieldName} />}
-
-          {type === 'phone' && <PhoneProviderFields fieldName={fieldName} />}
-
-          <ConfigSection title="Điều kiện chuyển provider">
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <Form.Item
-                name={[fieldName, 'switchProviderWhenFailed']}
-                label={<Label text="Đổi provider khi hết số lần retry" />}
-                valuePropName="checked"
-              >
+            <div className="flex items-center gap-2">
+              <Form.Item name={[fieldName, 'enabled']} valuePropName="checked" className="!mb-0">
                 <Switch />
               </Form.Item>
+
+              <Button
+                danger
+                htmlType="button"
+                icon={<DeleteOutlined />}
+                aria-label="Xoá provider"
+                className="!inline-flex !h-8 !w-8 !min-w-8 !items-center !justify-center !p-0 [&_.ant-btn-icon]:!m-0 [&_.ant-btn-icon]:!inline-flex [&_.ant-btn-icon]:!items-center [&_.ant-btn-icon]:!justify-center [&_.ant-btn-icon]:!leading-none"
+                onClick={() =>
+                  confirmDelete({
+                    title: 'Xoá provider?',
+                    description: (
+                      <>
+                        Provider <strong>“{providerName || `${type.toUpperCase()} Provider ${index + 1}`}”</strong> sẽ bị xoá khỏi cấu hình.
+                      </>
+                    ),
+                    confirmText: 'Xoá provider',
+                    onConfirm: onRemove,
+                  })
+                }
+              />
             </div>
-          </ConfigSection>
-        </div>
+          </div>
 
-        <Divider className="!m-0" />
+          {expanded && (
+            <div className="flex flex-col gap-4">
+              <ConfigSection title="Thông tin provider">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+                  <FloatingField
+                    name={[fieldName, 'name']}
+                    watchName={[type, 'providers', fieldName, 'name']}
+                    label="Tên provider"
+                    required
+                    style={STYLES.DEFAULT}
+                  />
+                  <FloatingField
+                    name={[fieldName, 'baseUrl']}
+                    watchName={[type, 'providers', fieldName, 'baseUrl']}
+                    label="Base URL"
+                    style={STYLES.DEFAULT}
+                  />
 
-        <div className="flex items-center gap-2 text-xs text-[var(--text-tertiary)]">
-          <SettingOutlined />
+                  {type !== 'proxy' && (
+                    <FloatingField
+                      name={[fieldName, 'serviceCode']}
+                      watchName={[type, 'providers', fieldName, 'serviceCode']}
+                      label="Service code"
+                      style={STYLES.DEFAULT}
+                    />
+                  )}
 
-          <span>
-            {type === 'proxy' ? (
-              <>Có thể dùng biến trong URL: {'{{apiKey}}'}, {'{{deviceId}}'}.</>
-            ) : (
-              <>
-                Có thể dùng biến trong URL: {'{{apiKey}}'}, {'{{serviceCode}}'}, {'{{deviceId}}'}, {'{{requestId}}'}, {'{{account}}'}, {'{{otp}}'}.
-              </>
-            )}
-          </span>
+                  <FloatingField
+                    name={[fieldName, 'priority']}
+                    label="Priority"
+                    type="number"
+                    required
+                    style={STYLES.DEFAULT}
+                    config={{ number: { min: 0 } }}
+                    watchName={[type, 'providers', fieldName, 'priority']}
+                  />
+                </div>
+              </ConfigSection>
+
+              {type === 'proxy' ? (
+                <ProviderApiKeys type={type} fieldName={fieldName} />
+              ) : (
+                <SingleProviderApiKey type={type} fieldName={fieldName} />
+              )}
+
+              {type === 'proxy' && <ProxyProviderFields fieldName={fieldName} />}
+
+              {type === 'gmail' && <GmailProviderFields fieldName={fieldName} />}
+
+              {type === 'phone' && <PhoneProviderFields fieldName={fieldName} />}
+
+              <ProviderGetMeFields providerType={type} fieldName={fieldName} />
+
+              <ConfigSection title="Điều kiện chuyển provider">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <Form.Item
+                    name={[fieldName, 'switchProviderWhenFailed']}
+                    label={<Label text="Đổi provider khi hết số lần retry" />}
+                    valuePropName="checked"
+                  >
+                    <Switch />
+                  </Form.Item>
+                </div>
+              </ConfigSection>
+            </div>
+          )}
+
+          {expanded && <Divider className="!m-0" />}
+
+          {expanded && (
+            <div className="flex items-center gap-2 text-sm text-[var(--text-tertiary)]">
+              <SettingOutlined />
+              <span>
+                {type === 'proxy' ? (
+                  <>
+                    Có thể dùng biến trong URL: {'{{baseUrl}}'}, {'{{apiKey}}'}, {'{{deviceId}}'}.
+                  </>
+                ) : (
+                  <>
+                    Có thể dùng biến trong URL: {'{{baseUrl}}'}, {'{{apiKey}}'}, {'{{serviceCode}}'}, {'{{deviceId}}'}, {'{{requestId}}'},{' '}
+                    {'{{account}}'}, {'{{otp}}'}.
+                  </>
+                )}
+              </span>
+            </div>
+          )}
         </div>
       </div>
-    </div>
     </>
   )
 }
@@ -200,56 +232,64 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
 
   return (
     <>
-    <ConfigSection title="API keys">
-      <Form.List name={[fieldName, 'apiKeys']}>
-        {(fields, { add, remove }) => (
-          <div className="flex flex-col gap-4">
-            {fields.map((field, index) => (
-              <div key={field.key} className="grid grid-cols-1 gap-4 rounded-xl border border-[#AAD6FF] bg-slate-50/60 p-4 md:grid-cols-[1fr_1.4fr_32px] md:items-center">
-                <HiddenFormField name={[field.name, 'id']} />
+      <ConfigSection title="API keys">
+        <Form.List name={[fieldName, 'apiKeys']}>
+          {(fields, { add, remove }) => (
+            <div className="flex flex-col gap-4">
+              {fields.map((field, index) => (
+                <div
+                  key={field.key}
+                  className="grid grid-cols-1 gap-4 rounded-xl border border-[#AAD6FF] bg-slate-50/60 p-4 md:grid-cols-[1fr_1.4fr_32px] md:items-center"
+                >
+                  <HiddenFormField name={[field.name, 'id']} />
 
-                <FloatingField
-                  name={[field.name, 'name']}
-                  watchName={[type, 'providers', fieldName, 'apiKeys', field.name, 'name']}
-                  label={`Tên key ${index + 1}`}
-                  required
-                  style={STYLES.DEFAULT}
-                />
+                  <FloatingField
+                    name={[field.name, 'name']}
+                    watchName={[type, 'providers', fieldName, 'apiKeys', field.name, 'name']}
+                    label={`Tên key ${index + 1}`}
+                    required
+                    style={STYLES.DEFAULT}
+                  />
 
-                <FloatingField
-                  name={[field.name, 'apiKey']}
-                  watchName={[type, 'providers', fieldName, 'apiKeys', field.name, 'apiKey']}
-                  label="API Key"
-                  type="password"
-                  required
-                  style={STYLES.DEFAULT}
-                />
+                  <FloatingField
+                    name={[field.name, 'apiKey']}
+                    watchName={[type, 'providers', fieldName, 'apiKeys', field.name, 'apiKey']}
+                    label="API Key"
+                    type="password"
+                    required
+                    style={STYLES.DEFAULT}
+                  />
 
-                <Button
-                  danger
-                  htmlType="button"
-                  icon={<DeleteOutlined />}
-                  className="!inline-flex !h-8 !w-8 !min-w-8 !self-center !justify-self-center !items-center !justify-center !p-0 [&_.ant-btn-icon]:!m-0 [&_.ant-btn-icon]:!inline-flex [&_.ant-btn-icon]:!h-full [&_.ant-btn-icon]:!items-center [&_.ant-btn-icon]:!justify-center [&_.ant-btn-icon]:!leading-none [&_.anticon]:!inline-flex [&_.anticon]:!items-center [&_.anticon]:!justify-center [&_svg]:!block"
-                  disabled={fields.length === 1}
-                  onClick={() =>
-                    confirmDelete({
-                      title: 'Xoá API key?',
-                      description: `API key ${index + 1} sẽ bị xoá khỏi provider này.`,
-                      confirmText: 'Xoá API key',
-                      onConfirm: () => handleRemoveKey(field.name, remove),
-                    })
-                  }
-                />
-              </div>
-            ))}
+                  <Button
+                    danger
+                    htmlType="button"
+                    icon={<DeleteOutlined />}
+                    className="!inline-flex !h-8 !w-8 !min-w-8 !self-center !justify-self-center !items-center !justify-center !p-0 [&_.ant-btn-icon]:!m-0 [&_.ant-btn-icon]:!inline-flex [&_.ant-btn-icon]:!h-full [&_.ant-btn-icon]:!items-center [&_.ant-btn-icon]:!justify-center [&_.ant-btn-icon]:!leading-none [&_.anticon]:!inline-flex [&_.anticon]:!items-center [&_.anticon]:!justify-center [&_svg]:!block"
+                    disabled={fields.length === 1}
+                    onClick={() =>
+                      confirmDelete({
+                        title: 'Xoá API key?',
+                        description: `API key ${index + 1} sẽ bị xoá khỏi provider này.`,
+                        confirmText: 'Xoá API key',
+                        onConfirm: () => handleRemoveKey(field.name, remove),
+                      })
+                    }
+                  />
+                </div>
+              ))}
 
-            <GradientButton htmlType="button" variant="secondary" icon={<PlusOutlined />} onClick={() => add(createProviderApiKey(`Key ${fields.length + 1}`))}>
-              Thêm key
-            </GradientButton>
-          </div>
-        )}
-      </Form.List>
-    </ConfigSection>
+              <GradientButton
+                htmlType="button"
+                variant="secondary"
+                icon={<PlusOutlined />}
+                onClick={() => add(createProviderApiKey(`Key ${fields.length + 1}`))}
+              >
+                Thêm key
+              </GradientButton>
+            </div>
+          )}
+        </Form.List>
+      </ConfigSection>
     </>
   )
 }
