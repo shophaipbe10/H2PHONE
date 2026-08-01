@@ -210,6 +210,13 @@ export const workFlowApi = createApi({
       }),
     }),
 
+    continueWorkflowAfterCycle: builder.mutation<{ success: boolean; message: string }, string>({
+      query: (deviceId) => ({
+        url: `/continue-after-cycle/${encodeURIComponent(deviceId)}`,
+        method: 'POST',
+      }),
+    }),
+
     runWorkflowPayload: builder.mutation<
       WorkflowRunResult,
       { deviceIds: string[]; workflow: AdbWorkflowPayload; runMode?: 'sequential' | 'parallel' }
@@ -240,5 +247,6 @@ export const {
   useRunWorkflowMutation,
   useStopWorkflowMutation,
   useStopWorkflowAfterCycleMutation,
+  useContinueWorkflowAfterCycleMutation,
   useRunWorkflowPayloadMutation,
 } = workFlowApi

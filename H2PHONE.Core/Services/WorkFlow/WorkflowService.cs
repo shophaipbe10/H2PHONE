@@ -795,8 +795,12 @@ namespace H2PHONE.Core.Services.WorkFlow
                 variables.TryGetValue("workflowRunSucceeded", out object? succeededValue) &&
                 succeededValue is true;
             variables.Remove("workflowRunSucceeded");
-            return workflowRunSucceeded &&
-                (!requireCompletionNode || variables.ContainsKey("cycleCompleted"));
+            // Khi workflow có node chốt lượt, việc node đó chạy thành công là kết quả
+            // cuối cùng của lượt. Các lỗi trước đó có thể thuộc nhánh xử lý/retry nhưng
+            // không được làm tăng bộ đếm lỗi liên tiếp sau khi lượt đã được chốt.
+            return requireCompletionNode
+                ? variables.ContainsKey("cycleCompleted")
+                : workflowRunSucceeded;
         }
 
         private static (string WorkflowId, string ChildWorkflowId) ResolveScheduledWorkflowPair(

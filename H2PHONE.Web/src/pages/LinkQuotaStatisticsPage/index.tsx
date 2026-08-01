@@ -79,7 +79,9 @@ export default function LinkQuotaStatisticsPage() {
       dataIndex: 'createdAt',
       key: 'createdAt',
       width: 208,
-      render: (value: string) => <span className="whitespace-nowrap text-[var(--text-secondary)]">{formatDate(value, 'date-time') || '--'}</span>,
+      render: (value: string) => (
+        <span className="whitespace-nowrap text-[var(--text-secondary)]">{formatDate(value, 'date-time') || '--'}</span>
+      ),
     },
   ]
 
@@ -142,7 +144,10 @@ export default function LinkQuotaStatisticsPage() {
             const percent = link.target > 0 ? Math.min(100, Math.round((link.completed / link.target) * 100)) : 0
 
             return (
-              <section key={link.url} className="overflow-hidden rounded-3xl border border-[#AAD6FF] bg-white shadow-[0px_4px_4px_0px_#ACC9FF99]">
+              <section
+                key={link.url}
+                className="overflow-hidden rounded-3xl border border-[#AAD6FF] bg-white shadow-[0px_4px_4px_0px_#ACC9FF99]"
+              >
                 <div className="border-b border-[#AAD6FF] bg-blue-50 p-4">
                   <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                     <div className="min-w-0">
@@ -168,9 +173,9 @@ export default function LinkQuotaStatisticsPage() {
                   </div>
                 ) : (
                   <div className="p-3 md:p-0">
-                    <div className="hidden overflow-hidden rounded-3xl border border-[#AAD6FF] bg-white shadow-[0px_4px_4px_0px_#ACC9FF99] md:block">
+                    <div className="link-quota-table-shell hidden md:block">
                       <Table
-                        className="devices-table link-quota-data-table"
+                        className="link-quota-data-table"
                         rowKey={(record) => `${record.data}:${record.deviceId}:${record.createdAt}`}
                         columns={columns}
                         dataSource={link.savedData}

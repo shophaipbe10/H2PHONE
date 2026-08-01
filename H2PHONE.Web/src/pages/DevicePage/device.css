@@ -4,6 +4,28 @@
   box-shadow: 0 4px 4px 0 #acc9ff99;
 }
 
+.device-page .device-action-buttons .ant-btn-circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.device-page .device-action-buttons .ant-btn-circle .ant-btn-icon,
+.device-page .device-action-buttons .ant-btn-circle .ant-btn-loading-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 !important;
+  line-height: 1;
+}
+
+.device-page .device-action-buttons .ant-btn-circle .anticon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .devices-table .ant-table,
 .devices-table .ant-table-placeholder > td {
   background: #fff !important;

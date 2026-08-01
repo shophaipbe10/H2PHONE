@@ -1,4 +1,4 @@
-import { ExperimentOutlined, FileSearchOutlined, PauseCircleOutlined, StopOutlined, ThunderboltOutlined } from '@ant-design/icons'
+import { ExperimentOutlined, FileSearchOutlined, PauseCircleOutlined, PlayCircleOutlined, StopOutlined, ThunderboltOutlined } from '@ant-design/icons'
 import { Button, Empty, Table, Tooltip } from 'antd'
 import Badge from '@/components/Badge'
 import ListCardTable, { type ListCardColumn } from '@/components/ListCardTable'
@@ -12,6 +12,7 @@ type DeviceTableProps = {
   randomLoading: boolean
   workflowStopping?: boolean
   workflowGracefulStopping?: boolean
+  gracefulStopDeviceIds?: string[]
   runningWorkflowDeviceIds?: string[]
   selectedDevice: DeviceModelWithRealtime | null
   onOpenRandom: (device: DeviceModelWithRealtime) => void
@@ -19,6 +20,7 @@ type DeviceTableProps = {
   onOpenLogs: (device: DeviceModelWithRealtime) => void
   onStopWorkflow: (device: DeviceModelWithRealtime) => void
   onStopWorkflowAfterCycle: (device: DeviceModelWithRealtime) => void
+  onContinueWorkflow: (device: DeviceModelWithRealtime) => void
 }
 
 export default function DeviceTable({
@@ -27,6 +29,7 @@ export default function DeviceTable({
   randomLoading,
   workflowStopping = false,
   workflowGracefulStopping = false,
+  gracefulStopDeviceIds = [],
   runningWorkflowDeviceIds = [],
   selectedDevice,
   onOpenRandom,
@@ -34,15 +37,17 @@ export default function DeviceTable({
   onOpenLogs,
   onStopWorkflow,
   onStopWorkflowAfterCycle,
+  onContinueWorkflow,
 }: DeviceTableProps) {
   const renderActions = (record: DeviceModelWithRealtime) => {
     const currentDeviceId = getDeviceKey(record)
     const selectedDeviceId = getDeviceKey(selectedDevice)
     const isRandomLoading = randomLoading && selectedDeviceId === currentDeviceId
     const isWorkflowLoading = runningWorkflowDeviceIds.includes(currentDeviceId)
+    const isGracefulStopRequested = gracefulStopDeviceIds.includes(currentDeviceId)
 
     return (
-      <div className="flex flex-nowrap items-center justify-end gap-2">
+      <div className="device-action-buttons flex flex-nowrap items-center justify-end gap-2">
         <Tooltip title="Tạo / Thay đổi thông tin thiết bị">
           <Button
             type="primary"
@@ -76,16 +81,28 @@ export default function DeviceTable({
             className="!h-10 !w-10 !min-w-10 !border-blue-300 !bg-blue-50 !text-blue-700 hover:!border-blue-500 hover:!bg-blue-100"
           />
         </Tooltip>
-        {isWorkflowLoading && (
+        {isWorkflowLoading && !isGracefulStopRequested && (
           <Tooltip title="Dừng sau khi chạy xong lượt hiện tại">
             <Button
               shape="circle"
               icon={<PauseCircleOutlined />}
-              loading={workflowGracefulStopping}
               disabled={workflowStopping}
               onClick={() => onStopWorkflowAfterCycle(record)}
               aria-label="Dừng vòng lặp sau lượt hiện tại"
               className="!h-10 !w-10 !min-w-10 !border-amber-300 !bg-amber-50 !text-amber-700 hover:!border-amber-400 hover:!bg-amber-100"
+            />
+          </Tooltip>
+        )}
+        {isWorkflowLoading && isGracefulStopRequested && (
+          <Tooltip title="Tiếp tục chạy">
+            <Button
+              shape="circle"
+              icon={<PlayCircleOutlined />}
+              loading={workflowGracefulStopping}
+              disabled={workflowStopping}
+              onClick={() => onContinueWorkflow(record)}
+              aria-label="Hủy yêu cầu dừng và tiếp tục chạy"
+              className="!h-10 !w-10 !min-w-10 !border-emerald-300 !bg-emerald-50 !text-emerald-700 hover:!border-emerald-400 hover:!bg-emerald-100"
             />
           </Tooltip>
         )}

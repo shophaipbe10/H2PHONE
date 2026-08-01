@@ -17,6 +17,7 @@ import {
   useGetWorkflowsQuery,
   useRunWorkflowMutation,
   useStopWorkflowAfterCycleMutation,
+  useContinueWorkflowAfterCycleMutation,
   useStopWorkflowMutation,
 } from '@/services/workFlow.service'
 import { getDeviceKey } from './helper'
@@ -32,6 +33,7 @@ export default function DevicePage() {
   const [randomLoading, setRandomLoading] = useState(false)
   const [changeLoading, setChangeLoading] = useState(false)
   const [startingWorkflowDeviceIds, setStartingWorkflowDeviceIds] = useState<string[]>([])
+  const [gracefulStopDeviceIds, setGracefulStopDeviceIds] = useState<string[]>([])
   const [logDeviceId, setLogDeviceId] = useState('')
 
   const [randomInfo, setRandomInfo] = useState<DeviceModel | null>(null)
@@ -53,6 +55,7 @@ export default function DevicePage() {
   const [runWorkflow] = useRunWorkflowMutation()
   const [stopWorkflow, { isLoading: isStoppingWorkflow }] = useStopWorkflowMutation()
   const [stopWorkflowAfterCycle, { isLoading: isStoppingWorkflowAfterCycle }] = useStopWorkflowAfterCycleMutation()
+  const [continueWorkflowAfterCycle, { isLoading: isContinuingWorkflow }] = useContinueWorkflowAfterCycleMutation()
 
   const {
     data: savedConfig,
@@ -177,10 +180,28 @@ export default function DevicePage() {
 
     try {
       const result = await stopWorkflowAfterCycle(deviceId).unwrap()
-      if (result.success) message.info(result.message)
+      if (result.success) {
+        setGracefulStopDeviceIds((current) => [...new Set([...current, deviceId])])
+        message.info(result.message)
+      }
       else message.warning(result.message)
     } catch (error: any) {
       notiError(error, 'Yêu cầu dừng vòng lặp thất bại')
+    }
+  }
+
+  const handleContinueWorkflow = async (device: DeviceModelWithRealtime) => {
+    const deviceId = getDeviceKey(device)
+    if (!deviceId) return
+
+    try {
+      const result = await continueWorkflowAfterCycle(deviceId).unwrap()
+      if (result.success) {
+        setGracefulStopDeviceIds((current) => current.filter((id) => id !== deviceId))
+        message.success(result.message)
+      } else message.warning(result.message)
+    } catch (error: any) {
+      notiError(error, 'Hủy yêu cầu dừng workflow thất bại')
     }
   }
 
@@ -211,13 +232,15 @@ export default function DevicePage() {
         randomLoading={randomLoading}
         selectedDevice={selectedDevice}
         workflowStopping={isStoppingWorkflow}
-        workflowGracefulStopping={isStoppingWorkflowAfterCycle}
+        workflowGracefulStopping={isStoppingWorkflowAfterCycle || isContinuingWorkflow}
+        gracefulStopDeviceIds={gracefulStopDeviceIds}
         runningWorkflowDeviceIds={runningWorkflowDeviceIds}
         onOpenRandom={handleOpenRandom}
         onOpenWorkflow={handleOpenWorkflowModal}
         onOpenLogs={handleOpenLogs}
         onStopWorkflow={handleStopWorkflow}
         onStopWorkflowAfterCycle={handleStopWorkflowAfterCycle}
+        onContinueWorkflow={handleContinueWorkflow}
       />
 
       <DeviceWorkflowLogDrawer open={!!logDeviceId} deviceId={logDeviceId} onClose={() => setLogDeviceId('')} />

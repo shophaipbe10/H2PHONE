@@ -94,7 +94,7 @@ export default function Sidebar({ collapsed, mobileOpen, onMobileClose }: Sideba
             <div className="flex items-center justify-between gap-3">
               <span className="text-sm font-semibold text-[var(--text-primary)]">SignalR</span>
               <span
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-semibold ${statusMeta.className}`}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold ${statusMeta.className}`}
               >
                 <span className={`h-1.5 w-1.5 rounded-full ${statusMeta.dotClassName}`} />
                 {statusMeta.label}
