@@ -97,7 +97,7 @@ function ProviderFields({ type, fieldName, index, onRemove }: ProviderFieldsProp
               <Switch />
             </Form.Item>
 
-            <Button danger htmlType="button" icon={<DeleteOutlined />} className="!h-8 !w-8 !min-w-8 !p-0" onClick={onRemove} />
+            <Button danger htmlType="button" icon={<DeleteOutlined />} className="!inline-flex !h-8 !w-8 !min-w-8 !items-center !justify-center !p-0 [&_.ant-btn-icon]:!m-0" onClick={onRemove} />
           </div>
         </div>
 
@@ -209,7 +209,7 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
                   danger
                   htmlType="button"
                   icon={<DeleteOutlined />}
-                  className="!h-8 !w-8 !min-w-8 !p-0"
+                  className="!inline-flex !h-8 !w-8 !min-w-8 !items-center !justify-center !p-0 [&_.ant-btn-icon]:!m-0"
                   disabled={fields.length === 1}
                   onClick={() => handleRemoveKey(field.name, remove)}
                 />

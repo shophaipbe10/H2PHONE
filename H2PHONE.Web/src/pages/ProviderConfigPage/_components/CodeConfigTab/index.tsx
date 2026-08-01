@@ -54,7 +54,7 @@ export default function CodeConfigTab() {
                             htmlType="button"
                             icon={<DeleteOutlined />}
                             aria-label={`Xóa code ${index + 1}`}
-                            className="!h-8 !w-8 !min-w-8 !p-0"
+                            className="!inline-flex !h-8 !w-8 !min-w-8 !items-center !justify-center !p-0 [&_.ant-btn-icon]:!m-0"
                             onClick={() => removeCode(field.name)}
                           />
                         </Tooltip>
