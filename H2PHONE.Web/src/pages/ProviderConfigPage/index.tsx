@@ -1,6 +1,7 @@
 'use client'
 
 import GradientButton from '@/components/GradientButton'
+import NavigationTabs from '@/components/NavigationTabs'
 import PageSectionHeader from '@/components/PageSectionHeader'
 import { useGetProviderConfigQuery, useSaveProviderConfigMutation } from '@/services/providerConfig.service'
 import type { ProviderConfig, ProviderConfigTabKey } from '@/types/providerConfig.type'
@@ -13,8 +14,8 @@ import {
   SaveOutlined,
   SettingOutlined,
 } from '@ant-design/icons'
-import { Form, Skeleton, Tabs, message } from 'antd'
-import { useEffect, useState, type ReactNode } from 'react'
+import { Form, Skeleton, message } from 'antd'
+import { useEffect, useState } from 'react'
 import GmailConfigTab from './_components/GmailConfigTab'
 import PhoneConfigTab from './_components/PhoneConfigTab'
 import ProxyConfigTab from './_components/ProxyConfigTab'
@@ -27,26 +28,6 @@ import './provider-config.css'
 
 const initialProviderConfig = createInitialProviderConfig()
 type ProviderConfigPageTabKey = ProviderConfigTabKey | 'codes' | 'schedules'
-
-type ConfigTabLabelProps = {
-  icon: ReactNode
-  label: string
-  count: number
-}
-
-function ConfigTabLabel({ icon, label, count }: ConfigTabLabelProps) {
-  return (
-    <span className="config-tab-label inline-flex items-center gap-2.5">
-      <span className="config-tab-icon flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
-        {icon}
-      </span>
-      <span className="whitespace-nowrap font-semibold">{label}</span>
-      <span className="config-tab-count inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full border border-blue-100 bg-white px-1.5 text-xs font-bold text-blue-600">
-        {count}
-      </span>
-    </span>
-  )
-}
 
 export default function ProviderConfigPage() {
   const [form] = Form.useForm<ProviderConfig>()
@@ -120,8 +101,7 @@ export default function ProviderConfigPage() {
         {isFetching && !providerConfigResponse ? (
           <Skeleton active />
         ) : (
-          <Tabs
-            className="provider-config-tabs"
+          <NavigationTabs
             activeKey={activeTab}
             onChange={(key) => setActiveTab(key as ProviderConfigPageTabKey)}
             items={[
@@ -129,7 +109,7 @@ export default function ProviderConfigPage() {
                 key: 'proxy',
                 forceRender: true,
 
-                label: <ConfigTabLabel icon={<ApiOutlined />} label="Proxy" count={proxyProviderCount} />,
+                label: 'Proxy', icon: <ApiOutlined />, count: proxyProviderCount,
 
                 children: <ProxyConfigTab />,
               },
@@ -138,7 +118,7 @@ export default function ProviderConfigPage() {
                 key: 'gmail',
                 forceRender: true,
 
-                label: <ConfigTabLabel icon={<MailOutlined />} label="Gmail" count={gmailProviderCount} />,
+                label: 'Gmail', icon: <MailOutlined />, count: gmailProviderCount,
 
                 children: <GmailConfigTab />,
               },
@@ -147,20 +127,20 @@ export default function ProviderConfigPage() {
                 key: 'phone',
                 forceRender: true,
 
-                label: <ConfigTabLabel icon={<MobileOutlined />} label="Điện thoại / OTP" count={phoneProviderCount} />,
+                label: 'Điện thoại / OTP', icon: <MobileOutlined />, count: phoneProviderCount,
 
                 children: <PhoneConfigTab />,
               },
               {
                 key: 'codes',
                 forceRender: true,
-                label: <ConfigTabLabel icon={<CodeOutlined />} label="Mã" count={codeConfigCount} />,
+                label: 'Mã', icon: <CodeOutlined />, count: codeConfigCount,
                 children: <CodeConfigTab />,
               },
               {
                 key: 'schedules',
                 forceRender: true,
-                label: <ConfigTabLabel icon={<OrderedListOutlined />} label="Cấu hình lượt" count={scheduleConfigCount} />,
+                label: 'Cấu hình lượt', icon: <OrderedListOutlined />, count: scheduleConfigCount,
                 children: <ScheduleConfigTab />,
               },
             ]}

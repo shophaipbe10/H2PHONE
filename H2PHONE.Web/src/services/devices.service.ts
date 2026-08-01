@@ -154,6 +154,18 @@ export const devicesApi = createApi({
         return response.data
       },
     }),
+
+    runDeviceCommand: builder.mutation<
+      { deviceId: string; output: string },
+      { deviceId: string; tool: 'adb' | 'scrcpy'; command: string }
+    >({
+      query: ({ deviceId, tool, command }) => ({
+        url: `/${encodeURIComponent(deviceId)}/command`,
+        method: 'POST',
+        data: { tool, command },
+      }),
+      transformResponse: (response: ApiResponse<{ deviceId: string; output: string }>) => response.data,
+    }),
   }),
 })
 
@@ -163,4 +175,5 @@ export const {
   useChangeDeviceInfoMutation,
   useGetDeviceConfigQuery,
   useSaveDeviceConfigMutation,
+  useRunDeviceCommandMutation,
 } = devicesApi

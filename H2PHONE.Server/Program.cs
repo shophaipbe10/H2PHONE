@@ -46,6 +46,7 @@ builder.Services.AddSingleton<CoreDeviceChangeService>();
 builder.Services.AddSingleton<CoreDeviceListService>();
 builder.Services.AddSingleton<DeviceRealtimeService>();
 builder.Services.AddSingleton<DeviceManagerService>();
+builder.Services.AddSingleton<DeviceCommandService>();
 builder.Services.AddHostedService<DeviceStatusMonitorService>();
 
 

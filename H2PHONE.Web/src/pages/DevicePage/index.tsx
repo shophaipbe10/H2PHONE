@@ -3,13 +3,14 @@ import PageSectionHeader from '@/components/PageSectionHeader'
 import Badge from '@/components/Badge'
 import FloatingField from '@/components/FloatingField'
 import { STYLES } from '@/components/FloatingField/floating-presets'
-import { AppstoreOutlined, CloseOutlined, PauseCircleOutlined, PlayCircleOutlined, ReloadOutlined, StopOutlined } from '@ant-design/icons'
+import { AppstoreOutlined, CloseOutlined, CodeOutlined, PauseCircleOutlined, PlayCircleOutlined, ReloadOutlined, StopOutlined } from '@ant-design/icons'
 import { Form, Modal, message } from 'antd'
 import { useMemo, useState } from 'react'
 import type { DeviceModel, DeviceModelWithRealtime } from '@/types/devices.types'
 import DeviceTable from './_components/DeviceTable'
 import DeviceRandomModal from './_components/DeviceRandomModal'
 import DeviceWorkflowLogDrawer from './_components/DeviceWorkflowLogDrawer'
+import DeviceCommandDrawer from './_components/DeviceCommandDrawer'
 import { useGetCarriersQuery, useGetCountriesQuery } from '@/services/options.service'
 import { useGetDeviceConfigQuery, useGetDevicesQuery } from '@/services/devices.service'
 import {
@@ -41,6 +42,7 @@ export default function DevicePage() {
   const [open, setOpen] = useState(false)
 
   const [workflowModalOpen, setWorkflowModalOpen] = useState(false)
+  const [commandDrawerOpen, setCommandDrawerOpen] = useState(false)
   const [workflowTargetDeviceIds, setWorkflowTargetDeviceIds] = useState<string[]>([])
   const [bulkAction, setBulkAction] = useState<'stop' | 'graceful-stop' | 'continue' | null>(null)
   const [selectedWorkflowId, setSelectedWorkflowId] = useState<string | undefined>()
@@ -279,6 +281,9 @@ export default function DevicePage() {
             <GradientButton variant="danger" icon={<StopOutlined />} loading={bulkAction === 'stop'} disabled={!selectedDeviceIds.length || !!bulkAction} onClick={() => runBulkAction('stop')}>
               Dừng ngay
             </GradientButton>
+            <GradientButton variant="secondary" icon={<CodeOutlined />} disabled={!selectedDeviceIds.length || !!bulkAction} onClick={() => setCommandDrawerOpen(true)}>
+              ADB / scrcpy
+            </GradientButton>
           </div>
 
           <GradientButton
@@ -312,6 +317,7 @@ export default function DevicePage() {
       />
 
       <DeviceWorkflowLogDrawer open={!!logDeviceId} deviceId={logDeviceId} onClose={() => setLogDeviceId('')} />
+      <DeviceCommandDrawer open={commandDrawerOpen} deviceIds={selectedDeviceIds} onClose={() => setCommandDrawerOpen(false)} />
 
       <DeviceRandomModal
         open={open}

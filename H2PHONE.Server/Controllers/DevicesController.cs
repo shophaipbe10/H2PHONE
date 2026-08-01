@@ -11,10 +11,43 @@ namespace H2PHONE.Server.Controllers
     public class DevicesController : ControllerBase
     {
         private readonly DeviceManagerService _deviceManager;
+        private readonly DeviceCommandService _deviceCommandService;
 
-        public DevicesController(DeviceManagerService deviceManager)
+        public DevicesController(DeviceManagerService deviceManager, DeviceCommandService deviceCommandService)
         {
             _deviceManager = deviceManager;
+            _deviceCommandService = deviceCommandService;
+        }
+
+        [HttpPost("{deviceId}/command")]
+        public async Task<IActionResult> RunCommand(
+            string deviceId,
+            [FromBody] RunDeviceCommandRequest request,
+            CancellationToken cancellationToken
+        )
+        {
+            try
+            {
+                if (_deviceManager.GetDevice(deviceId) == null)
+                    return NotFound(new { success = false, message = "Không tìm thấy thiết bị", deviceId });
+
+                string output = await _deviceCommandService.RunAsync(
+                    deviceId,
+                    request.Tool,
+                    request.Command,
+                    cancellationToken
+                );
+
+                return Ok(new { success = true, data = new { deviceId, output } });
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { success = false, message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { success = false, message = ex.Message });
+            }
         }
 
         [HttpGet]

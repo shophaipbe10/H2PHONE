@@ -1,0 +1,90 @@
+.navigation-tabs > .ant-tabs-nav {
+  margin-bottom: 24px;
+  border: 1px solid #aad6ff;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 4px 4px 0 #acc9ff66;
+}
+
+.navigation-tabs.navigation-tabs--compact > .ant-tabs-nav {
+  margin-bottom: 0;
+  box-shadow: none;
+}
+
+.navigation-tabs.navigation-tabs--full-width > .ant-tabs-nav .ant-tabs-nav-list {
+  width: 100%;
+}
+
+.navigation-tabs.navigation-tabs--full-width > .ant-tabs-nav .ant-tabs-tab {
+  flex: 1 1 0;
+  justify-content: center;
+}
+
+.navigation-tabs.navigation-tabs--full-width > .ant-tabs-nav .ant-tabs-tab-btn {
+  width: 100%;
+  text-align: center;
+}
+
+.navigation-tabs.navigation-tabs--full-width .navigation-tab-label {
+  justify-content: center;
+}
+
+.navigation-tabs > .ant-tabs-nav::before,
+.navigation-tabs > .ant-tabs-nav .ant-tabs-ink-bar {
+  display: none;
+}
+
+.navigation-tabs > .ant-tabs-nav .ant-tabs-nav-wrap {
+  overflow-x: auto;
+  padding: 8px;
+  scrollbar-width: none;
+}
+
+.navigation-tabs > .ant-tabs-nav .ant-tabs-nav-wrap::-webkit-scrollbar {
+  display: none;
+}
+
+.navigation-tabs > .ant-tabs-nav .ant-tabs-nav-list {
+  gap: 8px;
+}
+
+.navigation-tabs > .ant-tabs-nav .ant-tabs-tab {
+  flex-shrink: 0;
+  margin: 0;
+  border: 1px solid #dbeafe;
+  border-radius: 14px;
+  background: #eff6ff;
+  padding: 8px 12px;
+  color: #2563eb;
+  transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+
+.navigation-tabs > .ant-tabs-nav .ant-tabs-tab:not(.ant-tabs-tab-active):hover {
+  border-color: #60a5fa;
+  background: #dbeafe;
+  color: #2563eb;
+}
+
+.navigation-tabs > .ant-tabs-nav .ant-tabs-tab.ant-tabs-tab-active,
+.navigation-tabs > .ant-tabs-nav .ant-tabs-tab.ant-tabs-tab-active:hover {
+  border-color: #2563eb !important;
+  background: #eff6ff !important;
+  box-shadow: 0 0 0 1px rgb(37 99 235 / 12%), 0 4px 10px rgb(37 99 235 / 12%);
+  color: #2563eb !important;
+}
+
+.navigation-tabs > .ant-tabs-nav .ant-tabs-tab-active .ant-tabs-tab-btn,
+.navigation-tabs > .ant-tabs-nav .ant-tabs-tab-active .navigation-tab-icon,
+.navigation-tabs > .ant-tabs-nav .ant-tabs-tab-active .navigation-tab-count {
+  color: #2563eb !important;
+}
+
+.navigation-tabs > .ant-tabs-nav .ant-tabs-tab-active .navigation-tab-count {
+  border-color: #bfdbfe !important;
+  background: #fff !important;
+}
+
+@media (max-width: 639px) {
+  .navigation-tabs > .ant-tabs-nav { border-radius: 16px; }
+  .navigation-tabs > .ant-tabs-nav .ant-tabs-tab { border-radius: 12px; padding: 7px 10px; }
+}

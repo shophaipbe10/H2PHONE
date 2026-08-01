@@ -577,7 +577,10 @@ namespace H2PHONE.Core.Services.WorkFlow
                 };
 
                 HashSet<string> triggeredAfterWorkflows = new(StringComparer.OrdinalIgnoreCase);
-                List<string> queuedAfterWorkflowIds = new();
+                List<(
+                    string WorkflowId,
+                    Dictionary<string, object?> Variables
+                )> queuedAfterWorkflows = new();
                 bool completionNodeReached = false;
                 bool saved = await RunSavedWorkflowAsync(
                     workflowId, deviceId, childVariables, randomDeviceInfoAsync,
@@ -602,7 +605,13 @@ namespace H2PHONE.Core.Services.WorkFlow
                             string afterId = childWorkflowId;
                             if (triggeredAfterWorkflows.Add(afterId))
                             {
-                                queuedAfterWorkflowIds.Add(afterId);
+                                // Capture the variables at the exact trigger node. Waiting until
+                                // the parent workflow ends can otherwise pair a later account or
+                                // password with this child workflow.
+                                Dictionary<string, object?> triggerVariables =
+                                    new(childVariables, childVariables.Comparer);
+
+                                queuedAfterWorkflows.Add((afterId, triggerVariables));
                             }
                         }
                     }
@@ -700,10 +709,12 @@ namespace H2PHONE.Core.Services.WorkFlow
 
                 // Trigger rules are collected while the parent workflow runs, but child
                 // workflows must start only after the parent workflow has fully ended.
-                foreach (string afterWorkflowId in queuedAfterWorkflowIds)
+                foreach ((string afterWorkflowId, Dictionary<string, object?> afterWorkflowVariables)
+                    in queuedAfterWorkflows)
                 {
-                    Dictionary<string, object?> afterWorkflowVariables =
-                        new(childVariables, childVariables.Comparer);
+                    // The reservation belongs to the main workflow and has already been
+                    // completed above. It must not be reused by the triggered workflow.
+                    afterWorkflowVariables.Remove("linkQuotaToken");
 
                     await RunSavedWorkflowAsync(
                         afterWorkflowId, deviceId, afterWorkflowVariables,
