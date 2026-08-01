@@ -482,9 +482,35 @@ public static class RandomService
             );
         }
 
-        return Random.Shared.NextInt64(
-            patchDate.ToUnixTimeSeconds(), patchDate.AddMonths(6).ToUnixTimeSeconds()
-        );
+        int chance = Random.Shared.Next(100);
+        int offsetDays = chance switch
+        {
+            < 70 => Random.Shared.Next(-15, 31),
+            < 95 => Random.Shared.Next(31, 91),
+            _ => Random.Shared.Next(91, 181)
+        };
+
+        DateTimeOffset buildDate = patchDate
+            .AddDays(offsetDays)
+            .AddHours(Random.Shared.Next(24))
+            .AddMinutes(Random.Shared.Next(60))
+            .AddSeconds(Random.Shared.Next(60));
+
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        if (buildDate > now)
+        {
+            DateTimeOffset earliest = now.AddDays(-Random.Shared.Next(1, 31));
+            long availableSeconds = Math.Max(
+                1,
+                (long)(now - earliest).TotalSeconds
+            );
+
+            buildDate = earliest.AddSeconds(
+                Random.Shared.NextInt64(availableSeconds)
+            );
+        }
+
+        return buildDate.ToUnixTimeSeconds();
     }
 
     public static string RandomBuildDate(long buildDateUtc) => DateTimeOffset
