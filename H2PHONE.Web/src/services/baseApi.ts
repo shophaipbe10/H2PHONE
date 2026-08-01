@@ -1,0 +1,21 @@
+import { createApi } from '@reduxjs/toolkit/query/react'
+import { axiosBaseQuery } from '@/utils/baseQuery'
+
+export const apiTagTypes = [
+  'Devices',
+  'DeviceConfig',
+  'WorkFlow',
+  'WorkflowLogs',
+  'RunningWorkflows',
+  'Options',
+  'ProviderConfig',
+  'ProxyDeviceConfigs',
+  'LinkQuota',
+] as const
+
+export const baseApi = createApi({
+  reducerPath: 'api',
+  baseQuery: axiosBaseQuery({ baseUrl: '/api' }),
+  tagTypes: apiTagTypes,
+  endpoints: () => ({}),
+})

@@ -20,12 +20,12 @@ export default function AppRouter() {
     <Routes>
       <Route element={<MainLayout />}>
         <Route index element={<Navigate to={ROUTES.DEVICES} replace />} />
+        <Route path={ROUTES.STATISTICS} element={<LinkQuotaStatisticsPage />} />
         <Route path={ROUTES.DEVICES} element={<DevicePage />} />
         <Route path={ROUTES.WORKFLOW} element={<WorkFlowPage />} />
         <Route path={ROUTES.PROXY} element={<ProxyPage />} />
         <Route path={ROUTES.PROVIDER_CONFIG} element={<ProviderConfigPage />} />
-        <Route path={ROUTES.STATISTICS} element={<LinkQuotaStatisticsPage />} />
-        <Route path={ROUTES.API} element={<ComingSoonPage title="API" />} />
+        {/* <Route path={ROUTES.API} element={<ComingSoonPage title="API" />} /> */}
 
         <Route path="*" element={<Navigate to={ROUTES.DEVICES} replace />} />
       </Route>

@@ -126,6 +126,8 @@ export type SaveDataConfig = { variableName?: string }
 export type WorkflowCycleRule = {
   scheduleGroupId?: string
   positions?: string
+  runType?: 'reg' | 'no_reg'
+  codeConfigId?: string
   workflowId?: string
   childWorkflowId?: string
   triggerNodeType?: AdbNodeType
@@ -147,6 +149,7 @@ export type WorkflowCycleConfig = {
   telegramProgressInterval?: number
   enableChildWorkflowTrigger?: boolean
   scheduleConfigId?: string
+  defaultRunType?: 'reg' | 'no_reg'
   defaultWorkflowId?: string
   defaultChildWorkflowId?: string
   rules?: WorkflowCycleRule[]
@@ -320,4 +323,63 @@ export type WorkflowRunLog = {
   endedAt?: string
   durationMs?: number
   output?: unknown
+}
+
+export type WorkflowLogStatus = 'running' | 'success' | 'failed' | 'stopped'
+
+export type WorkflowLogItem = {
+  id: string
+  runId: string
+  workflowId?: string | null
+  workflowName?: string | null
+  deviceId: string
+  nodeId?: string | null
+  nodeType?: string | null
+  actionText: string
+  status: WorkflowLogStatus
+  message: string
+  errorMessage?: string | null
+  createdAt: string
+}
+
+export type WorkflowFileItem = {
+  id: string
+  name: string
+  nodes: AdbWorkflowNode[]
+  edges: AdbWorkflowEdge[]
+  createdAt?: string
+  updatedAt?: string
+}
+
+export type SaveWorkflowPayload = {
+  id?: string
+  name: string
+  nodes: AdbWorkflowNode[]
+  edges: AdbWorkflowEdge[]
+}
+
+export type RunWorkflowPayload = {
+  deviceIds: string[]
+  workflowId?: string
+  nodes?: AdbWorkflowNode[]
+  edges?: AdbWorkflowEdge[]
+  runMode?: 'sequential' | 'parallel'
+}
+
+export type WorkflowRunResult = {
+  message: string
+  stopped?: boolean
+  total: number
+  results: Array<{
+    deviceId: string
+    success: boolean
+    message: string
+    variables?: Record<string, any>
+    logs?: any[]
+  }>
+}
+
+export type SaveWorkflowResponse = {
+  message: string
+  data: WorkflowFileItem
 }

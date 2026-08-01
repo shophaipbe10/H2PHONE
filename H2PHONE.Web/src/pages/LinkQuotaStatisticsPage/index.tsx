@@ -9,7 +9,8 @@ import GradientButton from '@/components/GradientButton'
 import ListCardTable, { type ListCardColumn } from '@/components/ListCardTable'
 import PageSectionHeader from '@/components/PageSectionHeader'
 import StatisticCard, { type StatisticCardTone } from '@/components/StatisticCard'
-import { type LinkQuotaSavedData, useGetLinkQuotaStatisticsQuery } from '@/services/linkQuota.service'
+import { useGetLinkQuotaStatisticsQuery } from '@/services/linkQuota.service'
+import type { LinkQuotaSavedData } from '@/types/linkQuota.type'
 import { formatDate } from '@/utils/formatDate'
 import './statistics.css'
 
@@ -18,7 +19,12 @@ const today = dayjs().format('YYYY-MM-DD')
 export default function LinkQuotaStatisticsPage() {
   const [selectedDate, setSelectedDate] = useState(today)
   const [selectedMode, setSelectedMode] = useState<'all' | 'auto' | 'manual'>('all')
-  const { data, isLoading, isFetching, refetch } = useGetLinkQuotaStatisticsQuery({ date: selectedDate, mode: selectedMode })
+  const [selectedRunType, setSelectedRunType] = useState<'reg' | 'no_reg'>('reg')
+  const { data, isLoading, isFetching, refetch } = useGetLinkQuotaStatisticsQuery({
+    date: selectedDate,
+    mode: selectedRunType === 'no_reg' ? 'auto' : selectedMode,
+    runType: selectedRunType,
+  })
 
   const summaryItems: Array<{ label: string; value: number; tone: StatisticCardTone }> = [
     { label: 'Tổng link', value: data?.totalLinks ?? 0, tone: 'blue' },
@@ -103,6 +109,20 @@ export default function LinkQuotaStatisticsPage() {
                 onChange={(value) => setSelectedDate(formatDate(value, 'ymd-dash') || today)}
               />
             </Form>
+            <Form initialValues={{ runType: 'reg' }} className="w-full sm:min-w-[180px] lg:w-[200px] [&_.ant-form-item]:!mb-0">
+              <FloatingField
+                name="runType"
+                label="Loại lượt"
+                type="select"
+                style={STYLES.DEFAULT}
+                options={[
+                  { label: 'Reg', value: 'reg' },
+                  { label: 'No Reg', value: 'no_reg' },
+                ]}
+                onChange={(value) => setSelectedRunType(value === 'no_reg' ? 'no_reg' : 'reg')}
+              />
+            </Form>
+            {selectedRunType === 'reg' && (
             <Form initialValues={{ mode: 'all' }} className="w-full sm:min-w-[180px] lg:w-[200px] [&_.ant-form-item]:!mb-0">
               <FloatingField
                 name="mode"
@@ -117,6 +137,7 @@ export default function LinkQuotaStatisticsPage() {
                 onChange={(value) => setSelectedMode((value as 'all' | 'auto' | 'manual') || 'all')}
               />
             </Form>
+            )}
             <GradientButton icon={<ReloadOutlined />} loading={isFetching} onClick={() => refetch()}>
               Làm mới
             </GradientButton>
@@ -137,6 +158,47 @@ export default function LinkQuotaStatisticsPage() {
       ) : !data?.links.length ? (
         <div className="flex min-h-[360px] items-center justify-center rounded-3xl border border-[#AAD6FF] bg-white shadow-[0px_4px_4px_0px_#ACC9FF99]">
           <Empty description={`Không có dữ liệu LinkQuota ngày ${formatDate(selectedDate, 'dmy')}`} />
+        </div>
+      ) : selectedRunType === 'no_reg' ? (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {data.links.map((link, linkIndex) => {
+            const percent = link.target > 0 ? Math.min(100, Math.round((link.completed / link.target) * 100)) : 0
+
+            return (
+              <section
+                key={link.url}
+                className="flex min-w-0 flex-col gap-4 rounded-2xl border border-[#AAD6FF] bg-white p-4 shadow-[0px_4px_4px_0px_#ACC9FF99]"
+              >
+                <div className="flex min-w-0 items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold uppercase tracking-wide text-blue-600">Link {linkIndex + 1}</div>
+                    <div className="mt-1 break-all font-mono text-sm font-semibold text-[var(--text-primary)]">{link.url}</div>
+                  </div>
+                  <Badge tone={link.remaining === 0 ? 'success' : 'processing'} className="shrink-0">
+                    {percent}%
+                  </Badge>
+                </div>
+
+                <div className="h-2 overflow-hidden rounded-full bg-blue-100">
+                  <div className="h-full rounded-full bg-blue-600" style={{ width: `${percent}%` }} />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 min-[420px]:grid-cols-4 md:grid-cols-2 xl:grid-cols-4">
+                  {[
+                    { label: 'Mục tiêu', value: link.target },
+                    { label: 'Hoàn thành', value: link.completed },
+                    { label: 'Giữ chỗ', value: link.reserved },
+                    { label: 'Còn lại', value: link.remaining },
+                  ].map((item) => (
+                    <div key={item.label} className="rounded-xl border border-[#AAD6FF] bg-blue-50 p-3 text-center">
+                      <div className="text-xs text-[var(--text-tertiary)]">{item.label}</div>
+                      <div className="mt-1 text-lg font-bold tabular-nums text-[var(--text-primary)]">{item.value}</div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )
+          })}
         </div>
       ) : (
         <div className="flex flex-col gap-5">

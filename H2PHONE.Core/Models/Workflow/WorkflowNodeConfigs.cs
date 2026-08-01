@@ -115,6 +115,7 @@
         public int TelegramProgressInterval { get; set; }
         public bool EnableChildWorkflowTrigger { get; set; }
         public string? ScheduleConfigId { get; set; }
+        public string DefaultRunType { get; set; } = "reg";
         public string? DefaultWorkflowId { get; set; }
         public string? DefaultChildWorkflowId { get; set; }
         public List<WorkflowCycleRule> Rules { get; set; } = new();
@@ -136,6 +137,8 @@
     {
         public string? ScheduleGroupId { get; set; }
         public string? Positions { get; set; }
+        public string RunType { get; set; } = "reg";
+        public string? CodeConfigId { get; set; }
         public string? WorkflowId { get; set; }
         public string? ChildWorkflowId { get; set; }
         public string? TriggerNodeType { get; set; }

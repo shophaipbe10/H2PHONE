@@ -1,24 +1,13 @@
-import { createApi } from '@reduxjs/toolkit/query/react'
-import { axiosBaseQuery } from '@/utils/baseQuery'
+import { baseApi } from './baseApi'
 import type { ApiResponse } from '@/types/apiResponse.type'
 import type { ProxyDeviceConfig } from '@/types/proxy.type'
+import { getResponseData } from '@/utils/apiResponse'
 
-const getResponseData = <T>(response: ApiResponse<T> | T): T => {
-  if (response && typeof response === 'object' && 'data' in response && (response as ApiResponse<T>).data !== undefined) {
-    return (response as ApiResponse<T>).data as T
-  }
-
-  return response as T
-}
-
-export const proxyApi = createApi({
-  reducerPath: 'proxyApi',
-  baseQuery: axiosBaseQuery({ baseUrl: '/api/proxy' }),
-  tagTypes: ['ProxyDeviceConfigs'],
+export const proxyApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getProxyDeviceConfigs: builder.query<ProxyDeviceConfig[], void>({
       query: () => ({
-        url: '',
+        url: '/proxy',
         method: 'GET',
       }),
       transformResponse: (response: ApiResponse<ProxyDeviceConfig[]> | ProxyDeviceConfig[]) => {
@@ -30,7 +19,7 @@ export const proxyApi = createApi({
 
     saveProxyDeviceConfig: builder.mutation<ProxyDeviceConfig, ProxyDeviceConfig>({
       query: (data) => ({
-        url: '',
+        url: '/proxy',
         method: 'POST',
         data,
       }),
@@ -42,7 +31,7 @@ export const proxyApi = createApi({
 
     deleteProxyDeviceConfig: builder.mutation<void, string>({
       query: (id) => ({
-        url: `/${id}`,
+        url: `/proxy/${id}`,
         method: 'DELETE',
       }),
       transformResponse: (response: ApiResponse<{ success?: boolean }> | { success?: boolean } | void) => {

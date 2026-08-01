@@ -17,12 +17,13 @@ namespace H2PHONE.Server.Controllers
         [HttpGet]
         public async Task<IActionResult> GetDailyStatistics(
             [FromQuery] string? date = null,
-            [FromQuery] string? mode = null
+            [FromQuery] string? mode = null,
+            [FromQuery] string? runType = null
         )
         {
             try
             {
-                return Ok(await _linkQuotaService.GetDailyStatisticsAsync(date, mode));
+                return Ok(await _linkQuotaService.GetDailyStatisticsAsync(date, mode, runType));
             }
             catch (ArgumentException exception)
             {

@@ -1,34 +1,31 @@
-import { createApi } from '@reduxjs/toolkit/query/react'
-import { axiosBaseQuery } from '@/utils/baseQuery'
+import { baseApi } from './baseApi'
 import type { CarrierOption, CountryOption } from '@/types/countryOption.type'
 import type { ApiResponse } from '@/types/apiResponse.type'
+import { getResponseData } from '@/utils/apiResponse'
 
-export const optionsApi = createApi({
-  reducerPath: 'optionsApi',
-  baseQuery: axiosBaseQuery({ baseUrl: '/api/options' }),
-  tagTypes: ['Options'],
+export const optionsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getCountries: builder.query<CountryOption[], void>({
       query: () => ({
-        url: '/countries',
+        url: '/options/countries',
         method: 'GET',
       }),
       transformResponse: (response: ApiResponse<CountryOption[]>) => {
-        return response.data || []
+        return getResponseData(response) || []
       },
       providesTags: ['Options'],
     }),
 
     getCarriers: builder.query<CarrierOption[], string | undefined>({
       query: (countryCode) => ({
-        url: '/carriers',
+        url: '/options/carriers',
         method: 'GET',
         params: {
           countryCode,
         },
       }),
       transformResponse: (response: ApiResponse<CarrierOption[]>) => {
-        return response.data || []
+        return getResponseData(response) || []
       },
       providesTags: (_result, _error, countryCode) => [
         {

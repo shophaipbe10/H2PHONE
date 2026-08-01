@@ -1,96 +1,38 @@
-import { createApi } from '@reduxjs/toolkit/query/react'
-import { axiosBaseQuery } from '@/utils/baseQuery'
+import { baseApi } from './baseApi'
 import type { ApiResponse } from '@/types/apiResponse.type'
-import type { AdbWorkflowEdge, AdbWorkflowNode, AdbWorkflowPayload } from '@/types/workFlow.type'
+import type {
+  AdbWorkflowPayload,
+  RunWorkflowPayload,
+  SaveWorkflowPayload,
+  SaveWorkflowResponse,
+  WorkflowFileItem,
+  WorkflowLogItem,
+  WorkflowRunResult,
+} from '@/types/workFlow.type'
 import { startSignalRConnection } from '@/utils/signalRConnectionManager'
 import { HUBS } from '@/constants/hubs'
+import { getResponseData } from '@/utils/apiResponse'
 
-export type WorkflowLogStatus = 'running' | 'success' | 'failed' | 'stopped'
-
-export type WorkflowLogItem = {
-  id: string
-  runId: string
-  workflowId?: string | null
-  workflowName?: string | null
-  deviceId: string
-  nodeId?: string | null
-  nodeType?: string | null
-  actionText: string
-  status: WorkflowLogStatus
-  message: string
-  errorMessage?: string | null
-  createdAt: string
-}
-
-export type WorkflowFileItem = {
-  id: string
-  name: string
-  nodes: AdbWorkflowNode[]
-  edges: AdbWorkflowEdge[]
-  createdAt?: string
-  updatedAt?: string
-}
-
-export type SaveWorkflowPayload = {
-  id?: string
-  name: string
-  nodes: AdbWorkflowNode[]
-  edges: AdbWorkflowEdge[]
-}
-
-export type RunWorkflowPayload = {
-  deviceIds: string[]
-  workflowId?: string
-  nodes?: AdbWorkflowNode[]
-  edges?: AdbWorkflowEdge[]
-  runMode?: 'sequential' | 'parallel'
-}
-
-export type WorkflowRunResult = {
-  message: string
-  stopped?: boolean
-  total: number
-  results: Array<{
-    deviceId: string
-    success: boolean
-    message: string
-    variables?: Record<string, any>
-    logs?: any[]
-  }>
-}
-
-type SaveWorkflowResponse = {
-  message: string
-  data: WorkflowFileItem
-}
-
-export const workFlowApi = createApi({
-  reducerPath: 'workFlowApi',
-  baseQuery: axiosBaseQuery({ baseUrl: '/api/workflows' }),
-  tagTypes: ['WorkFlow'],
+export const workFlowApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getWorkflows: builder.query<WorkflowFileItem[], void>({
       query: () => ({
-        url: '',
+        url: '/workflows',
         method: 'GET',
       }),
       transformResponse: (response: WorkflowFileItem[] | ApiResponse<WorkflowFileItem[]>) => {
-        if (Array.isArray(response)) return response
-
-        return response.data || []
+        return getResponseData(response) || []
       },
       providesTags: ['WorkFlow'],
     }),
 
     getWorkflowById: builder.query<WorkflowFileItem | null, string>({
       query: (id) => ({
-        url: `/${id}`,
+        url: `/workflows/${id}`,
         method: 'GET',
       }),
       transformResponse: (response: WorkflowFileItem | ApiResponse<WorkflowFileItem>) => {
-        if ('data' in response) return response.data || null
-
-        return response
+        return getResponseData(response) || null
       },
       providesTags: (_result, _error, id) => [
         {
@@ -102,24 +44,24 @@ export const workFlowApi = createApi({
 
     saveWorkflow: builder.mutation<WorkflowFileItem, SaveWorkflowPayload>({
       query: (body) => ({
-        url: '',
+        url: '/workflows',
         method: 'POST',
         data: body,
       }),
       transformResponse: (response: SaveWorkflowResponse | ApiResponse<WorkflowFileItem>) => {
-        return response.data
+        return getResponseData(response)
       },
       invalidatesTags: ['WorkFlow'],
     }),
 
     updateWorkflow: builder.mutation<WorkflowFileItem, SaveWorkflowPayload & { id: string }>({
       query: ({ id, ...body }) => ({
-        url: `/${id}`,
+        url: `/workflows/${id}`,
         method: 'PUT',
         data: body,
       }),
       transformResponse: (response: SaveWorkflowResponse | ApiResponse<WorkflowFileItem>) => {
-        return response.data
+        return getResponseData(response)
       },
       invalidatesTags: (_result, _error, arg) => [
         'WorkFlow',
@@ -132,7 +74,7 @@ export const workFlowApi = createApi({
 
     deleteWorkflow: builder.mutation<{ message: string }, string>({
       query: (id) => ({
-        url: `/${id}`,
+        url: `/workflows/${id}`,
         method: 'DELETE',
       }),
       invalidatesTags: ['WorkFlow'],
@@ -140,24 +82,25 @@ export const workFlowApi = createApi({
 
     runWorkflow: builder.mutation<WorkflowRunResult, RunWorkflowPayload>({
       query: (body) => ({
-        url: '/run',
+        url: '/workflows/run',
         method: 'POST',
         data: {
           runMode: 'sequential',
           ...body,
         },
       }),
+      invalidatesTags: ['Devices', 'RunningWorkflows', 'WorkflowLogs', 'LinkQuota'],
     }),
 
     getWorkflowLogs: builder.query<WorkflowLogItem[], void>({
       query: () => ({
-        url: '/logs',
+        url: '/workflows/logs',
         method: 'GET',
       }),
       transformResponse: (response: WorkflowLogItem[] | ApiResponse<WorkflowLogItem[]>) => {
-        if (Array.isArray(response)) return response
-        return response.data || []
+        return getResponseData(response) || []
       },
+      providesTags: ['WorkflowLogs'],
       async onCacheEntryAdded(_arg, { updateCachedData, cacheDataLoaded, cacheEntryRemoved }) {
         await cacheDataLoaded
         const connection = await startSignalRConnection({ hubPath: HUBS.devices })
@@ -180,41 +123,42 @@ export const workFlowApi = createApi({
 
     getRunningWorkflows: builder.query<string[], void>({
       query: () => ({
-        url: '/running',
+        url: '/workflows/running',
         method: 'GET',
       }),
+      providesTags: ['RunningWorkflows'],
     }),
 
     clearWorkflowLogs: builder.mutation<{ message: string }, void>({
       query: () => ({
-        url: '/logs',
+        url: '/workflows/logs',
         method: 'DELETE',
       }),
-      async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
-        await queryFulfilled
-        dispatch(workFlowApi.util.updateQueryData('getWorkflowLogs', undefined, () => []))
-      },
+      invalidatesTags: ['WorkflowLogs'],
     }),
 
     stopWorkflow: builder.mutation<{ success: boolean; message: string }, string>({
       query: (deviceId) => ({
-        url: `/stop/${encodeURIComponent(deviceId)}`,
+        url: `/workflows/stop/${encodeURIComponent(deviceId)}`,
         method: 'POST',
       }),
+      invalidatesTags: ['Devices', 'RunningWorkflows', 'WorkflowLogs'],
     }),
 
     stopWorkflowAfterCycle: builder.mutation<{ success: boolean; message: string }, string>({
       query: (deviceId) => ({
-        url: `/stop-after-cycle/${encodeURIComponent(deviceId)}`,
+        url: `/workflows/stop-after-cycle/${encodeURIComponent(deviceId)}`,
         method: 'POST',
       }),
+      invalidatesTags: ['Devices', 'RunningWorkflows'],
     }),
 
     continueWorkflowAfterCycle: builder.mutation<{ success: boolean; message: string }, string>({
       query: (deviceId) => ({
-        url: `/continue-after-cycle/${encodeURIComponent(deviceId)}`,
+        url: `/workflows/continue-after-cycle/${encodeURIComponent(deviceId)}`,
         method: 'POST',
       }),
+      invalidatesTags: ['Devices', 'RunningWorkflows'],
     }),
 
     runWorkflowPayload: builder.mutation<
@@ -222,7 +166,7 @@ export const workFlowApi = createApi({
       { deviceIds: string[]; workflow: AdbWorkflowPayload; runMode?: 'sequential' | 'parallel' }
     >({
       query: ({ deviceIds, workflow, runMode = 'sequential' }) => ({
-        url: '/run',
+        url: '/workflows/run',
         method: 'POST',
         data: {
           deviceIds,
@@ -231,6 +175,7 @@ export const workFlowApi = createApi({
           runMode,
         },
       }),
+      invalidatesTags: ['Devices', 'RunningWorkflows', 'WorkflowLogs', 'LinkQuota'],
     }),
   }),
 })

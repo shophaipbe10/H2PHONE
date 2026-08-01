@@ -1,4 +1,3 @@
-import { createApi } from '@reduxjs/toolkit/query/react'
 import type {
   ChangeDeviceInfoPayload,
   DeviceConfigModel,
@@ -7,53 +6,23 @@ import type {
   DeviceModelWithRealtime,
   DeviceRealtimePayload,
 } from '@/types/devices.types'
-import { axiosBaseQuery } from '@/utils/baseQuery'
+import { baseApi } from './baseApi'
 import { startSignalRConnection } from '@/utils/signalRConnectionManager'
 import { HUBS } from '@/constants/hubs'
 import type { ApiResponse } from '@/types/apiResponse.type'
-import { getDeviceKey } from '@/pages/DevicePage/helper'
+import { patchDeviceActionStatus, patchDeviceConnectionStatus, patchDeviceModel } from '@/cache/deviceCache'
+import { getResponseData } from '@/utils/apiResponse'
 
-const patchDeviceActionStatus = (draft: DeviceModelWithRealtime[], payload: DeviceRealtimePayload) => {
-  const device = draft.find((item) => getDeviceKey(item) === payload.deviceId)
-
-  if (!device) return
-
-  device.descriptionStatus = payload.descriptionStatus
-  device.errorMessage = payload.errorMessage ?? null
-  device.updatedAt = payload.updatedAt
-}
-
-const patchDeviceConnectionStatus = (draft: DeviceModelWithRealtime[], payload: DeviceConnectionPayload) => {
-  const device = draft.find((item) => getDeviceKey(item) === payload.deviceId)
-
-  if (!device) return
-
-  device.deviceStatus = payload.deviceStatus
-  device.updatedAt = payload.updatedAt
-}
-
-const patchDeviceModel = (draft: DeviceModelWithRealtime[], payload: DeviceModelChangedPayload) => {
-  const device = draft.find((item) => getDeviceKey(item) === payload.deviceId)
-
-  if (!device) return
-
-  device.model = payload.model ?? ''
-  device.updatedAt = payload.updatedAt
-}
-
-export const devicesApi = createApi({
-  reducerPath: 'devicesApi',
-  baseQuery: axiosBaseQuery({ baseUrl: '/api/devices' }),
-  tagTypes: ['Devices'],
+export const devicesApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getDevices: builder.query<DeviceModelWithRealtime[], void>({
       query: () => ({
-        url: '',
+        url: '/devices',
         method: 'GET',
       }),
       keepUnusedDataFor: 60 * 60,
       transformResponse: (response: ApiResponse<DeviceModelWithRealtime[]>) => {
-        return response.data || []
+        return getResponseData(response) || []
       },
       providesTags: ['Devices'],
 
@@ -108,13 +77,17 @@ export const devicesApi = createApi({
 
     randomDeviceInfo: builder.mutation<DeviceModelWithRealtime, { deviceId: string; body: any }>({
       query: ({ deviceId, body }) => ({
-        url: `/${deviceId}/random`,
+        url: `/devices/${deviceId}/random`,
         method: 'POST',
         data: body,
       }),
       transformResponse: (response: ApiResponse<DeviceModelWithRealtime>) => {
-        return response.data
+        return getResponseData(response)
       },
+      invalidatesTags: (_result, _error, { deviceId }) => [
+        'Devices',
+        { type: 'DeviceConfig', id: deviceId },
+      ],
     }),
 
     changeDeviceInfo: builder.mutation<
@@ -125,34 +98,43 @@ export const devicesApi = createApi({
       }
     >({
       query: ({ deviceId, body }) => ({
-        url: `/${deviceId}/change`,
+        url: `/devices/${deviceId}/change`,
         method: 'POST',
         data: body,
       }),
       transformResponse: (response: ApiResponse<any>) => {
-        return response.data
+        return getResponseData(response)
       },
+      invalidatesTags: (_result, _error, { deviceId }) => [
+        'Devices',
+        { type: 'DeviceConfig', id: deviceId },
+      ],
     }),
 
     getDeviceConfig: builder.query<DeviceConfigModel, string>({
       query: (deviceId) => ({
-        url: `/${deviceId}/config`,
+        url: `/devices/${deviceId}/config`,
         method: 'GET',
       }),
       transformResponse: (response: ApiResponse<DeviceConfigModel>) => {
-        return response.data
+        return getResponseData(response)
       },
+      providesTags: (_result, _error, deviceId) => [{ type: 'DeviceConfig', id: deviceId }],
     }),
 
     saveDeviceConfig: builder.mutation<DeviceConfigModel, { deviceId: string; body: DeviceConfigModel }>({
       query: ({ deviceId, body }) => ({
-        url: `/${deviceId}/config`,
+        url: `/devices/${deviceId}/config`,
         method: 'PUT',
         data: body,
       }),
       transformResponse: (response: ApiResponse<DeviceConfigModel>) => {
-        return response.data
+        return getResponseData(response)
       },
+      invalidatesTags: (_result, _error, { deviceId }) => [
+        'Devices',
+        { type: 'DeviceConfig', id: deviceId },
+      ],
     }),
 
     runDeviceCommand: builder.mutation<
@@ -160,11 +142,15 @@ export const devicesApi = createApi({
       { deviceId: string; tool: 'adb' | 'scrcpy'; command: string }
     >({
       query: ({ deviceId, tool, command }) => ({
-        url: `/${encodeURIComponent(deviceId)}/command`,
+        url: `/devices/${encodeURIComponent(deviceId)}/command`,
         method: 'POST',
         data: { tool, command },
       }),
-      transformResponse: (response: ApiResponse<{ deviceId: string; output: string }>) => response.data,
+      transformResponse: (response: ApiResponse<{ deviceId: string; output: string }>) => getResponseData(response),
+      invalidatesTags: (_result, _error, { deviceId }) => [
+        'Devices',
+        { type: 'DeviceConfig', id: deviceId },
+      ],
     }),
   }),
 })

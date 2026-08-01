@@ -1,4 +1,4 @@
-import { Checkbox, Form, Tooltip } from 'antd'
+import { Checkbox, Form, Segmented, Tooltip } from 'antd'
 import { QuestionCircleOutlined } from '@ant-design/icons'
 import { useEffect, useRef } from 'react'
 import type { Node } from '@xyflow/react'
@@ -493,7 +493,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                 </div>
                 <FloatingField
                   name={['workflowCycle', 'codeConfigId']}
-                  label="Bộ code"
+                  label="Bộ code mặc định"
                   type="select"
                   options={codeConfigOptions}
                   required
@@ -514,6 +514,15 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                   <div className="text-sm font-bold">Phân công luồng chạy</div>
                   <div className="mt-1 text-xs text-[var(--text-tertiary)]">Luồng mặc định chạy ở các lượt không có quy tắc riêng.</div>
                 </div>
+                <Form.Item name={['workflowCycle', 'defaultRunType']} label="Loại lượt mặc định" initialValue="reg">
+                  <Segmented
+                    block
+                    options={[
+                      { label: 'Reg', value: 'reg' },
+                      { label: 'No Reg', value: 'no_reg' },
+                    ]}
+                  />
+                </Form.Item>
                 <FloatingField
                   name={['workflowCycle', 'defaultWorkflowId']}
                     label="Luồng mặc định"
@@ -548,6 +557,24 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                             required
                             style={STYLES.DEFAULT}
                           />
+                          <Form.Item name={[ruleField.name, 'runType']} label="Loại lượt" initialValue="reg">
+                            <Segmented
+                              block
+                              options={[
+                                { label: 'Reg', value: 'reg' },
+                                { label: 'No Reg', value: 'no_reg' },
+                              ]}
+                            />
+                          </Form.Item>
+                          <FloatingField
+                            name={[ruleField.name, 'codeConfigId']}
+                            watchName={['workflowCycle', 'rules', ruleField.name, 'codeConfigId']}
+                            label="Bộ code"
+                            type="select"
+                            options={codeConfigOptions}
+                            required
+                            style={STYLES.DEFAULT}
+                          />
                           <FloatingField
                             name={[ruleField.name, 'workflowId']}
                             watchName={['workflowCycle', 'rules', ruleField.name, 'workflowId']}
@@ -574,7 +601,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                       <GradientButton
                         variant="secondary"
                         disabled={!selectedSchedule}
-                        onClick={() => add({ scheduleGroupId: '', workflowId: '', childWorkflowId: '' })}
+                        onClick={() => add({ scheduleGroupId: '', runType: 'reg', codeConfigId: '', workflowId: '', childWorkflowId: '' })}
                       >
                     + Gán luồng cho tên lượt
                       </GradientButton>

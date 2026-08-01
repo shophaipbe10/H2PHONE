@@ -84,7 +84,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                     date,
                     selected.Url,
                     selected.NextSequence,
-                    selected.Target
+                    selected.Target,
+                    "reg"
                 );
                 _reservations[reservation.Token] = reservation;
                 return reservation;
@@ -105,6 +106,8 @@ namespace H2PHONE.Core.Services.WorkFlow
             {
                 if (!_reservations.Remove(token, out Reservation? reservation))
                     throw new Exception("Không tìm thấy lượt giữ quota cho thiết bị");
+                if (reservation.RunType == "no_reg")
+                    throw new Exception("Lượt No Reg không được lưu tài khoản");
                 LinkProgressFile progress = await ReadAsync(reservation.Date);
                 if (progress.Values.SelectMany(link => link.SavedData).Any(item => item.Data.Equals(data, StringComparison.OrdinalIgnoreCase)))
                     throw new Exception($"Dữ liệu đã tồn tại trong file tiến độ: {data}");
@@ -122,6 +125,98 @@ namespace H2PHONE.Core.Services.WorkFlow
                 });
                 await WriteAsync(reservation.Date, progress);
                 return GetCompletedCount(link);
+            }
+            finally { _lock.Release(); }
+        }
+
+        public async Task<Reservation?> ReserveScheduledAsync(
+            ScheduledQuotaPlan defaultPlan,
+            IReadOnlyDictionary<int, ScheduledQuotaPlan> plansByPosition,
+            int cycleLength,
+            string mode
+        )
+        {
+            await _lock.WaitAsync();
+            try
+            {
+                string date = DateTime.Now.ToString("yyyy-MM-dd");
+                LinkProgressFile regProgress = await ReadAsync(date);
+                LinkProgressFile noRegProgress = await ReadNoRegAsync(date);
+                List<ScheduledQuotaPlan> plans = plansByPosition.Values.Append(defaultPlan).ToList();
+
+                HashSet<(string RunType, string Url)> configuredKeys = plans
+                    .SelectMany(plan => plan.ConfiguredLinks.Select(link => (
+                        RunType: NormalizeRunType(plan.RunType),
+                        Url: link.Url?.Trim() ?? string.Empty
+                    )))
+                    .Where(item => !string.IsNullOrWhiteSpace(item.Url))
+                    .ToHashSet();
+                int completed = configuredKeys.Sum(item =>
+                    {
+                        LinkProgressFile progress = item.RunType == "no_reg" ? noRegProgress : regProgress;
+                        return progress.TryGetValue(item.Url, out LinkProgress? link)
+                            ? GetCompletedCount(link)
+                            : 0;
+                    });
+                int reserved = _reservations.Values.Count(item =>
+                    item.Date == date && configuredKeys.Contains((item.RunType, item.Url)));
+                int sequence = completed + reserved + 1;
+                int position = ((sequence - 1) % Math.Max(1, cycleLength)) + 1;
+                ScheduledQuotaPlan selectedPlan = plansByPosition.TryGetValue(position, out ScheduledQuotaPlan? matched)
+                    ? matched
+                    : defaultPlan;
+                string runType = NormalizeRunType(selectedPlan.RunType);
+                LinkProgressFile selectedProgress = runType == "no_reg" ? noRegProgress : regProgress;
+                List<(string Url, int Remaining, int Completed, int Target)> available = new();
+
+                foreach (QuotaLinkItem configured in selectedPlan.ConfiguredLinks)
+                {
+                    string url = configured.Url?.Trim() ?? string.Empty;
+                    (int minimumTarget, int maximumTarget) = ResolveTargetRange(configured);
+                    if (string.IsNullOrWhiteSpace(url) || maximumTarget <= 0) continue;
+                    if (!selectedProgress.TryGetValue(url, out LinkProgress? link))
+                    {
+                        link = new LinkProgress();
+                        selectedProgress[url] = link;
+                    }
+                    if (link.Target <= 0)
+                        link.Target = Random.Shared.Next(minimumTarget, maximumTarget + 1);
+
+                    int linkReserved = _reservations.Values.Count(item =>
+                        item.Date == date &&
+                        item.RunType == runType &&
+                        item.Url.Equals(url, StringComparison.OrdinalIgnoreCase));
+                    int linkCompleted = GetCompletedCount(link);
+                    int remaining = link.Target - linkCompleted - linkReserved;
+                    if (remaining > 0)
+                        available.Add((url, remaining, linkCompleted + linkReserved, link.Target));
+                }
+
+                if (runType == "no_reg") await WriteNoRegAsync(date, noRegProgress);
+                else await WriteAsync(date, regProgress);
+                if (available.Count == 0) return null;
+
+                (string Url, int Remaining, int Completed, int Target) selected = available[0];
+                if (!mode.Equals("sequential", StringComparison.OrdinalIgnoreCase))
+                {
+                    string randomScope = $"{runType}:{BuildRandomScope(date, selectedPlan.ConfiguredLinks)}";
+                    List<(string Url, int Remaining, int Completed, int Target)> candidates = available;
+                    if (available.Count > 1 && _lastRandomUrlByScope.TryGetValue(randomScope, out string? lastUrl))
+                        candidates = available.Where(item => !item.Url.Equals(lastUrl, StringComparison.OrdinalIgnoreCase)).ToList();
+                    (string Url, int Remaining, int Completed, int Target) leastComplete =
+                        candidates.Aggregate((best, item) =>
+                            (long)item.Completed * best.Target < (long)best.Completed * item.Target ? item : best);
+                    List<(string Url, int Remaining, int Completed, int Target)> balanced = candidates
+                        .Where(item => (long)item.Completed * leastComplete.Target == (long)leastComplete.Completed * item.Target)
+                        .ToList();
+                    selected = balanced[Random.Shared.Next(balanced.Count)];
+                    _lastRandomUrlByScope[randomScope] = selected.Url;
+                }
+
+                Reservation reservation = new(
+                    Guid.NewGuid().ToString("N"), date, selected.Url, sequence, selected.Target, runType);
+                _reservations[reservation.Token] = reservation;
+                return reservation;
             }
             finally { _lock.Release(); }
         }
@@ -188,26 +283,32 @@ namespace H2PHONE.Core.Services.WorkFlow
             {
                 if (!_reservations.Remove(token, out Reservation? reservation))
                     throw new Exception("Không tìm thấy lượt giữ quota cho thiết bị");
-                LinkProgressFile progress = await ReadAsync(reservation.Date);
+                LinkProgressFile progress = reservation.RunType == "no_reg"
+                    ? await ReadNoRegAsync(reservation.Date)
+                    : await ReadAsync(reservation.Date);
                 if (!progress.TryGetValue(reservation.Url, out LinkProgress? link))
                     throw new Exception($"Không tìm thấy link trong file tiến độ: {reservation.Url}");
 
                 link.CompletedCycles++;
-                await WriteAsync(reservation.Date, progress);
+                if (reservation.RunType == "no_reg") await WriteNoRegAsync(reservation.Date, progress);
+                else await WriteAsync(reservation.Date, progress);
                 return GetCompletedCount(link);
             }
             finally { _lock.Release(); }
         }
 
         public async Task<List<ProgressSnapshot>> GetProgressAsync(
-            IReadOnlyCollection<QuotaLinkItem> configuredLinks
+            IReadOnlyCollection<QuotaLinkItem> configuredLinks,
+            string runType = "reg"
         )
         {
             await _lock.WaitAsync();
             try
             {
                 string date = DateTime.Now.ToString("yyyy-MM-dd");
-                LinkProgressFile progress = await ReadAsync(date);
+                LinkProgressFile progress = NormalizeRunType(runType) == "no_reg"
+                    ? await ReadNoRegAsync(date)
+                    : await ReadAsync(date);
 
                 return configuredLinks
                     .Where(item => !string.IsNullOrWhiteSpace(item.Url))
@@ -232,7 +333,8 @@ namespace H2PHONE.Core.Services.WorkFlow
 
         public async Task<DailyStatistics> GetDailyStatisticsAsync(
             string? requestedDate = null,
-            string? requestedMode = null
+            string? requestedMode = null,
+            string? requestedRunType = null
         )
         {
             string date = string.IsNullOrWhiteSpace(requestedDate)
@@ -251,14 +353,15 @@ namespace H2PHONE.Core.Services.WorkFlow
             string mode = requestedMode?.Trim().ToLowerInvariant() ?? "all";
             if (mode is not ("all" or "auto" or "manual"))
                 throw new ArgumentException("Chế độ thống kê phải là all, auto hoặc manual");
+            string runType = NormalizeRunType(requestedRunType);
 
             await _lock.WaitAsync();
             try
             {
-                LinkProgressFile progress = mode == "manual"
-                    ? new LinkProgressFile()
-                    : await ReadAsync(date);
-                LinkProgressFile manualProgress = mode == "auto"
+                LinkProgressFile progress = runType == "no_reg"
+                    ? await ReadNoRegAsync(date)
+                    : mode == "manual" ? new LinkProgressFile() : await ReadAsync(date);
+                LinkProgressFile manualProgress = runType == "no_reg" || mode == "auto"
                     ? new LinkProgressFile()
                     : await ReadManualAsync(date);
 
@@ -273,6 +376,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                     {
                         int reserved = _reservations.Values.Count(reservation =>
                             reservation.Date == date &&
+                            reservation.RunType == runType &&
                             reservation.Url.Equals(item.Key, StringComparison.OrdinalIgnoreCase)
                         );
                         List<SavedDataStatistics> savedData = item.Value.SavedData
@@ -302,6 +406,7 @@ namespace H2PHONE.Core.Services.WorkFlow
 
                 return new DailyStatistics(
                     date,
+                    runType,
                     links.Count,
                     links.Sum(item => item.Target),
                     links.Sum(item => item.Completed),
@@ -359,8 +464,27 @@ namespace H2PHONE.Core.Services.WorkFlow
             File.Move(temporaryPath, filePath, true);
         }
 
+        private async Task<LinkProgressFile> ReadNoRegAsync(string date)
+        {
+            string filePath = GetNoRegFilePath(date);
+            if (!File.Exists(filePath)) return new LinkProgressFile();
+            await using FileStream stream = File.OpenRead(filePath);
+            return await JsonSerializer.DeserializeAsync<LinkProgressFile>(stream, JsonOptions) ?? new LinkProgressFile();
+        }
+
+        private async Task WriteNoRegAsync(string date, LinkProgressFile progress)
+        {
+            string filePath = GetNoRegFilePath(date);
+            Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
+            string temporaryPath = filePath + ".tmp";
+            await using (FileStream stream = File.Create(temporaryPath))
+                await JsonSerializer.SerializeAsync(stream, progress, JsonOptions);
+            File.Move(temporaryPath, filePath, true);
+        }
+
         private string GetAutoFilePath(string date) => Path.Combine(_directoryPath, date, "auto.json");
         private string GetManualFilePath(string date) => Path.Combine(_directoryPath, date, "manual.json");
+        private string GetNoRegFilePath(string date) => Path.Combine(_directoryPath, date, "no_reg.json");
         private string GetLegacyFilePath(string date) => Path.Combine(_directoryPath, $"{date}.json");
         private static (int Minimum, int Maximum) ResolveTargetRange(QuotaLinkItem configured)
         {
@@ -387,11 +511,17 @@ namespace H2PHONE.Core.Services.WorkFlow
             string Date,
             string Url,
             int Sequence,
-            int Target
+            int Target,
+            string RunType
+        );
+        public sealed record ScheduledQuotaPlan(
+            string RunType,
+            IReadOnlyCollection<QuotaLinkItem> ConfiguredLinks
         );
         public sealed record ProgressSnapshot(string Url, int Current, int Target);
         public sealed record DailyStatistics(
             string Date,
+            string RunType,
             int TotalLinks,
             int TotalTarget,
             int TotalCompleted,
@@ -421,6 +551,11 @@ namespace H2PHONE.Core.Services.WorkFlow
 
         private static bool IsLegacyCycleRecord(SavedDataRecord record) =>
             record.Data.StartsWith("__cycle__:", StringComparison.OrdinalIgnoreCase);
+
+        private static string NormalizeRunType(string? runType) =>
+            string.Equals(runType?.Trim(), "no_reg", StringComparison.OrdinalIgnoreCase)
+                ? "no_reg"
+                : "reg";
 
         private sealed class LinkProgress
         {

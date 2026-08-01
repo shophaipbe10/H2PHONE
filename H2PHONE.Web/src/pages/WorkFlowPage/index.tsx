@@ -39,7 +39,7 @@ import {
   useUpdateWorkflowMutation,
 } from '@/services/workFlow.service'
 import { useGetDevicesQuery } from '@/services/devices.service'
-import { getDeviceKey } from '@/pages/DevicePage/helper'
+import { getDeviceKey } from '@/utils/device'
 import { notiError } from '@/utils/notiError'
 import {
   arrangeNodes,

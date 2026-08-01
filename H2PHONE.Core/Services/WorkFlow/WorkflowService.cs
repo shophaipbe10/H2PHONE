@@ -497,38 +497,60 @@ namespace H2PHONE.Core.Services.WorkFlow
             if (config == null)
                 throw new Exception("Node vòng lặp chưa có cấu hình");
 
-            List<WorkflowCycleLink> configuredLinks = config.Links;
-            if (!string.IsNullOrWhiteSpace(config.CodeConfigId) || !string.IsNullOrWhiteSpace(config.ScheduleConfigId))
-            {
-                global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig savedConfig = await _providerConfigService.GetProviderConfigAsync();
-                CodeSetConfig? codeSet = savedConfig.CodeConfigs.FirstOrDefault(item =>
-                    string.Equals(item.Id, config.CodeConfigId, StringComparison.OrdinalIgnoreCase));
-                ScheduleConfig? schedule = savedConfig.ScheduleConfigs.FirstOrDefault(item =>
-                    string.Equals(item.Id, config.ScheduleConfigId, StringComparison.OrdinalIgnoreCase));
-                if (codeSet == null) throw new Exception("Không tìm thấy bộ code đã chọn trong Cấu hình code");
-                if (schedule == null) throw new Exception("Không tìm thấy mẫu lượt đã chọn trong Cấu hình lượt");
-
-                List<WorkflowCycleRule> rules = ResolveScheduleRules(config.Rules, schedule);
-                WorkflowCycleRule? triggerRule = config.EnableChildWorkflowTrigger
-                    ? ResolveScheduleRule(config.TriggerRule, schedule)
-                    : null;
-                configuredLinks = codeSet.Codes.Where(item => item.Enabled).Select(item => new WorkflowCycleLink
+            bool useLegacyConfig = string.IsNullOrWhiteSpace(config.CodeConfigId) &&
+                string.IsNullOrWhiteSpace(config.ScheduleConfigId) && config.Links.Count > 0;
+            ScheduleConfig? schedule = null;
+            List<WorkflowCycleRule> rules = new();
+            WorkflowCycleRule? triggerRule = null;
+            Dictionary<int, LinkQuotaService.ScheduledQuotaPlan> plansByPosition = new();
+            IReadOnlyCollection<QuotaLinkItem> BuildQuotaLinks(CodeSetConfig codeSet) =>
+                codeSet.Codes.Where(item => item.Enabled).Select(item => new QuotaLinkItem
                 {
                     Url = item.Value,
                     Target = item.Quota,
                     MinTarget = item.QuotaMin,
-                    MaxTarget = item.QuotaMax,
-                    CycleLength = schedule.CycleLength,
-                    EnableChildWorkflowTrigger = config.EnableChildWorkflowTrigger,
-                    DefaultWorkflowId = config.DefaultWorkflowId,
-                    DefaultChildWorkflowId = config.DefaultChildWorkflowId,
-                    Rules = rules,
-                    TriggerRule = triggerRule
+                    MaxTarget = item.QuotaMax
                 }).ToList();
+            LinkQuotaService.ScheduledQuotaPlan defaultPlan;
+
+            if (useLegacyConfig)
+            {
+                defaultPlan = new("reg", config.Links.Cast<QuotaLinkItem>().ToList());
+            }
+            else
+            {
+                global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig savedConfig =
+                    await _providerConfigService.GetProviderConfigAsync();
+                schedule = savedConfig.ScheduleConfigs.FirstOrDefault(item =>
+                    string.Equals(item.Id, config.ScheduleConfigId, StringComparison.OrdinalIgnoreCase));
+                CodeSetConfig? defaultCodeSet = savedConfig.CodeConfigs.FirstOrDefault(item =>
+                    string.Equals(item.Id, config.CodeConfigId, StringComparison.OrdinalIgnoreCase));
+                if (defaultCodeSet == null) throw new Exception("Không tìm thấy bộ code mặc định đã chọn");
+                if (schedule == null) throw new Exception("Không tìm thấy mẫu lượt đã chọn trong Cấu hình lượt");
+
+                rules = ResolveScheduleRules(config.Rules, schedule);
+                triggerRule = config.EnableChildWorkflowTrigger
+                    ? ResolveScheduleRule(config.TriggerRule, schedule)
+                    : null;
+                defaultPlan = new(
+                    NormalizeRunType(config.DefaultRunType), BuildQuotaLinks(defaultCodeSet));
+                foreach (WorkflowCycleRule rule in rules)
+                {
+                    CodeSetConfig? ruleCodeSet = string.IsNullOrWhiteSpace(rule.CodeConfigId)
+                        ? defaultCodeSet
+                        : savedConfig.CodeConfigs.FirstOrDefault(item =>
+                            string.Equals(item.Id, rule.CodeConfigId, StringComparison.OrdinalIgnoreCase));
+                    if (ruleCodeSet == null)
+                        throw new Exception("Không tìm thấy bộ code đã chọn cho một tên lượt");
+                    LinkQuotaService.ScheduledQuotaPlan plan = new(
+                        NormalizeRunType(rule.RunType), BuildQuotaLinks(ruleCodeSet));
+                    foreach (int rulePosition in ParsePositions(rule.Positions))
+                        plansByPosition.TryAdd(rulePosition, plan);
+                }
             }
 
-            if (configuredLinks.Count == 0)
-                throw new Exception("Node vòng lặp chưa cấu hình code");
+            if (defaultPlan.ConfiguredLinks.Count == 0 || plansByPosition.Values.Any(plan => plan.ConfiguredLinks.Count == 0))
+                throw new Exception("Bộ code dùng trong vòng lặp không có code đang bật");
 
             int consecutiveErrors = 0;
             int maxErrors = Math.Max(1, config.MaxConsecutiveErrors);
@@ -544,21 +566,51 @@ namespace H2PHONE.Core.Services.WorkFlow
                     );
                     return;
                 }
-                LinkQuotaService.Reservation? reservation = await _linkQuotaService
-                    .ReserveAsync(configuredLinks, config.Mode ?? "random");
+                LinkQuotaService.Reservation? reservation = useLegacyConfig
+                    ? await _linkQuotaService.ReserveAsync(config.Links, config.Mode ?? "random")
+                    : await _linkQuotaService.ReserveScheduledAsync(
+                        defaultPlan,
+                        plansByPosition,
+                        schedule!.CycleLength,
+                        config.Mode ?? "random"
+                    );
                 if (reservation == null) return;
 
-                WorkflowCycleLink? linkConfig = configuredLinks.FirstOrDefault(item =>
-                    string.Equals(item.Url?.Trim(), reservation.Url, StringComparison.OrdinalIgnoreCase));
-                if (linkConfig == null)
+                int position;
+                string workflowId;
+                string childWorkflowId;
+                LinkQuotaService.ScheduledQuotaPlan activePlan;
+                WorkflowCycleRule? activeTriggerRule;
+                if (useLegacyConfig)
                 {
-                    await _linkQuotaService.ReleaseAsync(reservation.Token);
-                    throw new Exception($"Không tìm thấy cấu hình cho code: {reservation.Url}");
+                    WorkflowCycleLink? legacyLink = config.Links.FirstOrDefault(item =>
+                        string.Equals(item.Url?.Trim(), reservation.Url, StringComparison.OrdinalIgnoreCase));
+                    if (legacyLink == null)
+                    {
+                        await _linkQuotaService.ReleaseAsync(reservation.Token);
+                        throw new Exception($"Không tìm thấy cấu hình cho code: {reservation.Url}");
+                    }
+                    position = ((reservation.Sequence - 1) % Math.Max(1, legacyLink.CycleLength)) + 1;
+                    (workflowId, childWorkflowId) = ResolveScheduledWorkflowPair(legacyLink, position);
+                    activePlan = defaultPlan;
+                    activeTriggerRule = legacyLink.EnableChildWorkflowTrigger ? legacyLink.TriggerRule : null;
                 }
-
-                int cycleLength = Math.Max(1, linkConfig.CycleLength);
-                int position = ((reservation.Sequence - 1) % cycleLength) + 1;
-                (string workflowId, string childWorkflowId) = ResolveScheduledWorkflowPair(linkConfig, position);
+                else
+                {
+                    position = ((reservation.Sequence - 1) % Math.Max(1, schedule!.CycleLength)) + 1;
+                    WorkflowCycleRule? matchedRule = rules.FirstOrDefault(rule =>
+                        ParsePositions(rule.Positions).Contains(position));
+                    workflowId = matchedRule?.WorkflowId?.Trim()
+                        ?? config.DefaultWorkflowId?.Trim()
+                        ?? string.Empty;
+                    childWorkflowId = matchedRule == null
+                        ? config.DefaultChildWorkflowId?.Trim() ?? string.Empty
+                        : matchedRule.ChildWorkflowId?.Trim() ?? string.Empty;
+                    activePlan = plansByPosition.TryGetValue(position, out var scheduledPlan)
+                        ? scheduledPlan
+                        : defaultPlan;
+                    activeTriggerRule = config.EnableChildWorkflowTrigger ? triggerRule : null;
+                }
                 if (string.IsNullOrWhiteSpace(workflowId))
                 {
                     await _linkQuotaService.ReleaseAsync(reservation.Token);
@@ -571,7 +623,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                     ["linkQuotaToken"] = reservation.Token,
                     ["linkRunNumber"] = reservation.Sequence,
                     ["linkQuotaTarget"] = reservation.Target,
-                    ["linkQuotaConfiguredLinks"] = configuredLinks,
+                    ["linkQuotaConfiguredLinks"] = activePlan.ConfiguredLinks,
+                    ["runType"] = reservation.RunType,
                     ["cyclePosition"] = position,
                     ["deferLinkQuotaRelease"] = true
                 };
@@ -587,13 +640,10 @@ namespace H2PHONE.Core.Services.WorkFlow
                     changeDeviceInfoAsync, onError, onWarning, onStatusChanged,
                     onNodeSucceeded: async completedNode =>
                     {
-                        WorkflowCycleRule? triggerRule = linkConfig.EnableChildWorkflowTrigger
-                            ? linkConfig.TriggerRule
-                            : null;
                         if (
-                            triggerRule != null &&
-                            ParsePositions(triggerRule.Positions).Contains(position) &&
-                            string.Equals(triggerRule.TriggerNodeType, completedNode.Type, StringComparison.OrdinalIgnoreCase)
+                            activeTriggerRule != null &&
+                            ParsePositions(activeTriggerRule.Positions).Contains(position) &&
+                            string.Equals(activeTriggerRule.TriggerNodeType, completedNode.Type, StringComparison.OrdinalIgnoreCase)
                         )
                         {
                             if (string.IsNullOrWhiteSpace(childWorkflowId))
@@ -619,8 +669,14 @@ namespace H2PHONE.Core.Services.WorkFlow
                 completionNodeReached =
                     childVariables.TryGetValue("cycleCompleted", out object? completedValue) &&
                     completedValue is true;
+                bool hasReservationToken = childVariables.ContainsKey("linkQuotaToken");
+                bool quotaCompleted = useLegacyConfig
+                    ? hasReservationToken || childVariables.ContainsKey("linkQuotaCurrent")
+                    : reservation.RunType == "no_reg"
+                        ? hasReservationToken
+                        : !hasReservationToken && childVariables.ContainsKey("linkQuotaCurrent");
 
-                if (!saved || !completionNodeReached)
+                if (!saved || !completionNodeReached || !quotaCompleted)
                 {
                     await _linkQuotaService.ReleaseAsync(reservation.Token);
                     childVariables.Remove("linkQuotaToken");
@@ -662,7 +718,10 @@ namespace H2PHONE.Core.Services.WorkFlow
                 }
 
                 int activeLinkSavedCount = 0;
-                if (childVariables.TryGetValue("linkQuotaToken", out object? tokenValue))
+                if (
+                    (useLegacyConfig || reservation.RunType == "no_reg") &&
+                    childVariables.TryGetValue("linkQuotaToken", out object? tokenValue)
+                )
                 {
                     activeLinkSavedCount = await _linkQuotaService.CompleteCycleAsync(
                         tokenValue?.ToString() ?? string.Empty
@@ -687,7 +746,10 @@ namespace H2PHONE.Core.Services.WorkFlow
                     try
                     {
                         List<LinkQuotaService.ProgressSnapshot> progress =
-                            await _linkQuotaService.GetProgressAsync(configuredLinks);
+                            await _linkQuotaService.GetProgressAsync(
+                                activePlan.ConfiguredLinks,
+                                reservation.RunType
+                            );
                         await _telegramNotificationService.SendCycleProgressAsync(
                             deviceId,
                             node,
@@ -845,6 +907,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                 {
                     ScheduleGroupId = rule.ScheduleGroupId,
                     Positions = group?.Positions ?? rule.Positions,
+                    RunType = NormalizeRunType(rule.RunType),
+                    CodeConfigId = rule.CodeConfigId,
                     WorkflowId = rule.WorkflowId,
                     ChildWorkflowId = rule.ChildWorkflowId,
                     TriggerNodeType = rule.TriggerNodeType
@@ -898,6 +962,11 @@ namespace H2PHONE.Core.Services.WorkFlow
             }
             return result;
         }
+
+        private static string NormalizeRunType(string? runType) =>
+            string.Equals(runType?.Trim(), "no_reg", StringComparison.OrdinalIgnoreCase)
+                ? "no_reg"
+                : "reg";
 
         private async Task<bool> RunNodeSafeAsync(
             string deviceId,

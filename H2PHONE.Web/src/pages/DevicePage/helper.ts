@@ -1,8 +1,5 @@
-import type { DeviceModel, DeviceModelWithRealtime } from '@/types/devices.types'
-
-export const getDeviceKey = (device?: DeviceModelWithRealtime | DeviceModel | null) => {
-  return device?.deviceId || device?.DeviceId || device?.serialNo || ''
-}
+import type { DeviceModelWithRealtime } from '@/types/devices.types'
+export { getDeviceKey } from '@/utils/device'
 
 export const getActionStatusText = (record?: DeviceModelWithRealtime | null) => {
   if (!record) return 'Idle'

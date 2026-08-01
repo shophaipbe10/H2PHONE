@@ -8,7 +8,7 @@ import {
 } from '@/services/proxy.service'
 import { useGetProviderConfigQuery } from '@/services/providerConfig.service'
 import { useGetDevicesQuery } from '@/services/devices.service'
-import { getDeviceKey } from '@/pages/DevicePage/helper'
+import { getDeviceKey } from '@/utils/device'
 import type { ProxyDeviceConfigsState } from '@/types/proxy.type'
 import { CloudServerOutlined, SaveOutlined } from '@ant-design/icons'
 import { Form, Skeleton, message } from 'antd'

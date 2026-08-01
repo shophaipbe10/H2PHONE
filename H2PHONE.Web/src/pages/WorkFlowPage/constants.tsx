@@ -226,6 +226,7 @@ export const DEFAULT_NODE_CONFIG: Record<AdbNodeType, any> = {
       telegramProgressInterval: 0,
       enableChildWorkflowTrigger: false,
       scheduleConfigId: '',
+      defaultRunType: 'reg',
       defaultWorkflowId: '',
       defaultChildWorkflowId: '',
       rules: [],

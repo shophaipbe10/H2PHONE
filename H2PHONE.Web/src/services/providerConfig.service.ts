@@ -1,22 +1,18 @@
-import { createApi } from '@reduxjs/toolkit/query/react'
 import type { ApiResponse } from '@/types/apiResponse.type'
 import type { ProviderConfig } from '@/types/providerConfig.type'
-import { axiosBaseQuery } from '@/utils/baseQuery'
+import { baseApi } from './baseApi'
+import { getResponseData } from '@/utils/apiResponse'
 
-export const providerConfigApi = createApi({
-  reducerPath: 'providerConfigApi',
-  baseQuery: axiosBaseQuery({ baseUrl: '/api/provider-config' }),
-  tagTypes: ['ProviderConfig'],
-
+export const providerConfigApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getProviderConfig: builder.query<ProviderConfig, void>({
       query: () => ({
-        url: '',
+        url: '/provider-config',
         method: 'GET',
       }),
 
       transformResponse: (response: ApiResponse<ProviderConfig>) => {
-        return response.data
+        return getResponseData(response)
       },
 
       providesTags: ['ProviderConfig'],
@@ -24,13 +20,13 @@ export const providerConfigApi = createApi({
 
     saveProviderConfig: builder.mutation<ProviderConfig, ProviderConfig>({
       query: (data) => ({
-        url: '',
+        url: '/provider-config',
         method: 'PUT',
         data,
       }),
 
       transformResponse: (response: ApiResponse<ProviderConfig>) => {
-        return response.data
+        return getResponseData(response)
       },
 
       invalidatesTags: ['ProviderConfig'],
