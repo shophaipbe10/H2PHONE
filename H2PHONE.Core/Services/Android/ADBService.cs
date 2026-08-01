@@ -2128,7 +2128,9 @@ namespace H2PHONE.Core.Services.Android
         {
             RunCMDNoReturn("shell settings put global auto_time_zone 0", deviceId, 5000);
             Thread.Sleep(1000);
-            RunCMDNoReturn("shell service call alarm 3 s16 " + timezone, deviceId, 5000);
+            // RunCMDNoReturn("shell service call alarm 3 s16 " + timezone, deviceId, 5000);
+             RunCMDNoReturn($"shell cmd alarm set-timezone \"{timezone}\"", deviceId, 5000);
+             
         }
         public static void SetLocale(string deviceId, string language, string localeLanguage, string localeCountry)
         {
