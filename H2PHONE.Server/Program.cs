@@ -47,6 +47,7 @@ builder.Services.AddSingleton<CoreDeviceListService>();
 builder.Services.AddSingleton<DeviceRealtimeService>();
 builder.Services.AddSingleton<DeviceManagerService>();
 builder.Services.AddSingleton<DeviceCommandService>();
+builder.Services.AddSingleton<DeviceMirrorService>();
 builder.Services.AddHostedService<DeviceStatusMonitorService>();
 
 
@@ -133,9 +134,21 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseCors("AllowFrontend");
 app.UseAuthorization();
+app.UseWebSockets();
 
 app.MapControllers();
 app.MapHub<DeviceHub>("/hubs/devices");
+app.Map("/ws/devices/{deviceId}/mirror", async context =>
+{
+    if (!context.WebSockets.IsWebSocketRequest) { context.Response.StatusCode = 400; return; }
+    string serial = context.Request.RouteValues["deviceId"]?.ToString() ?? "";
+    DeviceManagerService manager = context.RequestServices.GetRequiredService<DeviceManagerService>();
+    if (manager.GetDevice(serial) == null) { context.Response.StatusCode = 404; return; }
+    int maxSize = int.TryParse(context.Request.Query["maxSize"], out int requestedSize) ? Math.Clamp(requestedSize, 480, 1600) : 1600;
+    int maxFps = int.TryParse(context.Request.Query["maxFps"], out int requestedFps) ? Math.Clamp(requestedFps, 5, 60) : 60;
+    using System.Net.WebSockets.WebSocket socket = await context.WebSockets.AcceptWebSocketAsync();
+    await context.RequestServices.GetRequiredService<DeviceMirrorService>().StreamAsync(serial, socket, maxSize, maxFps, context.RequestAborted);
+});
 
 app.MapGet("/health", () =>
 {

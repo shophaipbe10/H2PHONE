@@ -12,11 +12,21 @@ namespace H2PHONE.Server.Controllers
     {
         private readonly DeviceManagerService _deviceManager;
         private readonly DeviceCommandService _deviceCommandService;
+        private readonly DeviceMirrorService _deviceMirrorService;
 
-        public DevicesController(DeviceManagerService deviceManager, DeviceCommandService deviceCommandService)
+        public DevicesController(DeviceManagerService deviceManager, DeviceCommandService deviceCommandService, DeviceMirrorService deviceMirrorService)
         {
             _deviceManager = deviceManager;
             _deviceCommandService = deviceCommandService;
+            _deviceMirrorService = deviceMirrorService;
+        }
+
+        [HttpPost("{deviceId}/mirror/control")]
+        public async Task<IActionResult> MirrorControl(string deviceId, [FromBody] MirrorControlRequest request, CancellationToken cancellationToken)
+        {
+            if (_deviceManager.GetDevice(deviceId) == null) return NotFound(new { success = false, message = "Không tìm thấy thiết bị" });
+            try { await _deviceMirrorService.ControlAsync(deviceId, request.Action, request.X, request.Y, request.X2, request.Y2, request.Duration, request.KeyCode, cancellationToken); return Ok(new { success = true }); }
+            catch (Exception error) { return BadRequest(new { success = false, message = error.Message }); }
         }
 
         [HttpPost("{deviceId}/command")]
