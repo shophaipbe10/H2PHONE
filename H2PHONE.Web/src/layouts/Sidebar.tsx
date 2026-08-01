@@ -6,6 +6,7 @@ import {
   CloudServerOutlined,
   PlayCircleOutlined,
   SettingOutlined,
+  MobileOutlined,
 } from '@ant-design/icons'
 import { Drawer, Image, Layout, Menu } from 'antd'
 import { Link, useLocation } from 'react-router-dom'
@@ -27,6 +28,11 @@ const realtimeStatusMeta: Record<RealtimeStatus, { label: string; className: str
 }
 
 const menuItems = [
+  {
+    key: ROUTES.DEVICE_MIRROR,
+    icon: <MobileOutlined />,
+    label: <Link to={ROUTES.DEVICE_MIRROR}>Màn hình thiết bị</Link>,
+  },
   {
     key: ROUTES.DEVICES,
     icon: <AppstoreOutlined />,
