@@ -44,6 +44,26 @@ AI agents working in this repository must read and follow this file before chang
 - Keep page-local helpers local only when they are genuinely specific to that page and are not expected to be reused.
 - When duplicate reusable logic is discovered during a change, consolidate it into one shared implementation without changing existing business behavior.
 
+## Source organization
+
+- Keep TypeScript domain models, API request/response contracts, DTOs, and shared prop/value types under `src/types`. Service files must import these types instead of declaring business types beside endpoint definitions.
+- Feature-local component props may stay beside the component only when they are private to that component and are not API/domain contracts.
+- Use the singular folder `src/cache` for client-side cache modules. Keep cache storage, lookup, invalidation, and cache-key behavior out of page components and API service files.
+- Split device transformation and PATCH-payload construction out of `devices.service.ts`. Put reusable pure transformations under `src/utils` and their related contracts under `src/types`.
+- Shared response-unwrapping logic must use `getResponseData` from `src/utils/apiResponse.ts`. Do not redeclare an equivalent helper inside a service.
+- General-purpose reusable helpers belong in `src/utils`; do not duplicate the same helper across pages or services.
+
+## API services and RTK Query cache
+
+- All API endpoints must share the single RTK Query slice exported from `src/services/baseApi.ts`.
+- Define feature services with `baseApi.injectEndpoints()`. Do not create an additional `createApi()` slice for each service.
+- Declare `tagTypes` centrally on `baseApi`. Queries must use `providesTags`, and mutations must use `invalidatesTags`, whenever a mutation changes cached query data.
+- Because all endpoints use the same API slice, a mutation may invalidate tags provided by endpoints declared in another service file. Prefer declarative `invalidatesTags` on the mutation over manual page-level refetching.
+- When imperative invalidation is genuinely required, dispatch `baseApi.util.invalidateTags(...)` directly or through one shared cache-invalidation hook. Do not couple a page to another feature service solely to access its API utility object.
+- Register only the `baseApi.reducer` and `baseApi.middleware` in the Redux store. Injected services must not add separate reducers or middleware.
+- Keep API response transformation in the service layer. Pages and components should consume normalized data and must not repeat `{ data: ... }` unwrapping.
+- Load truly application-wide bootstrap data from the shared layout boundary such as `MainLayout`. Keep data used by only one page in that page or its feature hook; do not make `MainLayout` call every API unconditionally.
+
 ## Theme
 
 - The UI is light-only. Do not introduce dark-theme surfaces.
@@ -204,6 +224,7 @@ Do not use dark hard-coded colors such as `#020617`, `#0b1220`, `#111827`, `bg-s
 ## Modals
 
 - Modal surfaces are white with blue accents, `#AAD6FF` borders, and scoped classes.
+- All modals in the same feature must use one consistent shell: gradient header with icon/title and the standard red close button, padded light body containing bordered white sections, and a white bordered footer with neutral cancel plus primary action buttons. Reuse an existing feature modal as the visual reference; do not invent a separate modal layout for a new action.
 - Modal content should be split into clear sections with `gap-4`.
 - Use `FloatingField` for supported visible fields, `Badge` for metadata/status, and `GradientButton` for footer actions.
 - Modal portal styling must be scoped using `rootClassName`; Select dropdowns must use a stable popup class when page-specific styling is needed.

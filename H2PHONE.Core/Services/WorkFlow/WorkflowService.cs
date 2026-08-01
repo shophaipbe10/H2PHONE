@@ -574,11 +574,46 @@ namespace H2PHONE.Core.Services.WorkFlow
                         schedule!.CycleLength,
                         config.Mode ?? "random"
                     );
-                if (reservation == null) return;
+                if (reservation == null)
+                {
+                    LinkQuotaService.CompletionNotificationClaim? completionClaim =
+                        await _linkQuotaService.TryClaimCompletionNotificationAsync(
+                            defaultPlan,
+                            plansByPosition
+                        );
+                    if (completionClaim != null)
+                    {
+                        try
+                        {
+                            await _telegramNotificationService.SendAllQuotasCompletedAsync(
+                                deviceId,
+                                node,
+                                completionClaim.Progress,
+                                cancellationToken
+                            );
+                            await StatusNotifier.NotifyAsync(
+                                onStatusChanged,
+                                "Đã hoàn thành toàn bộ quota"
+                            );
+                        }
+                        catch (Exception telegramException)
+                        {
+                            await _linkQuotaService.ReleaseCompletionNotificationClaimAsync(
+                                completionClaim.Token
+                            );
+                            onError?.Invoke(
+                                telegramException,
+                                $"Send all quotas completed Telegram notification failed: deviceId={deviceId}"
+                            );
+                        }
+                    }
+                    return;
+                }
 
                 int position;
                 string workflowId;
                 string childWorkflowId;
+                bool childWorkflowEnabled;
                 LinkQuotaService.ScheduledQuotaPlan activePlan;
                 WorkflowCycleRule? activeTriggerRule;
                 if (useLegacyConfig)
@@ -592,8 +627,13 @@ namespace H2PHONE.Core.Services.WorkFlow
                     }
                     position = ((reservation.Sequence - 1) % Math.Max(1, legacyLink.CycleLength)) + 1;
                     (workflowId, childWorkflowId) = ResolveScheduledWorkflowPair(legacyLink, position);
+                    childWorkflowEnabled = legacyLink.EnableChildWorkflowTrigger;
                     activePlan = defaultPlan;
-                    activeTriggerRule = legacyLink.EnableChildWorkflowTrigger ? legacyLink.TriggerRule : null;
+                    activeTriggerRule =
+                        legacyLink.EnableChildWorkflowTrigger &&
+                        !string.IsNullOrWhiteSpace(legacyLink.TriggerRule?.Positions)
+                            ? legacyLink.TriggerRule
+                            : null;
                 }
                 else
                 {
@@ -606,6 +646,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                     childWorkflowId = matchedRule == null
                         ? config.DefaultChildWorkflowId?.Trim() ?? string.Empty
                         : matchedRule.ChildWorkflowId?.Trim() ?? string.Empty;
+                    childWorkflowEnabled = config.EnableChildWorkflowTrigger;
                     activePlan = plansByPosition.TryGetValue(position, out var scheduledPlan)
                         ? scheduledPlan
                         : defaultPlan;
@@ -615,6 +656,11 @@ namespace H2PHONE.Core.Services.WorkFlow
                 {
                     await _linkQuotaService.ReleaseAsync(reservation.Token);
                     throw new Exception($"Code {reservation.Url} chưa chọn workflow mặc định");
+                }
+                if (childWorkflowEnabled && string.IsNullOrWhiteSpace(childWorkflowId))
+                {
+                    await _linkQuotaService.ReleaseAsync(reservation.Token);
+                    throw new Exception($"Workflow {workflowId} chưa chọn workflow con");
                 }
 
                 Dictionary<string, object?> childVariables = new()
@@ -640,28 +686,33 @@ namespace H2PHONE.Core.Services.WorkFlow
                     changeDeviceInfoAsync, onError, onWarning, onStatusChanged,
                     onNodeSucceeded: async completedNode =>
                     {
+                        NodeBaseConfig? completedConfig =
+                            WorkflowNodeConfigParser.Parse<NodeBaseConfig>(completedNode);
+                        bool appliesToPosition =
+                            activeTriggerRule == null ||
+                            ParsePositions(activeTriggerRule.Positions).Contains(position);
                         if (
-                            activeTriggerRule != null &&
-                            ParsePositions(activeTriggerRule.Positions).Contains(position) &&
-                            string.Equals(activeTriggerRule.TriggerNodeType, completedNode.Type, StringComparison.OrdinalIgnoreCase)
+                            childWorkflowEnabled &&
+                            appliesToPosition &&
+                            completedConfig?.IsChildWorkflowTriggerNode == true
                         )
                         {
-                            if (string.IsNullOrWhiteSpace(childWorkflowId))
-                            {
-                                throw new Exception(
-                                    $"Workflow {workflowId} chưa được gắn workflow con cho lượt {position}"
-                                );
-                            }
+                            if (string.IsNullOrWhiteSpace(childWorkflowId)) return;
+
                             string afterId = childWorkflowId;
                             if (triggeredAfterWorkflows.Add(afterId))
                             {
-                                // Capture the variables at the exact trigger node. Waiting until
-                                // the parent workflow ends can otherwise pair a later account or
-                                // password with this child workflow.
                                 Dictionary<string, object?> triggerVariables =
                                     new(childVariables, childVariables.Comparer);
+                                // The reservation belongs to the parent workflow and must not be
+                                // completed or released by the child workflow.
+                                triggerVariables.Remove("linkQuotaToken");
 
-                                queuedAfterWorkflows.Add((afterId, triggerVariables));
+                                await RunSavedWorkflowAsync(
+                                    afterId, deviceId, triggerVariables,
+                                    randomDeviceInfoAsync, changeDeviceInfoAsync, onError,
+                                    onWarning, onStatusChanged, requireCompletionNode: false
+                                );
                             }
                         }
                     }
@@ -669,6 +720,25 @@ namespace H2PHONE.Core.Services.WorkFlow
                 completionNodeReached =
                     childVariables.TryGetValue("cycleCompleted", out object? completedValue) &&
                     completedValue is true;
+                bool hasChildWorkflowTriggerNode =
+                    childVariables.Remove("hasChildWorkflowTriggerNode", out object? triggerNodeValue) &&
+                    triggerNodeValue is true;
+                bool childWorkflowAppliesToPosition =
+                    activeTriggerRule == null ||
+                    ParsePositions(activeTriggerRule.Positions).Contains(position);
+
+                if (
+                    childWorkflowEnabled &&
+                    childWorkflowAppliesToPosition &&
+                    !hasChildWorkflowTriggerNode &&
+                    triggeredAfterWorkflows.Add(childWorkflowId)
+                )
+                {
+                    queuedAfterWorkflows.Add((
+                        childWorkflowId,
+                        new Dictionary<string, object?>(childVariables, childVariables.Comparer)
+                    ));
+                }
                 bool hasReservationToken = childVariables.ContainsKey("linkQuotaToken");
                 bool quotaCompleted = useLegacyConfig
                     ? hasReservationToken || childVariables.ContainsKey("linkQuotaCurrent")
@@ -769,8 +839,8 @@ namespace H2PHONE.Core.Services.WorkFlow
 
                 consecutiveErrors = 0;
 
-                // Trigger rules are collected while the parent workflow runs, but child
-                // workflows must start only after the parent workflow has fully ended.
+                // Without an explicit trigger node, run the configured child workflow after
+                // the parent workflow has fully ended.
                 foreach ((string afterWorkflowId, Dictionary<string, object?> afterWorkflowVariables)
                     in queuedAfterWorkflows)
                 {
@@ -824,6 +894,11 @@ namespace H2PHONE.Core.Services.WorkFlow
             if (workflow.Nodes.Any(item =>
                 item.Type.Equals("workflow_cycle", StringComparison.OrdinalIgnoreCase)))
                 throw new Exception("Workflow con không được chứa node vòng lặp");
+            int childWorkflowTriggerNodeCount = workflow.Nodes.Count(item =>
+                WorkflowNodeConfigParser.Parse<NodeBaseConfig>(item)?.IsChildWorkflowTriggerNode == true);
+            if (childWorkflowTriggerNodeCount > 1)
+                throw new Exception($"Workflow {workflow.Name} chỉ được có một Node làm mốc chạy luồng con");
+            variables["hasChildWorkflowTriggerNode"] = childWorkflowTriggerNodeCount == 1;
             if (requireCompletionNode)
             {
                 int completionNodeCount = workflow.Nodes.Count(item =>
@@ -921,18 +996,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             ScheduleConfig schedule
         )
         {
-            if (rule == null)
-            {
-                throw new Exception("Đã bật workflow kích hoạt theo node nhưng chưa cấu hình điều kiện");
-            }
-            if (string.IsNullOrWhiteSpace(rule.ScheduleGroupId))
-            {
-                throw new Exception("Workflow kích hoạt theo node chưa chọn tên lượt");
-            }
-            if (string.IsNullOrWhiteSpace(rule.TriggerNodeType))
-            {
-                throw new Exception("Workflow kích hoạt theo node chưa chọn node type");
-            }
+            if (rule == null || string.IsNullOrWhiteSpace(rule.ScheduleGroupId)) return null;
 
             ScheduleGroup? group = schedule.Groups.FirstOrDefault(item =>
                 string.Equals(item.Id, rule.ScheduleGroupId, StringComparison.OrdinalIgnoreCase));
@@ -944,8 +1008,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             return new WorkflowCycleRule
             {
                 ScheduleGroupId = rule.ScheduleGroupId,
-                Positions = group?.Positions ?? rule.Positions,
-                TriggerNodeType = rule.TriggerNodeType
+                Positions = group?.Positions ?? rule.Positions
             };
         }
 

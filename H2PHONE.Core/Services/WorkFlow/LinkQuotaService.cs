@@ -15,6 +15,7 @@ namespace H2PHONE.Core.Services.WorkFlow
         private readonly SemaphoreSlim _lock = new(1, 1);
         private readonly Dictionary<string, Reservation> _reservations = new();
         private readonly Dictionary<string, string> _lastRandomUrlByScope = new(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> _completionNotifications = new(StringComparer.OrdinalIgnoreCase);
         private readonly string _directoryPath = Path.Combine(AppContext.BaseDirectory, "LinkQuota");
 
         public async Task<Reservation?> ReserveAsync(IReadOnlyCollection<QuotaLinkItem> configuredLinks, string mode)
@@ -331,6 +332,66 @@ namespace H2PHONE.Core.Services.WorkFlow
             finally { _lock.Release(); }
         }
 
+        public async Task<CompletionNotificationClaim?> TryClaimCompletionNotificationAsync(
+            ScheduledQuotaPlan defaultPlan,
+            IReadOnlyDictionary<int, ScheduledQuotaPlan> plansByPosition
+        )
+        {
+            await _lock.WaitAsync();
+            try
+            {
+                string date = DateTime.Now.ToString("yyyy-MM-dd");
+                LinkProgressFile regProgress = await ReadAsync(date);
+                LinkProgressFile noRegProgress = await ReadNoRegAsync(date);
+                Dictionary<string, (string RunType, string Url)> configuredLinks = new(StringComparer.OrdinalIgnoreCase);
+
+                foreach (ScheduledQuotaPlan plan in plansByPosition.Values.Append(defaultPlan))
+                {
+                    string runType = NormalizeRunType(plan.RunType);
+                    foreach (QuotaLinkItem configuredLink in plan.ConfiguredLinks)
+                    {
+                        string url = configuredLink.Url?.Trim() ?? string.Empty;
+                        if (string.IsNullOrWhiteSpace(url)) continue;
+                        configuredLinks[$"{runType}:{url}"] = (runType, url);
+                    }
+                }
+
+                if (configuredLinks.Count == 0) return null;
+
+                List<CompletionProgressSnapshot> progressSnapshots = new();
+                foreach ((string runType, string url) in configuredLinks.Values)
+                {
+                    LinkProgressFile progress = runType == "no_reg" ? noRegProgress : regProgress;
+                    if (!progress.TryGetValue(url, out LinkProgress? link) || link.Target <= 0)
+                        return null;
+
+                    int completed = GetCompletedCount(link);
+                    if (completed < link.Target) return null;
+                    progressSnapshots.Add(new CompletionProgressSnapshot(runType, url, completed, link.Target));
+                }
+
+                string notificationScope = $"{date}:" + string.Join(
+                    "|",
+                    configuredLinks.Keys.OrderBy(value => value, StringComparer.OrdinalIgnoreCase)
+                );
+                if (!_completionNotifications.Add(notificationScope)) return null;
+
+                IReadOnlyList<CompletionProgressSnapshot> orderedProgress = progressSnapshots
+                    .OrderBy(item => item.RunType, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(item => item.Url, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                return new CompletionNotificationClaim(notificationScope, orderedProgress);
+            }
+            finally { _lock.Release(); }
+        }
+
+        public async Task ReleaseCompletionNotificationClaimAsync(string token)
+        {
+            await _lock.WaitAsync();
+            try { _completionNotifications.Remove(token); }
+            finally { _lock.Release(); }
+        }
+
         public async Task<DailyStatistics> GetDailyStatisticsAsync(
             string? requestedDate = null,
             string? requestedMode = null,
@@ -519,6 +580,16 @@ namespace H2PHONE.Core.Services.WorkFlow
             IReadOnlyCollection<QuotaLinkItem> ConfiguredLinks
         );
         public sealed record ProgressSnapshot(string Url, int Current, int Target);
+        public sealed record CompletionProgressSnapshot(
+            string RunType,
+            string Url,
+            int Current,
+            int Target
+        );
+        public sealed record CompletionNotificationClaim(
+            string Token,
+            IReadOnlyList<CompletionProgressSnapshot> Progress
+        );
         public sealed record DailyStatistics(
             string Date,
             string RunType,

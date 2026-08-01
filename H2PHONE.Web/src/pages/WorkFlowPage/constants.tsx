@@ -230,7 +230,7 @@ export const DEFAULT_NODE_CONFIG: Record<AdbNodeType, any> = {
       defaultWorkflowId: '',
       defaultChildWorkflowId: '',
       rules: [],
-      triggerRule: { scheduleGroupId: '', triggerNodeType: 'save_data' },
+      triggerRule: { scheduleGroupId: '' },
       links: [],
     },
   },

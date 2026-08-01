@@ -165,6 +165,9 @@ export type AdbNodeConfig = {
   /** Node cụ thể dùng để xác nhận hoàn thành một lượt workflow con. */
   isCycleCompletionNode?: boolean
 
+  /** Node cụ thể làm mốc chạy workflow con ngay sau khi node hoàn thành. */
+  isChildWorkflowTriggerNode?: boolean
+
   /** Gửi thông báo Telegram khi node chạy lỗi. */
   notifyTelegramOnError?: boolean
 

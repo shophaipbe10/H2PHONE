@@ -11,6 +11,8 @@
         public bool RestartCycleOnError { get; set; }
 
         public bool IsCycleCompletionNode { get; set; }
+
+        public bool IsChildWorkflowTriggerNode { get; set; }
     }
 
     public class StartAppConfig : NodeBaseConfig

@@ -132,16 +132,28 @@ export function NodeBehaviorOptions({ nodeType }: { nodeType: AdbNodeType }) {
   return (
     <section className="rounded-xl border border-[#AAD6FF] bg-white p-4">
       {canCompleteCycle && (
-        <Form.Item name="isCycleCompletionNode" valuePropName="checked" initialValue={false}>
-          <Checkbox>
-            <span className="inline-flex items-center gap-2">
-              Chốt lượt
-              <Tooltip title="Chọn tối đa một bước để chốt lượt. Nếu không chọn, hệ thống dùng bước Kết thúc của luồng chính; không dùng bước của luồng phụ.">
-                <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
-              </Tooltip>
-            </span>
-          </Checkbox>
-        </Form.Item>
+        <>
+          <Form.Item name="isCycleCompletionNode" valuePropName="checked" initialValue={false}>
+            <Checkbox>
+              <span className="inline-flex items-center gap-2">
+                Chốt lượt
+                <Tooltip title="Chọn tối đa một bước để chốt lượt. Nếu không chọn, hệ thống dùng bước Kết thúc của luồng chính; không dùng bước của luồng phụ.">
+                  <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
+                </Tooltip>
+              </span>
+            </Checkbox>
+          </Form.Item>
+          <Form.Item className="mt-4" name="isChildWorkflowTriggerNode" valuePropName="checked" initialValue={false}>
+            <Checkbox>
+              <span className="inline-flex items-center gap-2">
+                Mốc chạy luồng con
+                <Tooltip title="Chọn tối đa một bước làm mốc. Khi bước này hoàn thành, luồng cha tạm dừng để chạy luồng con ngay, sau đó mới tiếp tục bước kế tiếp. Nếu không chọn, luồng con chạy sau khi luồng cha kết thúc.">
+                  <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
+                </Tooltip>
+              </span>
+            </Checkbox>
+          </Form.Item>
+        </>
       )}
 
       <Form.Item

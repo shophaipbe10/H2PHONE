@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ReactFlow,
   addEdge,
@@ -23,6 +23,7 @@ import AdbFlowNode from './_components/AdbFlowNode'
 import NodePalette from './_components/NodePalette'
 import NodeConfigPanel from './_components/NodeConfigPanel'
 import FlowToolbar, { type ArrangeColumnCount } from './_components/FlowToolbar'
+import WorkflowExportModal from './_components/WorkflowExportModal'
 import WorkflowRunModal from './_components/WorkflowRunModal'
 import WorkflowSaveModal from './_components/WorkflowSaveModal'
 import { DEFAULT_NODE_CONFIG, getNodeLabel } from './constants'
@@ -74,6 +75,7 @@ export default function WorkFlowPage() {
   const edgesRef = useRef<Edge[]>(initialEdges)
   const importInputRef = useRef<HTMLInputElement | null>(null)
   const reactFlowRef = useRef<ReactFlowInstance<WorkflowNode, Edge> | null>(null)
+  const workflowClipboardRef = useRef<{ nodes: WorkflowNode[]; edges: Edge[]; pasteCount: number } | null>(null)
 
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null)
 
@@ -81,6 +83,7 @@ export default function WorkFlowPage() {
   const [workflowName, setWorkflowName] = useState('')
   const [runModalOpen, setRunModalOpen] = useState(false)
   const [saveModalOpen, setSaveModalOpen] = useState(false)
+  const [exportModalOpen, setExportModalOpen] = useState(false)
   const [nodePaletteOpen, setNodePaletteOpen] = useState(false)
 
   const { data: workflows = [], isLoading: isLoadingWorkflows } = useGetWorkflowsQuery()
@@ -114,6 +117,11 @@ export default function WorkFlowPage() {
       value: item.id,
     }))
   }, [workflows])
+
+  const defaultExportWorkflowIds = useMemo(
+    () => (selectedWorkflowId ? [selectedWorkflowId] : []),
+    [selectedWorkflowId],
+  )
 
   const deviceOptions = useMemo(() => {
     return devices
@@ -211,14 +219,19 @@ export default function WorkFlowPage() {
   ) => {
     setNodes((prevNodes) => {
       return prevNodes.map((node) => {
-        if (node.id !== nodeId && values.config?.isCycleCompletionNode && node.data.config?.isCycleCompletionNode) {
+        if (
+          node.id !== nodeId &&
+          ((values.config?.isCycleCompletionNode && node.data.config?.isCycleCompletionNode) ||
+            (values.config?.isChildWorkflowTriggerNode && node.data.config?.isChildWorkflowTriggerNode))
+        ) {
           return {
             ...node,
             data: {
               ...node.data,
               config: {
                 ...node.data.config,
-                isCycleCompletionNode: false,
+                ...(values.config?.isCycleCompletionNode ? { isCycleCompletionNode: false } : {}),
+                ...(values.config?.isChildWorkflowTriggerNode ? { isChildWorkflowTriggerNode: false } : {}),
               },
             },
           }
@@ -326,6 +339,7 @@ export default function WorkFlowPage() {
 
   const handleNewWorkflow = () => {
     setSelectedWorkflowId(undefined)
+    workflowPickerForm.setFieldValue('workflowId', undefined)
     setWorkflowName('')
     setSelectedNodeId(null)
     setNodes(initialNodes)
@@ -394,6 +408,7 @@ export default function WorkFlowPage() {
       }).unwrap()
 
       setSelectedWorkflowId(saved.id)
+      workflowPickerForm.setFieldValue('workflowId', saved.id)
       setWorkflowName(saved.name)
       setSaveModalOpen(false)
       message.success('Đã lưu luồng chạy vào tệp JSON')
@@ -402,18 +417,182 @@ export default function WorkFlowPage() {
     }
   }
 
-  const handleExport = () => {
+  const handleCopyWorkflow = async () => {
+    if (!selectedWorkflowId || !validateWorkflow()) return
+
+    const originalName = workflowName.trim() || 'Workflow'
+    const copyNameBase = `${originalName} (Bản sao)`
+    const existingNames = new Set(workflows.map((item) => item.name.trim().toLocaleLowerCase()))
+    let copyName = copyNameBase
+    let copyIndex = 2
+
+    while (existingNames.has(copyName.toLocaleLowerCase())) {
+      copyName = `${copyNameBase} ${copyIndex}`
+      copyIndex += 1
+    }
+
     const payload = buildWorkflowPayload()
-    const exported = { name: workflowName.trim() || 'Workflow', ...payload }
+
+    try {
+      const saved = await saveWorkflow({ name: copyName, ...payload }).unwrap()
+      setSelectedWorkflowId(saved.id)
+      workflowPickerForm.setFieldValue('workflowId', saved.id)
+      setWorkflowName(saved.name)
+      workflowPickerForm.setFieldValue('workflowId', saved.id)
+      message.success('Đã sao chép luồng chạy')
+    } catch (error: any) {
+      notiError(error, 'Sao chép luồng chạy thất bại')
+    }
+  }
+
+  const copySelectedNodesToClipboard = useCallback((showMessage = true) => {
+    const canvasSelection = nodesRef.current.filter((node) => node.selected)
+    const selectedNodes = canvasSelection.filter((node) => node.data.type !== 'start' && node.data.type !== 'end')
+
+    if (selectedNodes.length === 0) {
+      if (canvasSelection.length > 0) {
+        message.warning('Không thể sao chép bước Bắt đầu hoặc Kết thúc')
+      }
+
+      return false
+    }
+
+    const selectedNodeIds = new Set(selectedNodes.map((node) => node.id))
+    workflowClipboardRef.current = {
+      nodes: selectedNodes.map((node) => ({
+        ...node,
+        selected: false,
+        dragging: false,
+        data: {
+          ...node.data,
+          config: cloneConfig(node.data.config || {}),
+        },
+      })),
+      edges: edgesRef.current
+        .filter((edge) => selectedNodeIds.has(edge.source) && selectedNodeIds.has(edge.target))
+        .map((edge) => ({ ...edge, selected: false })),
+      pasteCount: 0,
+    }
+
+    if (showMessage) message.success(`Đã sao chép ${selectedNodes.length} bước, nhấn Ctrl+V để dán`)
+    return true
+  }, [])
+
+  const pasteCopiedNodes = useCallback(() => {
+    const clipboard = workflowClipboardRef.current
+    if (!clipboard || clipboard.nodes.length === 0) return false
+
+    clipboard.pasteCount += 1
+    const pasteOffset = clipboard.pasteCount * 40
+    const copyBatchId = Date.now().toString(36)
+    const copiedNodeIds = new Map<string, string>()
+    const copiedNodes = clipboard.nodes.map((node, index) => {
+      const nextId = `${node.id}_copy_${copyBatchId}_${index}`
+      copiedNodeIds.set(node.id, nextId)
+
+      return {
+        ...node,
+        id: nextId,
+        position: {
+          x: node.position.x + pasteOffset,
+          y: node.position.y + pasteOffset,
+        },
+        selected: true,
+        dragging: false,
+        data: {
+          ...node.data,
+          config: cloneConfig(node.data.config || {}),
+        },
+      }
+    })
+    const copiedEdges = clipboard.edges.map((edge) => {
+      const source = copiedNodeIds.get(edge.source) as string
+      const target = copiedNodeIds.get(edge.target) as string
+      return normalizeEdge({
+        ...edge,
+        id: createEdgeId(source, target, edge.sourceHandle),
+        source,
+        target,
+        selected: false,
+      })
+    })
+
+    setNodes((currentNodes) => [
+      ...currentNodes.map((node) => ({ ...node, selected: false })),
+      ...copiedNodes,
+    ])
+    setEdges((currentEdges) => [
+      ...currentEdges.map((edge) => ({ ...edge, selected: false })),
+      ...copiedEdges,
+    ])
+    setSelectedNodeId(copiedNodes.length === 1 ? copiedNodes[0].id : null)
+    message.success(`Đã dán ${copiedNodes.length} bước`)
+    return true
+  }, [setEdges, setNodes])
+
+  useEffect(() => {
+    const handleClipboardShortcut = (event: KeyboardEvent) => {
+      if ((!event.ctrlKey && !event.metaKey) || event.altKey) return
+
+      const target = event.target as HTMLElement | null
+      const isEditableTarget =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        target?.isContentEditable
+      if (isEditableTarget) return
+
+      const key = event.key.toLocaleLowerCase()
+      if (key === 'c') {
+        if (copySelectedNodesToClipboard()) event.preventDefault()
+        return
+      }
+
+      if (key === 'v' && pasteCopiedNodes()) event.preventDefault()
+    }
+
+    window.addEventListener('keydown', handleClipboardShortcut)
+    return () => window.removeEventListener('keydown', handleClipboardShortcut)
+  }, [copySelectedNodesToClipboard, pasteCopiedNodes])
+
+  const handleExport = () => {
+    if (workflows.length === 0) {
+      message.warning('Chưa có luồng chạy đã lưu để xuất')
+      return
+    }
+
+    setExportModalOpen(true)
+  }
+
+  const handleConfirmExport = (workflowIds: string[]) => {
+    const selectedWorkflows = workflows.filter((item) => workflowIds.includes(item.id))
+    if (selectedWorkflows.length === 0) {
+      message.warning('Vui lòng chọn ít nhất một luồng chạy')
+      return
+    }
+
+    const exportedWorkflows = selectedWorkflows.map(({ name, nodes, edges }) => ({ name, nodes, edges }))
+    const exported =
+      exportedWorkflows.length === 1
+        ? exportedWorkflows[0]
+        : {
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            workflows: exportedWorkflows,
+          }
     const blob = new Blob([JSON.stringify(exported, null, 2)], { type: 'application/json;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const anchor = document.createElement('a')
-    const safeName = exported.name.replace(/[\\/:*?"<>|]+/g, '-').trim() || 'workflow'
+    const safeName =
+      exportedWorkflows.length === 1
+        ? exportedWorkflows[0].name.replace(/[\\/:*?"<>|]+/g, '-').trim() || 'workflow'
+        : `workflows-${new Date().toISOString().slice(0, 10)}`
     anchor.href = url
     anchor.download = `${safeName}.json`
     anchor.click()
     URL.revokeObjectURL(url)
-    message.success('Đã xuất tệp JSON của luồng chạy')
+    setExportModalOpen(false)
+    message.success(`Đã xuất ${selectedWorkflows.length} luồng chạy`)
   }
 
   const handleImport = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -569,12 +748,14 @@ export default function WorkFlowPage() {
           <FlowToolbar
             onRun={handleRun}
             onSave={handleSave}
+            onCopy={handleCopyWorkflow}
             onExport={handleExport}
             onImport={() => importInputRef.current?.click()}
             onArrange={handleArrangeNodes}
             onOpenNodePalette={() => setNodePaletteOpen(true)}
             runLoading={isRunning}
             saveLoading={saveLoading}
+            copyDisabled={!selectedWorkflowId}
           />
         </div>
 
@@ -593,8 +774,13 @@ export default function WorkFlowPage() {
               })
             }}
             fitView
-            onNodeClick={(_, node) => setSelectedNodeId(node.id)}
+            onNodeClick={(event, node) => {
+              setSelectedNodeId(event.ctrlKey || event.metaKey ? null : node.id)
+            }}
             onPaneClick={() => setSelectedNodeId(null)}
+            onSelectionStart={() => setSelectedNodeId(null)}
+            selectionKeyCode={['Control', 'Meta']}
+            multiSelectionKeyCode={['Control', 'Meta']}
             deleteKeyCode={['Delete']}
             edgesFocusable
             connectionLineType={ConnectionLineType.SmoothStep}
@@ -636,6 +822,14 @@ export default function WorkFlowPage() {
         loading={saveLoading}
         onClose={() => setSaveModalOpen(false)}
         onSubmit={handleSubmitWorkflow}
+      />
+
+      <WorkflowExportModal
+        open={exportModalOpen}
+        workflowOptions={workflowOptions}
+        defaultWorkflowIds={defaultExportWorkflowIds}
+        onClose={() => setExportModalOpen(false)}
+        onExport={handleConfirmExport}
       />
     </div>
   )

@@ -7,6 +7,7 @@ import type {
   ProviderApiKey,
   ProxyProvider,
 } from '@/types/providerConfig.type'
+import { formatCommaSeparatedValues } from '@/utils/formatCommaSeparatedValues'
 
 export const createProviderApiKey = (name = ''): ProviderApiKey => ({
   id: crypto.randomUUID(),
@@ -150,5 +151,11 @@ export const normalizeProviderConfig = (config?: ProviderConfig): ProviderConfig
       enabled: code.enabled ?? true,
     })),
   })),
-  scheduleConfigs: config?.scheduleConfigs ?? [],
+  scheduleConfigs: (config?.scheduleConfigs ?? []).map((scheduleConfig) => ({
+    ...scheduleConfig,
+    groups: (scheduleConfig.groups ?? []).map((group) => ({
+      ...group,
+      positions: formatCommaSeparatedValues(group.positions),
+    })),
+  })),
 })

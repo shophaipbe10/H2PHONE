@@ -1,4 +1,4 @@
-import { Checkbox, Form, Segmented, Tooltip } from 'antd'
+import { Checkbox, Form, Radio, Tooltip } from 'antd'
 import { QuestionCircleOutlined } from '@ant-design/icons'
 import { useEffect, useRef } from 'react'
 import type { Node } from '@xyflow/react'
@@ -17,7 +17,6 @@ import {
   NodeBehaviorOptions,
   randomTextModeOptions,
   SelectorHelp,
-  triggerNodeTypeOptions,
 } from './NodeConfigCommon'
 
 type WorkflowNode = Node<AdbFlowNodeData, 'adbNode'>
@@ -515,8 +514,8 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                   <div className="mt-1 text-xs text-[var(--text-tertiary)]">Luồng mặc định chạy ở các lượt không có quy tắc riêng.</div>
                 </div>
                 <Form.Item name={['workflowCycle', 'defaultRunType']} label="Loại lượt mặc định" initialValue="reg">
-                  <Segmented
-                    block
+                  <Radio.Group
+                    className="flex flex-wrap gap-x-6 gap-y-2"
                     options={[
                       { label: 'Reg', value: 'reg' },
                       { label: 'No Reg', value: 'no_reg' },
@@ -533,7 +532,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                 />
                 <FloatingField
                   name={['workflowCycle', 'defaultChildWorkflowId']}
-                    label="Luồng con mặc định"
+                  label="Luồng con mặc định"
                   type="select"
                   options={workflowOptions}
                   required={Boolean(enableChildWorkflowTrigger)}
@@ -558,8 +557,8 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                             style={STYLES.DEFAULT}
                           />
                           <Form.Item name={[ruleField.name, 'runType']} label="Loại lượt" initialValue="reg">
-                            <Segmented
-                              block
+                            <Radio.Group
+                              className="flex flex-wrap gap-x-6 gap-y-2"
                               options={[
                                 { label: 'Reg', value: 'reg' },
                                 { label: 'No Reg', value: 'no_reg' },
@@ -613,7 +612,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
               <div className="flex flex-col gap-4 border-t border-[#AAD6FF] pt-4">
                 <div className="inline-flex items-center gap-2">
                   <div className="text-sm font-bold">Luồng kích hoạt theo bước</div>
-                  <Tooltip title="Khi đúng loại bước hoàn thành ở tên lượt đã chọn, hệ thống chạy luồng con đã ghép với luồng chính sau khi luồng chính kết thúc.">
+                  <Tooltip title="Đánh dấu đúng một node 'Mốc chạy luồng con' trong flow cha. Khi node đó hoàn thành, luồng con chạy ngay rồi flow cha mới tiếp tục. Nếu không đánh dấu, luồng con chạy sau khi flow cha kết thúc.">
                     <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
                   </Tooltip>
                 </div>
@@ -624,18 +623,9 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                   <div className="flex flex-col gap-3 rounded-xl bg-[var(--bg-layout)] p-3">
                     <FloatingField
                       name={['workflowCycle', 'triggerRule', 'scheduleGroupId']}
-                      label="Tên lượt"
+                      label="Chỉ áp dụng cho tên lượt"
                       type="select"
                       options={scheduleGroupOptions}
-                      required
-                      style={STYLES.DEFAULT}
-                    />
-                    <FloatingField
-                      name={['workflowCycle', 'triggerRule', 'triggerNodeType']}
-                      label="Chạy sau loại bước"
-                      type="select"
-                      options={triggerNodeTypeOptions}
-                      required
                       style={STYLES.DEFAULT}
                     />
                   </div>
@@ -693,10 +683,9 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                             <FloatingField
                               name={[linkField.name, 'defaultChildWorkflowId']}
                               watchName={['workflowCycle', 'links', linkField.name, 'defaultChildWorkflowId']}
-                            label="Luồng con mặc định"
+                              label="Luồng con mặc định"
                               type="select"
                               options={workflowOptions}
-                              required
                               style={STYLES.DEFAULT}
                             />
                             <div className="flex flex-col gap-4 border-t border-[#AAD6FF] pt-4">
@@ -732,10 +721,9 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                                         <FloatingField
                                           name={[ruleField.name, 'childWorkflowId']}
                                           watchName={['workflowCycle', 'links', linkField.name, 'rules', ruleField.name, 'childWorkflowId']}
-                            label="Luồng con"
+                                          label="Luồng con"
                                           type="select"
                                           options={workflowOptions}
-                                          required
                                           style={STYLES.DEFAULT}
                                         />
                                         <GradientButton variant="danger" onClick={() => remove(ruleField.name)}>
@@ -757,19 +745,10 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                               <div className="text-xs font-semibold text-[var(--text-secondary)]">
                         Luồng được gọi sau khi một loại bước chạy thành công
                               </div>
-                              <div className="grid grid-cols-2 gap-3 rounded-xl bg-[var(--bg-layout)] p-3">
+                              <div className="grid gap-3 rounded-xl bg-[var(--bg-layout)] p-3">
                                 <FloatingField
                                   name={[linkField.name, 'triggerRule', 'positions']}
-                                  label="Các lượt"
-                                  required
-                                  style={STYLES.DEFAULT}
-                                />
-                                <FloatingField
-                                  name={[linkField.name, 'triggerRule', 'triggerNodeType']}
-                          label="Chạy sau loại bước"
-                                  type="select"
-                                  options={triggerNodeTypeOptions}
-                                  required
+                                  label="Chỉ áp dụng cho các lượt"
                                   style={STYLES.DEFAULT}
                                 />
                               </div>
@@ -792,7 +771,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                               defaultWorkflowId: '',
                               defaultChildWorkflowId: '',
                               rules: [],
-                              triggerRule: { positions: '', triggerNodeType: 'save_data' },
+                              triggerRule: { positions: '' },
                             })
                           }
                         >

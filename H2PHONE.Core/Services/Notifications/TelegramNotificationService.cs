@@ -109,6 +109,46 @@ namespace H2PHONE.Core.Services.Notifications
             response.EnsureSuccessStatusCode();
         }
 
+        public async Task SendAllQuotasCompletedAsync(
+            string deviceId,
+            WorkflowNodeRequest node,
+            IReadOnlyCollection<LinkQuotaService.CompletionProgressSnapshot> quotaProgress,
+            CancellationToken cancellationToken = default
+        )
+        {
+            if (!IsConfigured)
+            {
+                throw new InvalidOperationException(
+                    "Telegram chưa được cấu hình BotToken và ChatId"
+                );
+            }
+
+            List<string> messageLines = new()
+            {
+                "✅ H2 PHONE - Đã hoàn thành toàn bộ quota",
+                $"Device hoàn tất cuối: {deviceId}",
+                $"Node: {node.ActionText.Trim()}",
+                "Thống kê cuối cùng:"
+            };
+            messageLines.AddRange(quotaProgress.Select(item =>
+                $"• {(item.RunType == "no_reg" ? "NO REG" : "REG")} - {item.Url}: {item.Current} / {item.Target}"
+            ));
+            messageLines.Add($"Thời gian: {FormatTelegramTime()}");
+
+            string endpoint =
+                $"https://api.telegram.org/bot{BotToken.Trim()}/sendMessage";
+            using HttpResponseMessage response = await _httpClient.PostAsJsonAsync(
+                endpoint,
+                new
+                {
+                    chat_id = ChatId.Trim(),
+                    text = string.Join(Environment.NewLine, messageLines)
+                },
+                cancellationToken
+            );
+            response.EnsureSuccessStatusCode();
+        }
+
         private static string? GetVariableText(
             IReadOnlyDictionary<string, object?>? variables,
             string key

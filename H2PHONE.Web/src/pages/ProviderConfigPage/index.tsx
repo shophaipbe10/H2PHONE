@@ -55,7 +55,8 @@ export default function ProviderConfigPage() {
   const handleSave = async () => {
     try {
       await form.validateFields()
-      const payload = form.getFieldsValue(true) as ProviderConfig
+      const payload = normalizeProviderConfig(form.getFieldsValue(true) as ProviderConfig)
+      form.setFieldsValue(payload)
       const savedConfig = await saveProviderConfig(payload).unwrap()
 
       form.setFieldsValue(normalizeProviderConfig(savedConfig))
