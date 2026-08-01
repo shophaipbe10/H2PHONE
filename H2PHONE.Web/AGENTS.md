@@ -89,6 +89,19 @@ Do not use dark hard-coded colors such as `#020617`, `#0b1220`, `#111827`, `bg-s
 - Split long forms into named sections. Do not render a dense uninterrupted wall of fields.
 - Form grids must be responsive: one column on small screens, two or more columns only when enough width is available.
 
+## Responsive design
+
+- Every UI change must be responsive across phone, tablet, laptop, and desktop widths. Mobile support is mandatory, not optional.
+- Design mobile-first. Start with a usable single-column layout, then add `sm:`, `md:`, `lg:`, or wider breakpoint behavior only when enough space is available.
+- Support narrow phone screens down to 320px without page-level horizontal overflow, clipped content, overlapping controls, or inaccessible actions.
+- Toolbars and action groups must wrap or stack on small screens. Important mobile actions should normally use the full available width when stacking improves usability.
+- Do not force fixed widths that exceed the viewport. Prefer `w-full`, `max-w-*`, `min-w-0`, responsive grids, wrapping, and breakpoint-specific widths.
+- Long IDs, device names, labels, messages, and other dynamic text must wrap, truncate, or scroll within a deliberately bounded container without breaking the page layout.
+- Desktop tables must provide an intentional mobile representation. Use the existing `ListCardTable` pattern for phone layouts unless a different mobile presentation is explicitly required.
+- Modals and drawers must fit phone viewports. Their body must remain scrollable, headers and footers must not hide content, and action buttons must remain reachable at narrow widths.
+- Forms must use one column on phones. Multi-column layouts may begin only at a breakpoint where labels and controls remain readable without compression.
+- Never treat browser shrinking alone as responsive verification. Before handing off UI work, inspect the layout logic at representative widths of 320px, 375px, 768px, and a desktop width.
+
 ## Form controls
 
 - Use `src/components/FloatingField` for visible text, password, number, textarea, date/time, and select controls.
@@ -223,3 +236,4 @@ Before handing off UI changes:
 6. Run ESLint on changed files.
 7. Run `npx vite build`.
 8. Treat existing third-party SignalR/Rolldown annotation and bundle-size messages as warnings unless they become build failures.
+9. Confirm the changed UI is usable at 320px, 375px, 768px, and desktop widths with no unintended horizontal page overflow, overlap, clipping, or unreachable actions.

@@ -3,7 +3,7 @@ import PageSectionHeader from '@/components/PageSectionHeader'
 import Badge from '@/components/Badge'
 import FloatingField from '@/components/FloatingField'
 import { STYLES } from '@/components/FloatingField/floating-presets'
-import { AppstoreOutlined, CloseOutlined, PlayCircleOutlined, ReloadOutlined } from '@ant-design/icons'
+import { AppstoreOutlined, CloseOutlined, PauseCircleOutlined, PlayCircleOutlined, ReloadOutlined, StopOutlined } from '@ant-design/icons'
 import { Form, Modal, message } from 'antd'
 import { useMemo, useState } from 'react'
 import type { DeviceModel, DeviceModelWithRealtime } from '@/types/devices.types'
@@ -28,6 +28,7 @@ import './device.css'
 export default function DevicePage() {
   const [workflowForm] = Form.useForm()
   const [selectedDeviceId, setSelectedDeviceId] = useState('')
+  const [selectedDeviceIds, setSelectedDeviceIds] = useState<string[]>([])
   const [selectedCountryCode, setSelectedCountryCode] = useState<string | undefined>()
 
   const [randomLoading, setRandomLoading] = useState(false)
@@ -40,7 +41,8 @@ export default function DevicePage() {
   const [open, setOpen] = useState(false)
 
   const [workflowModalOpen, setWorkflowModalOpen] = useState(false)
-  const [workflowDevice, setWorkflowDevice] = useState<DeviceModelWithRealtime | null>(null)
+  const [workflowTargetDeviceIds, setWorkflowTargetDeviceIds] = useState<string[]>([])
+  const [bulkAction, setBulkAction] = useState<'stop' | 'graceful-stop' | 'continue' | null>(null)
   const [selectedWorkflowId, setSelectedWorkflowId] = useState<string | undefined>()
 
   const { data: devices = [], isLoading: isLoadingDevices, isFetching: isFetchingDevices, refetch: refetchDevices } = useGetDevicesQuery()
@@ -93,28 +95,29 @@ export default function DevicePage() {
   }
 
   const handleOpenWorkflowModal = (device: DeviceModelWithRealtime) => {
-    setWorkflowDevice(device)
+    setWorkflowTargetDeviceIds([getDeviceKey(device)].filter(Boolean))
+    setSelectedWorkflowId(undefined)
+    setWorkflowModalOpen(true)
+  }
+
+  const handleOpenBulkWorkflowModal = () => {
+    if (selectedDeviceIds.length === 0) return
+
+    setWorkflowTargetDeviceIds(selectedDeviceIds)
     setSelectedWorkflowId(undefined)
     setWorkflowModalOpen(true)
   }
 
   const handleCloseWorkflowModal = () => {
     setWorkflowModalOpen(false)
-    setWorkflowDevice(null)
     setSelectedWorkflowId(undefined)
+    setWorkflowTargetDeviceIds([])
     workflowForm.resetFields()
   }
 
   const handleRunWorkflow = async () => {
-    if (!workflowDevice) {
+    if (workflowTargetDeviceIds.length === 0) {
       message.error('Thiếu thiết bị')
-      return
-    }
-
-    const deviceId = getDeviceKey(workflowDevice)
-
-    if (!deviceId) {
-      message.error('Thiếu mã thiết bị')
       return
     }
 
@@ -133,25 +136,24 @@ export default function DevicePage() {
     if (!selectedWorkflowId) return
 
     const workflowId = selectedWorkflowId
+    const targetDeviceIds = [...workflowTargetDeviceIds]
 
-    setStartingWorkflowDeviceIds((current) => [...new Set([...current, deviceId])])
+    setStartingWorkflowDeviceIds((current) => [...new Set([...current, ...targetDeviceIds])])
 
     // Đóng modal chọn workflow ngay khi người dùng bấm Chạy.
     handleCloseWorkflowModal()
 
     try {
-      const result = await runWorkflow({
-        deviceIds: [deviceId],
-        workflowId,
-        runMode: 'sequential',
-      }).unwrap()
+      const results = await Promise.all(
+        targetDeviceIds.map((deviceId) => runWorkflow({ deviceIds: [deviceId], workflowId, runMode: 'sequential' }).unwrap()),
+      )
 
-      if (result?.stopped) message.info(result.message || 'Đã dừng luồng chạy')
-      else message.success(result?.message || 'Đã chạy luồng')
+      if (results.every((result) => result?.stopped)) message.info('Đã dừng luồng chạy trên các thiết bị đã chọn')
+      else message.success(`Đã chạy luồng trên ${targetDeviceIds.length} thiết bị`)
     } catch (error: any) {
       notiError(error, 'Chạy luồng thất bại')
     } finally {
-      setStartingWorkflowDeviceIds((current) => current.filter((id) => id !== deviceId))
+      setStartingWorkflowDeviceIds((current) => current.filter((id) => !targetDeviceIds.includes(id)))
       refetchRunningWorkflows()
     }
   }
@@ -205,6 +207,38 @@ export default function DevicePage() {
     }
   }
 
+  const runBulkAction = async (action: 'stop' | 'graceful-stop' | 'continue') => {
+    if (selectedDeviceIds.length === 0) return
+
+    const targetDeviceIds = [...selectedDeviceIds]
+    setBulkAction(action)
+
+    try {
+      const results = await Promise.all(
+        targetDeviceIds.map((deviceId) => {
+          if (action === 'stop') return stopWorkflow(deviceId).unwrap()
+          if (action === 'graceful-stop') return stopWorkflowAfterCycle(deviceId).unwrap()
+          return continueWorkflowAfterCycle(deviceId).unwrap()
+        }),
+      )
+
+      const successfulIds = targetDeviceIds.filter((_, index) => results[index]?.success)
+
+      if (action === 'graceful-stop') {
+        setGracefulStopDeviceIds((current) => [...new Set([...current, ...successfulIds])])
+      } else if (action === 'continue') {
+        setGracefulStopDeviceIds((current) => current.filter((id) => !successfulIds.includes(id)))
+      }
+
+      message.success(`Đã gửi thao tác tới ${successfulIds.length}/${targetDeviceIds.length} thiết bị`)
+      refetchRunningWorkflows()
+    } catch (error: any) {
+      notiError(error, 'Thao tác hàng loạt thất bại')
+    } finally {
+      setBulkAction(null)
+    }
+  }
+
   const handleCloseModal = () => {
     setOpen(false)
   }
@@ -219,18 +253,52 @@ export default function DevicePage() {
         icon={<AppstoreOutlined />}
         title="Tạo và thay đổi thông tin thiết bị"
         description="Tải danh sách thiết bị, tạo hoặc thay đổi thông tin ngẫu nhiên và chạy luồng trên từng thiết bị."
-        actions={
-          <GradientButton icon={<ReloadOutlined />} loading={loading} onClick={() => refetchDevices()}>
+      />
+
+      <section className="flex flex-col gap-4 rounded-xl border border-[#AAD6FF] bg-white p-4 shadow-[0px_4px_4px_0px_#ACC9FF99]">
+        <div className="flex flex-col gap-3 border-b border-slate-100 pb-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="font-bold text-[var(--text-primary)]">Thao tác trên thiết bị đã chọn</div>
+            <div className="mt-1 text-sm text-[var(--text-tertiary)]">Các yêu cầu được gửi đồng thời tới từng thiết bị.</div>
+          </div>
+
+          <Badge tone={selectedDeviceIds.length ? 'blue' : 'default'}>{selectedDeviceIds.length} thiết bị</Badge>
+        </div>
+
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap gap-3">
+            <GradientButton icon={<PlayCircleOutlined />} disabled={!selectedDeviceIds.length || !!bulkAction} onClick={handleOpenBulkWorkflowModal}>
+              Chạy luồng
+            </GradientButton>
+            <GradientButton variant="warning" icon={<PauseCircleOutlined />} loading={bulkAction === 'graceful-stop'} disabled={!selectedDeviceIds.length || !!bulkAction} onClick={() => runBulkAction('graceful-stop')}>
+              Dừng sau lượt hiện tại
+            </GradientButton>
+            <GradientButton variant="success" icon={<PlayCircleOutlined />} loading={bulkAction === 'continue'} disabled={!selectedDeviceIds.length || !!bulkAction} onClick={() => runBulkAction('continue')}>
+              Tiếp tục
+            </GradientButton>
+            <GradientButton variant="danger" icon={<StopOutlined />} loading={bulkAction === 'stop'} disabled={!selectedDeviceIds.length || !!bulkAction} onClick={() => runBulkAction('stop')}>
+              Dừng ngay
+            </GradientButton>
+          </div>
+
+          <GradientButton
+            icon={<ReloadOutlined />}
+            loading={loading}
+            onClick={() => refetchDevices()}
+            className="w-full shrink-0 sm:w-auto"
+          >
             Tải thiết bị
           </GradientButton>
-        }
-      />
+        </div>
+      </section>
 
       <DeviceTable
         devices={devices}
         loading={loading}
         randomLoading={randomLoading}
         selectedDevice={selectedDevice}
+        selectedDeviceIds={selectedDeviceIds}
+        onSelectedDeviceIdsChange={setSelectedDeviceIds}
         workflowStopping={isStoppingWorkflow}
         workflowGracefulStopping={isStoppingWorkflowAfterCycle || isContinuingWorkflow}
         gracefulStopDeviceIds={gracefulStopDeviceIds}
@@ -284,7 +352,7 @@ export default function DevicePage() {
                     Chạy luồng
                   </h3>
                   <div className="mt-1 truncate text-sm font-normal text-slate-500">
-                    {getDeviceKey(workflowDevice) || 'Chưa chọn thiết bị'}
+                    {workflowTargetDeviceIds.length ? `${workflowTargetDeviceIds.length} thiết bị` : 'Chưa chọn thiết bị'}
                   </div>
                 </div>
               </div>
@@ -343,12 +411,14 @@ export default function DevicePage() {
                   <div className="font-bold text-[var(--text-primary)]">Thông tin chạy</div>
                   <div className="mt-1 text-xs text-[var(--text-tertiary)]">Luồng sẽ chạy tuần tự trên thiết bị đã chọn.</div>
                 </div>
-                <Badge tone="blue">1 thiết bị</Badge>
+                <Badge tone="blue">{workflowTargetDeviceIds.length} thiết bị</Badge>
               </div>
 
               <div className="rounded-xl border border-[#AAD6FF] bg-blue-50/50 px-4 py-3">
                 <div className="text-xs text-[var(--text-tertiary)]">Thiết bị</div>
-                <div className="mt-1 font-semibold text-[var(--text-primary)]">{getDeviceKey(workflowDevice) || 'Không rõ'}</div>
+                <div className="mt-1 break-words font-semibold text-[var(--text-primary)]">
+                  {workflowTargetDeviceIds.join(', ') || 'Không rõ'}
+                </div>
               </div>
 
               <FloatingField

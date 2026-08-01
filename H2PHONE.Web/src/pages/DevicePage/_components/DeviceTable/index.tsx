@@ -5,6 +5,7 @@ import ListCardTable, { type ListCardColumn } from '@/components/ListCardTable'
 import { getActionStatusColor, getActionStatusText, getDeviceKey, getPhoneStatusColor, getPhoneStatusText } from '../../helper'
 import { type DeviceModelWithRealtime } from '@/types/devices.types'
 import { formatDate } from '@/utils/formatDate'
+import type { Key } from 'react'
 
 type DeviceTableProps = {
   devices: DeviceModelWithRealtime[]
@@ -15,6 +16,8 @@ type DeviceTableProps = {
   gracefulStopDeviceIds?: string[]
   runningWorkflowDeviceIds?: string[]
   selectedDevice: DeviceModelWithRealtime | null
+  selectedDeviceIds: string[]
+  onSelectedDeviceIdsChange: (deviceIds: string[]) => void
   onOpenRandom: (device: DeviceModelWithRealtime) => void
   onOpenWorkflow: (device: DeviceModelWithRealtime) => void
   onOpenLogs: (device: DeviceModelWithRealtime) => void
@@ -32,6 +35,8 @@ export default function DeviceTable({
   gracefulStopDeviceIds = [],
   runningWorkflowDeviceIds = [],
   selectedDevice,
+  selectedDeviceIds,
+  onSelectedDeviceIdsChange,
   onOpenRandom,
   onOpenWorkflow,
   onOpenLogs,
@@ -202,6 +207,11 @@ export default function DeviceTable({
           pagination={false}
           scroll={{ x: 1400 }}
           locale={{ emptyText: <Empty description="Chưa có thiết bị" /> }}
+          rowSelection={{
+            columnWidth: 52,
+            selectedRowKeys: selectedDeviceIds,
+            onChange: (keys) => onSelectedDeviceIdsChange(keys.map(String)),
+          }}
         />
       </div>
 
@@ -211,6 +221,8 @@ export default function DeviceTable({
         columns={columns}
         dataSource={devices}
         emptyText="Chưa có thiết bị"
+        selectedRowKeys={selectedDeviceIds}
+        onSelectedRowKeysChange={(keys: Key[]) => onSelectedDeviceIdsChange(keys.map(String))}
       />
     </>
   )

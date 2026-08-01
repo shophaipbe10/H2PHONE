@@ -49,6 +49,11 @@
   display: none !important;
 }
 
+.devices-table .ant-table-selection-column {
+  padding-left: 16px !important;
+  padding-right: 8px !important;
+}
+
 .devices-table .ant-table-tbody > tr > td {
   border-bottom: 1px solid var(--border-default) !important;
   background: #fff !important;

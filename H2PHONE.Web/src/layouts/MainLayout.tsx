@@ -3,10 +3,17 @@ import { useState } from 'react'
 import { Outlet } from 'react-router-dom'
 import Sidebar from './Sidebar'
 import Header from './Header'
+import { useGetDevicesQuery } from '@/services/devices.service'
 
 export default function MainLayout() {
   const [collapsed, setCollapsed] = useState(false)
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
+
+  useGetDevicesQuery(undefined, {
+    refetchOnFocus: false,
+    refetchOnReconnect: false,
+    refetchOnMountOrArgChange: false,
+  })
 
   return (
     <Layout className="min-h-screen !bg-[var(--bg-base)] text-[var(--text-primary)]">

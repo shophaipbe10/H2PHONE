@@ -1,4 +1,4 @@
-import { Empty, Spin } from 'antd'
+import { Checkbox, Empty, Spin } from 'antd'
 import type { ColumnType } from 'antd/es/table'
 import { type Key, type ReactNode, useState } from 'react'
 import { TiArrowSortedDown } from 'react-icons/ti'
@@ -17,6 +17,8 @@ type ListCardTableProps<RecordType extends object> = {
   rowKey: string | ((record: RecordType) => Key)
   loading?: boolean
   emptyText?: ReactNode
+  selectedRowKeys?: Key[]
+  onSelectedRowKeysChange?: (keys: Key[]) => void
 }
 
 function getRecordValue<RecordType>(record: RecordType, dataIndex: ColumnType<RecordType>['dataIndex']) {
@@ -72,6 +74,8 @@ export default function ListCardTable<RecordType extends object>({
   rowKey,
   loading = false,
   emptyText = 'Chưa có dữ liệu',
+  selectedRowKeys,
+  onSelectedRowKeysChange,
 }: ListCardTableProps<RecordType>) {
   const [expandedRows, setExpandedRows] = useState<Set<Key>>(new Set())
 
@@ -101,6 +105,18 @@ export default function ListCardTable<RecordType extends object>({
     })
   }
 
+  const selectedKeys = new Set(selectedRowKeys ?? [])
+  const selectionEnabled = !!onSelectedRowKeysChange
+
+  const toggleSelected = (key: Key) => {
+    const next = new Set(selectedKeys)
+
+    if (next.has(key)) next.delete(key)
+    else next.add(key)
+
+    onSelectedRowKeysChange?.([...next])
+  }
+
   return (
     <div className="flex flex-col gap-3 md:hidden">
       {loading ? (
@@ -118,6 +134,13 @@ export default function ListCardTable<RecordType extends object>({
 
           return (
             <article key={key} className="rounded-2xl border border-[#AAD6FF] bg-white p-4 shadow-[0px_4px_4px_0px_#ACC9FF99]">
+              {selectionEnabled && (
+                <div className="mb-3 border-b border-[#AAD6FF] pb-3">
+                  <Checkbox checked={selectedKeys.has(key)} onChange={() => toggleSelected(key)}>
+                    Chọn thiết bị này
+                  </Checkbox>
+                </div>
+              )}
               <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
                 {visibleColumns.map((column, columnIndex) => {
                   const isActions = isActionsColumn(column)
