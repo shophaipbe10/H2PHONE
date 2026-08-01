@@ -10,6 +10,7 @@ import { DeleteOutlined, PlusOutlined, SettingOutlined } from '@ant-design/icons
 import { Button, Card, Divider, Form, Switch } from 'antd'
 import { createProviderApiKey, createProviderByType } from '../../providerConfig.factory'
 import { ConfigSection, GmailProviderFields, PhoneProviderFields, ProxyProviderFields } from './ProviderTypeFields'
+import { useDeleteConfirmAction } from '@/hooks/useDeleteConfirmAction'
 
 type Props = {
   title: string
@@ -32,7 +33,7 @@ export default function ProviderList({ title, description, type }: Props) {
   }
 
   return (
-    <Card className="!rounded-3xl !border-[#AAD6FF] !bg-[var(--bg-card)] !shadow-[0px_4px_4px_0px_#ACC9FF99] [&_.ant-card-body]:!p-6">
+    <Card className="!rounded-2xl !border-[#AAD6FF] !bg-[var(--bg-card)] !shadow-[0px_4px_4px_0px_#ACC9FF99] [&_.ant-card-body]:!p-6">
       <Form.List name={[type, 'providers']}>
         {(fields, { add, remove }) => (
           <div className="flex flex-col gap-6">
@@ -74,11 +75,13 @@ export default function ProviderList({ title, description, type }: Props) {
 
 function ProviderFields({ type, fieldName, index, onRemove }: ProviderFieldsProps) {
   const form = Form.useFormInstance<ProviderConfig>()
+  const { confirmDelete } = useDeleteConfirmAction()
 
   const providerName = Form.useWatch([type, 'providers', fieldName, 'name'], form)
   const providerEnabled = Form.useWatch([type, 'providers', fieldName, 'enabled'], form)
 
   return (
+    <>
     <div className="rounded-2xl border border-[#AAD6FF] bg-[var(--bg-card)] p-5 shadow-[0px_4px_4px_0px_#ACC9FF99]">
       <HiddenFormField name={[fieldName, 'id']} />
 
@@ -97,7 +100,21 @@ function ProviderFields({ type, fieldName, index, onRemove }: ProviderFieldsProp
               <Switch />
             </Form.Item>
 
-            <Button danger htmlType="button" icon={<DeleteOutlined />} className="!inline-flex !h-8 !w-8 !min-w-8 !items-center !justify-center !p-0 [&_.ant-btn-icon]:!m-0" onClick={onRemove} />
+            <Button
+              danger
+              htmlType="button"
+              icon={<DeleteOutlined />}
+              aria-label="Xoá provider"
+              className="!inline-flex !h-8 !w-8 !min-w-8 !items-center !justify-center !p-0 [&_.ant-btn-icon]:!m-0 [&_.ant-btn-icon]:!inline-flex [&_.ant-btn-icon]:!items-center [&_.ant-btn-icon]:!justify-center [&_.ant-btn-icon]:!leading-none"
+              onClick={() =>
+                confirmDelete({
+                  title: 'Xoá provider?',
+                  description: <>Provider <strong>“{providerName || `${type.toUpperCase()} Provider ${index + 1}`}”</strong> sẽ bị xoá khỏi cấu hình.</>,
+                  confirmText: 'Xoá provider',
+                  onConfirm: onRemove,
+                })
+              }
+            />
           </div>
         </div>
 
@@ -171,21 +188,24 @@ function ProviderFields({ type, fieldName, index, onRemove }: ProviderFieldsProp
         </div>
       </div>
     </div>
+    </>
   )
 }
 
 function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fieldName: number }) {
+  const { confirmDelete } = useDeleteConfirmAction()
   const handleRemoveKey = (keyFieldName: number, remove: RemoveListItem) => {
     remove(keyFieldName)
   }
 
   return (
+    <>
     <ConfigSection title="API keys">
       <Form.List name={[fieldName, 'apiKeys']}>
         {(fields, { add, remove }) => (
           <div className="flex flex-col gap-4">
             {fields.map((field, index) => (
-              <div key={field.key} className="grid grid-cols-1 gap-4 rounded-xl border border-[#AAD6FF] bg-slate-50/60 p-4 md:grid-cols-[1fr_1.4fr_32px]">
+              <div key={field.key} className="grid grid-cols-1 gap-4 rounded-xl border border-[#AAD6FF] bg-slate-50/60 p-4 md:grid-cols-[1fr_1.4fr_32px] md:items-center">
                 <HiddenFormField name={[field.name, 'id']} />
 
                 <FloatingField
@@ -209,9 +229,16 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
                   danger
                   htmlType="button"
                   icon={<DeleteOutlined />}
-                  className="!inline-flex !h-8 !w-8 !min-w-8 !items-center !justify-center !p-0 [&_.ant-btn-icon]:!m-0"
+                  className="!inline-flex !h-8 !w-8 !min-w-8 !self-center !justify-self-center !items-center !justify-center !p-0 [&_.ant-btn-icon]:!m-0 [&_.ant-btn-icon]:!inline-flex [&_.ant-btn-icon]:!h-full [&_.ant-btn-icon]:!items-center [&_.ant-btn-icon]:!justify-center [&_.ant-btn-icon]:!leading-none [&_.anticon]:!inline-flex [&_.anticon]:!items-center [&_.anticon]:!justify-center [&_svg]:!block"
                   disabled={fields.length === 1}
-                  onClick={() => handleRemoveKey(field.name, remove)}
+                  onClick={() =>
+                    confirmDelete({
+                      title: 'Xoá API key?',
+                      description: `API key ${index + 1} sẽ bị xoá khỏi provider này.`,
+                      confirmText: 'Xoá API key',
+                      onConfirm: () => handleRemoveKey(field.name, remove),
+                    })
+                  }
                 />
               </div>
             ))}
@@ -223,6 +250,7 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
         )}
       </Form.List>
     </ConfigSection>
+    </>
   )
 }
 

@@ -130,7 +130,7 @@ export function NodeBehaviorOptions({ nodeType }: { nodeType: AdbNodeType }) {
   const canCompleteCycle = nodeType !== 'start' && nodeType !== 'end' && nodeType !== 'workflow_cycle'
 
   return (
-    <section className="rounded-xl border border-[#AAD6FF] bg-white p-4">
+    <section className="rounded-2xl border border-[#AAD6FF] bg-white p-4">
       {canCompleteCycle && (
         <>
           <Form.Item name="isCycleCompletionNode" valuePropName="checked" initialValue={false}>

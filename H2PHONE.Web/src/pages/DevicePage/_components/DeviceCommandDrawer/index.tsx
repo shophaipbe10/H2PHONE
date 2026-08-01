@@ -152,7 +152,7 @@ export default function DeviceCommandDrawer({ open, deviceIds, onClose }: Props)
       }
     >
       <Form form={form} layout="vertical" className="flex flex-col gap-4 p-3 sm:p-5">
-        <section className="flex flex-col gap-4 rounded-xl border border-[#AAD6FF] bg-white p-4 shadow-[0px_4px_4px_0px_#ACC9FF99]">
+        <section className="flex flex-col gap-4 rounded-2xl border border-[#AAD6FF] bg-white p-4 shadow-[0px_4px_4px_0px_#ACC9FF99]">
           <div className="flex flex-col gap-3 border-b border-slate-100 pb-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <div className="font-bold text-[var(--text-primary)]">Chọn công cụ</div>
@@ -172,7 +172,7 @@ export default function DeviceCommandDrawer({ open, deviceIds, onClose }: Props)
           />
         </section>
 
-        <section className="flex flex-col gap-4 rounded-xl border border-[#AAD6FF] bg-white p-4 shadow-[0px_4px_4px_0px_#ACC9FF99]">
+        <section className="flex flex-col gap-4 rounded-2xl border border-[#AAD6FF] bg-white p-4 shadow-[0px_4px_4px_0px_#ACC9FF99]">
           <div>
             <div className="font-bold text-[var(--text-primary)]">Lệnh mẫu</div>
             <div className="mt-1 text-xs text-[var(--text-tertiary)]">Chọn nhanh một thao tác, sau đó có thể sửa nội dung bên dưới.</div>
@@ -199,7 +199,7 @@ export default function DeviceCommandDrawer({ open, deviceIds, onClose }: Props)
           </div>
         </section>
 
-        <section className="flex flex-col gap-4 rounded-xl border border-[#AAD6FF] bg-white p-4 shadow-[0px_4px_4px_0px_#ACC9FF99]">
+        <section className="flex flex-col gap-4 rounded-2xl border border-[#AAD6FF] bg-white p-4 shadow-[0px_4px_4px_0px_#ACC9FF99]">
           <div>
             <div className="font-bold text-[var(--text-primary)]">{tool === 'adb' ? 'Lệnh ADB' : 'Tùy chọn scrcpy'}</div>
             <div className="mt-1 text-xs text-[var(--text-tertiary)]">Có thể chỉnh sửa lệnh trước khi chạy.</div>
@@ -215,7 +215,7 @@ export default function DeviceCommandDrawer({ open, deviceIds, onClose }: Props)
         </section>
 
         {results.length > 0 && (
-          <section className="flex flex-col gap-4 rounded-xl border border-[#AAD6FF] bg-white p-4 shadow-[0px_4px_4px_0px_#ACC9FF99]">
+          <section className="flex flex-col gap-4 rounded-2xl border border-[#AAD6FF] bg-white p-4 shadow-[0px_4px_4px_0px_#ACC9FF99]">
             <div className="font-bold text-[var(--text-primary)]">Kết quả</div>
             <div className="space-y-3">
               {results.map((result) => (

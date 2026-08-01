@@ -92,18 +92,18 @@ Do not use dark hard-coded colors such as `#020617`, `#0b1220`, `#111827`, `bg-s
 
 - Default spacing between fields and sibling controls is `gap-4`.
 - Use `gap-3` only for compact toolbars, badges, or tightly related actions.
-- Large page headers and main cards use `rounded-3xl`.
-- Internal sections use `rounded-xl` or `rounded-2xl`.
+- Large page headers, main cards, and page/feature sections use `rounded-2xl`. Do not use `rounded-3xl` for application containers.
+- Page and feature sections use `rounded-2xl`. Reserve `rounded-xl` for nested items, rule rows, input groups, and compact blocks inside a section.
 - Standard section appearance:
 
   ```tsx
-  <section className="flex flex-col gap-4 rounded-xl border border-[#AAD6FF] bg-white p-4">
+  <section className="flex flex-col gap-4 rounded-2xl border border-[#AAD6FF] bg-white p-4">
   ```
 
 - Main white cards normally use:
 
   ```text
-  rounded-2xl/rounded-3xl border border-[#AAD6FF] bg-white shadow-[0px_4px_4px_0px_#ACC9FF99]
+  rounded-2xl border border-[#AAD6FF] bg-white shadow-[0px_4px_4px_0px_#ACC9FF99]
   ```
 
 - Split long forms into named sections. Do not render a dense uninterrupted wall of fields.
@@ -228,6 +228,7 @@ Do not use dark hard-coded colors such as `#020617`, `#0b1220`, `#111827`, `bg-s
 - Modal content should be split into clear sections with `gap-4`.
 - Use `FloatingField` for supported visible fields, `Badge` for metadata/status, and `GradientButton` for footer actions.
 - Modal portal styling must be scoped using `rootClassName`; Select dropdowns must use a stable popup class when page-specific styling is needed.
+- Every destructive delete confirmation must use `src/components/DeleteConfirmModal`. Do not create page-local delete modals, call `Modal.confirm`, or introduce `Popconfirm` for deletion flows.
 
 ## Sidebar and navigation
 

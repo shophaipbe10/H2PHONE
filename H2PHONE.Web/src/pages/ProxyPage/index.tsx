@@ -11,17 +11,19 @@ import { useGetDevicesQuery } from '@/services/devices.service'
 import { getDeviceKey } from '@/utils/device'
 import type { ProxyDeviceConfigsState } from '@/types/proxy.type'
 import { CloudServerOutlined, SaveOutlined } from '@ant-design/icons'
-import { Form, Skeleton, message } from 'antd'
-import { useEffect, useMemo } from 'react'
+import { Form, message } from 'antd'
+import { useCallback, useMemo } from 'react'
 import ProxyDeviceConfigs from './_components/ProxyDeviceConfigs'
 import { notiError } from '@/utils/notiError'
 import { isFormValidateError, scrollToFirstError } from '@/utils/formScrollToError'
+import { useDeferredRenderValue } from '@/hooks/useDeferredRenderValue'
+import PageSkeleton from '@/components/PageSkeleton'
 
 export default function ProxyPage() {
   const [form] = Form.useForm<ProxyDeviceConfigsState>()
   const { data: providerConfig, isFetching: isFetchingProviderConfig } = useGetProviderConfigQuery()
   const { data: devices = [], isFetching: isFetchingDevices } = useGetDevicesQuery()
-  const { data: proxyDeviceConfigs = [], isFetching: isFetchingDeviceConfigs } = useGetProxyDeviceConfigsQuery()
+  const { data: proxyDeviceConfigs, isFetching: isFetchingDeviceConfigs } = useGetProxyDeviceConfigsQuery()
   const [saveProxyDeviceConfig, { isLoading: isSaving }] = useSaveProxyDeviceConfigMutation()
   const [deleteProxyDeviceConfig] = useDeleteProxyDeviceConfigMutation()
   const deviceConfigs = Form.useWatch('deviceConfigs', form) ?? []
@@ -35,9 +37,11 @@ export default function ProxyPage() {
     [devices],
   )
 
-  useEffect(() => {
-    form.setFieldsValue({ deviceConfigs: proxyDeviceConfigs })
-  }, [form, proxyDeviceConfigs])
+  const prepareProxyDeviceConfigs = useCallback((configs: ProxyDeviceConfigsState['deviceConfigs']) => {
+    form.setFieldsValue({ deviceConfigs: configs })
+  }, [form])
+  const preparedProxyDeviceConfigs = useDeferredRenderValue(proxyDeviceConfigs, prepareProxyDeviceConfigs)
+  const formReady = Boolean(preparedProxyDeviceConfigs)
 
   const handleSave = async () => {
     try {
@@ -84,8 +88,8 @@ export default function ProxyPage() {
           }
         />
 
-        {isFetching && (!providerConfig || isFetchingDeviceConfigs) ? (
-          <Skeleton active />
+        {!formReady || (isFetching && (!providerConfig || isFetchingDeviceConfigs)) ? (
+          <PageSkeleton />
         ) : (
           <ProxyDeviceConfigs
             providers={providerConfig?.proxy.providers ?? []}

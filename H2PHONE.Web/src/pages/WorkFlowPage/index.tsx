@@ -15,7 +15,7 @@ import {
   type ReactFlowInstance,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { Drawer, Form, message, Modal, Tooltip } from 'antd'
+import { Drawer, Form, message, Tooltip } from 'antd'
 import { CloseOutlined, DeleteOutlined, FileAddOutlined } from '@ant-design/icons'
 import './workflow.css'
 
@@ -30,6 +30,7 @@ import { DEFAULT_NODE_CONFIG, getNodeLabel } from './constants'
 import FloatingField from '@/components/FloatingField'
 import { STYLES } from '@/components/FloatingField/floating-presets'
 import GradientButton from '@/components/GradientButton'
+import { useDeleteConfirmAction } from '@/hooks/useDeleteConfirmAction'
 
 import type { AdbFlowNodeData, AdbNodeConfig, AdbNodeType, AdbWorkflowEdge, AdbWorkflowNode } from '../../types/workFlow.type'
 import {
@@ -92,6 +93,7 @@ export default function WorkFlowPage() {
   const [updateWorkflow, { isLoading: isUpdating }] = useUpdateWorkflowMutation()
   const [runWorkflow, { isLoading: isRunning }] = useRunWorkflowMutation()
   const [deleteWorkflow, { isLoading: isDeleting }] = useDeleteWorkflowMutation()
+  const { confirmDelete } = useDeleteConfirmAction()
 
   const setNodes = useCallback((next: WorkflowNode[] | ((prev: WorkflowNode[]) => WorkflowNode[])) => {
     const nextNodes = typeof next === 'function' ? next(nodesRef.current) : next
@@ -544,6 +546,12 @@ export default function WorkFlowPage() {
 
       const key = event.key.toLocaleLowerCase()
       if (key === 'c') {
+        const selectedText = window.getSelection()?.toString() ?? ''
+        if (selectedText.length > 0) {
+          message.warning('Không sao chép node vì đang chọn văn bản')
+          return
+        }
+
         if (copySelectedNodesToClipboard()) event.preventDefault()
         return
       }
@@ -645,21 +653,26 @@ export default function WorkFlowPage() {
 
   const handleDeleteWorkflow = () => {
     if (!selectedWorkflowId) return
-    Modal.confirm({
+
+    const workflowId = selectedWorkflowId
+    const selectedWorkflowName = workflowName
+    confirmDelete({
       title: 'Xóa luồng chạy?',
-      content: `Luồng “${workflowName || 'đang chọn'}” sẽ bị xóa và không thể khôi phục.`,
-      okText: 'Xóa luồng chạy',
-      cancelText: 'Hủy',
-      okButtonProps: { danger: true, loading: isDeleting },
-      async onOk() {
+      description: (
+        <>
+          Luồng <strong>“{selectedWorkflowName || 'đang chọn'}”</strong> sẽ bị xoá và không thể khôi phục.
+        </>
+      ),
+      confirmText: 'Xóa luồng chạy',
+      onConfirm: async () => {
         try {
-          await deleteWorkflow(selectedWorkflowId).unwrap()
+          await deleteWorkflow(workflowId).unwrap()
           workflowPickerForm.setFieldValue('workflowId', undefined)
           handleNewWorkflow()
           message.success('Đã xóa luồng chạy')
-        } catch (error: any) {
+        } catch (error: unknown) {
           notiError(error, 'Xóa luồng chạy thất bại')
-          throw error
+          return false
         }
       },
     })
@@ -831,6 +844,7 @@ export default function WorkFlowPage() {
         onClose={() => setExportModalOpen(false)}
         onExport={handleConfirmExport}
       />
+
     </div>
   )
 }

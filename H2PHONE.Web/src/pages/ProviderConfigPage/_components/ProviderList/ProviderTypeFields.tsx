@@ -260,7 +260,7 @@ function RetryFields({ providerType, fieldName, retryName, retryLabel, delayName
 
 export function ConfigSection({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-4 rounded-xl border border-[#AAD6FF] bg-white p-4">
+    <section className="flex flex-col gap-4 rounded-2xl border border-[#AAD6FF] bg-white p-4">
       <div className="text-sm font-bold text-[var(--text-primary)]">{title}</div>
       {children}
     </section>

@@ -6,14 +6,17 @@ import { STYLES } from '@/components/FloatingField/floating-presets'
 import GradientButton from '@/components/GradientButton'
 import Badge from '@/components/Badge'
 import type { ProviderConfig } from '@/types/providerConfig.type'
+import { useDeleteConfirmAction } from '@/hooks/useDeleteConfirmAction'
 
 export default function CodeConfigTab() {
   const form = Form.useFormInstance<ProviderConfig>()
   const configs = Form.useWatch('codeConfigs', form) ?? []
   const [selectedIndex, setSelectedIndex] = useState(0)
+  const { confirmDelete } = useDeleteConfirmAction()
   const activeIndex = Math.min(selectedIndex, Math.max(0, configs.length - 1))
 
   return (
+    <>
     <Form.List name="codeConfigs">
       {(fields, { add, remove }) => (
         <div className="grid gap-4 xl:grid-cols-[260px_minmax(0,1fr)] [&_.ant-form-item]:!mb-0">
@@ -54,8 +57,15 @@ export default function CodeConfigTab() {
                             htmlType="button"
                             icon={<DeleteOutlined />}
                             aria-label={`Xóa code ${index + 1}`}
-                            className="!inline-flex !h-8 !w-8 !min-w-8 !items-center !justify-center !p-0 [&_.ant-btn-icon]:!m-0"
-                            onClick={() => removeCode(field.name)}
+                            className="!inline-flex !h-8 !w-8 !min-w-8 !items-center !justify-center !p-0 [&_.ant-btn-icon]:!m-0 [&_.ant-btn-icon]:!inline-flex [&_.ant-btn-icon]:!items-center [&_.ant-btn-icon]:!justify-center [&_.ant-btn-icon]:!leading-none"
+                            onClick={() =>
+                              confirmDelete({
+                                title: 'Xoá code?',
+                                description: `Code ${index + 1} sẽ bị xoá khỏi bộ code này.`,
+                                confirmText: 'Xoá code',
+                                onConfirm: () => removeCode(field.name),
+                              })
+                            }
                           />
                         </Tooltip>
                       </div>
@@ -64,11 +74,12 @@ export default function CodeConfigTab() {
                   </div>
                 )}
               </Form.List>
-              <div className="flex flex-wrap justify-end gap-3 border-t border-[#AAD6FF] pt-4"><GradientButton variant="secondary" onClick={() => { const source = configs[activeIndex]; if (!source) return; add({ ...source, id: crypto.randomUUID(), name: `${source.name} (Bản sao)`, codes: source.codes.map((code) => ({ ...code })) }); setSelectedIndex(fields.length) }}>Sao chép bộ code</GradientButton><GradientButton variant="danger" onClick={() => { remove(activeIndex); setSelectedIndex(Math.max(0, activeIndex - 1)) }}>Xóa bộ code</GradientButton></div>
+              <div className="flex flex-wrap justify-end gap-3 border-t border-[#AAD6FF] pt-4"><GradientButton variant="secondary" onClick={() => { const source = configs[activeIndex]; if (!source) return; add({ ...source, id: crypto.randomUUID(), name: `${source.name} (Bản sao)`, codes: source.codes.map((code) => ({ ...code })) }); setSelectedIndex(fields.length) }}>Sao chép bộ code</GradientButton><GradientButton variant="danger" onClick={() => confirmDelete({ title: 'Xoá bộ code?', description: <>Bộ code <strong>“{configs[activeIndex]?.name || `Bộ code ${activeIndex + 1}`}”</strong> sẽ bị xoá cùng toàn bộ code bên trong.</>, confirmText: 'Xoá bộ code', onConfirm: () => { remove(activeIndex); setSelectedIndex(Math.max(0, activeIndex - 1)) } })}>Xóa bộ code</GradientButton></div>
             </section>
           )}
         </div>
       )}
     </Form.List>
+    </>
   )
 }

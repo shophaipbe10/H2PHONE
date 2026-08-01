@@ -257,7 +257,7 @@ export default function DevicePage() {
         description="Tải danh sách thiết bị, tạo hoặc thay đổi thông tin ngẫu nhiên và chạy luồng trên từng thiết bị."
       />
 
-      <section className="flex flex-col gap-4 rounded-xl border border-[#AAD6FF] bg-white p-4 shadow-[0px_4px_4px_0px_#ACC9FF99]">
+      <section className="flex flex-col gap-4 rounded-2xl border border-[#AAD6FF] bg-white p-4 shadow-[0px_4px_4px_0px_#ACC9FF99]">
         <div className="flex flex-col gap-3 border-b border-slate-100 pb-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <div className="font-bold text-[var(--text-primary)]">Thao tác trên thiết bị đã chọn</div>

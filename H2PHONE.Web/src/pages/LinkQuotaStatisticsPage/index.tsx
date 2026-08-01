@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import dayjs from 'dayjs'
 import { BarChartOutlined, ReloadOutlined } from '@ant-design/icons'
-import { Empty, Form, Spin, Table } from 'antd'
+import { Empty, Form, Table } from 'antd'
 import Badge from '@/components/Badge'
 import FloatingField from '@/components/FloatingField'
 import { STYLES } from '@/components/FloatingField/floating-presets'
@@ -12,6 +12,9 @@ import StatisticCard, { type StatisticCardTone } from '@/components/StatisticCar
 import { useGetLinkQuotaStatisticsQuery } from '@/services/linkQuota.service'
 import type { LinkQuotaSavedData } from '@/types/linkQuota.type'
 import { formatDate } from '@/utils/formatDate'
+import { useDeferredRenderValue } from '@/hooks/useDeferredRenderValue'
+import PageSkeleton from '@/components/PageSkeleton'
+import { getProgressStatus, ProgressBar, ProgressPercentBadge } from '@/components/ProgressIndicator'
 import './statistics.css'
 
 const today = dayjs().format('YYYY-MM-DD')
@@ -25,13 +28,15 @@ export default function LinkQuotaStatisticsPage() {
     mode: selectedRunType === 'no_reg' ? 'auto' : selectedMode,
     runType: selectedRunType,
   })
+  const resolvedData = useDeferredRenderValue(data)
+  const isPreparingData = isLoading || (Boolean(data) && !resolvedData)
 
   const summaryItems: Array<{ label: string; value: number; tone: StatisticCardTone }> = [
-    { label: 'Tổng link', value: data?.totalLinks ?? 0, tone: 'blue' },
-    { label: 'Mục tiêu', value: data?.totalTarget ?? 0, tone: 'violet' },
-    { label: 'Đã hoàn thành', value: data?.totalCompleted ?? 0, tone: 'emerald' },
-    { label: 'Đang giữ chỗ', value: data?.totalReserved ?? 0, tone: 'amber' },
-    { label: 'Còn lại', value: data?.totalRemaining ?? 0, tone: 'cyan' },
+    { label: 'Tổng link', value: resolvedData?.totalLinks ?? 0, tone: 'blue' },
+    { label: 'Mục tiêu', value: resolvedData?.totalTarget ?? 0, tone: 'violet' },
+    { label: 'Đã hoàn thành', value: resolvedData?.totalCompleted ?? 0, tone: 'emerald' },
+    { label: 'Đang giữ chỗ', value: resolvedData?.totalReserved ?? 0, tone: 'amber' },
+    { label: 'Còn lại', value: resolvedData?.totalRemaining ?? 0, tone: 'cyan' },
   ]
 
   const columns: ListCardColumn<LinkQuotaSavedData>[] = [
@@ -145,25 +150,23 @@ export default function LinkQuotaStatisticsPage() {
         }
       />
 
-      <section className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 lg:grid-cols-5">
-        {summaryItems.map((item) => (
-          <StatisticCard key={item.label} label={item.label} value={item.value} tone={item.tone} badge="Quota" />
-        ))}
-      </section>
+      {!isPreparingData && (
+        <section className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 lg:grid-cols-5">
+          {summaryItems.map((item) => (
+            <StatisticCard key={item.label} label={item.label} value={item.value} tone={item.tone} badge="Quota" />
+          ))}
+        </section>
+      )}
 
-      {isLoading ? (
-        <div className="flex min-h-[360px] items-center justify-center rounded-3xl border border-[#AAD6FF] bg-white">
-          <Spin size="large" />
-        </div>
-      ) : !data?.links.length ? (
-        <div className="flex min-h-[360px] items-center justify-center rounded-3xl border border-[#AAD6FF] bg-white shadow-[0px_4px_4px_0px_#ACC9FF99]">
+      {isPreparingData ? (
+        <PageSkeleton />
+      ) : !resolvedData?.links.length ? (
+        <div className="flex min-h-[360px] items-center justify-center rounded-2xl border border-[#AAD6FF] bg-white shadow-[0px_4px_4px_0px_#ACC9FF99]">
           <Empty description={`Không có dữ liệu LinkQuota ngày ${formatDate(selectedDate, 'dmy')}`} />
         </div>
       ) : selectedRunType === 'no_reg' ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {data.links.map((link, linkIndex) => {
-            const percent = link.target > 0 ? Math.min(100, Math.round((link.completed / link.target) * 100)) : 0
-
+          {resolvedData.links.map((link, linkIndex) => {
             return (
               <section
                 key={link.url}
@@ -174,25 +177,21 @@ export default function LinkQuotaStatisticsPage() {
                     <div className="text-xs font-semibold uppercase tracking-wide text-blue-600">Link {linkIndex + 1}</div>
                     <div className="mt-1 break-all font-mono text-sm font-semibold text-[var(--text-primary)]">{link.url}</div>
                   </div>
-                  <Badge tone={link.remaining === 0 ? 'success' : 'processing'} className="shrink-0">
-                    {percent}%
-                  </Badge>
+                  <ProgressPercentBadge completed={link.completed} target={link.target} />
                 </div>
 
-                <div className="h-2 overflow-hidden rounded-full bg-blue-100">
-                  <div className="h-full rounded-full bg-blue-600" style={{ width: `${percent}%` }} />
-                </div>
+                <ProgressBar completed={link.completed} target={link.target} />
 
                 <div className="grid grid-cols-2 gap-3 min-[420px]:grid-cols-4 md:grid-cols-2 xl:grid-cols-4">
                   {[
-                    { label: 'Mục tiêu', value: link.target },
-                    { label: 'Hoàn thành', value: link.completed },
-                    { label: 'Giữ chỗ', value: link.reserved },
-                    { label: 'Còn lại', value: link.remaining },
+                    { label: 'Mục tiêu', value: link.target, className: 'border-violet-200 bg-violet-50 text-violet-950' },
+                    { label: 'Hoàn thành', value: link.completed, className: 'border-emerald-200 bg-emerald-50 text-emerald-950' },
+                    { label: 'Giữ chỗ', value: link.reserved, className: 'border-amber-200 bg-amber-50 text-amber-950' },
+                    { label: 'Còn lại', value: link.remaining, className: 'border-blue-200 bg-blue-50 text-blue-950' },
                   ].map((item) => (
-                    <div key={item.label} className="rounded-xl border border-[#AAD6FF] bg-blue-50 p-3 text-center">
+                    <div key={item.label} className={`rounded-xl border p-3 text-center ${item.className}`}>
                       <div className="text-xs text-[var(--text-tertiary)]">{item.label}</div>
-                      <div className="mt-1 text-lg font-bold tabular-nums text-[var(--text-primary)]">{item.value}</div>
+                      <div className="mt-1 text-lg font-bold tabular-nums">{item.value}</div>
                     </div>
                   ))}
                 </div>
@@ -202,15 +201,15 @@ export default function LinkQuotaStatisticsPage() {
         </div>
       ) : (
         <div className="flex flex-col gap-5">
-          {data.links.map((link, linkIndex) => {
-            const percent = link.target > 0 ? Math.min(100, Math.round((link.completed / link.target) * 100)) : 0
+          {resolvedData.links.map((link, linkIndex) => {
+            const progress = getProgressStatus(link.completed, link.target)
 
             return (
               <section
                 key={link.url}
-                className="overflow-hidden rounded-3xl border border-[#AAD6FF] bg-white shadow-[0px_4px_4px_0px_#ACC9FF99]"
+                className="overflow-hidden rounded-2xl border border-[#AAD6FF] bg-white shadow-[0px_4px_4px_0px_#ACC9FF99]"
               >
-                <div className="border-b border-[#AAD6FF] bg-blue-50 p-4">
+                <div className={`border-b border-[#AAD6FF] p-4 ${progress.surfaceClassName}`}>
                   <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                     <div className="min-w-0">
                       <div className="text-xs font-semibold uppercase tracking-wide text-blue-600">Link {linkIndex + 1}</div>
@@ -221,12 +220,11 @@ export default function LinkQuotaStatisticsPage() {
                       <Badge tone="success">Hoàn thành: {link.completed}</Badge>
                       <Badge tone="warning">Giữ chỗ: {link.reserved}</Badge>
                       <Badge tone="processing">Còn: {link.remaining}</Badge>
+                      <ProgressPercentBadge completed={link.completed} target={link.target} />
                     </div>
                   </div>
 
-                  <div className="mt-3 h-2 overflow-hidden rounded-full bg-blue-100">
-                    <div className="h-full rounded-full bg-blue-600" style={{ width: `${percent}%` }} />
-                  </div>
+                  <ProgressBar completed={link.completed} target={link.target} className="mt-3" />
                 </div>
 
                 {link.savedData.length === 0 ? (

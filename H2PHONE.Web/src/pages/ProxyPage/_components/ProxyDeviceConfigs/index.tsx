@@ -8,6 +8,7 @@ import type { ProxyDeviceConfigsState } from '@/types/proxy.type'
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons'
 import { Button, Empty, Form, Switch } from 'antd'
 import { createProxyDeviceConfig } from '../../proxy.factory'
+import { useDeleteConfirmAction } from '@/hooks/useDeleteConfirmAction'
 
 type ProviderOption = { label: string; value: string }
 
@@ -23,6 +24,7 @@ export default function ProxyDeviceConfigs({
   onDelete: (configId?: string) => Promise<boolean>
 }) {
   const form = Form.useFormInstance<ProxyDeviceConfigsState>()
+  const { confirmDelete } = useDeleteConfirmAction()
   const availableProviders = providers.filter((provider) => provider.id && provider.apiKeys?.some((item) => item.id))
   const providerOptions: ProviderOption[] = availableProviders.map((provider) => ({
     label: provider.name?.trim() || provider.id!,
@@ -30,7 +32,8 @@ export default function ProxyDeviceConfigs({
   }))
 
   return (
-    <section className="flex flex-col gap-6 rounded-3xl border border-[#AAD6FF] bg-white p-5 shadow-[0px_4px_4px_0px_#ACC9FF99]">
+    <>
+    <section className="flex flex-col gap-6 rounded-2xl border border-[#AAD6FF] bg-white p-5 shadow-[0px_4px_4px_0px_#ACC9FF99]">
       <Form.List name="deviceConfigs">
         {(fields, { add, remove }) => (
           <div className="flex flex-col gap-6">
@@ -111,11 +114,22 @@ export default function ProxyDeviceConfigs({
                       danger
                       htmlType="button"
                       icon={<DeleteOutlined />}
-                      className="!flex !h-8 !w-8 !min-w-8 !items-center !justify-center !p-0"
-                      onClick={async () => {
+                      aria-label={`Xoá cấu hình proxy ${index + 1}`}
+                      className="!inline-flex !h-8 !w-8 !min-w-8 !items-center !justify-center !p-0 [&_.ant-btn-icon]:!m-0 [&_.ant-btn-icon]:!inline-flex [&_.ant-btn-icon]:!items-center [&_.ant-btn-icon]:!justify-center [&_.ant-btn-icon]:!leading-none"
+                      onClick={() => {
                         const configId = form.getFieldValue(['deviceConfigs', field.name, 'id']) as string | undefined
-
-                        if (await onDelete(configId)) remove(field.name)
+                        confirmDelete({
+                          title: 'Xoá cấu hình proxy?',
+                          description: `Cấu hình proxy của thiết bị #${index + 1} sẽ bị xoá.`,
+                          confirmText: 'Xoá cấu hình',
+                          onConfirm: async () => {
+                            if (await onDelete(configId)) {
+                              remove(field.name)
+                              return true
+                            }
+                            return false
+                          },
+                        })
                       }}
                     />
                   </div>
@@ -126,6 +140,7 @@ export default function ProxyDeviceConfigs({
         )}
       </Form.List>
     </section>
+    </>
   )
 }
 

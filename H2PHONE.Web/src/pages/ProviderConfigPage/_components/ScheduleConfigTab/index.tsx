@@ -6,14 +6,17 @@ import { STYLES } from '@/components/FloatingField/floating-presets'
 import GradientButton from '@/components/GradientButton'
 import Badge from '@/components/Badge'
 import type { ProviderConfig } from '@/types/providerConfig.type'
+import { useDeleteConfirmAction } from '@/hooks/useDeleteConfirmAction'
 
 export default function ScheduleConfigTab() {
   const form = Form.useFormInstance<ProviderConfig>()
   const configs = Form.useWatch('scheduleConfigs', form) ?? []
   const [selectedIndex, setSelectedIndex] = useState(0)
+  const { confirmDelete } = useDeleteConfirmAction()
   const activeIndex = Math.min(selectedIndex, Math.max(0, configs.length - 1))
 
   return (
+    <>
     <Form.List name="scheduleConfigs">
       {(fields, { add, remove }) => (
         <div className="grid gap-4 xl:grid-cols-[260px_minmax(0,1fr)] [&_.ant-form-item]:!mb-0">
@@ -33,13 +36,14 @@ export default function ScheduleConfigTab() {
               <div className="border-b border-[#AAD6FF] pb-4"><h3 className="m-0 text-base font-bold">Cấu hình lượt</h3><p className="mb-0 mt-1 text-xs text-[var(--text-tertiary)]">Luồng cho từng tên lượt sẽ được gán trong bước Vòng lặp luồng chạy.</p></div>
               <div className="grid gap-4 md:grid-cols-2"><FloatingField name={[activeIndex, 'name']} watchName={['scheduleConfigs', activeIndex, 'name']} label="Tên mẫu lượt" required style={STYLES.DEFAULT} /><FloatingField name={[activeIndex, 'cycleLength']} watchName={['scheduleConfigs', activeIndex, 'cycleLength']} label="Độ dài chu kỳ" type="number" required rules={[{ type: 'number', min: 1 }]} style={STYLES.DEFAULT} /></div>
               <Form.List name={[activeIndex, 'groups']}>
-                {(groupFields, { add: addGroup, remove: removeGroup }) => <div className="flex flex-col gap-4"><div><h4 className="m-0 text-sm font-bold">Các tên lượt</h4><p className="mb-0 mt-1 text-xs text-[var(--text-tertiary)]">Hỗ trợ từng số và khoảng, ví dụ 1, 5, 10 hoặc 2-4, 6-9.</p></div>{groupFields.map((field, index) => <div key={field.key} className="grid gap-3 rounded-xl border border-[#AAD6FF] bg-[var(--bg-layout)] p-4 md:grid-cols-[minmax(150px,0.6fr)_minmax(0,1fr)_32px] md:items-center"><FloatingField name={[field.name, 'name']} watchName={['scheduleConfigs', activeIndex, 'groups', field.name, 'name']} label="Tên lượt" required style={STYLES.DEFAULT} /><FloatingField name={[field.name, 'positions']} watchName={['scheduleConfigs', activeIndex, 'groups', field.name, 'positions']} label="Các lượt" required style={STYLES.DEFAULT} /><div className="flex items-center justify-center"><Tooltip title="Xóa tên lượt"><Button danger htmlType="button" icon={<DeleteOutlined />} aria-label={`Xóa tên lượt ${index + 1}`} className="!inline-flex !h-8 !w-8 !min-w-8 !items-center !justify-center !p-0 [&_.ant-btn-icon]:!m-0" onClick={() => removeGroup(field.name)} /></Tooltip></div></div>)}<GradientButton variant="secondary" onClick={() => addGroup({ id: crypto.randomUUID(), name: '', positions: '' })}>+ Thêm tên lượt</GradientButton></div>}
+                {(groupFields, { add: addGroup, remove: removeGroup }) => <div className="flex flex-col gap-4"><div><h4 className="m-0 text-sm font-bold">Các tên lượt</h4><p className="mb-0 mt-1 text-xs text-[var(--text-tertiary)]">Hỗ trợ từng số và khoảng, ví dụ 1, 5, 10 hoặc 2-4, 6-9.</p></div>{groupFields.map((field, index) => <div key={field.key} className="grid gap-3 rounded-xl border border-[#AAD6FF] bg-[var(--bg-layout)] p-4 md:grid-cols-[minmax(150px,0.6fr)_minmax(0,1fr)_32px] md:items-center"><FloatingField name={[field.name, 'name']} watchName={['scheduleConfigs', activeIndex, 'groups', field.name, 'name']} label="Tên lượt" required style={STYLES.DEFAULT} /><FloatingField name={[field.name, 'positions']} watchName={['scheduleConfigs', activeIndex, 'groups', field.name, 'positions']} label="Các lượt" required style={STYLES.DEFAULT} /><div className="flex items-center justify-center"><Tooltip title="Xóa tên lượt"><Button danger htmlType="button" icon={<DeleteOutlined />} aria-label={`Xóa tên lượt ${index + 1}`} className="!inline-flex !h-8 !w-8 !min-w-8 !items-center !justify-center !p-0 [&_.ant-btn-icon]:!m-0 [&_.ant-btn-icon]:!inline-flex [&_.ant-btn-icon]:!items-center [&_.ant-btn-icon]:!justify-center [&_.ant-btn-icon]:!leading-none" onClick={() => confirmDelete({ title: 'Xoá tên lượt?', description: `Tên lượt ${index + 1} sẽ bị xoá khỏi mẫu này.`, confirmText: 'Xoá tên lượt', onConfirm: () => removeGroup(field.name) })} /></Tooltip></div></div>)}<GradientButton variant="secondary" onClick={() => addGroup({ id: crypto.randomUUID(), name: '', positions: '' })}>+ Thêm tên lượt</GradientButton></div>}
               </Form.List>
-              <div className="flex justify-end border-t border-[#AAD6FF] pt-4"><GradientButton variant="danger" onClick={() => { remove(activeIndex); setSelectedIndex(Math.max(0, activeIndex - 1)) }}>Xóa mẫu lượt</GradientButton></div>
+              <div className="flex justify-end border-t border-[#AAD6FF] pt-4"><GradientButton variant="danger" onClick={() => confirmDelete({ title: 'Xoá mẫu lượt?', description: <>Mẫu lượt <strong>“{configs[activeIndex]?.name || `Mẫu lượt ${activeIndex + 1}`}”</strong> sẽ bị xoá cùng các tên lượt bên trong.</>, confirmText: 'Xoá mẫu lượt', onConfirm: () => { remove(activeIndex); setSelectedIndex(Math.max(0, activeIndex - 1)) } })}>Xóa mẫu lượt</GradientButton></div>
             </section>
           )}
         </div>
       )}
     </Form.List>
+    </>
   )
 }

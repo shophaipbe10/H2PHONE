@@ -9,7 +9,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 
 function ComingSoonPage({ title }: { title: string }) {
   return (
-    <div className="rounded-3xl border border-[var(--border-default)] bg-[var(--bg-card)] p-5 text-[var(--text-primary)]">
+    <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-card)] p-5 text-[var(--text-primary)]">
       {title} đang phát triển
     </div>
   )

@@ -197,7 +197,7 @@ export default function DeviceTable({
 
   return (
     <>
-      <div className="hidden overflow-hidden rounded-3xl border border-[#AAD6FF] bg-white shadow-[0px_4px_4px_0px_#ACC9FF99] md:block">
+      <div className="hidden overflow-hidden rounded-2xl border border-[#AAD6FF] bg-white shadow-[0px_4px_4px_0px_#ACC9FF99] md:block">
         <Table
           className="devices-table"
           rowKey={(record) => getDeviceKey(record)}

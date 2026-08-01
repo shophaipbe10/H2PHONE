@@ -18,7 +18,7 @@ export default function PageSectionHeader({
   return (
     <section
       className={[
-        'rounded-3xl border border-[#AAD6FF] bg-white p-4 shadow-[0px_4px_4px_0px_#ACC9FF99] sm:p-5',
+        'rounded-2xl border border-[#AAD6FF] bg-white p-4 shadow-[0px_4px_4px_0px_#ACC9FF99] sm:p-5',
         className,
       ].join(' ')}
     >

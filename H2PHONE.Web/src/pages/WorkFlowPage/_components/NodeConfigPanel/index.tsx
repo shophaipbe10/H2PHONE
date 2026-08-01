@@ -18,6 +18,7 @@ import {
   randomTextModeOptions,
   SelectorHelp,
 } from './NodeConfigCommon'
+import { useDeleteConfirmAction } from '@/hooks/useDeleteConfirmAction'
 
 type WorkflowNode = Node<AdbFlowNodeData, 'adbNode'>
 
@@ -40,6 +41,7 @@ type Props = {
 
 export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNode, workflowOptions }: Props) {
   const [form] = Form.useForm<NodeConfigFormValues>()
+  const { confirmDelete } = useDeleteConfirmAction()
   const formValues = Form.useWatch([], { form, preserve: true }) as NodeConfigFormValues | undefined
   const showLegacyWorkflowCycleConfig = Boolean(formValues?.workflowCycle?.links?.length) && !formValues?.workflowCycle?.codeConfigId
   const sampleInput = Form.useWatch('sampleInput', form)
@@ -159,6 +161,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
   }
 
   return (
+    <>
     <div className="flex h-[460px] w-full shrink-0 flex-col border-t border-[var(--border-default)] bg-white lg:h-full lg:w-[320px] lg:border-l lg:border-t-0">
       <div className="border-b border-[var(--border-default)] p-4">
         <div className="text-base font-bold text-[var(--text-primary)]">Cấu hình bước</div>
@@ -174,9 +177,9 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
 
           {nodeType === 'start_app' && (
             <div className="flex flex-col gap-4">
-          <FloatingField name="packageName" label="Tên gói ứng dụng" required style={STYLES.DEFAULT} />
+              <FloatingField name="packageName" label="Tên gói ứng dụng" required style={STYLES.DEFAULT} />
 
-          <FloatingField name="activityName" label="Tên Activity" style={STYLES.DEFAULT} />
+              <FloatingField name="activityName" label="Tên Activity" style={STYLES.DEFAULT} />
             </div>
           )}
 
@@ -194,11 +197,11 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                 Click theo text, resource-id, content-desc hoặc xpath từ Appium Inspector / uiautomator dump.
               </div>
 
-          <FloatingField name="by" label="Tìm theo" type="select" options={clickByOptions} style={STYLES.DEFAULT} />
+              <FloatingField name="by" label="Tìm theo" type="select" options={clickByOptions} style={STYLES.DEFAULT} />
 
               <SelectorHelp by={selectedBy} />
 
-          <FloatingField name="value" label="Giá trị" type="textarea" style={STYLES.DEFAULT} />
+              <FloatingField name="value" label="Giá trị" type="textarea" style={STYLES.DEFAULT} />
 
               <FloatingField
                 name="timeoutSeconds"
@@ -235,7 +238,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
             </div>
           )}
 
-      {nodeType === 'type_text' && <FloatingField name="text" label="Văn bản" type="textarea" style={STYLES.DEFAULT} />}
+          {nodeType === 'type_text' && <FloatingField name="text" label="Văn bản" type="textarea" style={STYLES.DEFAULT} />}
 
           {nodeType === 'swipe' && (
             <div className="flex flex-col gap-4">
@@ -249,22 +252,22 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                 <FloatingField name="y2" label="Y2" type="number" style={STYLES.DEFAULT} />
               </div>
 
-          <FloatingField name="duration" label="Thời lượng (mili giây)" type="number" style={STYLES.DEFAULT} />
+              <FloatingField name="duration" label="Thời lượng (mili giây)" type="number" style={STYLES.DEFAULT} />
             </div>
           )}
 
-      {nodeType === 'press_key' && <FloatingField name="keyCode" label="Mã phím" type="number" style={STYLES.DEFAULT} />}
+          {nodeType === 'press_key' && <FloatingField name="keyCode" label="Mã phím" type="number" style={STYLES.DEFAULT} />}
 
-      {nodeType === 'shell' && <FloatingField name="command" label="Lệnh Shell" type="textarea" style={STYLES.DEFAULT} />}
+          {nodeType === 'shell' && <FloatingField name="command" label="Lệnh Shell" type="textarea" style={STYLES.DEFAULT} />}
 
           {nodeType === 'api_request' && (
             <div className="flex flex-col gap-4">
-          <FloatingField name={['api', 'method']} label="Phương thức" type="select" options={apiMethodOptions} style={STYLES.DEFAULT} />
+              <FloatingField name={['api', 'method']} label="Phương thức" type="select" options={apiMethodOptions} style={STYLES.DEFAULT} />
 
               <FloatingField name={['api', 'url']} label="API URL" style={STYLES.DEFAULT} />
 
               <div className="rounded-xl border border-[var(--border-default)] bg-white p-3">
-              <div className="mb-3 text-sm font-semibold text-[var(--text-secondary)]">Các tiêu đề yêu cầu</div>
+                <div className="mb-3 text-sm font-semibold text-[var(--text-secondary)]">Các tiêu đề yêu cầu</div>
 
                 <Form.List name={['api', 'headers']}>
                   {(fields, { add, remove }) => (
@@ -277,20 +280,27 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                           <FloatingField
                             name={[field.name, 'key']}
                             watchName={['api', 'headers', field.name, 'key']}
-                        label="Khóa tiêu đề"
+                            label="Khóa tiêu đề"
                             style={STYLES.DEFAULT}
                           />
 
                           <FloatingField
                             name={[field.name, 'value']}
                             watchName={['api', 'headers', field.name, 'value']}
-                        label="Giá trị tiêu đề"
+                            label="Giá trị tiêu đề"
                             style={STYLES.DEFAULT}
                           />
 
                           <button
                             type="button"
-                            onClick={() => remove(field.name)}
+                            onClick={() =>
+                              confirmDelete({
+                                title: 'Xoá header?',
+                                description: 'Header này sẽ bị xoá khỏi cấu hình request.',
+                                confirmText: 'Xoá header',
+                                onConfirm: () => remove(field.name),
+                              })
+                            }
                             className="h-9 w-full rounded-xl border border-[#7F1D1D] bg-[#2A1111] px-3 text-xs font-semibold text-[#FCA5A5]"
                           >
                             Xoá header
@@ -382,7 +392,8 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
           {nodeType === 'random_text' && (
             <div className="flex flex-col gap-4">
               <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
-                Tạo ngẫu nhiên văn bản hoặc mật khẩu với độ dài mục tiêu từ 8 đến 12 ký tự và lưu vào biến của luồng. Hệ thống có thể bổ sung số, chữ hoặc chữ kết hợp số ở giữa tên và dãy số hoặc ở cuối. Bước Nhập văn bản có thể dùng {'{{password}}'}.
+                Tạo ngẫu nhiên văn bản hoặc mật khẩu với độ dài mục tiêu từ 8 đến 12 ký tự và lưu vào biến của luồng. Hệ thống có thể bổ
+                sung số, chữ hoặc chữ kết hợp số ở giữa tên và dãy số hoặc ở cuối. Bước Nhập văn bản có thể dùng {'{{password}}'}.
               </div>
 
               <FloatingField name={['randomText', 'variableName']} label="Tên biến" style={STYLES.DEFAULT} />
@@ -483,7 +494,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                 rules={[{ type: 'number', min: 0, message: 'Nhập 0 để tắt hoặc số lượt lớn hơn 0' }]}
                 style={STYLES.DEFAULT}
               />
-              <div className="flex flex-col gap-4 rounded-xl border border-[#AAD6FF] bg-white p-4">
+              <section className="flex flex-col gap-4 rounded-2xl border border-[#AAD6FF] bg-white p-4">
                 <div>
                   <div className="text-sm font-bold text-[var(--text-primary)]">Nguồn code và lịch lượt</div>
                   <div className="mt-1 text-xs text-[var(--text-tertiary)]">
@@ -506,9 +517,9 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                   required
                   style={STYLES.DEFAULT}
                 />
-              </div>
+              </section>
 
-              <div className="flex flex-col gap-4 border-t border-[#AAD6FF] pt-4">
+              <section className="flex flex-col gap-4 rounded-2xl border border-[#AAD6FF] bg-white p-4">
                 <div>
                   <div className="text-sm font-bold">Phân công luồng chạy</div>
                   <div className="mt-1 text-xs text-[var(--text-tertiary)]">Luồng mặc định chạy ở các lượt không có quy tắc riêng.</div>
@@ -524,7 +535,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                 </Form.Item>
                 <FloatingField
                   name={['workflowCycle', 'defaultWorkflowId']}
-                    label="Luồng mặc định"
+                  label="Luồng mặc định"
                   type="select"
                   options={workflowOptions}
                   required
@@ -592,7 +603,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                             required={Boolean(enableChildWorkflowTrigger)}
                             style={STYLES.DEFAULT}
                           />
-                          <GradientButton variant="danger" onClick={() => remove(ruleField.name)}>
+                          <GradientButton variant="danger" onClick={() => confirmDelete({ title: 'Xoá quy tắc?', description: 'Quy tắc phân công luồng chạy này sẽ bị xoá.', confirmText: 'Xoá quy tắc', onConfirm: () => remove(ruleField.name) })}>
                             Xóa quy tắc
                           </GradientButton>
                         </div>
@@ -602,14 +613,14 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                         disabled={!selectedSchedule}
                         onClick={() => add({ scheduleGroupId: '', runType: 'reg', codeConfigId: '', workflowId: '', childWorkflowId: '' })}
                       >
-                    + Gán luồng cho tên lượt
+                        + Gán luồng cho tên lượt
                       </GradientButton>
                     </div>
                   )}
                 </Form.List>
-              </div>
+              </section>
 
-              <div className="flex flex-col gap-4 border-t border-[#AAD6FF] pt-4">
+              <section className="flex flex-col gap-4 rounded-2xl border border-[#AAD6FF] bg-white p-4">
                 <div className="inline-flex items-center gap-2">
                   <div className="text-sm font-bold">Luồng kích hoạt theo bước</div>
                   <Tooltip title="Đánh dấu đúng một node 'Mốc chạy luồng con' trong flow cha. Khi node đó hoàn thành, luồng con chạy ngay rồi flow cha mới tiếp tục. Nếu không đánh dấu, luồng con chạy sau khi flow cha kết thúc.">
@@ -617,10 +628,10 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                   </Tooltip>
                 </div>
                 <Form.Item name={['workflowCycle', 'enableChildWorkflowTrigger']} valuePropName="checked" initialValue={false}>
-                    <Checkbox>Kích hoạt luồng con theo bước</Checkbox>
+                  <Checkbox>Kích hoạt luồng con theo bước</Checkbox>
                 </Form.Item>
                 {enableChildWorkflowTrigger && (
-                  <div className="flex flex-col gap-3 rounded-xl bg-[var(--bg-layout)] p-3">
+                  <div className="flex flex-col gap-3">
                     <FloatingField
                       name={['workflowCycle', 'triggerRule', 'scheduleGroupId']}
                       label="Chỉ áp dụng cho tên lượt"
@@ -630,14 +641,14 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                     />
                   </div>
                 )}
-              </div>
+              </section>
               {showLegacyWorkflowCycleConfig && (
                 <div>
                   <Form.List name={['workflowCycle', 'links']}>
                     {(linkFields, { add: addLink, remove: removeLink }) => (
                       <div className="flex flex-col gap-4">
                         {linkFields.map((linkField, linkIndex) => (
-                          <section key={linkField.key} className="flex flex-col gap-4 rounded-xl border border-[#AAD6FF] bg-white p-4">
+                          <section key={linkField.key} className="flex flex-col gap-4 rounded-2xl border border-[#AAD6FF] bg-white p-4">
                             <div className="text-sm font-bold">Link {linkIndex + 1}</div>
                             <FloatingField
                               name={[linkField.name, 'url']}
@@ -674,7 +685,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                             <FloatingField
                               name={[linkField.name, 'defaultWorkflowId']}
                               watchName={['workflowCycle', 'links', linkField.name, 'defaultWorkflowId']}
-                            label="Luồng mặc định"
+                              label="Luồng mặc định"
                               type="select"
                               options={workflowOptions}
                               required
@@ -690,7 +701,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                             />
                             <div className="flex flex-col gap-4 border-t border-[#AAD6FF] pt-4">
                               <div>
-                          <div className="text-xs font-semibold text-[var(--text-secondary)]">Gán luồng cho tên lượt</div>
+                                <div className="text-xs font-semibold text-[var(--text-secondary)]">Gán luồng cho tên lượt</div>
                                 <div className="mt-1 text-xs text-[var(--text-tertiary)]">
                                   Tên lượt và vị trí lấy từ mẫu đã chọn; luồng vẫn được cấu hình riêng tại bước này.
                                 </div>
@@ -712,7 +723,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                                         <FloatingField
                                           name={[ruleField.name, 'workflowId']}
                                           watchName={['workflowCycle', 'links', linkField.name, 'rules', ruleField.name, 'workflowId']}
-                            label="Luồng chạy"
+                                          label="Luồng chạy"
                                           type="select"
                                           options={workflowOptions}
                                           required
@@ -726,7 +737,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                                           options={workflowOptions}
                                           style={STYLES.DEFAULT}
                                         />
-                                        <GradientButton variant="danger" onClick={() => remove(ruleField.name)}>
+                                        <GradientButton variant="danger" onClick={() => confirmDelete({ title: 'Xoá quy tắc?', description: 'Quy tắc luồng chạy này sẽ bị xoá.', confirmText: 'Xoá quy tắc', onConfirm: () => remove(ruleField.name) })}>
                                           Xóa quy tắc
                                         </GradientButton>
                                       </div>
@@ -735,7 +746,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                                       variant="secondary"
                                       onClick={() => add({ positions: '', workflowId: '', childWorkflowId: '' })}
                                     >
-                          + Gán luồng cho tên lượt
+                                      + Gán luồng cho tên lượt
                                     </GradientButton>
                                   </div>
                                 )}
@@ -743,7 +754,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                             </div>
                             <div className="flex flex-col gap-4 border-t border-[#AAD6FF] pt-4">
                               <div className="text-xs font-semibold text-[var(--text-secondary)]">
-                        Luồng được gọi sau khi một loại bước chạy thành công
+                                Luồng được gọi sau khi một loại bước chạy thành công
                               </div>
                               <div className="grid gap-3 rounded-xl bg-[var(--bg-layout)] p-3">
                                 <FloatingField
@@ -754,7 +765,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                               </div>
                             </div>
                             <div className="border-t border-[#AAD6FF] pt-4">
-                              <GradientButton className="w-full" variant="danger" onClick={() => removeLink(linkField.name)}>
+                              <GradientButton className="w-full" variant="danger" onClick={() => confirmDelete({ title: 'Xoá code?', description: `Cấu hình code Link ${linkIndex + 1} sẽ bị xoá.`, confirmText: 'Xoá code', onConfirm: () => removeLink(linkField.name) })}>
                                 Xóa code
                               </GradientButton>
                             </div>
@@ -798,7 +809,8 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
           {nodeType === 'install_app' && (
             <div className="flex flex-col gap-4">
               <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
-                Nhập đường dẫn APK trong thư mục tài nguyên. Ví dụ APK/fb.apk. Hệ thống sẽ chờ ADB trả về thành công rồi mới chạy bước tiếp theo.
+                Nhập đường dẫn APK trong thư mục tài nguyên. Ví dụ APK/fb.apk. Hệ thống sẽ chờ ADB trả về thành công rồi mới chạy bước tiếp
+                theo.
               </div>
 
               <FloatingField name={['installApp', 'apkPath']} label="Đường dẫn APK" required style={STYLES.DEFAULT} />
@@ -817,7 +829,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
 
           {(nodeType === 'start' || nodeType === 'end') && (
             <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-4 text-sm leading-6 text-[var(--text-tertiary)]">
-            Bước này chỉ cần nội dung hành động, không có cấu hình ADB.
+              Bước này chỉ cần nội dung hành động, không có cấu hình ADB.
             </div>
           )}
 
@@ -841,11 +853,23 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
 
       {nodeType !== 'start' && (
         <div className="border-t border-[var(--border-default)] p-4">
-          <GradientButton className="w-full" onClick={() => onDeleteNode(selectedNode.id)}>
+          <GradientButton
+            className="w-full"
+            variant="danger"
+            onClick={() =>
+              confirmDelete({
+                title: 'Xoá bước?',
+                description: <>Bước <strong>“{selectedNode.data.actionText || selectedNode.data.label}”</strong> và các đường nối liên quan sẽ bị xoá.</>,
+                confirmText: 'Xoá bước',
+                onConfirm: () => onDeleteNode(selectedNode.id),
+              })
+            }
+          >
             Xoá bước
           </GradientButton>
         </div>
       )}
     </div>
+    </>
   )
 }

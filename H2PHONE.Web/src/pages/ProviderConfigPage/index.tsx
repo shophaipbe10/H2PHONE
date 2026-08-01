@@ -14,8 +14,8 @@ import {
   SaveOutlined,
   SettingOutlined,
 } from '@ant-design/icons'
-import { Form, Skeleton, message } from 'antd'
-import { useEffect, useState } from 'react'
+import { Form, message } from 'antd'
+import { useCallback, useState } from 'react'
 import GmailConfigTab from './_components/GmailConfigTab'
 import PhoneConfigTab from './_components/PhoneConfigTab'
 import ProxyConfigTab from './_components/ProxyConfigTab'
@@ -25,6 +25,8 @@ import { createInitialProviderConfig, normalizeProviderConfig } from './provider
 import { notiError } from '@/utils/notiError'
 import { isFormValidateError, scrollToFirstError } from '@/utils/formScrollToError'
 import './provider-config.css'
+import { useDeferredRenderValue } from '@/hooks/useDeferredRenderValue'
+import PageSkeleton from '@/components/PageSkeleton'
 
 const initialProviderConfig = createInitialProviderConfig()
 type ProviderConfigPageTabKey = ProviderConfigTabKey | 'codes' | 'schedules'
@@ -44,13 +46,11 @@ export default function ProviderConfigPage() {
   const codeConfigCount = Form.useWatch((values) => values.codeConfigs?.length ?? 0, form)
   const scheduleConfigCount = Form.useWatch((values) => values.scheduleConfigs?.length ?? 0, form)
 
-  useEffect(() => {
-    if (!providerConfigResponse) {
-      return
-    }
-
-    form.setFieldsValue(normalizeProviderConfig(providerConfigResponse))
-  }, [providerConfigResponse, form])
+  const prepareProviderConfig = useCallback((response: ProviderConfig) => {
+    form.setFieldsValue(normalizeProviderConfig(response))
+  }, [form])
+  const preparedProviderConfig = useDeferredRenderValue(providerConfigResponse, prepareProviderConfig)
+  const formReady = Boolean(preparedProviderConfig)
 
   const handleSave = async () => {
     try {
@@ -99,8 +99,8 @@ export default function ProviderConfigPage() {
           }
         />
 
-        {isFetching && !providerConfigResponse ? (
-          <Skeleton active />
+        {!formReady || (isFetching && !providerConfigResponse) ? (
+          <PageSkeleton />
         ) : (
           <NavigationTabs
             activeKey={activeTab}

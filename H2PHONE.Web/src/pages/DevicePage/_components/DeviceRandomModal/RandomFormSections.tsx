@@ -68,7 +68,7 @@ function SectionHeader({ title, description, badge }: { title: string; descripti
 function RandomFilterSection({ countryOptions, carrierOptions, optionLoading }: Pick<Props, 'countryOptions' | 'carrierOptions' | 'optionLoading'>) {
   return (
     <div className="xl:col-span-4">
-      <div className="h-full rounded-3xl border border-[#AAD6FF] bg-white p-4 shadow-[0px_4px_4px_0px_#ACC9FF99]">
+      <div className="h-full rounded-2xl border border-[#AAD6FF] bg-white p-4 shadow-[0px_4px_4px_0px_#ACC9FF99]">
         <SectionHeader title="Bộ lọc ngẫu nhiên" description="Lọc brand, model, OS, SIM carrier." badge={<Badge tone="blue">Step 1</Badge>} />
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
           <FloatingField name="searchBrand" label="Brand" style={STYLES.DEFAULT} config={{ allowClear: true }} />
@@ -105,7 +105,7 @@ function RandomFilterSection({ countryOptions, carrierOptions, optionLoading }: 
 function RandomOptionsSection({ isFakeSim, isUseManualWifiName }: Pick<Props, 'isFakeSim' | 'isUseManualWifiName'>) {
   return (
     <div className="xl:col-span-4">
-      <div className="h-full rounded-3xl border border-[#AAD6FF] bg-white p-4 shadow-[0px_4px_4px_0px_#ACC9FF99]">
+      <div className="h-full rounded-2xl border border-[#AAD6FF] bg-white p-4 shadow-[0px_4px_4px_0px_#ACC9FF99]">
         <SectionHeader title="Options" description="Bật/tắt các tuỳ chọn khi random và change." badge={<Badge tone="blue">Step 2</Badge>} />
         <div className="grid grid-cols-1 gap-3">
           {checkboxOptions.map(([name, label]) => (
@@ -130,7 +130,7 @@ function RandomOptionsSection({ isFakeSim, isUseManualWifiName }: Pick<Props, 'i
 function RandomResultSection({ randomInfo }: Pick<Props, 'randomInfo'>) {
   return (
     <div className="xl:col-span-4">
-      <div className="h-full rounded-3xl border border-[#AAD6FF] bg-white p-4 shadow-[0px_4px_4px_0px_#ACC9FF99]">
+      <div className="h-full rounded-2xl border border-[#AAD6FF] bg-white p-4 shadow-[0px_4px_4px_0px_#ACC9FF99]">
         <SectionHeader
           title="Kết quả ngẫu nhiên"
           description="Thông tin có thể chỉnh trước khi change."
