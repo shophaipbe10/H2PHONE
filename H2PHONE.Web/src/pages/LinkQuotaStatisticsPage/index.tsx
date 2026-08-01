@@ -1,14 +1,15 @@
 import { useState } from 'react'
 import dayjs from 'dayjs'
 import { BarChartOutlined, ReloadOutlined } from '@ant-design/icons'
-import { Empty, Form, Spin } from 'antd'
+import { Empty, Form, Spin, Table } from 'antd'
 import Badge from '@/components/Badge'
 import FloatingField from '@/components/FloatingField'
 import { STYLES } from '@/components/FloatingField/floating-presets'
 import GradientButton from '@/components/GradientButton'
+import ListCardTable, { type ListCardColumn } from '@/components/ListCardTable'
 import PageSectionHeader from '@/components/PageSectionHeader'
 import StatisticCard, { type StatisticCardTone } from '@/components/StatisticCard'
-import { useGetLinkQuotaStatisticsQuery } from '@/services/linkQuota.service'
+import { type LinkQuotaSavedData, useGetLinkQuotaStatisticsQuery } from '@/services/linkQuota.service'
 import { formatDate } from '@/utils/formatDate'
 import './statistics.css'
 
@@ -25,6 +26,61 @@ export default function LinkQuotaStatisticsPage() {
     { label: 'Đã hoàn thành', value: data?.totalCompleted ?? 0, tone: 'emerald' },
     { label: 'Đang giữ chỗ', value: data?.totalReserved ?? 0, tone: 'amber' },
     { label: 'Còn lại', value: data?.totalRemaining ?? 0, tone: 'cyan' },
+  ]
+
+  const columns: ListCardColumn<LinkQuotaSavedData>[] = [
+    {
+      title: '#',
+      key: 'index',
+      width: 64,
+      mobile: { visible: true },
+      render: (_: unknown, _record, index) => <span className="tabular-nums text-[var(--text-tertiary)]">{index + 1}</span>,
+    },
+    {
+      title: 'Chế độ',
+      dataIndex: 'saveMode',
+      key: 'saveMode',
+      width: 112,
+      mobile: { visible: true },
+      render: (saveMode: LinkQuotaSavedData['saveMode']) => (
+        <Badge tone={saveMode === 'manual' ? 'warning' : 'processing'} className="px-2 py-1">
+          {saveMode === 'manual' ? 'Tay' : 'Auto'}
+        </Badge>
+      ),
+    },
+    {
+      title: 'Dữ liệu',
+      dataIndex: 'data',
+      key: 'data',
+      mobile: { visible: true, className: 'min-[420px]:col-span-2' },
+      render: (value: string) => <span className="break-all font-mono text-xs text-[var(--text-primary)]">{value}</span>,
+    },
+    {
+      title: 'Tài khoản',
+      dataIndex: 'account',
+      key: 'account',
+      render: (value: string) => <span className="break-all font-mono text-xs text-[var(--text-primary)]">{value || '--'}</span>,
+    },
+    {
+      title: 'Mật khẩu',
+      dataIndex: 'password',
+      key: 'password',
+      render: (value: string) => <span className="break-all font-mono text-xs text-[var(--text-primary)]">{value || '--'}</span>,
+    },
+    {
+      title: 'Thiết bị',
+      dataIndex: 'deviceId',
+      key: 'deviceId',
+      width: 224,
+      render: (value: string) => <span className="font-mono text-xs text-[var(--text-secondary)]">{value || '--'}</span>,
+    },
+    {
+      title: 'Thời gian',
+      dataIndex: 'createdAt',
+      key: 'createdAt',
+      width: 208,
+      render: (value: string) => <span className="whitespace-nowrap text-[var(--text-secondary)]">{formatDate(value, 'date-time') || '--'}</span>,
+    },
   ]
 
   return (
@@ -111,37 +167,25 @@ export default function LinkQuotaStatisticsPage() {
                     <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Liên kết chưa có dữ liệu đã lưu" />
                   </div>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="link-quota-data-table w-full min-w-[1120px] border-collapse text-left text-sm">
-                      <thead>
-                        <tr>
-                          <th className="w-16">#</th>
-                          <th className="w-28">Chế độ</th>
-                          <th>Dữ liệu</th>
-                          <th>Tài khoản</th>
-                          <th>Mật khẩu</th>
-                          <th className="w-56">Thiết bị</th>
-                          <th className="w-52">Thời gian</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {link.savedData.map((record, recordIndex) => (
-                          <tr key={`${record.data}:${record.deviceId}:${record.createdAt}`}>
-                            <td className="tabular-nums text-[var(--text-tertiary)]">{recordIndex + 1}</td>
-                            <td>
-                              <Badge tone={record.saveMode === 'manual' ? 'warning' : 'processing'} className="px-2 py-1">
-                                {record.saveMode === 'manual' ? 'Tay' : 'Auto'}
-                              </Badge>
-                            </td>
-                            <td className="break-all font-mono text-xs text-[var(--text-primary)]">{record.data}</td>
-                            <td className="break-all font-mono text-xs text-[var(--text-primary)]">{record.account || '--'}</td>
-                            <td className="break-all font-mono text-xs text-[var(--text-primary)]">{record.password || '--'}</td>
-                            <td className="font-mono text-xs text-[var(--text-secondary)]">{record.deviceId || '--'}</td>
-                            <td className="whitespace-nowrap text-[var(--text-secondary)]">{formatDate(record.createdAt, 'date-time') || '--'}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                  <div className="p-3 md:p-0">
+                    <div className="hidden overflow-hidden rounded-3xl border border-[#AAD6FF] bg-white shadow-[0px_4px_4px_0px_#ACC9FF99] md:block">
+                      <Table
+                        className="devices-table link-quota-data-table"
+                        rowKey={(record) => `${record.data}:${record.deviceId}:${record.createdAt}`}
+                        columns={columns}
+                        dataSource={link.savedData}
+                        pagination={false}
+                        scroll={{ x: 1120, y: 600 }}
+                        locale={{ emptyText: <Empty description="Liên kết chưa có dữ liệu đã lưu" /> }}
+                      />
+                    </div>
+
+                    <ListCardTable
+                      rowKey={(record) => `${record.data}:${record.deviceId}:${record.createdAt}`}
+                      columns={columns}
+                      dataSource={link.savedData}
+                      emptyText="Liên kết chưa có dữ liệu đã lưu"
+                    />
                   </div>
                 )}
               </section>

@@ -584,18 +584,6 @@ namespace H2PHONE.Core.Services.WorkFlow
                     changeDeviceInfoAsync, onError, onWarning, onStatusChanged,
                     onNodeSucceeded: async completedNode =>
                     {
-                        NodeBaseConfig? completedConfig = WorkflowNodeConfigParser.Parse<NodeBaseConfig>(completedNode);
-                        bool useParentEndAsCompletion =
-                            childVariables.TryGetValue("useParentEndAsCycleCompletion", out object? fallbackValue) &&
-                            fallbackValue is true;
-                        bool isCompletionNode =
-                            completedConfig?.IsCycleCompletionNode == true ||
-                            (useParentEndAsCompletion && completedNode.Type.Equals("end", StringComparison.OrdinalIgnoreCase));
-                        if (isCompletionNode && !completionNodeReached)
-                        {
-                            completionNodeReached = true;
-                            childVariables["cycleCompleted"] = true;
-                        }
                         WorkflowCycleRule? triggerRule = linkConfig.EnableChildWorkflowTrigger
                             ? linkConfig.TriggerRule
                             : null;
@@ -619,6 +607,9 @@ namespace H2PHONE.Core.Services.WorkFlow
                         }
                     }
                 );
+                completionNodeReached =
+                    childVariables.TryGetValue("cycleCompleted", out object? completedValue) &&
+                    completedValue is true;
 
                 if (!saved || !completionNodeReached)
                 {
@@ -767,16 +758,38 @@ namespace H2PHONE.Core.Services.WorkFlow
                 if (completionNodeCount > 1)
                     throw new Exception($"Workflow con {workflow.Name} chỉ được có một Node hoàn thành lượt");
                 variables["useParentEndAsCycleCompletion"] = completionNodeCount == 0;
+                variables.Remove("cycleCompleted");
             }
             WorkflowNodeRequest? start = workflow.Nodes.FirstOrDefault(item =>
                 item.Type.Equals("start", StringComparison.OrdinalIgnoreCase));
             if (start == null) throw new Exception($"Workflow con {workflow.Name} không có node Start");
 
             variables.Remove("workflowRunSucceeded");
+            async Task HandleNodeSucceededAsync(WorkflowNodeRequest completedNode)
+            {
+                if (requireCompletionNode)
+                {
+                    NodeBaseConfig? completedConfig =
+                        WorkflowNodeConfigParser.Parse<NodeBaseConfig>(completedNode);
+                    bool useEndAsCompletion =
+                        variables.TryGetValue("useParentEndAsCycleCompletion", out object? fallbackValue) &&
+                        fallbackValue is true;
+                    bool completesCycle =
+                        completedConfig?.IsCycleCompletionNode == true ||
+                        (useEndAsCompletion && completedNode.Type.Equals("end", StringComparison.OrdinalIgnoreCase));
+                    if (completesCycle)
+                        variables["cycleCompleted"] = true;
+                }
+
+                if (onNodeSucceeded != null)
+                    await onNodeSucceeded(completedNode);
+            }
+
             await RunDeviceWorkflowAsync(
                 deviceId, start, BuildNodeDictionary(workflow.Nodes),
                 BuildEdgesBySourceDictionary(workflow.Edges), randomDeviceInfoAsync,
-                changeDeviceInfoAsync, onError, onWarning, onStatusChanged, variables, onNodeSucceeded
+                changeDeviceInfoAsync, onError, onWarning, onStatusChanged, variables,
+                HandleNodeSucceededAsync
             );
             bool workflowRunSucceeded =
                 variables.TryGetValue("workflowRunSucceeded", out object? succeededValue) &&
