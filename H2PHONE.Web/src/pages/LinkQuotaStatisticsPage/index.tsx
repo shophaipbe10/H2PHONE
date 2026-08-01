@@ -1,12 +1,12 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import dayjs from 'dayjs'
 import { BarChartOutlined, ReloadOutlined } from '@ant-design/icons'
-import { Empty, Form, Table } from 'antd'
+import { Empty, Form } from 'antd'
 import Badge from '@/components/Badge'
 import FloatingField from '@/components/FloatingField'
 import { STYLES } from '@/components/FloatingField/floating-presets'
 import GradientButton from '@/components/GradientButton'
-import ListCardTable, { type ListCardColumn } from '@/components/ListCardTable'
+import type { ListCardColumn } from '@/components/ListCardTable'
 import PageSectionHeader from '@/components/PageSectionHeader'
 import StatisticCard, { type StatisticCardTone } from '@/components/StatisticCard'
 import { useGetLinkQuotaStatisticsQuery } from '@/services/linkQuota.service'
@@ -15,6 +15,7 @@ import { formatDate } from '@/utils/formatDate'
 import { useDeferredRenderValue } from '@/hooks/useDeferredRenderValue'
 import PageSkeleton from '@/components/PageSkeleton'
 import { getProgressStatus, ProgressBar, ProgressPercentBadge } from '@/components/ProgressIndicator'
+import LinkQuotaSavedDataTable from './_components/LinkQuotaSavedDataTable'
 import './statistics.css'
 
 const today = dayjs().format('YYYY-MM-DD')
@@ -39,7 +40,7 @@ export default function LinkQuotaStatisticsPage() {
     { label: 'Còn lại', value: resolvedData?.totalRemaining ?? 0, tone: 'cyan' },
   ]
 
-  const columns: ListCardColumn<LinkQuotaSavedData>[] = [
+  const columns = useMemo<ListCardColumn<LinkQuotaSavedData>[]>(() => [
     {
       title: '#',
       key: 'index',
@@ -64,26 +65,26 @@ export default function LinkQuotaStatisticsPage() {
       dataIndex: 'data',
       key: 'data',
       mobile: { visible: true, className: 'min-[420px]:col-span-2' },
-      render: (value: string) => <span className="break-all font-mono text-xs text-[var(--text-primary)]">{value}</span>,
+      render: (value: string) => <div className="break-all font-semibold text-[var(--text-primary)]">{value}</div>,
     },
     {
       title: 'Tài khoản',
       dataIndex: 'account',
       key: 'account',
-      render: (value: string) => <span className="break-all font-mono text-xs text-[var(--text-primary)]">{value || '--'}</span>,
+      render: (value: string) => <div className="break-all font-semibold text-[var(--text-primary)]">{value || '--'}</div>,
     },
     {
       title: 'Mật khẩu',
       dataIndex: 'password',
       key: 'password',
-      render: (value: string) => <span className="break-all font-mono text-xs text-[var(--text-primary)]">{value || '--'}</span>,
+      render: (value: string) => <div className="break-all font-semibold text-[var(--text-primary)]">{value || '--'}</div>,
     },
     {
       title: 'Thiết bị',
       dataIndex: 'deviceId',
       key: 'deviceId',
       width: 224,
-      render: (value: string) => <span className="font-mono text-xs text-[var(--text-secondary)]">{value || '--'}</span>,
+      render: (value: string) => <div className="break-all font-semibold text-[var(--text-primary)]">{value || '--'}</div>,
     },
     {
       title: 'Thời gian',
@@ -91,10 +92,10 @@ export default function LinkQuotaStatisticsPage() {
       key: 'createdAt',
       width: 208,
       render: (value: string) => (
-        <span className="whitespace-nowrap text-[var(--text-secondary)]">{formatDate(value, 'date-time') || '--'}</span>
+        <div className="whitespace-nowrap font-semibold text-[var(--text-primary)]">{formatDate(value, 'date-time') || '--'}</div>
       ),
     },
-  ]
+  ], [])
 
   return (
     <div className="link-quota-statistics-page flex flex-col gap-5">
@@ -232,26 +233,11 @@ export default function LinkQuotaStatisticsPage() {
                     <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Liên kết chưa có dữ liệu đã lưu" />
                   </div>
                 ) : (
-                  <div className="p-3 md:p-0">
-                    <div className="link-quota-table-shell hidden md:block">
-                      <Table
-                        className="link-quota-data-table"
-                        rowKey={(record) => `${record.data}:${record.deviceId}:${record.createdAt}`}
-                        columns={columns}
-                        dataSource={link.savedData}
-                        pagination={false}
-                        scroll={{ x: 1120, y: 600 }}
-                        locale={{ emptyText: <Empty description="Liên kết chưa có dữ liệu đã lưu" /> }}
-                      />
-                    </div>
-
-                    <ListCardTable
-                      rowKey={(record) => `${record.data}:${record.deviceId}:${record.createdAt}`}
-                      columns={columns}
-                      dataSource={link.savedData}
-                      emptyText="Liên kết chưa có dữ liệu đã lưu"
-                    />
-                  </div>
+                  <LinkQuotaSavedDataTable
+                    key={`${selectedDate}:${selectedMode}:${selectedRunType}:${link.url}`}
+                    columns={columns}
+                    dataSource={link.savedData}
+                  />
                 )}
               </section>
             )

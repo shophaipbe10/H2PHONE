@@ -1,6 +1,6 @@
 import { Checkbox, Form, Radio, Tooltip } from 'antd'
 import { QuestionCircleOutlined } from '@ant-design/icons'
-import { useEffect, useRef } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef } from 'react'
 import type { Node } from '@xyflow/react'
 import FloatingField from '@/components/FloatingField'
 import { STYLES } from '@/components/FloatingField/floating-presets'
@@ -19,6 +19,7 @@ import {
   SelectorHelp,
 } from './NodeConfigCommon'
 import { useDeleteConfirmAction } from '@/hooks/useDeleteConfirmAction'
+import { isDeepEqual } from '@/utils/isDeepEqual'
 
 type WorkflowNode = Node<AdbFlowNodeData, 'adbNode'>
 
@@ -43,26 +44,29 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
   const [form] = Form.useForm<NodeConfigFormValues>()
   const { confirmDelete } = useDeleteConfirmAction()
   const formValues = Form.useWatch([], { form, preserve: true }) as NodeConfigFormValues | undefined
+  const deferredFormValues = useDeferredValue(formValues)
   const showLegacyWorkflowCycleConfig = Boolean(formValues?.workflowCycle?.links?.length) && !formValues?.workflowCycle?.codeConfigId
   const sampleInput = Form.useWatch('sampleInput', form)
   const sampleOutput = Form.useWatch('sampleOutput', form)
   const selectedBy = Form.useWatch('by', form)
   const selectedScheduleId = Form.useWatch(['workflowCycle', 'scheduleConfigId'], form)
   const enableChildWorkflowTrigger = Form.useWatch(['workflowCycle', 'enableChildWorkflowTrigger'], form)
-  const { data: providerConfig } = useGetProviderConfigQuery()
-  const codeConfigOptions = (providerConfig?.codeConfigs ?? []).map((item) => ({
-    label: `${item.name} (${item.codes.length} code)`,
-    value: item.id,
-  }))
-  const scheduleConfigOptions = (providerConfig?.scheduleConfigs ?? []).map((item) => ({
-    label: `${item.name} (${item.cycleLength} lượt)`,
-    value: item.id,
-  }))
+  const { data: providerConfig } = useGetProviderConfigQuery(undefined, {
+    skip: selectedNode?.data.type !== 'workflow_cycle',
+  })
+  const codeConfigOptions = useMemo(
+    () => (providerConfig?.codeConfigs ?? []).map((item) => ({ label: `${item.name} (${item.codes.length} code)`, value: item.id })),
+    [providerConfig?.codeConfigs],
+  )
+  const scheduleConfigOptions = useMemo(
+    () => (providerConfig?.scheduleConfigs ?? []).map((item) => ({ label: `${item.name} (${item.cycleLength} lượt)`, value: item.id })),
+    [providerConfig?.scheduleConfigs],
+  )
   const selectedSchedule = providerConfig?.scheduleConfigs?.find((item) => item.id === selectedScheduleId)
-  const scheduleGroupOptions = (selectedSchedule?.groups ?? []).map((item) => ({
-    label: `${item.name} — lượt ${item.positions}`,
-    value: item.id,
-  }))
+  const scheduleGroupOptions = useMemo(
+    () => (selectedSchedule?.groups ?? []).map((item) => ({ label: `${item.name} — lượt ${item.positions}`, value: item.id })),
+    [selectedSchedule?.groups],
+  )
   const selectedNodeRef = useRef(selectedNode)
   const onChangeNodeRef = useRef(onChangeNode)
   const loadedNodeIdRef = useRef<string | null>(null)
@@ -93,7 +97,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
   useEffect(() => {
     const currentNode = selectedNodeRef.current
 
-    if (!currentNode || loadedNodeIdRef.current !== currentNode.id || !formValues) {
+    if (!currentNode || loadedNodeIdRef.current !== currentNode.id || !deferredFormValues) {
       return
     }
 
@@ -101,7 +105,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
 
     // useWatch may still hold the previous node's snapshot while a new node is
     // being loaded. Never copy that stale snapshot into the newly selected node.
-    if (JSON.stringify(formValues) !== JSON.stringify(currentFormValues)) {
+    if (!isDeepEqual(deferredFormValues, currentFormValues)) {
       return
     }
 
@@ -114,7 +118,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
         ...configValues,
       },
     })
-  }, [form, formValues])
+  }, [deferredFormValues, form])
 
   useEffect(() => {
     if (selectedNode?.data.type !== 'extract_element') return

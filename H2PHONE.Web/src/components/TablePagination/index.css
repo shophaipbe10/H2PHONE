@@ -1,0 +1,36 @@
+.table-pagination .ant-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.table-pagination .ant-pagination-prev,
+.table-pagination .ant-pagination-next {
+  display: none;
+}
+
+.table-pagination .ant-pagination-item,
+.table-pagination .ant-pagination-jump-next,
+.table-pagination .ant-pagination-jump-prev {
+  min-width: 34px;
+  height: 34px;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 9999px;
+  background: #f1f5f9;
+  line-height: 34px;
+}
+
+.table-pagination .ant-pagination-item a {
+  color: #64748b;
+}
+
+.table-pagination .ant-pagination-item-active {
+  background: linear-gradient(135deg, var(--theme-primary) 0%, var(--theme-accent) 100%) !important;
+  box-shadow: 0 5px 14px rgb(37 99 235 / 30%) !important;
+}
+
+.table-pagination .ant-pagination-item-active a {
+  color: var(--text-on-primary) !important;
+  font-weight: 700;
+}

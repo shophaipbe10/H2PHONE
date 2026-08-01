@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Drawer, Empty } from 'antd'
 import { CloseOutlined, ReloadOutlined } from '@ant-design/icons'
 import Badge from '@/components/Badge'
@@ -13,6 +13,8 @@ type Props = {
   deviceId: string
   onClose: () => void
 }
+
+const LOG_RENDER_STEP = 200
 
 const consoleStatus: Record<WorkflowLogStatus, { label: string; className: string }> = {
   running: { label: 'RUN ', className: 'text-blue-700' },
@@ -37,20 +39,23 @@ const splitWorkflowLogMessage = (message: string) => {
 
 export default function DeviceWorkflowLogDrawer({ open, deviceId, onClose }: Props) {
   const consoleRef = useRef<HTMLDivElement | null>(null)
+  const [visibleLogCount, setVisibleLogCount] = useState(LOG_RENDER_STEP)
   const { data: logs = [], isLoading, isFetching, refetch } = useGetWorkflowLogsQuery(undefined, { skip: !open })
+  const deferredLogs = useDeferredValue(logs)
 
   const deviceLogs = useMemo(() => {
-    return logs.filter((item) => item.deviceId === deviceId).reverse()
-  }, [deviceId, logs])
+    return deferredLogs.filter((item) => item.deviceId === deviceId).reverse()
+  }, [deferredLogs, deviceId])
 
-  const failedCount = deviceLogs.filter((item) => item.status === 'failed').length
+  const failedCount = useMemo(() => deviceLogs.filter((item) => item.status === 'failed').length, [deviceLogs])
+  const visibleLogs = useMemo(() => deviceLogs.slice(-visibleLogCount), [deviceLogs, visibleLogCount])
 
   useEffect(() => {
     const consoleElement = consoleRef.current
     if (!consoleElement) return
 
     consoleElement.scrollTop = consoleElement.scrollHeight
-  }, [deviceLogs])
+  }, [visibleLogs])
 
   return (
     <Drawer
@@ -107,7 +112,15 @@ export default function DeviceWorkflowLogDrawer({ open, deviceId, onClose }: Pro
               <Empty description="Chưa có nhật ký luồng của thiết bị này" />
             </div>
           ) : (
-            deviceLogs.map((item: WorkflowLogItem) => {
+            <>
+              {visibleLogCount < deviceLogs.length && (
+                <div className="mb-3 flex justify-center">
+                  <GradientButton variant="neutral" size="sm" onClick={() => setVisibleLogCount((count) => count + LOG_RENDER_STEP)}>
+                    Xem thêm nhật ký cũ ({deviceLogs.length - visibleLogCount})
+                  </GradientButton>
+                </div>
+              )}
+            {visibleLogs.map((item: WorkflowLogItem) => {
               const status = consoleStatus[item.status] || consoleStatus.running
               const isWorkflowEnded = (item.nodeType === 'end' && item.status === 'success') || item.status === 'stopped'
               const logContent = splitWorkflowLogMessage(item.message)
@@ -136,7 +149,8 @@ export default function DeviceWorkflowLogDrawer({ open, deviceId, onClose }: Pro
                   )}
                 </div>
               )
-            })
+            })}
+            </>
           )}
         </div>
       </section>

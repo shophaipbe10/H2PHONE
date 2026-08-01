@@ -27,6 +27,7 @@ import { isFormValidateError, scrollToFirstError } from '@/utils/formScrollToErr
 import './provider-config.css'
 import { useDeferredRenderValue } from '@/hooks/useDeferredRenderValue'
 import PageSkeleton from '@/components/PageSkeleton'
+import { isDeepEqual } from '@/utils/isDeepEqual'
 
 const initialProviderConfig = createInitialProviderConfig()
 type ProviderConfigPageTabKey = ProviderConfigTabKey | 'codes' | 'schedules'
@@ -47,7 +48,10 @@ export default function ProviderConfigPage() {
   const scheduleConfigCount = Form.useWatch((values) => values.scheduleConfigs?.length ?? 0, form)
 
   const prepareProviderConfig = useCallback((response: ProviderConfig) => {
-    form.setFieldsValue(normalizeProviderConfig(response))
+    const normalizedConfig = normalizeProviderConfig(response)
+    if (!isDeepEqual(form.getFieldsValue(true), normalizedConfig)) {
+      form.setFieldsValue(normalizedConfig)
+    }
   }, [form])
   const preparedProviderConfig = useDeferredRenderValue(providerConfigResponse, prepareProviderConfig)
   const formReady = Boolean(preparedProviderConfig)
@@ -108,8 +112,6 @@ export default function ProviderConfigPage() {
             items={[
               {
                 key: 'proxy',
-                forceRender: true,
-
                 label: 'Proxy', icon: <ApiOutlined />, count: proxyProviderCount,
 
                 children: <ProxyConfigTab />,
@@ -117,8 +119,6 @@ export default function ProviderConfigPage() {
 
               {
                 key: 'gmail',
-                forceRender: true,
-
                 label: 'Gmail', icon: <MailOutlined />, count: gmailProviderCount,
 
                 children: <GmailConfigTab />,
@@ -126,21 +126,17 @@ export default function ProviderConfigPage() {
 
               {
                 key: 'phone',
-                forceRender: true,
-
                 label: 'Điện thoại / OTP', icon: <MobileOutlined />, count: phoneProviderCount,
 
                 children: <PhoneConfigTab />,
               },
               {
                 key: 'codes',
-                forceRender: true,
                 label: 'Mã', icon: <CodeOutlined />, count: codeConfigCount,
                 children: <CodeConfigTab />,
               },
               {
                 key: 'schedules',
-                forceRender: true,
                 label: 'Cấu hình lượt', icon: <OrderedListOutlined />, count: scheduleConfigCount,
                 children: <ScheduleConfigTab />,
               },

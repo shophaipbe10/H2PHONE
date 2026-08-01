@@ -3,7 +3,15 @@ import PageSectionHeader from '@/components/PageSectionHeader'
 import Badge from '@/components/Badge'
 import FloatingField from '@/components/FloatingField'
 import { STYLES } from '@/components/FloatingField/floating-presets'
-import { AppstoreOutlined, CloseOutlined, CodeOutlined, PauseCircleOutlined, PlayCircleOutlined, ReloadOutlined, StopOutlined } from '@ant-design/icons'
+import {
+  AppstoreOutlined,
+  CloseOutlined,
+  CodeOutlined,
+  PauseCircleOutlined,
+  PlayCircleOutlined,
+  ReloadOutlined,
+  StopOutlined,
+} from '@ant-design/icons'
 import { Form, Modal, message } from 'antd'
 import { useMemo, useState } from 'react'
 import type { DeviceModel, DeviceModelWithRealtime } from '@/types/devices.types'
@@ -187,8 +195,7 @@ export default function DevicePage() {
       if (result.success) {
         setGracefulStopDeviceIds((current) => [...new Set([...current, deviceId])])
         message.info(result.message)
-      }
-      else message.warning(result.message)
+      } else message.warning(result.message)
     } catch (error: any) {
       notiError(error, 'Yêu cầu dừng vòng lặp thất bại')
     }
@@ -269,20 +276,47 @@ export default function DevicePage() {
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap gap-3">
-            <GradientButton icon={<PlayCircleOutlined />} disabled={!selectedDeviceIds.length || !!bulkAction} onClick={handleOpenBulkWorkflowModal}>
+            <GradientButton
+              icon={<PlayCircleOutlined />}
+              disabled={!selectedDeviceIds.length || !!bulkAction}
+              onClick={handleOpenBulkWorkflowModal}
+            >
               Chạy luồng
             </GradientButton>
-            <GradientButton variant="warning" icon={<PauseCircleOutlined />} loading={bulkAction === 'graceful-stop'} disabled={!selectedDeviceIds.length || !!bulkAction} onClick={() => runBulkAction('graceful-stop')}>
+            <GradientButton
+              variant="warning"
+              icon={<PauseCircleOutlined />}
+              loading={bulkAction === 'graceful-stop'}
+              disabled={!selectedDeviceIds.length || !!bulkAction}
+              onClick={() => runBulkAction('graceful-stop')}
+            >
               Dừng sau lượt hiện tại
             </GradientButton>
-            <GradientButton variant="success" icon={<PlayCircleOutlined />} loading={bulkAction === 'continue'} disabled={!selectedDeviceIds.length || !!bulkAction} onClick={() => runBulkAction('continue')}>
+            <GradientButton
+              variant="success"
+              icon={<PlayCircleOutlined />}
+              loading={bulkAction === 'continue'}
+              disabled={!selectedDeviceIds.length || !!bulkAction}
+              onClick={() => runBulkAction('continue')}
+            >
               Tiếp tục
             </GradientButton>
-            <GradientButton variant="danger" icon={<StopOutlined />} loading={bulkAction === 'stop'} disabled={!selectedDeviceIds.length || !!bulkAction} onClick={() => runBulkAction('stop')}>
+            <GradientButton
+              variant="danger"
+              icon={<StopOutlined />}
+              loading={bulkAction === 'stop'}
+              disabled={!selectedDeviceIds.length || !!bulkAction}
+              onClick={() => runBulkAction('stop')}
+            >
               Dừng ngay
             </GradientButton>
-            <GradientButton variant="secondary" icon={<CodeOutlined />} disabled={!selectedDeviceIds.length || !!bulkAction} onClick={() => setCommandDrawerOpen(true)}>
-              ADB / scrcpy
+            <GradientButton
+              variant="secondary"
+              icon={<CodeOutlined />}
+              disabled={!selectedDeviceIds.length || !!bulkAction}
+              onClick={() => setCommandDrawerOpen(true)}
+            >
+              ADB / Scrcpy
             </GradientButton>
           </div>
 

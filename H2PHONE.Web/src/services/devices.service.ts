@@ -34,8 +34,6 @@ export const devicesApi = baseApi.injectEndpoints({
         })
 
         const handleDeviceStatusChanged = (payload: DeviceRealtimePayload) => {
-          console.log('OnDeviceStatusChanged:', payload)
-
           if (!payload?.deviceId) return
 
           updateCachedData((draft) => {
@@ -44,8 +42,6 @@ export const devicesApi = baseApi.injectEndpoints({
         }
 
         const handleDeviceConnectionChanged = (payload: DeviceConnectionPayload) => {
-          console.log('OnDeviceConnectionChanged:', payload)
-
           if (!payload?.deviceId) return
 
           updateCachedData((draft) => {
@@ -54,8 +50,6 @@ export const devicesApi = baseApi.injectEndpoints({
         }
 
         const handleDeviceModelChanged = (payload: DeviceModelChangedPayload) => {
-          console.log('OnChangeModel:', payload)
-
           if (!payload?.deviceId) return
 
           updateCachedData((draft) => {

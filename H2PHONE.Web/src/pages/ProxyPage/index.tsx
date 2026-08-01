@@ -18,6 +18,7 @@ import { notiError } from '@/utils/notiError'
 import { isFormValidateError, scrollToFirstError } from '@/utils/formScrollToError'
 import { useDeferredRenderValue } from '@/hooks/useDeferredRenderValue'
 import PageSkeleton from '@/components/PageSkeleton'
+import { isDeepEqual } from '@/utils/isDeepEqual'
 
 export default function ProxyPage() {
   const [form] = Form.useForm<ProxyDeviceConfigsState>()
@@ -38,7 +39,9 @@ export default function ProxyPage() {
   )
 
   const prepareProxyDeviceConfigs = useCallback((configs: ProxyDeviceConfigsState['deviceConfigs']) => {
-    form.setFieldsValue({ deviceConfigs: configs })
+    if (!isDeepEqual(form.getFieldValue('deviceConfigs'), configs)) {
+      form.setFieldsValue({ deviceConfigs: configs })
+    }
   }, [form])
   const preparedProxyDeviceConfigs = useDeferredRenderValue(proxyDeviceConfigs, prepareProxyDeviceConfigs)
   const formReady = Boolean(preparedProxyDeviceConfigs)

@@ -37,18 +37,6 @@
   background: #fff;
 }
 
-.devices-table .ant-table-thead > tr > th {
-  border-bottom: 0 !important;
-  background: var(--theme-primary) !important;
-  color: #fff !important;
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.devices-table .ant-table-thead > tr > th::before {
-  display: none !important;
-}
-
 .devices-table .ant-table-selection-column {
   padding-left: 16px !important;
   padding-right: 8px !important;

@@ -17,6 +17,7 @@ export default function MainLayout() {
     refetchOnFocus: false,
     refetchOnReconnect: false,
     refetchOnMountOrArgChange: false,
+    selectFromResult: () => ({}),
   })
 
   return (

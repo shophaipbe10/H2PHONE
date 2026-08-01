@@ -9,6 +9,7 @@ import { DeleteOutlined, PlusOutlined } from '@ant-design/icons'
 import { Button, Empty, Form, Switch } from 'antd'
 import { createProxyDeviceConfig } from '../../proxy.factory'
 import { useDeleteConfirmAction } from '@/hooks/useDeleteConfirmAction'
+import { useMemo } from 'react'
 
 type ProviderOption = { label: string; value: string }
 
@@ -25,11 +26,14 @@ export default function ProxyDeviceConfigs({
 }) {
   const form = Form.useFormInstance<ProxyDeviceConfigsState>()
   const { confirmDelete } = useDeleteConfirmAction()
-  const availableProviders = providers.filter((provider) => provider.id && provider.apiKeys?.some((item) => item.id))
-  const providerOptions: ProviderOption[] = availableProviders.map((provider) => ({
-    label: provider.name?.trim() || provider.id!,
-    value: provider.id!,
-  }))
+  const availableProviders = useMemo(
+    () => providers.filter((provider) => provider.id && provider.apiKeys?.some((item) => item.id)),
+    [providers],
+  )
+  const providerOptions: ProviderOption[] = useMemo(
+    () => availableProviders.map((provider) => ({ label: provider.name?.trim() || provider.id!, value: provider.id! })),
+    [availableProviders],
+  )
 
   return (
     <>

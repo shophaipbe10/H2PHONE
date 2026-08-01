@@ -246,6 +246,65 @@ Do not use dark hard-coded colors such as `#020617`, `#0b1220`, `#111827`, `bg-s
 - Avoid multi-color gradients on ordinary workflow nodes.
 - Keep workflow-specific CSS in `src/pages/WorkFlow/workflow.css` and scope it through stable workflow/component classes.
 
+## New page implementation rules
+
+When creating or substantially redesigning a page, use the existing application infrastructure below instead of rebuilding the same behavior locally.
+
+### Page loading and render performance
+
+- Mount the page shell immediately and show `src/components/PageSkeleton` while the page's required initial query data is unavailable. Do not delay route rendering until an API request finishes.
+- Keep `PageSkeleton` directly in the page content area. Do not put it inside a bordered page section or card unless the final content itself is an embedded section with that same shell.
+- When cached API data must initialize a large form, a large card collection, or another expensive controlled UI, use `useDeferredRenderValue` from `src/hooks/useDeferredRenderValue.ts` before mounting or hydrating that heavy subtree.
+- Do not copy a page-local `requestAnimationFrame(() => setFormReady(true))` effect. `useDeferredRenderValue` owns that scheduling pattern. Do not use the hook for a small/light page where deferred hydration provides no material benefit.
+- Pass a stable `prepare` callback to `useDeferredRenderValue` with `useCallback` when preparation is required. Avoid effects that repeatedly call `form.setFieldsValue` with equivalent cached values; compare or normalize values first when necessary.
+- Memoize expensive derived arrays, option lists, maps, column definitions, and large filtered results with `useMemo`. Use `useDeferredValue` for high-frequency, non-critical derived rendering such as long live-log lists when appropriate.
+- Never perform expensive transformations, deep cloning, form hydration, or large list filtering unconditionally in the component render body.
+
+### Responsive tables and pagination
+
+- `src/components/WrapTable` is a presentation-only shell. It accepts `children` and owns only the table container's rounded corners, border, white background, overflow, and optional shadow.
+- Never add columns, data, loading, selection, filtering, responsive switching, pagination state, or API behavior to `WrapTable`.
+- A feature table must compose AntD `Table`, `ListCardTable`, and `TablePagination` itself. Client-side paging may reuse `useClientPagination`; server-side paging remains owned by the feature/query.
+- Use `WrapTable` around the desktop table and its pagination when the standard shell is needed. On mobile, render `ListCardTable` and pagination directly without an outer `WrapTable`; the pagination area may have its own white `rounded-2xl` background.
+- Keep business state, API query parameters, server paging, filters, selection, and feature-specific transformations in the feature table component or hook.
+- Share one column definition between desktop and mobile where practical; do not duplicate desktop/mobile datasets without a feature-specific reason.
+- Use `variant="embedded"` when the table is already inside a section that provides the surrounding card surface. Use the default `card` variant for a standalone table.
+- Use `useMediaQuery` from `src/hooks/useMediaQuery.ts` for breakpoint-dependent mounting or behavior. Do not read `window.innerWidth` in render or create page-local resize listeners.
+- All desktop AntD tables that use the standard application appearance must add the stable `app-table` class. This visual class is independent of `WrapTable`, so specialized tables can share the header/body styling without inheriting its behavior.
+- Standard table header and body typography is defined once under the scoped global `app-table` styles in `src/index.css`. Do not duplicate those selectors in page CSS.
+- Avoid page-level `text-xs`, alternate font families, or conflicting font weights on ordinary table-cell values because they override the shared table typography. Use one consistent value style across related columns; keep smaller or differently colored text only for genuinely secondary metadata.
+- Specialized tables should still reuse `TablePagination` and `ListCardTable` when their contracts fit. Add narrowly reusable primitives instead of adding feature-specific switches to `WrapTable`.
+- Use the shared `TablePagination` appearance. Its active page uses the standard primary-to-accent gradient, white text, and blue shadow; do not recreate or override active-page styling in a feature page.
+
+### Shared page actions and state
+
+- Every delete action must call `confirmDelete` from `useDeleteConfirmAction`. The shared `DeleteConfirmModal` is mounted once at the `MainLayout` boundary through `useDeleteConfirm`; pages must not mount their own delete-confirm provider or modal.
+- Keep API calls scoped to the page or feature hook that consumes them. Only truly application-wide bootstrap/realtime subscriptions belong in `MainLayout`.
+- Query loading must not block navigation or replace the whole layout. Use cached data immediately when safe, show the shared skeleton for required first-load data, and show localized loading states for refreshes and mutations.
+- Use RTK Query cache tags from the shared `baseApi`. Prefer service-level `providesTags`/`invalidatesTags`; do not add manual refetch effects after mutations when tag invalidation can update the page.
+- Avoid subscribing `MainLayout` to query result fields it does not render. For layout-owned bootstrap/realtime queries, use `selectFromResult` when appropriate so cache updates do not rerender the entire routed page tree.
+
+### Shared visual building blocks
+
+- Use `PageSectionHeader` for the standard page introduction/header instead of recreating its icon/title/description shell.
+- Use `PageSkeleton`, `WrapTable`, `TablePagination`, `ListCardTable`, `GradientButton`, `Badge`, `FloatingField`, and `DeleteConfirmModal` through their shared APIs whenever the matching UI is needed.
+- Use `ProgressIndicator`, `ProgressPercentBadge`, or `ProgressBar` for completion percentages. Keep the shared thresholds: 0-30 red, greater than 30-50 amber, greater than 50-80 blue, and greater than 80 green.
+- Do not copy shared component JSX or styling into a page. Extend the shared component with a backwards-compatible prop when multiple consumers need a legitimate variation.
+- Page sections and outer cards must use `rounded-2xl`; do not introduce `rounded-3xl`. Nested controls and compact inner groups may use `rounded-xl`.
+
+### New page review checklist
+
+Before considering a new page complete, confirm that:
+
+1. Required first-load data uses `PageSkeleton`, while refreshes preserve already rendered content when possible.
+2. Heavy cached form/list hydration uses `useDeferredRenderValue` only when needed and does not block route entry.
+3. Feature table behavior stays outside the presentation-only `WrapTable`; desktop and mobile presentations are verified separately.
+4. Deletes use `useDeleteConfirmAction`; no local `Modal.confirm`, `Popconfirm`, or duplicate delete modal exists.
+5. Queries and mutations use the shared `baseApi` and correct cache tags.
+6. Expensive derived data and column definitions are stable and memoized.
+7. Sections, buttons, fields, badges, progress, pagination, and skeletons reuse shared components rather than page-local copies.
+8. Both cached navigation and uncached first entry remain responsive and usable at the required viewport widths.
+
 ## Verification checklist
 
 Before handing off UI changes:

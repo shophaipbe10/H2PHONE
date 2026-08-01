@@ -1,6 +1,6 @@
 import { Checkbox, Empty, Spin } from 'antd'
 import type { ColumnType } from 'antd/es/table'
-import { type Key, type ReactNode, useState } from 'react'
+import { type Key, type ReactNode, useMemo, useState } from 'react'
 import { TiArrowSortedDown } from 'react-icons/ti'
 import GradientButton from '@/components/GradientButton'
 
@@ -79,9 +79,8 @@ export default function ListCardTable<RecordType extends object>({
 }: ListCardTableProps<RecordType>) {
   const [expandedRows, setExpandedRows] = useState<Set<Key>>(new Set())
 
-  const visibleColumns = columns?.filter((column) => column.mobile?.visible)
-
-  const hiddenColumns = columns.filter((column) => !column.mobile?.visible)
+  const visibleColumns = useMemo(() => columns.filter((column) => column.mobile?.visible), [columns])
+  const hiddenColumns = useMemo(() => columns.filter((column) => !column.mobile?.visible), [columns])
 
   const resolveRowKey = (record: RecordType) => {
     if (typeof rowKey === 'function') {
@@ -105,7 +104,7 @@ export default function ListCardTable<RecordType extends object>({
     })
   }
 
-  const selectedKeys = new Set(selectedRowKeys ?? [])
+  const selectedKeys = useMemo(() => new Set(selectedRowKeys ?? []), [selectedRowKeys])
   const selectionEnabled = !!onSelectedRowKeysChange
 
   const toggleSelected = (key: Key) => {

@@ -2,10 +2,14 @@ import { ExperimentOutlined, FileSearchOutlined, PauseCircleOutlined, PlayCircle
 import { Button, Empty, Table, Tooltip } from 'antd'
 import Badge from '@/components/Badge'
 import ListCardTable, { type ListCardColumn } from '@/components/ListCardTable'
+import TablePagination from '@/components/TablePagination'
+import WrapTable from '@/components/WrapTable'
+import { useClientPagination } from '@/hooks/useClientPagination'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { getActionStatusColor, getActionStatusText, getDeviceKey, getPhoneStatusColor, getPhoneStatusText } from '../../helper'
 import { type DeviceModelWithRealtime } from '@/types/devices.types'
 import { formatDate } from '@/utils/formatDate'
-import type { Key } from 'react'
+import { useMemo } from 'react'
 
 type DeviceTableProps = {
   devices: DeviceModelWithRealtime[]
@@ -44,12 +48,16 @@ export default function DeviceTable({
   onStopWorkflowAfterCycle,
   onContinueWorkflow,
 }: DeviceTableProps) {
+  const isDesktop = useMediaQuery('(min-width: 768px)')
+  const { currentPage, pageSize, pageData, showPagination, handlePageChange } = useClientPagination(devices)
+  const selectedDeviceId = getDeviceKey(selectedDevice)
+  const runningWorkflowIdSet = useMemo(() => new Set(runningWorkflowDeviceIds), [runningWorkflowDeviceIds])
+  const gracefulStopIdSet = useMemo(() => new Set(gracefulStopDeviceIds), [gracefulStopDeviceIds])
   const renderActions = (record: DeviceModelWithRealtime) => {
     const currentDeviceId = getDeviceKey(record)
-    const selectedDeviceId = getDeviceKey(selectedDevice)
     const isRandomLoading = randomLoading && selectedDeviceId === currentDeviceId
-    const isWorkflowLoading = runningWorkflowDeviceIds.includes(currentDeviceId)
-    const isGracefulStopRequested = gracefulStopDeviceIds.includes(currentDeviceId)
+    const isWorkflowLoading = runningWorkflowIdSet.has(currentDeviceId)
+    const isGracefulStopRequested = gracefulStopIdSet.has(currentDeviceId)
 
     return (
       <div className="device-action-buttons flex flex-nowrap items-center justify-end gap-2">
@@ -195,35 +203,51 @@ export default function DeviceTable({
     },
   ]
 
-  return (
-    <>
-      <div className="hidden overflow-hidden rounded-2xl border border-[#AAD6FF] bg-white shadow-[0px_4px_4px_0px_#ACC9FF99] md:block">
-        <Table
-          className="devices-table"
+  const pagination = showPagination && (
+    <TablePagination
+      current={currentPage}
+      pageSize={pageSize}
+      total={devices.length}
+      className={isDesktop ? '' : 'mt-3 rounded-2xl !border-t-0 !bg-white !px-4'}
+      onChange={handlePageChange}
+    />
+  )
+
+  if (!isDesktop) {
+    return (
+      <>
+        <ListCardTable
           rowKey={(record) => getDeviceKey(record)}
           loading={loading}
           columns={columns}
-          dataSource={devices}
-          pagination={false}
-          scroll={{ x: 1400 }}
-          locale={{ emptyText: <Empty description="Chưa có thiết bị" /> }}
-          rowSelection={{
-            columnWidth: 52,
-            selectedRowKeys: selectedDeviceIds,
-            onChange: (keys) => onSelectedDeviceIdsChange(keys.map(String)),
-          }}
+          dataSource={pageData}
+          emptyText="Chưa có thiết bị"
+          selectedRowKeys={selectedDeviceIds}
+          onSelectedRowKeysChange={(keys) => onSelectedDeviceIdsChange(keys.map(String))}
         />
-      </div>
+        {pagination}
+      </>
+    )
+  }
 
-      <ListCardTable
+  return (
+    <WrapTable>
+      <Table<DeviceModelWithRealtime>
+        className="app-table devices-table"
         rowKey={(record) => getDeviceKey(record)}
         loading={loading}
         columns={columns}
-        dataSource={devices}
-        emptyText="Chưa có thiết bị"
-        selectedRowKeys={selectedDeviceIds}
-        onSelectedRowKeysChange={(keys: Key[]) => onSelectedDeviceIdsChange(keys.map(String))}
+        dataSource={pageData}
+        pagination={false}
+        scroll={{ x: 1400 }}
+        locale={{ emptyText: <Empty description="Chưa có thiết bị" /> }}
+        rowSelection={{
+          columnWidth: 52,
+          selectedRowKeys: selectedDeviceIds,
+          onChange: (keys) => onSelectedDeviceIdsChange(keys.map(String)),
+        }}
       />
-    </>
+      {pagination}
+    </WrapTable>
   )
 }

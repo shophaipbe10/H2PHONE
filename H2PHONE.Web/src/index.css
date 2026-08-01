@@ -45,6 +45,25 @@ body {
   color: var(--text-primary);
 }
 
+/* Shared AntD table appearance. Add `app-table` to tables that use this shell. */
+.app-table .ant-table-thead > tr > th {
+  border-bottom: 0 !important;
+  background: var(--theme-primary) !important;
+  color: var(--text-on-primary) !important;
+  padding: 12px 16px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.app-table .ant-table-thead > tr > th::before {
+  display: none !important;
+}
+
+.app-table .ant-table-tbody > tr > td {
+  font-size: 15px;
+  font-weight: 500;
+}
+
 /* AntD Layout */
 .ant-layout {
   background: var(--bg-layout) !important;
