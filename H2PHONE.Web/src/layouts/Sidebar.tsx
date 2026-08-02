@@ -6,9 +6,9 @@ import {
   CloudServerOutlined,
   PlayCircleOutlined,
   SettingOutlined,
-  MobileOutlined,
 } from '@ant-design/icons'
 import { Drawer, Image, Layout, Menu } from 'antd'
+import { MdOutlinePhoneIphone } from 'react-icons/md'
 import { Link, useLocation } from 'react-router-dom'
 import { HUBS } from '@/constants/hubs'
 import { useSignalRStatus, type RealtimeStatus } from '@/hooks/useSignalRStatus'
@@ -30,8 +30,8 @@ const realtimeStatusMeta: Record<RealtimeStatus, { label: string; className: str
 const menuItems = [
   {
     key: ROUTES.DEVICE_MIRROR,
-    icon: <MobileOutlined />,
-    label: <Link to={ROUTES.DEVICE_MIRROR}>Màn hình thiết bị</Link>,
+    icon: <MdOutlinePhoneIphone />,
+    label: <Link to={ROUTES.DEVICE_MIRROR}>Màn hình điện thoại</Link>,
   },
   {
     key: ROUTES.DEVICES,
@@ -80,7 +80,7 @@ export default function Sidebar({ collapsed, mobileOpen, onMobileClose }: Sideba
     refetch: refetchProviderBalances,
   } = useGetProviderBalancesQuery(undefined, { pollingInterval: PROVIDER_BALANCE_POLLING_INTERVAL_MS })
 
-  const selectedKey = menuItems.find((item) => location.pathname.startsWith(item.key))?.key || ROUTES.DEVICES
+  const selectedKey = menuItems.find((item) => location.pathname.startsWith(item.key))?.key || ROUTES.DEVICE_MIRROR
 
   const sidebarContent = (isCollapsed: boolean, onNavigate?: () => void) => (
     <div className="flex h-full flex-col">

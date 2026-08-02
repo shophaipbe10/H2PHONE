@@ -19,7 +19,7 @@ export default function AppRouter() {
   return (
     <Routes>
       <Route element={<MainLayout />}>
-        <Route index element={<Navigate to={ROUTES.DEVICES} replace />} />
+        <Route index element={<Navigate to={ROUTES.DEVICE_MIRROR} replace />} />
         <Route path={ROUTES.STATISTICS} element={<LinkQuotaStatisticsPage />} />
         <Route path={ROUTES.DEVICES} element={<DevicePage />} />
         <Route path={ROUTES.DEVICE_MIRROR} element={null} />
@@ -28,7 +28,7 @@ export default function AppRouter() {
         <Route path={ROUTES.PROVIDER_CONFIG} element={<ProviderConfigPage />} />
         {/* <Route path={ROUTES.API} element={<ComingSoonPage title="API" />} /> */}
 
-        <Route path="*" element={<Navigate to={ROUTES.DEVICES} replace />} />
+        <Route path="*" element={<Navigate to={ROUTES.DEVICE_MIRROR} replace />} />
       </Route>
     </Routes>
   )

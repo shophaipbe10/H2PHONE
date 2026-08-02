@@ -10,11 +10,13 @@ import './index.css'
 
 type Props = {
   open: boolean
-  deviceId: string
+  deviceId?: string
+  deviceIds?: string[]
   onClose: () => void
 }
 
 const LOG_RENDER_STEP = 200
+const EMPTY_DEVICE_IDS: string[] = []
 
 const consoleStatus: Record<WorkflowLogStatus, { label: string; className: string }> = {
   running: { label: 'RUN ', className: 'text-blue-700' },
@@ -37,15 +39,37 @@ const splitWorkflowLogMessage = (message: string) => {
   }
 }
 
-export default function DeviceWorkflowLogDrawer({ open, deviceId, onClose }: Props) {
+export default function DeviceWorkflowLogDrawer({ open, deviceId, deviceIds = EMPTY_DEVICE_IDS, onClose }: Props) {
   const consoleRef = useRef<HTMLDivElement | null>(null)
   const [visibleLogCount, setVisibleLogCount] = useState(LOG_RENDER_STEP)
+  const [selectedDeviceFilter, setSelectedDeviceFilter] = useState('all')
   const { data: logs = [], isLoading, isFetching, refetch } = useGetWorkflowLogsQuery(undefined, { skip: !open })
   const deferredLogs = useDeferredValue(logs)
+  const targetDeviceIds = useMemo(
+    () => [...new Set([...(deviceId ? [deviceId] : []), ...deviceIds].filter(Boolean))],
+    [deviceId, deviceIds],
+  )
+  const targetDeviceIdSet = useMemo(() => new Set(targetDeviceIds), [targetDeviceIds])
+  const multipleDevices = targetDeviceIds.length > 1
+  const activeDeviceFilter = selectedDeviceFilter === 'all' || targetDeviceIdSet.has(selectedDeviceFilter)
+    ? selectedDeviceFilter
+    : 'all'
 
-  const deviceLogs = useMemo(() => {
-    return deferredLogs.filter((item) => item.deviceId === deviceId).reverse()
-  }, [deferredLogs, deviceId])
+  const allDeviceLogs = useMemo(() => {
+    return deferredLogs.filter((item) => targetDeviceIdSet.has(item.deviceId)).reverse()
+  }, [deferredLogs, targetDeviceIdSet])
+  const logCountByDevice = useMemo(() => {
+    const counts = new Map<string, number>()
+    allDeviceLogs.forEach((item) => counts.set(item.deviceId, (counts.get(item.deviceId) ?? 0) + 1))
+    return counts
+  }, [allDeviceLogs])
+  const deviceLogs = useMemo(
+    () => activeDeviceFilter === 'all'
+      ? allDeviceLogs
+      : allDeviceLogs.filter((item) => item.deviceId === activeDeviceFilter),
+    [activeDeviceFilter, allDeviceLogs],
+  )
+  const showDeviceId = multipleDevices && activeDeviceFilter === 'all'
 
   const failedCount = useMemo(() => deviceLogs.filter((item) => item.status === 'failed').length, [deviceLogs])
   const visibleLogs = useMemo(() => deviceLogs.slice(-visibleLogCount), [deviceLogs, visibleLogCount])
@@ -57,18 +81,31 @@ export default function DeviceWorkflowLogDrawer({ open, deviceId, onClose }: Pro
     consoleElement.scrollTop = consoleElement.scrollHeight
   }, [visibleLogs])
 
+  const handleClose = () => {
+    setSelectedDeviceFilter('all')
+    setVisibleLogCount(LOG_RENDER_STEP)
+    onClose()
+  }
+
+  const handleFilterChange = (nextFilter: string) => {
+    setSelectedDeviceFilter(nextFilter)
+    setVisibleLogCount(LOG_RENDER_STEP)
+  }
+
   return (
     <Drawer
-      rootClassName="device-workflow-log-drawer"
+      rootClassName={`device-workflow-log-drawer ${multipleDevices ? 'device-workflow-log-drawer--full' : ''}`}
       open={open}
-      onClose={onClose}
-      width="min(920px, 92vw)"
+      onClose={handleClose}
+      width={multipleDevices ? '100vw' : 'min(920px, 92vw)'}
       destroyOnHidden
       closable={false}
       title={
         <div>
           <div className="font-bold text-[var(--text-primary)]">Thông tin luồng làm việc</div>
-          <div className="mt-1 font-mono text-xs font-normal text-[var(--text-tertiary)]">{deviceId || '--'}</div>
+          <div className="mt-1 max-w-[520px] truncate font-mono text-xs font-normal text-[var(--text-tertiary)]">
+            {multipleDevices ? `${targetDeviceIds.length} thiết bị đã chọn` : targetDeviceIds[0] || '--'}
+          </div>
         </div>
       }
       extra={
@@ -80,7 +117,7 @@ export default function DeviceWorkflowLogDrawer({ open, deviceId, onClose }: Pro
           </ActionButton>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             aria-label="Đóng"
             className="flex h-8 w-8 items-center justify-center rounded-lg border border-red-200 bg-red-50 text-red-600 hover:border-red-400 hover:bg-red-100"
           >
@@ -101,15 +138,37 @@ export default function DeviceWorkflowLogDrawer({ open, deviceId, onClose }: Pro
           <span>{deviceLogs.length} dòng</span>
         </div>
 
+        {multipleDevices && (
+          <div className="flex gap-2 overflow-x-auto border-b border-[#AAD6FF] bg-white px-4 py-3">
+            <button
+              type="button"
+              onClick={() => handleFilterChange('all')}
+              className={`shrink-0 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${activeDeviceFilter === 'all' ? 'border-blue-600 bg-blue-600 text-white shadow-sm' : 'border-[#AAD6FF] bg-blue-50 text-blue-700 hover:border-blue-500'}`}
+            >
+              Tất cả ({allDeviceLogs.length})
+            </button>
+            {targetDeviceIds.map((targetDeviceId) => (
+              <button
+                key={targetDeviceId}
+                type="button"
+                onClick={() => handleFilterChange(targetDeviceId)}
+                className={`shrink-0 rounded-lg border px-3 py-1.5 font-mono text-xs font-semibold transition ${activeDeviceFilter === targetDeviceId ? 'border-blue-600 bg-blue-600 text-white shadow-sm' : 'border-[#AAD6FF] bg-white text-slate-600 hover:border-blue-500 hover:text-blue-700'}`}
+              >
+                {targetDeviceId} ({logCountByDevice.get(targetDeviceId) ?? 0})
+              </button>
+            ))}
+          </div>
+        )}
+
         <div
           ref={consoleRef}
-          className="workflow-log-console h-[calc(100vh-190px)] min-h-[420px] overflow-auto bg-slate-50 p-4 font-mono text-[13px] leading-6"
+          className={`workflow-log-console min-h-[420px] overflow-auto bg-slate-50 p-4 font-mono text-[13px] leading-6 ${multipleDevices ? 'h-[calc(100vh-240px)]' : 'h-[calc(100vh-190px)]'}`}
         >
           {isLoading ? (
             <div className="text-blue-700">$ đang tải nhật ký luồng...</div>
           ) : deviceLogs.length === 0 ? (
             <div className="flex h-full items-center justify-center">
-              <Empty description="Chưa có nhật ký luồng của thiết bị này" />
+              <Empty description="Chưa có nhật ký luồng của thiết bị đã chọn" />
             </div>
           ) : (
             <>
@@ -131,6 +190,7 @@ export default function DeviceWorkflowLogDrawer({ open, deviceId, onClose }: Pro
                       <div className={`flex min-w-max items-start gap-2 whitespace-pre-wrap ${status.className}`}>
                         <span className="opacity-70">[{formatDate(item.createdAt, 'date-time')}]</span>
                         <span className="font-bold">[{status.label}]</span>
+                        {showDeviceId && <span className="font-semibold text-blue-700">[{item.deviceId}]</span>}
                         <span>[{item.workflowName || 'chưa lưu'}]</span>
                         <span className="font-semibold">[{item.actionText || item.nodeId || 'node'}]</span>
                         <span>{logContent.message}</span>

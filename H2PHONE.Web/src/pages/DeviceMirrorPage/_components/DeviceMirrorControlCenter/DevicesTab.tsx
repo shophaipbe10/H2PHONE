@@ -1,5 +1,6 @@
-import { CodeOutlined, DownOutlined, PauseCircleOutlined, PlayCircleOutlined, StopOutlined, UpOutlined } from '@ant-design/icons'
+import { CodeOutlined, DownOutlined, FileSearchOutlined, PauseCircleOutlined, PlayCircleOutlined, StopOutlined, UpOutlined } from '@ant-design/icons'
 import { Checkbox } from 'antd'
+import { useMemo } from 'react'
 import ActionButton from '@/components/ActionButton'
 import Badge from '@/components/Badge'
 import type { DeviceActionLoading, DeviceModelWithRealtime } from '@/types/devices.types'
@@ -9,6 +10,7 @@ import { getPhoneStatusColor } from '@/pages/DevicePage/helper'
 type Props = {
   devices: DeviceModelWithRealtime[]
   selectedDevices: string[]
+  runningWorkflowDeviceIds: string[]
   actionsOpen: boolean
   actionLoading: DeviceActionLoading
   onSelectedDevicesChange: (deviceIds: string[]) => void
@@ -18,11 +20,13 @@ type Props = {
   onStopAfterCycle: () => void
   onContinue: () => void
   onOpenAdb: () => void
+  onOpenLogs: () => void
 }
 
 export default function DevicesTab({
   devices,
   selectedDevices,
+  runningWorkflowDeviceIds,
   actionsOpen,
   actionLoading,
   onSelectedDevicesChange,
@@ -32,8 +36,12 @@ export default function DevicesTab({
   onStopAfterCycle,
   onContinue,
   onOpenAdb,
+  onOpenLogs,
 }: Props) {
-  const allSelected = devices.length > 0 && selectedDevices.length === devices.length
+  const deviceIds = useMemo(() => devices.map(getDeviceKey), [devices])
+  const selectedDeviceSet = useMemo(() => new Set(selectedDevices), [selectedDevices])
+  const runningDeviceSet = useMemo(() => new Set(runningWorkflowDeviceIds), [runningWorkflowDeviceIds])
+  const allSelected = deviceIds.length > 0 && deviceIds.every((deviceId) => selectedDeviceSet.has(deviceId))
 
   return (
     <div className="py-4">
@@ -42,7 +50,7 @@ export default function DevicesTab({
         <button
           type="button"
           className="text-sm font-medium text-blue-600 hover:text-blue-700"
-          onClick={() => onSelectedDevicesChange(allSelected ? [] : devices.map(getDeviceKey))}
+          onClick={() => onSelectedDevicesChange(allSelected ? [] : deviceIds)}
         >
           {allSelected ? 'Bỏ chọn' : 'Chọn tất cả'}
         </button>
@@ -60,7 +68,14 @@ export default function DevicesTab({
           </button>
           {actionsOpen && (
             <div className="grid grid-cols-2 gap-2 border-t border-[#D8EBFF] bg-white p-2">
-              <ActionButton size="sm" icon={<PlayCircleOutlined />} onClick={onRunWorkflow} className="w-full">
+              <ActionButton
+                size="sm"
+                icon={<PlayCircleOutlined />}
+                disabled={actionLoading !== null}
+                loading={actionLoading === 'run'}
+                onClick={onRunWorkflow}
+                className="w-full"
+              >
                 Chạy luồng
               </ActionButton>
               <ActionButton
@@ -96,7 +111,10 @@ export default function DevicesTab({
               >
                 Tiếp tục
               </ActionButton>
-              <ActionButton size="sm" variant="secondary" icon={<CodeOutlined />} onClick={onOpenAdb} className="col-span-2 w-full">
+              <ActionButton size="sm" variant="secondary" icon={<FileSearchOutlined />} onClick={onOpenLogs} className="w-full">
+                Xem logs
+              </ActionButton>
+              <ActionButton size="sm" variant="secondary" icon={<CodeOutlined />} onClick={onOpenAdb} className="w-full">
                 Lệnh ADB
               </ActionButton>
             </div>
@@ -108,7 +126,8 @@ export default function DevicesTab({
         {devices.map((device, index) => {
           const serial = getDeviceKey(device)
           const isOnline = getPhoneStatusColor(device) === 'success'
-          const selected = selectedDevices.includes(serial)
+          const selected = selectedDeviceSet.has(serial)
+          const isRunning = runningDeviceSet.has(serial)
           return (
             <label
               key={serial}
@@ -123,8 +142,18 @@ export default function DevicesTab({
                 }
               />
               <span className="w-6 text-xs text-slate-400">{String(index + 1).padStart(2, '0')}</span>
-              <span className="min-w-0 flex-1 truncate text-sm text-[var(--text-secondary)]">{device.model || device.Model || serial}</span>
-              <Badge tone={isOnline ? 'success' : 'error'}>{isOnline ? 'Online' : 'Offline'}</Badge>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm text-[var(--text-secondary)]">{device.model || device.Model || serial}</span>
+                {isRunning && device.descriptionStatus && (
+                  <span className="mt-0.5 block truncate text-[10px] text-slate-500" title={device.descriptionStatus}>
+                    {device.descriptionStatus}
+                  </span>
+                )}
+              </span>
+              <div className="flex shrink-0 items-center gap-1">
+                <Badge tone={isOnline ? 'success' : 'error'} className="!px-2.5 !py-1.5 !text-[10px]">{isOnline ? 'Online' : 'Offline'}</Badge>
+                {isRunning && <Badge tone="processing" className="!px-2.5 !py-1.5 !text-[10px]">Đang chạy</Badge>}
+              </div>
             </label>
           )
         })}

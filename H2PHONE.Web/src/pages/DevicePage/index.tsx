@@ -10,7 +10,7 @@ import {
   StopOutlined,
 } from '@ant-design/icons'
 import { Form, message } from 'antd'
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import type { DeviceActionLoading, DeviceModel, DeviceModelWithRealtime } from '@/types/devices.types'
 import DeviceTable from './_components/DeviceTable'
 import DeviceRandomModal from './_components/DeviceRandomModal'
@@ -55,12 +55,9 @@ export default function DevicePage() {
 
   const { data: devices = [], isLoading: isLoadingDevices, isFetching: isFetchingDevices, refetch: refetchDevices } = useGetDevicesQuery()
 
-  const { data: countries = [], isLoading: isLoadingCountries } = useGetCountriesQuery()
-  const { data: workflows = [], isLoading: isLoadingWorkflows } = useGetWorkflowsQuery()
-  const { data: serverRunningDeviceIds = [], refetch: refetchRunningWorkflows } = useGetRunningWorkflowsQuery(undefined, {
-    pollingInterval: 2000,
-    refetchOnMountOrArgChange: true,
-  })
+  const { data: countries = [], isLoading: isLoadingCountries } = useGetCountriesQuery(undefined, { skip: !open })
+  const { data: workflows = [], isLoading: isLoadingWorkflows } = useGetWorkflowsQuery(undefined, { skip: !workflowModalOpen })
+  const { data: serverRunningDeviceIds = [], refetch: refetchRunningWorkflows } = useGetRunningWorkflowsQuery()
 
   const [runWorkflow] = useRunWorkflowMutation()
   const [stopWorkflow, { isLoading: isStoppingWorkflow }] = useStopWorkflowMutation()
@@ -76,12 +73,15 @@ export default function DevicePage() {
   })
 
   const { data: carriers = [], isLoading: isLoadingCarriers } = useGetCarriersQuery(selectedCountryCode, {
-    skip: !selectedCountryCode,
+    skip: !open || !selectedCountryCode,
   })
 
-  const selectedDevice = devices.find((device: DeviceModelWithRealtime) => getDeviceKey(device) === selectedDeviceId) || null
+  const selectedDevice = useMemo(
+    () => devices.find((device: DeviceModelWithRealtime) => getDeviceKey(device) === selectedDeviceId) || null,
+    [devices, selectedDeviceId],
+  )
 
-  const loading = isLoadingDevices || isFetchingDevices
+  const loading = isLoadingDevices
   const optionLoading = isLoadingCountries || isLoadingCarriers || isLoadingConfig || isFetchingConfig
   const runningWorkflowDeviceIds = useMemo(() => {
     return [...new Set([...serverRunningDeviceIds, ...startingWorkflowDeviceIds])]
@@ -94,34 +94,34 @@ export default function DevicePage() {
     }))
   }, [workflows])
 
-  const handleOpenRandom = (device: DeviceModelWithRealtime) => {
+  const handleOpenRandom = useCallback((device: DeviceModelWithRealtime) => {
     const deviceId = getDeviceKey(device)
 
     setSelectedDeviceId(deviceId)
     setRandomInfo(null)
     setOpen(true)
-  }
+  }, [])
 
-  const handleOpenWorkflowModal = (device: DeviceModelWithRealtime) => {
+  const handleOpenWorkflowModal = useCallback((device: DeviceModelWithRealtime) => {
     setWorkflowTargetDeviceIds([getDeviceKey(device)].filter(Boolean))
     setSelectedWorkflowId(undefined)
     setWorkflowModalOpen(true)
-  }
+  }, [])
 
-  const handleOpenBulkWorkflowModal = () => {
+  const handleOpenBulkWorkflowModal = useCallback(() => {
     if (selectedDeviceIds.length === 0) return
 
     setWorkflowTargetDeviceIds(selectedDeviceIds)
     setSelectedWorkflowId(undefined)
     setWorkflowModalOpen(true)
-  }
+  }, [selectedDeviceIds])
 
-  const handleCloseWorkflowModal = () => {
+  const handleCloseWorkflowModal = useCallback(() => {
     setWorkflowModalOpen(false)
     setSelectedWorkflowId(undefined)
     setWorkflowTargetDeviceIds([])
     workflowForm.resetFields()
-  }
+  }, [workflowForm])
 
   const handleRunWorkflow = async () => {
     if (workflowTargetDeviceIds.length === 0) {
@@ -166,11 +166,11 @@ export default function DevicePage() {
     }
   }
 
-  const handleOpenLogs = (device: DeviceModelWithRealtime) => {
+  const handleOpenLogs = useCallback((device: DeviceModelWithRealtime) => {
     setLogDeviceId(getDeviceKey(device))
-  }
+  }, [])
 
-  const handleStopWorkflow = async (device: DeviceModelWithRealtime) => {
+  const handleStopWorkflow = useCallback(async (device: DeviceModelWithRealtime) => {
     const deviceId = getDeviceKey(device)
     if (!deviceId) return
 
@@ -182,9 +182,9 @@ export default function DevicePage() {
     } catch (error: any) {
       notiError(error, 'Dừng luồng thất bại')
     }
-  }
+  }, [refetchRunningWorkflows, stopWorkflow])
 
-  const handleStopWorkflowAfterCycle = async (device: DeviceModelWithRealtime) => {
+  const handleStopWorkflowAfterCycle = useCallback(async (device: DeviceModelWithRealtime) => {
     const deviceId = getDeviceKey(device)
     if (!deviceId) return
 
@@ -197,9 +197,9 @@ export default function DevicePage() {
     } catch (error: any) {
       notiError(error, 'Yêu cầu dừng vòng lặp thất bại')
     }
-  }
+  }, [stopWorkflowAfterCycle])
 
-  const handleContinueWorkflow = async (device: DeviceModelWithRealtime) => {
+  const handleContinueWorkflow = useCallback(async (device: DeviceModelWithRealtime) => {
     const deviceId = getDeviceKey(device)
     if (!deviceId) return
 
@@ -212,7 +212,7 @@ export default function DevicePage() {
     } catch (error: any) {
       notiError(error, 'Hủy yêu cầu dừng workflow thất bại')
     }
-  }
+  }, [continueWorkflowAfterCycle])
 
   const runBulkAction = async (action: Exclude<DeviceActionLoading, 'run' | null>) => {
     if (selectedDeviceIds.length === 0) return
@@ -246,13 +246,15 @@ export default function DevicePage() {
     }
   }
 
-  const handleCloseModal = () => {
+  const handleCloseModal = useCallback(() => {
+    setRandomLoading(false)
+    setChangeLoading(false)
     setOpen(false)
-  }
+  }, [])
 
-  const handleCountryChange = (countryCode?: string) => {
+  const handleCountryChange = useCallback((countryCode?: string) => {
     setSelectedCountryCode(countryCode)
-  }
+  }, [])
 
   return (
     <div className="device-page space-y-5">
@@ -318,7 +320,7 @@ export default function DevicePage() {
             </ActionButton>
           </div>
 
-          <ActionButton icon={<ReloadOutlined />} loading={loading} onClick={() => refetchDevices()} className="w-full shrink-0 sm:w-auto">
+          <ActionButton icon={<ReloadOutlined />} loading={isFetchingDevices} onClick={() => refetchDevices()} className="w-full shrink-0 sm:w-auto">
             Tải thiết bị
           </ActionButton>
         </div>
@@ -353,23 +355,25 @@ export default function DevicePage() {
       <DeviceWorkflowLogDrawer open={!!logDeviceId} deviceId={logDeviceId} onClose={() => setLogDeviceId('')} />
       <DeviceCommandModal open={commandDrawerOpen} deviceIds={selectedDeviceIds} onClose={() => setCommandDrawerOpen(false)} />
 
-      <DeviceRandomModal
-        open={open}
-        selectedDevice={selectedDevice}
-        selectedDeviceId={selectedDeviceId}
-        savedConfig={savedConfig}
-        randomInfo={randomInfo}
-        countries={countries}
-        carriers={carriers}
-        randomLoading={randomLoading}
-        changeLoading={changeLoading}
-        optionLoading={optionLoading}
-        onClose={handleCloseModal}
-        onRandomLoadingChange={setRandomLoading}
-        onChangeLoadingChange={setChangeLoading}
-        onRandomInfoChange={setRandomInfo}
-        onCountryChange={handleCountryChange}
-      />
+      {open && (
+        <DeviceRandomModal
+          open
+          selectedDevice={selectedDevice}
+          selectedDeviceId={selectedDeviceId}
+          savedConfig={savedConfig}
+          randomInfo={randomInfo}
+          countries={countries}
+          carriers={carriers}
+          randomLoading={randomLoading}
+          changeLoading={changeLoading}
+          optionLoading={optionLoading}
+          onClose={handleCloseModal}
+          onRandomLoadingChange={setRandomLoading}
+          onChangeLoadingChange={setChangeLoading}
+          onRandomInfoChange={setRandomInfo}
+          onCountryChange={handleCountryChange}
+        />
+      )}
 
       <WorkflowRunModal
         open={workflowModalOpen}

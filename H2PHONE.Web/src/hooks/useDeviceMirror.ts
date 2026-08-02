@@ -17,7 +17,7 @@ const getAvcCodec = (data: Uint8Array) => {
   return 'avc1.42e01f'
 }
 
-export default function useDeviceMirror(serial: string, options: DeviceMirrorStreamOptions) {
+export default function useDeviceMirror(serial: string, options: DeviceMirrorStreamOptions, enabled = true) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [streamSize, setStreamSize] = useState<MirrorSize>({ width: 0, height: 0 })
   const [controlSize, setControlSize] = useState<MirrorSize>({ width: 0, height: 0 })
@@ -32,13 +32,16 @@ export default function useDeviceMirror(serial: string, options: DeviceMirrorStr
   }, [])
 
   useEffect(() => {
+    if (!enabled) return
+
     let disposed = false
     let reconnectTimer: ReturnType<typeof setTimeout> | undefined
     let frameWatchdog: ReturnType<typeof setInterval> | undefined
-    let lastFrameAt = Date.now()
+    const connectedAt = Date.now()
     let hasReceivedFrame = false
     let codecConfig: Uint8Array | undefined
     let decoderReady = false
+    let renderingContext: CanvasRenderingContext2D | null = null
     const scheduleReconnect = (message: string) => {
       if (disposed || reconnectTimer) return
       if (frameWatchdog) {
@@ -56,18 +59,21 @@ export default function useDeviceMirror(serial: string, options: DeviceMirrorStr
     }
     const decoder = new VideoDecoder({
       output(frame) {
-        lastFrameAt = Date.now()
+        const isFirstFrame = !hasReceivedFrame
         hasReceivedFrame = true
         const canvas = canvasRef.current
         if (canvas) {
-          canvas.width = frame.displayWidth
-          canvas.height = frame.displayHeight
-          canvas.getContext('2d')?.drawImage(frame, 0, 0)
+          if (canvas.width !== frame.displayWidth) canvas.width = frame.displayWidth
+          if (canvas.height !== frame.displayHeight) canvas.height = frame.displayHeight
+          renderingContext ??= canvas.getContext('2d')
+          renderingContext?.drawImage(frame, 0, 0)
         }
         frame.close()
-        reconnectAttemptRef.current = 0
-        setError('')
-        setState('online')
+        if (isFirstFrame) {
+          reconnectAttemptRef.current = 0
+          setError('')
+          setState('online')
+        }
       },
       error(decoderError) {
         scheduleReconnect(decoderError.message || 'Luồng hình ảnh bị gián đoạn.')
@@ -93,6 +99,7 @@ export default function useDeviceMirror(serial: string, options: DeviceMirrorStr
       }
 
       const packet = new Uint8Array(event.data)
+      if (packet.length < 9) return
       const flags = packet[0]
       const payload = packet.subarray(9)
       if (flags & 1) {
@@ -123,7 +130,7 @@ export default function useDeviceMirror(serial: string, options: DeviceMirrorStr
     frameWatchdog = setInterval(() => {
       // scrcpy may legitimately stop producing frames while the screen is static.
       // After the first frame, socket close/error is the reliable disconnect signal.
-      if (hasReceivedFrame || Date.now() - lastFrameAt < 15000) return
+      if (hasReceivedFrame || Date.now() - connectedAt < 15000) return
       scheduleReconnect('Không nhận được hình ảnh từ thiết bị.')
       socket.close()
     }, 2000)
@@ -135,7 +142,14 @@ export default function useDeviceMirror(serial: string, options: DeviceMirrorStr
       socket.close()
       if (decoder.state !== 'closed') decoder.close()
     }
-  }, [options.maxFps, options.maxSize, retryKey, serial])
+  }, [enabled, options.maxFps, options.maxSize, retryKey, serial])
 
-  return { canvasRef, streamSize, controlSize, state, error, retry }
+  return {
+    canvasRef,
+    streamSize,
+    controlSize,
+    state: enabled ? state : 'reconnecting',
+    error: enabled ? error : 'Thiết bị đang offline. Đang chờ thiết bị kết nối lại...',
+    retry,
+  }
 }

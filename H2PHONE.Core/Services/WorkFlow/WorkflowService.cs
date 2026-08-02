@@ -555,17 +555,24 @@ namespace H2PHONE.Core.Services.WorkFlow
             int consecutiveErrors = 0;
             int maxErrors = Math.Max(1, config.MaxConsecutiveErrors);
             CancellationToken cancellationToken = _workflowCancellationService.GetToken(deviceId);
+            bool previousConfiguredCycleCompleted = false;
+            int previousCycleLength = 0;
             while (consecutiveErrors < maxErrors)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (_workflowCancellationService.ShouldStopAfterCurrentCycle(deviceId))
+                if (
+                    previousConfiguredCycleCompleted &&
+                    _workflowCancellationService.ShouldStopAfterCurrentCycle(deviceId)
+                )
                 {
                     await StatusNotifier.NotifyAsync(
                         onStatusChanged,
-                        "Đã dừng vòng lặp sau khi hoàn tất lượt hiện tại"
+                        $"Đã dừng sau khi hoàn tất lượt hiện tại - Đã chạy: {previousCycleLength} / {previousCycleLength}"
                     );
                     return;
                 }
+                previousConfiguredCycleCompleted = false;
+
                 LinkQuotaService.Reservation? reservation = useLegacyConfig
                     ? await _linkQuotaService.ReserveAsync(config.Links, config.Mode ?? "random")
                     : await _linkQuotaService.ReserveScheduledAsync(
@@ -611,6 +618,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 }
 
                 int position;
+                int cycleLength;
                 string workflowId;
                 string childWorkflowId;
                 bool childWorkflowEnabled;
@@ -625,7 +633,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                         await _linkQuotaService.ReleaseAsync(reservation.Token);
                         throw new Exception($"Không tìm thấy cấu hình cho code: {reservation.Url}");
                     }
-                    position = ((reservation.Sequence - 1) % Math.Max(1, legacyLink.CycleLength)) + 1;
+                    cycleLength = Math.Max(1, legacyLink.CycleLength);
+                    position = ((reservation.Sequence - 1) % cycleLength) + 1;
                     (workflowId, childWorkflowId) = ResolveScheduledWorkflowPair(legacyLink, position);
                     childWorkflowEnabled = legacyLink.EnableChildWorkflowTrigger;
                     activePlan = defaultPlan;
@@ -637,7 +646,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                 }
                 else
                 {
-                    position = ((reservation.Sequence - 1) % Math.Max(1, schedule!.CycleLength)) + 1;
+                    cycleLength = Math.Max(1, schedule!.CycleLength);
+                    position = ((reservation.Sequence - 1) % cycleLength) + 1;
                     WorkflowCycleRule? matchedRule = rules.FirstOrDefault(rule =>
                         ParsePositions(rule.Positions).Contains(position));
                     workflowId = matchedRule?.WorkflowId?.Trim()
@@ -855,11 +865,22 @@ namespace H2PHONE.Core.Services.WorkFlow
                     );
                 }
 
-                if (_workflowCancellationService.ShouldStopAfterCurrentCycle(deviceId))
+                await StatusNotifier.NotifyAsync(
+                    onStatusChanged,
+                    $"Tiến độ vòng lặp - Đã chạy: {position} / {cycleLength}"
+                );
+
+                bool completedConfiguredCycle = position == cycleLength;
+                previousConfiguredCycleCompleted = completedConfiguredCycle;
+                previousCycleLength = cycleLength;
+                if (
+                    completedConfiguredCycle &&
+                    _workflowCancellationService.ShouldStopAfterCurrentCycle(deviceId)
+                )
                 {
                     await StatusNotifier.NotifyAsync(
                         onStatusChanged,
-                        "Đã dừng vòng lặp sau khi hoàn tất lượt hiện tại"
+                        $"Đã dừng sau khi hoàn tất lượt hiện tại - Đã chạy: {cycleLength} / {cycleLength}"
                     );
                     return;
                 }

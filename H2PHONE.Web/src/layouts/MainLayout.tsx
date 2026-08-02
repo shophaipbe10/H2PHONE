@@ -4,6 +4,7 @@ import { Outlet, useLocation } from 'react-router-dom'
 import Sidebar from './Sidebar'
 import Header from './Header'
 import { useGetDevicesQuery } from '@/services/devices.service'
+import { useGetRunningWorkflowsQuery } from '@/services/workFlow.service'
 import DeleteConfirmModal from '@/components/DeleteConfirmModal'
 import { DeleteConfirmContext } from '@/Providers/deleteConfirmContext'
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm'
@@ -25,9 +26,18 @@ export default function MainLayout() {
     selectFromResult: () => ({}),
   })
 
+  useGetRunningWorkflowsQuery(undefined, {
+    pollingInterval: 2000,
+    skipPollingIfUnfocused: true,
+    refetchOnMountOrArgChange: true,
+    selectFromResult: () => ({}),
+  })
+
   useEffect(() => {
-    if (isDeviceMirrorRoute) setMirrorMounted(true)
-  }, [isDeviceMirrorRoute])
+    if (!isDeviceMirrorRoute || mirrorMounted) return
+    const mountTimer = window.setTimeout(() => setMirrorMounted(true), 0)
+    return () => window.clearTimeout(mountTimer)
+  }, [isDeviceMirrorRoute, mirrorMounted])
 
   return (
     <DeleteConfirmContext.Provider value={confirmDelete}>

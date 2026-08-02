@@ -9,7 +9,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { getActionStatusColor, getActionStatusText, getDeviceKey, getPhoneStatusColor, getPhoneStatusText } from '../../helper'
 import type { DeviceActionLoading, DeviceModelWithRealtime } from '@/types/devices.types'
 import { formatDate } from '@/utils/formatDate'
-import { useMemo } from 'react'
+import { memo, useMemo } from 'react'
 
 type DeviceTableProps = {
   devices: DeviceModelWithRealtime[]
@@ -29,7 +29,7 @@ type DeviceTableProps = {
   onContinueWorkflow: (device: DeviceModelWithRealtime) => void
 }
 
-export default function DeviceTable({
+function DeviceTable({
   devices,
   loading,
   randomLoading,
@@ -252,3 +252,5 @@ export default function DeviceTable({
     </WrapTable>
   )
 }
+
+export default memo(DeviceTable)

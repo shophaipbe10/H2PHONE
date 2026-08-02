@@ -1,17 +1,17 @@
 import { message, Spin } from 'antd'
-import { useEffect, useRef } from 'react'
-import { MdOutlinePhoneIphone } from 'react-icons/md'
+import { memo, useEffect, useRef } from 'react'
+import { IMAGES } from '@/constants/IMAGES'
 import useDeviceMirror from '@/hooks/useDeviceMirror'
 import { useRunDeviceCommandMutation } from '@/services/devices.service'
 import type { DeviceMirrorActionKey, DeviceMirrorStreamOptions, MirrorControlPoint } from '@/types/deviceMirror.types'
-import type { DeviceModelWithRealtime } from '@/types/devices.types'
 import { axiosInstance } from '@/utils/axiosInstance'
-import { getDeviceKey } from '@/utils/device'
 import { notiError } from '@/utils/notiError'
 import DeviceActionPanel from '../DeviceActionPanel'
 
 type Props = {
-  device: DeviceModelWithRealtime
+  serial: string
+  deviceName: string
+  deviceStatus?: string
   order: number
   screenWidth: number
   labelOpacity: number
@@ -20,12 +20,14 @@ type Props = {
   deviceIdVisible: boolean
   streamOptions: DeviceMirrorStreamOptions
   active: boolean
-  onActiveChange: (active: boolean) => void
+  onActiveChange: (serial: string, active: boolean) => void
   onOpenAdb: (serial: string) => void
 }
 
-export default function DeviceMirrorCard({
-  device,
+function DeviceMirrorCard({
+  serial,
+  deviceName,
+  deviceStatus,
   order,
   screenWidth,
   labelOpacity,
@@ -37,19 +39,13 @@ export default function DeviceMirrorCard({
   onActiveChange,
   onOpenAdb,
 }: Props) {
-  const serial = getDeviceKey(device)
   const pointerStart = useRef<MirrorControlPoint | null>(null)
   const tapTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const keyboardQueue = useRef<Promise<void>>(Promise.resolve())
-  const { canvasRef, streamSize, controlSize, state, error, retry } = useDeviceMirror(serial, streamOptions)
+  const realtimeStatus = deviceStatus?.trim().toLowerCase()
+  const mirrorEnabled = !realtimeStatus || realtimeStatus === 'online'
+  const { canvasRef, streamSize, controlSize, state, retry } = useDeviceMirror(serial, streamOptions, mirrorEnabled)
   const [runCommand] = useRunDeviceCommandMutation()
-  const deviceOnline = device.deviceStatus?.trim().toLowerCase() === 'online'
-  const previousDeviceOnline = useRef(deviceOnline)
-
-  useEffect(() => {
-    if (deviceOnline && !previousDeviceOnline.current) retry()
-    previousDeviceOnline.current = deviceOnline
-  }, [deviceOnline, retry])
 
   useEffect(
     () => () => {
@@ -158,7 +154,6 @@ export default function DeviceMirrorCard({
     })
   }
 
-  const deviceName = device.model || device.Model || serial
   const screenAspectRatio = streamSize.width && streamSize.height ? `${streamSize.width} / ${streamSize.height}` : '776 / 1600'
 
   return (
@@ -178,15 +173,15 @@ export default function DeviceMirrorCard({
               </div>
             )}
             {(state === 'reconnecting' || state === 'error') && (
-              <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-slate-950/95 px-5 text-center text-sm text-white backdrop-blur-[1px]">
-                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-500/15 text-2xl text-red-400">
-                  <MdOutlinePhoneIphone />
-                </div>
-                <div>
-                  <p className="font-semibold">Mất kết nối</p>
-                  <p className="mt-1 text-xs text-slate-400">{error}</p>
-                  <p className="mt-2 text-xs font-medium text-blue-300">Đang tự động kết nối lại...</p>
-                </div>
+              <div className="absolute inset-0 z-20 flex items-center justify-center overflow-hidden bg-slate-950 px-5 text-center">
+                <img
+                  src={IMAGES.logo}
+                  alt=""
+                  aria-hidden="true"
+                  className="absolute inset-0 h-full w-full object-cover opacity-55"
+                />
+                <div className="absolute inset-0 bg-slate-950/35" />
+                <p className="relative text-sm font-semibold text-white drop-shadow-md">Đang tự động kết nối lại...</p>
               </div>
             )}
             <canvas
@@ -205,7 +200,7 @@ export default function DeviceMirrorCard({
                 event.preventDefault()
                 if (tapTimer.current) clearTimeout(tapTimer.current)
                 tapTimer.current = null
-                onActiveChange(true)
+                onActiveChange(serial, true)
                 event.currentTarget.focus()
               }}
             />
@@ -223,7 +218,7 @@ export default function DeviceMirrorCard({
                   </div>
                 )}
                 {deviceIdVisible && (
-                  <div className="mt-1 truncate font-semibold" style={{ fontSize: Math.max(10, screenWidth * 0.04) }}>
+                  <div className="mt-1 truncate font-semibold" style={{ fontSize: Math.max(12, screenWidth * 0.045) }}>
                     {serial}
                   </div>
                 )}
@@ -236,7 +231,7 @@ export default function DeviceMirrorCard({
       {active && (
         <DeviceActionPanel
           deviceName={deviceName}
-          onClose={() => onActiveChange(false)}
+          onClose={() => onActiveChange(serial, false)}
           onAction={handleAction}
           onNavigate={(keyCode) => void control({ action: 'key', keyCode })}
         />
@@ -244,3 +239,5 @@ export default function DeviceMirrorCard({
     </div>
   )
 }
+
+export default memo(DeviceMirrorCard)

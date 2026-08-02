@@ -1,12 +1,13 @@
 import { CrownOutlined, PushpinOutlined, SettingOutlined } from '@ant-design/icons'
 import { Form, message, Popover, Tooltip } from 'antd'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { MdOutlinePhoneIphone } from 'react-icons/md'
 import { IMAGES } from '@/constants/IMAGES'
 import type { DeviceMirrorDisplaySettings } from '@/types/deviceMirror.types'
 import type { DeviceActionLoading, DeviceModelWithRealtime } from '@/types/devices.types'
 import {
   useContinueWorkflowAfterCycleMutation,
+  useGetRunningWorkflowsQuery,
   useGetWorkflowsQuery,
   useRunWorkflowMutation,
   useStopWorkflowAfterCycleMutation,
@@ -23,11 +24,12 @@ type Props = {
   value: DeviceMirrorDisplaySettings
   onChange: (value: DeviceMirrorDisplaySettings) => void
   onOpenAdb: (deviceIds: string[]) => void
+  onOpenLogs: (deviceIds: string[]) => void
 }
 
 type CenterTab = 'devices' | 'settings' | 'version'
 
-export default function DeviceMirrorControlCenter({ devices, value, onChange, onOpenAdb }: Props) {
+export default function DeviceMirrorControlCenter({ devices, value, onChange, onOpenAdb, onOpenLogs }: Props) {
   const [workflowForm] = Form.useForm()
   const [selectedDevices, setSelectedDevices] = useState<string[]>([])
   const [popoverOpen, setPopoverOpen] = useState(false)
@@ -36,29 +38,41 @@ export default function DeviceMirrorControlCenter({ devices, value, onChange, on
   const [actionsOpen, setActionsOpen] = useState(false)
   const [workflowOpen, setWorkflowOpen] = useState(false)
   const [selectedWorkflowId, setSelectedWorkflowId] = useState<string>()
+  const [startingWorkflowDeviceIds, setStartingWorkflowDeviceIds] = useState<string[]>([])
   const [actionLoading, setActionLoading] = useState<DeviceActionLoading>(null)
 
   const { data: workflows = [], isLoading: workflowsLoading } = useGetWorkflowsQuery(undefined, { skip: !workflowOpen })
+  const { data: serverRunningDeviceIds = [] } = useGetRunningWorkflowsQuery()
   const [runWorkflow] = useRunWorkflowMutation()
   const [stopWorkflow] = useStopWorkflowMutation()
   const [stopWorkflowAfterCycle] = useStopWorkflowAfterCycleMutation()
   const [continueWorkflowAfterCycle] = useContinueWorkflowAfterCycleMutation()
+  const runningWorkflowDeviceIds = useMemo(
+    () => [...new Set([...serverRunningDeviceIds, ...startingWorkflowDeviceIds])],
+    [serverRunningDeviceIds, startingWorkflowDeviceIds],
+  )
+  const workflowOptions = useMemo(
+    () => workflows.map((workflow) => ({ label: workflow.name, value: workflow.id })),
+    [workflows],
+  )
 
   const runSelectedWorkflow = async () => {
     if (!selectedWorkflowId || selectedDevices.length === 0) return
-    setActionLoading('run')
+    const workflowId = selectedWorkflowId
+    const targetDeviceIds = [...selectedDevices]
+    setStartingWorkflowDeviceIds((current) => [...new Set([...current, ...targetDeviceIds])])
+    setWorkflowOpen(false)
+    setSelectedWorkflowId(undefined)
+    workflowForm.resetFields()
     try {
-      await Promise.all(selectedDevices.map((deviceId) =>
-        runWorkflow({ deviceIds: [deviceId], workflowId: selectedWorkflowId, runMode: 'sequential' }).unwrap(),
+      await Promise.all(targetDeviceIds.map((deviceId) =>
+        runWorkflow({ deviceIds: [deviceId], workflowId, runMode: 'sequential' }).unwrap(),
       ))
-      message.success(`Đã chạy luồng trên ${selectedDevices.length} thiết bị`)
-      setWorkflowOpen(false)
-      setSelectedWorkflowId(undefined)
-      workflowForm.resetFields()
+      message.success(`Đã chạy luồng trên ${targetDeviceIds.length} thiết bị`)
     } catch (error) {
       notiError(error, 'Chạy luồng thất bại')
     } finally {
-      setActionLoading(null)
+      setStartingWorkflowDeviceIds((current) => current.filter((deviceId) => !targetDeviceIds.includes(deviceId)))
     }
   }
 
@@ -124,6 +138,7 @@ export default function DeviceMirrorControlCenter({ devices, value, onChange, on
           <DevicesTab
             devices={devices}
             selectedDevices={selectedDevices}
+            runningWorkflowDeviceIds={runningWorkflowDeviceIds}
             actionsOpen={actionsOpen}
             actionLoading={actionLoading}
             onSelectedDevicesChange={setSelectedDevices}
@@ -133,6 +148,7 @@ export default function DeviceMirrorControlCenter({ devices, value, onChange, on
             onStopAfterCycle={() => void stopSelectedWorkflows(true)}
             onContinue={() => void continueSelectedWorkflows()}
             onOpenAdb={() => onOpenAdb(selectedDevices)}
+            onOpenLogs={() => onOpenLogs(selectedDevices)}
           />
         )}
         {centerTab === 'settings' && <SettingsTab value={value} onChange={onChange} />}
@@ -170,7 +186,7 @@ export default function DeviceMirrorControlCenter({ devices, value, onChange, on
         form={workflowForm}
         deviceIds={selectedDevices}
         workflowId={selectedWorkflowId}
-        workflowOptions={workflows.map((workflow) => ({ label: workflow.name, value: workflow.id }))}
+        workflowOptions={workflowOptions}
         loading={workflowsLoading}
         running={actionLoading === 'run'}
         onWorkflowChange={setSelectedWorkflowId}
