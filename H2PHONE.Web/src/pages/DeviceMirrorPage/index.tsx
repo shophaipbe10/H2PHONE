@@ -20,7 +20,7 @@ const defaultDisplaySettings: DeviceMirrorDisplaySettings = {
   deviceLabelOpacity: 1,
   deviceLabelColor: '#38BDF8',
   deviceCodeVisible: true,
-  deviceIdVisible: false,
+  deviceIdVisible: true,
   screenGap: 16,
   smallScreenLayout: 'auto',
   fixedColumns: 4,

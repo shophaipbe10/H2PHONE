@@ -255,16 +255,15 @@ function DeviceMirrorCard({
               </div>
             )}
             {(state === 'reconnecting' || state === 'error') && (
-              <div className="absolute inset-0 z-20 flex items-center justify-center overflow-hidden bg-slate-950 px-5 text-center">
-                <img src={IMAGES.logo} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover opacity-55" />
-                <div className="absolute inset-0 bg-slate-950/35" />
-                <p className="relative text-sm font-semibold text-white drop-shadow-md">Đang tự động kết nối lại...</p>
+              <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 overflow-hidden bg-white p-5 text-center">
+                <img src={IMAGES.logo} alt="" aria-hidden="true" className="max-h-[70%] w-full object-contain" />
+                <p className="text-center text-base font-semibold text-[var(--theme-primary)]">Đang tự động kết nối lại...</p>
               </div>
             )}
             {(screenPowerOff || screenTurningOn) && (
               <div className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center gap-4 overflow-hidden bg-white p-5">
                 <img src={IMAGES.logo} alt="" aria-hidden="true" className="max-h-[70%] w-full object-contain" />
-                <p className="text-center text-base font-bold text-[var(--theme-primary)]">
+                <p className="text-center text-base font-semibold text-[var(--theme-primary)]">
                   {screenTurningOn ? 'Đang bật màn hình...' : 'Màn hình đã tắt'}
                 </p>
               </div>
