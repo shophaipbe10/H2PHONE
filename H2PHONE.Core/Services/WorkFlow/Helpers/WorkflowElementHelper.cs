@@ -19,7 +19,8 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
             string value,
             double timeoutSeconds,
             bool autoScroll = false,
-            int maxScrollAttempts = 5
+            int maxScrollAttempts = 5,
+            CancellationToken cancellationToken = default
         )
         {
             if (string.IsNullOrWhiteSpace(deviceId))
@@ -58,6 +59,7 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
 
             for (int scrollAttempt = 0; scrollAttempt <= safeMaxScrollAttempts; scrollAttempt++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 DateTime viewportStartedAt = DateTime.UtcNow;
                 string lastXml = string.Empty;
 
@@ -65,7 +67,7 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
                 // đó mới cuộn, tránh mỗi lần dump UI lại trở thành một lần cuộn.
                 while ((DateTime.UtcNow - viewportStartedAt).TotalSeconds < safeTimeoutSeconds)
                 {
-                    lastXml = await DumpUiXmlAsync(deviceId);
+                    lastXml = await DumpUiXmlAsync(deviceId, cancellationToken);
 
                     ElementBounds? bounds = FindElementBounds(
                         lastXml,
@@ -78,7 +80,7 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
                         return bounds;
                     }
 
-                    await Task.Delay(FindRetryDelayMilliseconds);
+                    await Task.Delay(FindRetryDelayMilliseconds, cancellationToken);
                 }
 
                 if (scrollAttempt < safeMaxScrollAttempts)
@@ -97,7 +99,7 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
                         }
                     }
 
-                    await Task.Delay(FindRetryDelayMilliseconds);
+                    await Task.Delay(FindRetryDelayMilliseconds, cancellationToken);
                 }
             }
 
@@ -136,7 +138,8 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
             string deviceId,
             string by,
             string value,
-            double timeoutSeconds
+            double timeoutSeconds,
+            CancellationToken cancellationToken = default
         )
         {
             string normalizedBy = NormalizeBy(by);
@@ -150,7 +153,8 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
             DateTime startedAt = DateTime.UtcNow;
             while ((DateTime.UtcNow - startedAt).TotalSeconds < safeTimeoutSeconds)
             {
-                XElement? element = FindElement(DumpDocument(await DumpUiXmlAsync(deviceId)), normalizedBy, normalizedValue);
+                cancellationToken.ThrowIfCancellationRequested();
+                XElement? element = FindElement(DumpDocument(await DumpUiXmlAsync(deviceId, cancellationToken)), normalizedBy, normalizedValue);
                 if (element != null)
                 {
                     string elementText = element.Attribute("text")?.Value ?? string.Empty;
@@ -159,7 +163,7 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
                         : elementText;
                 }
 
-                await Task.Delay(FindRetryDelayMilliseconds);
+                await Task.Delay(FindRetryDelayMilliseconds, cancellationToken);
             }
 
             return null;
@@ -209,7 +213,8 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
         }
 
         private static async Task<string> DumpUiXmlAsync(
-            string deviceId
+            string deviceId,
+            CancellationToken cancellationToken
         )
         {
             const string dumpFilePath =
@@ -240,7 +245,8 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
                 )
                 {
                     await Task.Delay(
-                        DumpReadRetryDelayMilliseconds
+                        DumpReadRetryDelayMilliseconds,
+                        cancellationToken
                     );
 
                     string output = ADBService.Shell(
@@ -256,11 +262,13 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
                     {
                         await File.WriteAllTextAsync(
                             localDumpFilePath,
-                            xml
+                            xml,
+                            cancellationToken
                         );
 
                         return await File.ReadAllTextAsync(
-                            localDumpFilePath
+                            localDumpFilePath,
+                            cancellationToken
                         );
                     }
                 }

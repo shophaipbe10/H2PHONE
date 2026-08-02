@@ -19,6 +19,7 @@ type Props = {
   onClose: () => void
   onAction: (key: DeviceMirrorActionKey) => void
   onNavigate: (keyCode: DeviceMirrorNavigationKey) => void
+  disabledActions?: DeviceMirrorActionKey[]
 }
 
 const actions: Array<{ key: DeviceMirrorActionKey; icon: React.ReactNode; label: string; danger?: boolean }> = [
@@ -34,7 +35,7 @@ const actions: Array<{ key: DeviceMirrorActionKey; icon: React.ReactNode; label:
   { key: 'rotate', icon: <RotateRightOutlined />, label: 'Xoay phải' },
 ]
 
-export default function DeviceActionPanel({ deviceName, onClose, onAction, onNavigate }: Props) {
+export default function DeviceActionPanel({ deviceName, onClose, onAction, onNavigate, disabledActions = [] }: Props) {
   const [search, setSearch] = useState('')
   const visibleActions = useMemo(() => {
     const keyword = search.trim().toLocaleLowerCase('vi')
@@ -59,7 +60,7 @@ export default function DeviceActionPanel({ deviceName, onClose, onAction, onNav
 
       <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
         {visibleActions.map((item) => (
-          <button key={item.key} type="button" className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm transition hover:bg-blue-50 ${item.danger ? 'text-red-500' : 'text-slate-600'}`} onClick={() => onAction(item.key)}>
+          <button key={item.key} type="button" disabled={disabledActions.includes(item.key)} className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm transition disabled:cursor-not-allowed disabled:opacity-50 ${disabledActions.includes(item.key) ? '' : 'hover:bg-blue-50'} ${item.danger ? 'text-red-500' : 'text-slate-600'}`} onClick={() => onAction(item.key)}>
             <span className="flex w-5 shrink-0 justify-center text-base text-slate-400">{item.icon}</span>
             <span className="truncate">{item.label}</span>
           </button>

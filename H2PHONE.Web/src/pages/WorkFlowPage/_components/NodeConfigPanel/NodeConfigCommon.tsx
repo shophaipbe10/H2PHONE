@@ -34,7 +34,7 @@ const selectorHelp: Record<string, { description: string; example: string; match
   },
   resourceIdContains: {
     description: 'Khớp phần ổn định của resource-id, phù hợp khi package của app clone thay đổi.',
-    example: ':id/btn... hoặc bbtn...',
+    example: ':id/btn... hoặc btn...',
     matches: 'Ví dụ khớp com.example.clone123:id/btnLoginOrRegister1 mà không phụ thuộc tên package.',
   },
   contentDesc: {

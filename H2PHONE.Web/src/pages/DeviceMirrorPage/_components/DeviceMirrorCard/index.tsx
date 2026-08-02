@@ -2,7 +2,7 @@ import { message, Spin } from 'antd'
 import { memo, useEffect, useRef } from 'react'
 import { IMAGES } from '@/constants/IMAGES'
 import useDeviceMirror from '@/hooks/useDeviceMirror'
-import { useRunDeviceCommandMutation } from '@/services/devices.service'
+import { useInstallDeviceApkMutation, useRunDeviceCommandMutation } from '@/services/devices.service'
 import type { DeviceMirrorActionKey, DeviceMirrorStreamOptions, MirrorControlPoint } from '@/types/deviceMirror.types'
 import { axiosInstance } from '@/utils/axiosInstance'
 import { notiError } from '@/utils/notiError'
@@ -42,10 +42,12 @@ function DeviceMirrorCard({
   const pointerStart = useRef<MirrorControlPoint | null>(null)
   const tapTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const keyboardQueue = useRef<Promise<void>>(Promise.resolve())
+  const apkInputRef = useRef<HTMLInputElement | null>(null)
   const realtimeStatus = deviceStatus?.trim().toLowerCase()
   const mirrorEnabled = !realtimeStatus || realtimeStatus === 'online'
   const { canvasRef, streamSize, controlSize, state, retry } = useDeviceMirror(serial, streamOptions, mirrorEnabled)
   const [runCommand] = useRunDeviceCommandMutation()
+  const [installApk, { isLoading: isInstallingApk }] = useInstallDeviceApkMutation()
 
   useEffect(
     () => () => {
@@ -54,7 +56,7 @@ function DeviceMirrorCard({
     [],
   )
 
-  const getPoint = (event: React.PointerEvent<HTMLCanvasElement>): MirrorControlPoint | null => {
+  const getPoint = (event: { currentTarget: HTMLCanvasElement; clientX: number; clientY: number }): MirrorControlPoint | null => {
     const rect = event.currentTarget.getBoundingClientRect()
     const sourceWidth = controlSize.width || event.currentTarget.width
     const sourceHeight = controlSize.height || event.currentTarget.height
@@ -105,6 +107,19 @@ function DeviceMirrorCard({
     }
   }
 
+  const handlePaste = (event: React.ClipboardEvent<HTMLCanvasElement>) => {
+    if (!active) return
+
+    const pastedText = event.clipboardData.getData('text').replace(/\r?\n/g, ' ')
+    if (!pastedText) return
+
+    event.preventDefault()
+    const characters = Array.from(pastedText)
+    for (let index = 0; index < characters.length; index += 32) {
+      enqueueControl({ action: 'text', text: characters.slice(index, index + 32).join('') })
+    }
+  }
+
   const executeCommand = async (command: string, successMessage: string) => {
     try {
       await runCommand({ deviceId: serial, tool: 'adb', command }).unwrap()
@@ -117,6 +132,7 @@ function DeviceMirrorCard({
   const handleAction = (key: DeviceMirrorActionKey) => {
     if (!active) return
     if (key === 'refresh') retry()
+    else if (key === 'install') apkInputRef.current?.click()
     else if (key === 'settings') void executeCommand('shell am start -a android.settings.SETTINGS', 'Đã mở cài đặt Android')
     else if (key === 'power') void executeCommand('shell input keyevent KEYCODE_POWER', 'Đã gửi lệnh bật / tắt màn hình')
     else if (key === 'rotate')
@@ -154,12 +170,34 @@ function DeviceMirrorCard({
     })
   }
 
+  const handleApkSelected = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+
+    if (!file.name.toLowerCase().endsWith('.apk')) {
+      message.warning('Vui lòng chọn đúng file APK')
+      return
+    }
+
+    const messageKey = `install-apk-${serial}`
+    message.loading({ key: messageKey, content: `Đang cài ${file.name}...`, duration: 0 })
+    try {
+      await installApk({ deviceId: serial, file }).unwrap()
+      message.success({ key: messageKey, content: `Đã cài đặt ${file.name} thành công` })
+    } catch (error) {
+      message.destroy(messageKey)
+      notiError(error, 'Cài đặt APK thất bại')
+    }
+  }
+
   const screenAspectRatio = streamSize.width && streamSize.height ? `${streamSize.width} / ${streamSize.height}` : '776 / 1600'
 
   return (
     <div className="relative" style={{ width: screenWidth + 6 }}>
       <article
         className={`relative w-full overflow-hidden rounded-[24px] border-[4px] bg-blue-50 transition-all duration-200 ${active ? 'z-30 border-[var(--theme-primary)] shadow-[0_16px_34px_rgba(37,99,235,0.34)] ring-1 ring-blue-300' : 'border-[#75BFFF] shadow-[0_6px_16px_rgba(37,99,235,0.22)]'}`}
+        onDoubleClick={() => onActiveChange(serial, true)}
       >
         <div className="relative mx-auto w-full overflow-hidden rounded-[20px] bg-slate-950" style={{ maxWidth: screenWidth }}>
           <div
@@ -196,12 +234,17 @@ function DeviceMirrorCard({
               }}
               onPointerUp={handlePointerUp}
               onKeyDown={handleKeyDown}
+              onPaste={handlePaste}
               onDoubleClick={(event) => {
                 event.preventDefault()
                 if (tapTimer.current) clearTimeout(tapTimer.current)
                 tapTimer.current = null
                 onActiveChange(serial, true)
                 event.currentTarget.focus()
+                const point = getPoint(event)
+                if (point) {
+                  void control({ action: 'double_tap', x: point.x, y: point.y })
+                }
               }}
             />
             {(deviceCodeVisible || deviceIdVisible) && (
@@ -229,12 +272,22 @@ function DeviceMirrorCard({
       </article>
 
       {active && (
-        <DeviceActionPanel
-          deviceName={deviceName}
-          onClose={() => onActiveChange(serial, false)}
-          onAction={handleAction}
-          onNavigate={(keyCode) => void control({ action: 'key', keyCode })}
-        />
+        <>
+          <input
+            ref={apkInputRef}
+            type="file"
+            accept=".apk,application/vnd.android.package-archive"
+            className="hidden"
+            onChange={(event) => void handleApkSelected(event)}
+          />
+          <DeviceActionPanel
+            deviceName={deviceName}
+            onClose={() => onActiveChange(serial, false)}
+            onAction={handleAction}
+            onNavigate={(keyCode) => void control({ action: 'key', keyCode })}
+            disabledActions={isInstallingApk ? ['install'] : []}
+          />
+        </>
       )}
     </div>
   )

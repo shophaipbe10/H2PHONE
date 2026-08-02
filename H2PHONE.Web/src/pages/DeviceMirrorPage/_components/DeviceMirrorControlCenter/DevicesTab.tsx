@@ -1,4 +1,12 @@
-import { CodeOutlined, DownOutlined, FileSearchOutlined, PauseCircleOutlined, PlayCircleOutlined, StopOutlined, UpOutlined } from '@ant-design/icons'
+import {
+  CodeOutlined,
+  DownOutlined,
+  FileSearchOutlined,
+  PauseCircleOutlined,
+  PlayCircleOutlined,
+  StopOutlined,
+  UpOutlined,
+} from '@ant-design/icons'
 import { Checkbox } from 'antd'
 import { useMemo } from 'react'
 import ActionButton from '@/components/ActionButton'
@@ -141,18 +149,26 @@ export default function DevicesTab({
                   )
                 }
               />
-              <span className="w-6 text-xs text-slate-400">{String(index + 1).padStart(2, '0')}</span>
+              <span className="w-6 text-sm font-semibold text-blue-700">{String(index + 1).padStart(2, '0')}</span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm text-[var(--text-secondary)]">{device.model || device.Model || serial}</span>
+                <span className="block truncate text-base font-semibold text-[var(--text-primary)]">
+                  {device.model || device.Model || serial}
+                </span>
                 {isRunning && device.descriptionStatus && (
-                  <span className="mt-0.5 block truncate text-[10px] text-slate-500" title={device.descriptionStatus}>
+                  <span className="mt-0.5 block truncate text-xs font-medium text-blue-600" title={device.descriptionStatus}>
                     {device.descriptionStatus}
                   </span>
                 )}
               </span>
               <div className="flex shrink-0 items-center gap-1">
-                <Badge tone={isOnline ? 'success' : 'error'} className="!px-2.5 !py-1.5 !text-[10px]">{isOnline ? 'Online' : 'Offline'}</Badge>
-                {isRunning && <Badge tone="processing" className="!px-2.5 !py-1.5 !text-[10px]">Đang chạy</Badge>}
+                <Badge tone={isOnline ? 'success' : 'error'} className="!px-2.5 !py-1.5 !text-xs !font-semibold">
+                  {isOnline ? 'Online' : 'Offline'}
+                </Badge>
+                {isRunning && (
+                  <Badge tone="processing" className="!px-2.5 !py-1.5 !text-xs !font-semibold">
+                    Đang chạy
+                  </Badge>
+                )}
               </div>
             </label>
           )

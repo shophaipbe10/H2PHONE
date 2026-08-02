@@ -151,6 +151,24 @@ export const devicesApi = baseApi.injectEndpoints({
         { type: 'DeviceConfig', id: deviceId },
       ],
     }),
+
+    installDeviceApk: builder.mutation<
+      { deviceId: string; fileName: string },
+      { deviceId: string; file: File }
+    >({
+      query: ({ deviceId, file }) => {
+        const body = new FormData()
+        body.append('file', file)
+        return {
+          url: `/devices/${encodeURIComponent(deviceId)}/install-apk`,
+          method: 'POST',
+          data: body,
+          headers: { 'Content-Type': 'multipart/form-data' },
+        }
+      },
+      transformResponse: (response: ApiResponse<{ deviceId: string; fileName: string }>) => getResponseData(response),
+      invalidatesTags: (_result, _error, { deviceId }) => ['Devices', { type: 'DeviceConfig', id: deviceId }],
+    }),
   }),
 })
 
@@ -161,4 +179,5 @@ export const {
   useGetDeviceConfigQuery,
   useSaveDeviceConfigMutation,
   useRunDeviceCommandMutation,
+  useInstallDeviceApkMutation,
 } = devicesApi

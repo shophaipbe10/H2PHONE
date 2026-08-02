@@ -65,10 +65,11 @@ export default function DeviceMirrorControlCenter({ devices, value, onChange, on
     setSelectedWorkflowId(undefined)
     workflowForm.resetFields()
     try {
-      await Promise.all(targetDeviceIds.map((deviceId) =>
+      const results = await Promise.all(targetDeviceIds.map((deviceId) =>
         runWorkflow({ deviceIds: [deviceId], workflowId, runMode: 'sequential' }).unwrap(),
       ))
-      message.success(`Đã chạy luồng trên ${targetDeviceIds.length} thiết bị`)
+      const successfulCount = results.filter((result) => result.results.some((item) => item.success)).length
+      message.success(`Đã gửi thao tác tới ${successfulCount}/${targetDeviceIds.length} thiết bị`)
     } catch (error) {
       notiError(error, 'Chạy luồng thất bại')
     } finally {
@@ -78,12 +79,14 @@ export default function DeviceMirrorControlCenter({ devices, value, onChange, on
 
   const stopSelectedWorkflows = async (afterCurrentCycle: boolean) => {
     if (selectedDevices.length === 0) return
+    const targetDeviceIds = [...selectedDevices]
     setActionLoading(afterCurrentCycle ? 'stop-after' : 'stop')
     try {
-      await Promise.all(selectedDevices.map((deviceId) =>
+      const results = await Promise.all(targetDeviceIds.map((deviceId) =>
         (afterCurrentCycle ? stopWorkflowAfterCycle(deviceId) : stopWorkflow(deviceId)).unwrap(),
       ))
-      message.success(afterCurrentCycle ? 'Đã yêu cầu dừng sau lượt hiện tại' : 'Đã gửi lệnh dừng ngay')
+      const successfulCount = results.filter((result) => result.success).length
+      message.success(`Đã gửi thao tác tới ${successfulCount}/${targetDeviceIds.length} thiết bị`)
     } catch (error) {
       notiError(error, afterCurrentCycle ? 'Không thể dừng sau lượt hiện tại' : 'Dừng luồng thất bại')
     } finally {
@@ -93,12 +96,12 @@ export default function DeviceMirrorControlCenter({ devices, value, onChange, on
 
   const continueSelectedWorkflows = async () => {
     if (selectedDevices.length === 0) return
+    const targetDeviceIds = [...selectedDevices]
     setActionLoading('continue')
     try {
-      const results = await Promise.all(selectedDevices.map((deviceId) => continueWorkflowAfterCycle(deviceId).unwrap()))
+      const results = await Promise.all(targetDeviceIds.map((deviceId) => continueWorkflowAfterCycle(deviceId).unwrap()))
       const continuedCount = results.filter((result) => result.success).length
-      if (continuedCount > 0) message.success(`Đã tiếp tục luồng trên ${continuedCount} thiết bị`)
-      if (continuedCount < selectedDevices.length) message.warning(`${selectedDevices.length - continuedCount} thiết bị không thể tiếp tục`)
+      message.success(`Đã gửi thao tác tới ${continuedCount}/${targetDeviceIds.length} thiết bị`)
     } catch (error) {
       notiError(error, 'Tiếp tục luồng thất bại')
     } finally {

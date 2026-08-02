@@ -38,15 +38,15 @@ namespace H2PHONE.Core.Services.Notifications
             string actionText = string.IsNullOrWhiteSpace(node.ActionText)
                 ? "(không có nội dung)"
                 : node.ActionText.Trim();
-            List<string> messageLines = new()
-            {
+            List<string> messageLines =
+            [
                 "🚨 H2 PHONE - Node chạy lỗi",
                 $"Device: {deviceId}",
                 $"Node: {actionText}",
                 $"Loại: {node.Type}",
                 $"Node ID: {node.Id}",
                 $"Lỗi: {exception.Message}"
-            };
+            ];
 
             string? linkCode = GetVariableText(variables, "linkCode");
             if (!string.IsNullOrWhiteSpace(linkCode))
@@ -72,6 +72,7 @@ namespace H2PHONE.Core.Services.Notifications
             WorkflowNodeRequest node,
             string activeLink,
             IReadOnlyCollection<LinkQuotaService.ProgressSnapshot> linkProgress,
+            int completedCycleCount,
             CancellationToken cancellationToken = default
         )
         {
@@ -82,18 +83,20 @@ namespace H2PHONE.Core.Services.Notifications
                 );
             }
 
-            List<string> messageLines = new()
-            {
-                "✅ H2 PHONE - Hoàn thành một lượt vòng lặp",
+            List<string> messageLines =
+            [
+                $"✅ H2 PHONE - Hoàn thành {completedCycleCount} lượt vòng lặp",
                 $"Device: {deviceId}",
                 $"Node: {node.ActionText.Trim()}",
                 $"Link vừa chạy: {activeLink}",
                 "Thống kê toàn bộ link:"
-            };
-            messageLines.AddRange(linkProgress.Select(item =>
-                $"• {item.Url}: {item.Current} / {item.Target}"
-            ));
-            messageLines.Add($"Thời gian: {FormatTelegramTime()}");
+            ];
+            messageLines.AddRange(
+            [
+                .. linkProgress.Select(item => $"• {item.Url}: {item.Current} / {item.Target}"),
+                $"Tổng tất cả link: {linkProgress.Sum(item => item.Current)} / {linkProgress.Sum(item => item.Target)} quota",
+                $"Thời gian: {FormatTelegramTime()}"
+            ]);
 
             string endpoint =
                 $"https://api.telegram.org/bot{BotToken.Trim()}/sendMessage";
@@ -123,17 +126,19 @@ namespace H2PHONE.Core.Services.Notifications
                 );
             }
 
-            List<string> messageLines = new()
-            {
+            List<string> messageLines =
+            [
                 "✅ H2 PHONE - Đã hoàn thành toàn bộ quota",
                 $"Device hoàn tất cuối: {deviceId}",
                 $"Node: {node.ActionText.Trim()}",
                 "Thống kê cuối cùng:"
-            };
-            messageLines.AddRange(quotaProgress.Select(item =>
-                $"• {(item.RunType == "no_reg" ? "NO REG" : "REG")} - {item.Url}: {item.Current} / {item.Target}"
-            ));
-            messageLines.Add($"Thời gian: {FormatTelegramTime()}");
+            ];
+            messageLines.AddRange(
+            [
+                .. quotaProgress.Select(item => $"• {(item.RunType == "no_reg" ? "NO REG" : "REG")} - {item.Url}: {item.Current} / {item.Target}"),
+                $"Tổng tất cả link: {quotaProgress.Sum(item => item.Current)} / {quotaProgress.Sum(item => item.Target)} quota",
+                $"Thời gian: {FormatTelegramTime()}"
+            ]);
 
             string endpoint =
                 $"https://api.telegram.org/bot{BotToken.Trim()}/sendMessage";

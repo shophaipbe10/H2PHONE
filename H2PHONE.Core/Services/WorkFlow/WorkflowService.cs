@@ -835,6 +835,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                             node,
                             reservation.Url,
                             progress,
+                            telegramProgressInterval,
                             cancellationToken
                         );
                     }
@@ -1093,7 +1094,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                         variables,
                         randomDeviceInfoAsync,
                         changeDeviceInfoAsync,
-                        onWarning
+                        onWarning,
+                        cancellationToken
                     );
 
                     await StatusNotifier.NotifyAsync(

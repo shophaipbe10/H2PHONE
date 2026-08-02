@@ -47,9 +47,11 @@ namespace H2PHONE.Core.Services.WorkFlow
                 bool,
                 Task
             > changeDeviceInfoAsync,
-            Action<string>? onWarning = null
+            Action<string>? onWarning = null,
+            CancellationToken cancellationToken = default
         )
         {
+            cancellationToken.ThrowIfCancellationRequested();
             switch (node.Type)
             {
                 case "start":
@@ -89,7 +91,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                 case "click_element":
                     await RunClickElementNodeAsync(
                         deviceId,
-                        node
+                        node,
+                        cancellationToken
                     );
                     return;
 
@@ -97,19 +100,21 @@ namespace H2PHONE.Core.Services.WorkFlow
                     await RunCaptchaNodeAsync(
                         deviceId,
                         node,
-                        variables
+                        variables,
+                        cancellationToken
                     );
                     return;
 
                 case "save_data":
-                    await RunSaveDataNodeAsync(deviceId, node, variables);
+                    await RunSaveDataNodeAsync(deviceId, node, variables).WaitAsync(cancellationToken);
                     return;
 
                 case "extract_element":
                     await RunExtractElementNodeAsync(
                         deviceId,
                         node,
-                        variables
+                        variables,
+                        cancellationToken
                     );
                     return;
 
@@ -149,25 +154,27 @@ namespace H2PHONE.Core.Services.WorkFlow
                         node,
                         randomDeviceInfoAsync,
                         changeDeviceInfoAsync
-                    );
+                    ).WaitAsync(cancellationToken);
                     return;
 
                 case "get_variable":
-                    await _workflowVariableService.GetVariableAsync(deviceId, node, variables);
+                    await _workflowVariableService.GetVariableAsync(deviceId, node, variables).WaitAsync(cancellationToken);
                     return;
 
                 case "set_proxy":
                     await RunSetProxyNodeAsync(
                         deviceId,
                         node,
-                        variables
+                        variables,
+                        cancellationToken
                     );
                     return;
 
                 case "api_request":
                     await RunApiRequestNodeAsync(
                         node,
-                        variables
+                        variables,
+                        cancellationToken
                     );
                     return;
 
@@ -410,7 +417,8 @@ namespace H2PHONE.Core.Services.WorkFlow
 
         private static async Task RunClickElementNodeAsync(
             string deviceId,
-            WorkflowNodeRequest node
+            WorkflowNodeRequest node,
+            CancellationToken cancellationToken
         )
         {
             ClickElementConfig? config =
@@ -454,7 +462,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                         value,
                         config.TimeoutSeconds,
                         config.AutoScroll,
-                        config.MaxScrollAttempts
+                        config.MaxScrollAttempts,
+                        cancellationToken
                     );
 
             if (bounds == null)
@@ -469,7 +478,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 $"input tap {bounds.CenterX} {bounds.CenterY}"
             );
 
-            await Task.Delay(500);
+            await Task.Delay(500, cancellationToken);
         }
 
         private static void RunTypeTextNode(
@@ -547,7 +556,8 @@ namespace H2PHONE.Core.Services.WorkFlow
         private static async Task RunExtractElementNodeAsync(
             string deviceId,
             WorkflowNodeRequest node,
-            Dictionary<string, object?> variables
+            Dictionary<string, object?> variables,
+            CancellationToken cancellationToken
         )
         {
             ExtractElementConfig? config =
@@ -576,7 +586,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                 deviceId,
                 by,
                 value,
-                config.TimeoutSeconds
+                config.TimeoutSeconds,
+                cancellationToken
             );
 
             if (elementText == null)
@@ -810,7 +821,8 @@ namespace H2PHONE.Core.Services.WorkFlow
         private async Task RunSetProxyNodeAsync(
             string deviceId,
             WorkflowNodeRequest node,
-            Dictionary<string, object?> variables
+            Dictionary<string, object?> variables,
+            CancellationToken cancellationToken
         )
         {
             SetProxyConfig? config =
@@ -863,7 +875,7 @@ namespace H2PHONE.Core.Services.WorkFlow
 
                 for (int retry = 0; retry < 5; retry++)
                 {
-                    await Task.Delay(200);
+                    await Task.Delay(200, cancellationToken);
 
                     currentProxy =
                         ADBService.GetSetting(
@@ -923,7 +935,7 @@ namespace H2PHONE.Core.Services.WorkFlow
 
             for (int retry = 0; retry < 5; retry++)
             {
-                await Task.Delay(200);
+                await Task.Delay(200, cancellationToken);
 
                 currentProxyValue =
                     ADBService.GetSetting(
@@ -971,7 +983,8 @@ namespace H2PHONE.Core.Services.WorkFlow
 
         private static async Task RunApiRequestNodeAsync(
             WorkflowNodeRequest node,
-            Dictionary<string, object?> variables
+            Dictionary<string, object?> variables,
+            CancellationToken cancellationToken
         )
         {
             ApiRequestConfig? config =
@@ -1068,7 +1081,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             }
 
             using HttpResponseMessage response =
-                await HttpClient.SendAsync(request);
+                await HttpClient.SendAsync(request, cancellationToken);
 
             string responseText =
                 await response.Content
@@ -1179,7 +1192,8 @@ namespace H2PHONE.Core.Services.WorkFlow
         private static async Task RunCaptchaNodeAsync(
             string deviceId,
             WorkflowNodeRequest node,
-            Dictionary<string, object?> variables
+            Dictionary<string, object?> variables,
+            CancellationToken cancellationToken
         )
         {
             CaptchaConfig config =
@@ -1202,7 +1216,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                 await ScrcpyService.RecordAndTranscribeEnglishAsync(
                     deviceId,
                     timeLimitSeconds,
-                    config.PlayAudioOnComputer
+                    config.PlayAudioOnComputer,
+                    cancellationToken
                 );
 
             variables[variableName] = result.Text;

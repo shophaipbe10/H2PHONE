@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using H2PHONE.Core.Models.Devices;
 using H2PHONE.Core.Requests.Devices;
+using H2PHONE.Core.Services.Android;
 using H2PHONE.Server.Requests.Devices;
 using H2PHONE.Server.Services.Devices;
 
@@ -57,6 +58,54 @@ namespace H2PHONE.Server.Controllers
             catch (Exception ex)
             {
                 return StatusCode(500, new { success = false, message = ex.Message });
+            }
+        }
+
+        [RequestSizeLimit(1_073_741_824)]
+        [RequestFormLimits(MultipartBodyLengthLimit = 1_073_741_824)]
+        [HttpPost("{deviceId}/install-apk")]
+        public async Task<IActionResult> InstallApk(
+            string deviceId,
+            [FromForm] IFormFile file,
+            CancellationToken cancellationToken
+        )
+        {
+            if (_deviceManager.GetDevice(deviceId) == null)
+                return NotFound(new { success = false, message = "Không tìm thấy thiết bị", deviceId });
+
+            if (file == null || file.Length == 0)
+                return BadRequest(new { success = false, message = "Vui lòng chọn file APK." });
+
+            if (!string.Equals(Path.GetExtension(file.FileName), ".apk", StringComparison.OrdinalIgnoreCase))
+                return BadRequest(new { success = false, message = "File đã chọn không phải APK." });
+
+            string temporaryApkPath = Path.Combine(Path.GetTempPath(), $"h2phone-{Guid.NewGuid():N}.apk");
+            try
+            {
+                await using (FileStream stream = System.IO.File.Create(temporaryApkPath))
+                    await file.CopyToAsync(stream, cancellationToken);
+
+                bool installed = await Task.Run(() => ADBService.InstallApk(temporaryApkPath, deviceId), cancellationToken);
+                if (!installed)
+                    return StatusCode(500, new { success = false, message = "ADB không thể cài đặt file APK." });
+
+                return Ok(new
+                {
+                    success = true,
+                    data = new { deviceId, fileName = Path.GetFileName(file.FileName) }
+                });
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return StatusCode(499, new { success = false, message = "Đã hủy cài đặt APK." });
+            }
+            catch (Exception error)
+            {
+                return StatusCode(500, new { success = false, message = error.Message });
+            }
+            finally
+            {
+                try { System.IO.File.Delete(temporaryApkPath); } catch { }
             }
         }
 

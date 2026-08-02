@@ -78,11 +78,20 @@ public sealed class DeviceMirrorService
         action.ToLowerInvariant() switch
         {
             "tap" => RunAdbAsync(serial, ["shell", "input", "tap", x.ToString(), y.ToString()], cancellationToken),
+            "double_tap" => RunDoubleTapAsync(serial, x, y, cancellationToken),
             "swipe" => RunAdbAsync(serial, ["shell", "input", "swipe", x.ToString(), y.ToString(), x2.ToString(), y2.ToString(), Math.Clamp(duration, 50, 5000).ToString()], cancellationToken),
             "key" when AllowedKeyCodes.Contains(keyCode) => RunAdbAsync(serial, ["shell", "input", "keyevent", keyCode], cancellationToken),
             "text" when !string.IsNullOrEmpty(text) && text.Length <= 64 => RunAdbAsync(serial, ["shell", "input", "text", EscapeInputText(text)], cancellationToken),
             _ => throw new ArgumentException("Thao tác điều khiển không hợp lệ.")
         };
+
+    private static async Task RunDoubleTapAsync(string serial, int x, int y, CancellationToken cancellationToken)
+    {
+        string[] arguments = ["shell", "input", "tap", x.ToString(), y.ToString()];
+        await RunAdbAsync(serial, arguments, cancellationToken);
+        await Task.Delay(80, cancellationToken);
+        await RunAdbAsync(serial, arguments, cancellationToken);
+    }
 
     private static string EscapeInputText(string value)
     {
