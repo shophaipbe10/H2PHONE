@@ -215,3 +215,7 @@ body {
     width: min(280px, calc(100vw - 36px)) !important;
   }
 }
+.device-mirror-control-center .ant-popover-arrow::before {
+  background: #eaf5ff !important;
+  box-shadow: -1px -1px 0 #aad6ff !important;
+}

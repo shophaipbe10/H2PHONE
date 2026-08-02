@@ -1,24 +1,22 @@
 import ActionButton from '@/components/ActionButton'
 import PageSectionHeader from '@/components/PageSectionHeader'
 import Badge from '@/components/Badge'
-import FloatingField from '@/components/FloatingField'
-import { STYLES } from '@/components/FloatingField/floating-presets'
 import {
   AppstoreOutlined,
-  CloseOutlined,
   CodeOutlined,
   PauseCircleOutlined,
   PlayCircleOutlined,
   ReloadOutlined,
   StopOutlined,
 } from '@ant-design/icons'
-import { Form, Modal, message } from 'antd'
+import { Form, message } from 'antd'
 import { useMemo, useState } from 'react'
-import type { DeviceModel, DeviceModelWithRealtime } from '@/types/devices.types'
+import type { DeviceActionLoading, DeviceModel, DeviceModelWithRealtime } from '@/types/devices.types'
 import DeviceTable from './_components/DeviceTable'
 import DeviceRandomModal from './_components/DeviceRandomModal'
 import DeviceWorkflowLogDrawer from './_components/DeviceWorkflowLogDrawer'
-import DeviceCommandDrawer from './_components/DeviceCommandDrawer'
+import DeviceCommandModal from './_components/DeviceCommandModal'
+import WorkflowRunModal from './_components/WorkflowRunModal'
 import { useGetCarriersQuery, useGetCountriesQuery } from '@/services/options.service'
 import { useGetDeviceConfigQuery, useGetDevicesQuery } from '@/services/devices.service'
 import {
@@ -52,7 +50,7 @@ export default function DevicePage() {
   const [workflowModalOpen, setWorkflowModalOpen] = useState(false)
   const [commandDrawerOpen, setCommandDrawerOpen] = useState(false)
   const [workflowTargetDeviceIds, setWorkflowTargetDeviceIds] = useState<string[]>([])
-  const [bulkAction, setBulkAction] = useState<'stop' | 'graceful-stop' | 'continue' | null>(null)
+  const [bulkAction, setBulkAction] = useState<DeviceActionLoading>(null)
   const [selectedWorkflowId, setSelectedWorkflowId] = useState<string | undefined>()
 
   const { data: devices = [], isLoading: isLoadingDevices, isFetching: isFetchingDevices, refetch: refetchDevices } = useGetDevicesQuery()
@@ -216,7 +214,7 @@ export default function DevicePage() {
     }
   }
 
-  const runBulkAction = async (action: 'stop' | 'graceful-stop' | 'continue') => {
+  const runBulkAction = async (action: Exclude<DeviceActionLoading, 'run' | null>) => {
     if (selectedDeviceIds.length === 0) return
 
     const targetDeviceIds = [...selectedDeviceIds]
@@ -226,14 +224,14 @@ export default function DevicePage() {
       const results = await Promise.all(
         targetDeviceIds.map((deviceId) => {
           if (action === 'stop') return stopWorkflow(deviceId).unwrap()
-          if (action === 'graceful-stop') return stopWorkflowAfterCycle(deviceId).unwrap()
+          if (action === 'stop-after') return stopWorkflowAfterCycle(deviceId).unwrap()
           return continueWorkflowAfterCycle(deviceId).unwrap()
         }),
       )
 
       const successfulIds = targetDeviceIds.filter((_, index) => results[index]?.success)
 
-      if (action === 'graceful-stop') {
+      if (action === 'stop-after') {
         setGracefulStopDeviceIds((current) => [...new Set([...current, ...successfulIds])])
       } else if (action === 'continue') {
         setGracefulStopDeviceIds((current) => current.filter((id) => !successfulIds.includes(id)))
@@ -286,9 +284,9 @@ export default function DevicePage() {
             <ActionButton
               variant="warning"
               icon={<PauseCircleOutlined />}
-              loading={bulkAction === 'graceful-stop'}
+              loading={bulkAction === 'stop-after'}
               disabled={!selectedDeviceIds.length || !!bulkAction}
-              onClick={() => runBulkAction('graceful-stop')}
+              onClick={() => runBulkAction('stop-after')}
             >
               Dừng sau lượt hiện tại
             </ActionButton>
@@ -316,7 +314,7 @@ export default function DevicePage() {
               disabled={!selectedDeviceIds.length || !!bulkAction}
               onClick={() => setCommandDrawerOpen(true)}
             >
-              ADB / Scrcpy
+              Lệnh ADB
             </ActionButton>
           </div>
 
@@ -333,8 +331,15 @@ export default function DevicePage() {
         selectedDevice={selectedDevice}
         selectedDeviceIds={selectedDeviceIds}
         onSelectedDeviceIdsChange={setSelectedDeviceIds}
-        workflowStopping={isStoppingWorkflow}
-        workflowGracefulStopping={isStoppingWorkflowAfterCycle || isContinuingWorkflow}
+        actionLoading={
+          isStoppingWorkflow
+            ? 'stop'
+            : isStoppingWorkflowAfterCycle
+              ? 'stop-after'
+              : isContinuingWorkflow
+                ? 'continue'
+                : null
+        }
         gracefulStopDeviceIds={gracefulStopDeviceIds}
         runningWorkflowDeviceIds={runningWorkflowDeviceIds}
         onOpenRandom={handleOpenRandom}
@@ -346,7 +351,7 @@ export default function DevicePage() {
       />
 
       <DeviceWorkflowLogDrawer open={!!logDeviceId} deviceId={logDeviceId} onClose={() => setLogDeviceId('')} />
-      <DeviceCommandDrawer open={commandDrawerOpen} deviceIds={selectedDeviceIds} onClose={() => setCommandDrawerOpen(false)} />
+      <DeviceCommandModal open={commandDrawerOpen} deviceIds={selectedDeviceIds} onClose={() => setCommandDrawerOpen(false)} />
 
       <DeviceRandomModal
         open={open}
@@ -366,108 +371,17 @@ export default function DevicePage() {
         onCountryChange={handleCountryChange}
       />
 
-      <Modal
-        rootClassName="workflow-run-modal"
+      <WorkflowRunModal
         open={workflowModalOpen}
-        onCancel={handleCloseWorkflowModal}
-        width={620}
-        centered
-        destroyOnClose
-        closable={false}
-        title={
-          <div className="border-b border-[#AAD6FF] bg-gradient-to-r from-blue-50 via-sky-50 to-indigo-50 px-5 py-4">
-            <div className="flex items-center justify-between gap-4">
-              <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-blue-500 text-xl text-white shadow-lg shadow-blue-100">
-                  <PlayCircleOutlined />
-                </div>
-
-                <div className="min-w-0">
-                  <h3 className="m-0 truncate bg-gradient-to-r from-blue-700 to-sky-500 bg-clip-text text-lg font-bold text-transparent">
-                    Chạy luồng
-                  </h3>
-                  <div className="mt-1 truncate text-sm font-normal text-slate-500">
-                    {workflowTargetDeviceIds.length ? `${workflowTargetDeviceIds.length} thiết bị` : 'Chưa chọn thiết bị'}
-                  </div>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleCloseWorkflowModal}
-                aria-label="Đóng modal"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#FEE4E2] text-[#D92D20] transition hover:bg-[#FECDCA]"
-              >
-                <CloseOutlined className="text-sm" />
-              </button>
-            </div>
-          </div>
-        }
-        footer={
-          <div className="flex flex-col gap-3 border-t border-[#AAD6FF] bg-white px-5 py-4 shadow-[0px_-2px_4px_0px_#C0E0FF] sm:flex-row sm:items-center sm:justify-between">
-            <div className="text-xs leading-5 text-slate-500">Chọn luồng đã lưu để chạy trên thiết bị này.</div>
-
-            <div className="flex flex-wrap justify-end gap-2">
-              <ActionButton variant="neutral" onClick={handleCloseWorkflowModal} className="border border-[#AAD6FF] hover:border-[#2350DB]">
-                Huỷ
-              </ActionButton>
-              <ActionButton
-                variant="primary"
-                icon={<PlayCircleOutlined />}
-                disabled={!selectedWorkflowId || isLoadingWorkflows}
-                onClick={handleRunWorkflow}
-              >
-                Chạy luồng
-              </ActionButton>
-            </div>
-          </div>
-        }
-        styles={{
-          header: { padding: 0, marginBottom: 0, borderBottom: 'none', background: 'transparent' },
-          content: {
-            padding: 0,
-            overflow: 'hidden',
-            borderRadius: 20,
-            background: 'linear-gradient(169.83deg, #ffffff 0.21%, #e3f3ff 36.32%, #ffffff 80.97%)',
-          },
-          body: { padding: 0, background: 'transparent' },
-          footer: { padding: 0, marginTop: 0, borderTop: 'none', background: 'transparent' },
-        }}
-      >
-        <div className="bg-slate-50 px-5 py-5">
-          <Form form={workflowForm} layout="vertical" className="workflow-run-form [&_.ant-form-item]:!mb-0 [&_.ant-select-single]:!h-10">
-            <section className="flex flex-col gap-4 rounded-2xl border border-[#AAD6FF] bg-white p-4 shadow-[0px_4px_4px_0px_#ACC9FF99]">
-              <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
-                <div>
-                  <div className="font-bold text-[var(--text-primary)]">Thông tin chạy</div>
-                  <div className="mt-1 text-xs text-[var(--text-tertiary)]">Luồng sẽ chạy tuần tự trên thiết bị đã chọn.</div>
-                </div>
-                <Badge tone="blue">{workflowTargetDeviceIds.length} thiết bị</Badge>
-              </div>
-
-              <div className="rounded-xl border border-[#AAD6FF] bg-blue-50/50 px-4 py-3">
-                <div className="text-xs text-[var(--text-tertiary)]">Thiết bị</div>
-                <div className="mt-1 break-words font-semibold text-[var(--text-primary)]">
-                  {workflowTargetDeviceIds.join(', ') || 'Không rõ'}
-                </div>
-              </div>
-
-              <FloatingField
-                name="workflowId"
-                label="Luồng chạy"
-                type="select"
-                required
-                rules={[{ required: true, message: 'Vui lòng chọn luồng chạy' }]}
-                value={selectedWorkflowId}
-                options={workflowOptions}
-                onChange={(value) => setSelectedWorkflowId(value as string | undefined)}
-                style={STYLES.DEFAULT}
-                config={{ loading: isLoadingWorkflows, allowClear: true, select: { showSearch: true } }}
-              />
-            </section>
-          </Form>
-        </div>
-      </Modal>
+        form={workflowForm}
+        deviceIds={workflowTargetDeviceIds}
+        workflowId={selectedWorkflowId}
+        workflowOptions={workflowOptions}
+        loading={isLoadingWorkflows}
+        onWorkflowChange={setSelectedWorkflowId}
+        onRun={() => void handleRunWorkflow()}
+        onClose={handleCloseWorkflowModal}
+      />
     </div>
   )
 }

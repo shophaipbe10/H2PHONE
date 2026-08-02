@@ -16,6 +16,7 @@ TestResults/
 # Build / Publish
 publish/
 artifacts/
+.tmp/
 
 # Local configuration
 appsettings.Development.json

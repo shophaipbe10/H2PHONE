@@ -25,7 +25,7 @@ namespace H2PHONE.Server.Controllers
         public async Task<IActionResult> MirrorControl(string deviceId, [FromBody] MirrorControlRequest request, CancellationToken cancellationToken)
         {
             if (_deviceManager.GetDevice(deviceId) == null) return NotFound(new { success = false, message = "Không tìm thấy thiết bị" });
-            try { await _deviceMirrorService.ControlAsync(deviceId, request.Action, request.X, request.Y, request.X2, request.Y2, request.Duration, request.KeyCode, cancellationToken); return Ok(new { success = true }); }
+            try { await _deviceMirrorService.ControlAsync(deviceId, request.Action, request.X, request.Y, request.X2, request.Y2, request.Duration, request.KeyCode, request.Text, cancellationToken); return Ok(new { success = true }); }
             catch (Exception error) { return BadRequest(new { success = false, message = error.Message }); }
         }
 

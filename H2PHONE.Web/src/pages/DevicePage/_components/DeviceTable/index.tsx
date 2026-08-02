@@ -7,7 +7,7 @@ import WrapTable from '@/components/WrapTable'
 import { useClientPagination } from '@/hooks/useClientPagination'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { getActionStatusColor, getActionStatusText, getDeviceKey, getPhoneStatusColor, getPhoneStatusText } from '../../helper'
-import { type DeviceModelWithRealtime } from '@/types/devices.types'
+import type { DeviceActionLoading, DeviceModelWithRealtime } from '@/types/devices.types'
 import { formatDate } from '@/utils/formatDate'
 import { useMemo } from 'react'
 
@@ -15,8 +15,7 @@ type DeviceTableProps = {
   devices: DeviceModelWithRealtime[]
   loading: boolean
   randomLoading: boolean
-  workflowStopping?: boolean
-  workflowGracefulStopping?: boolean
+  actionLoading?: DeviceActionLoading
   gracefulStopDeviceIds?: string[]
   runningWorkflowDeviceIds?: string[]
   selectedDevice: DeviceModelWithRealtime | null
@@ -34,8 +33,7 @@ export default function DeviceTable({
   devices,
   loading,
   randomLoading,
-  workflowStopping = false,
-  workflowGracefulStopping = false,
+  actionLoading = null,
   gracefulStopDeviceIds = [],
   runningWorkflowDeviceIds = [],
   selectedDevice,
@@ -99,7 +97,8 @@ export default function DeviceTable({
             <Button
               shape="circle"
               icon={<PauseCircleOutlined />}
-              disabled={workflowStopping}
+              loading={actionLoading === 'stop-after'}
+              disabled={actionLoading !== null && actionLoading !== 'stop-after'}
               onClick={() => onStopWorkflowAfterCycle(record)}
               aria-label="Dừng vòng lặp sau lượt hiện tại"
               className="!h-10 !w-10 !min-w-10 !border-amber-300 !bg-amber-50 !text-amber-700 hover:!border-amber-400 hover:!bg-amber-100"
@@ -111,8 +110,8 @@ export default function DeviceTable({
             <Button
               shape="circle"
               icon={<PlayCircleOutlined />}
-              loading={workflowGracefulStopping}
-              disabled={workflowStopping}
+              loading={actionLoading === 'continue'}
+              disabled={actionLoading !== null && actionLoading !== 'continue'}
               onClick={() => onContinueWorkflow(record)}
               aria-label="Hủy yêu cầu dừng và tiếp tục chạy"
               className="!h-10 !w-10 !min-w-10 !border-emerald-300 !bg-emerald-50 !text-emerald-700 hover:!border-emerald-400 hover:!bg-emerald-100"
@@ -125,8 +124,8 @@ export default function DeviceTable({
               danger
               shape="circle"
               icon={<StopOutlined />}
-              loading={workflowStopping}
-              disabled={workflowGracefulStopping}
+              loading={actionLoading === 'stop'}
+              disabled={actionLoading !== null && actionLoading !== 'stop'}
               onClick={() => onStopWorkflow(record)}
               aria-label="Dừng ngay"
               className="!h-10 !w-10 !min-w-10"

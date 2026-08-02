@@ -24,14 +24,40 @@ export default function useDeviceMirror(serial: string, options: DeviceMirrorStr
   const [state, setState] = useState<MirrorState>('connecting')
   const [error, setError] = useState('')
   const [retryKey, setRetryKey] = useState(0)
+  const reconnectAttemptRef = useRef(0)
 
-  const retry = useCallback(() => setRetryKey((value) => value + 1), [])
+  const retry = useCallback(() => {
+    reconnectAttemptRef.current = 0
+    setRetryKey((value) => value + 1)
+  }, [])
 
   useEffect(() => {
+    let disposed = false
+    let reconnectTimer: ReturnType<typeof setTimeout> | undefined
+    let frameWatchdog: ReturnType<typeof setInterval> | undefined
+    let lastFrameAt = Date.now()
+    let hasReceivedFrame = false
     let codecConfig: Uint8Array | undefined
     let decoderReady = false
+    const scheduleReconnect = (message: string) => {
+      if (disposed || reconnectTimer) return
+      if (frameWatchdog) {
+        clearInterval(frameWatchdog)
+        frameWatchdog = undefined
+      }
+      setError(message)
+      setState('reconnecting')
+      const delay = Math.min(1000 * (2 ** Math.min(reconnectAttemptRef.current, 3)), 8000)
+      reconnectAttemptRef.current += 1
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = undefined
+        setRetryKey((value) => value + 1)
+      }, delay)
+    }
     const decoder = new VideoDecoder({
       output(frame) {
+        lastFrameAt = Date.now()
+        hasReceivedFrame = true
         const canvas = canvasRef.current
         if (canvas) {
           canvas.width = frame.displayWidth
@@ -39,18 +65,20 @@ export default function useDeviceMirror(serial: string, options: DeviceMirrorStr
           canvas.getContext('2d')?.drawImage(frame, 0, 0)
         }
         frame.close()
+        reconnectAttemptRef.current = 0
+        setError('')
         setState('online')
       },
       error(decoderError) {
-        setError(decoderError.message)
-        setState('error')
+        scheduleReconnect(decoderError.message || 'Luồng hình ảnh bị gián đoạn.')
       },
     })
     const query = new URLSearchParams({ maxSize: String(options.maxSize), maxFps: String(options.maxFps) })
     const socket = new WebSocket(`${wsOrigin}/ws/devices/${encodeURIComponent(serial)}/mirror?${query}`)
     socket.binaryType = 'arraybuffer'
-    setState('connecting')
-    setError('')
+    const isReconnecting = reconnectAttemptRef.current > 0
+    setState(isReconnecting ? 'reconnecting' : 'connecting')
+    if (!isReconnecting) setError('')
 
     socket.onmessage = (event) => {
       if (typeof event.data === 'string') {
@@ -58,8 +86,8 @@ export default function useDeviceMirror(serial: string, options: DeviceMirrorStr
         if (metadata.type === 'size') setStreamSize(metadata)
         if (metadata.type === 'controlSize') setControlSize(metadata)
         if (metadata.type === 'error') {
-          setError(metadata.message)
-          setState('error')
+          scheduleReconnect(metadata.message || 'Thiết bị đã mất kết nối.')
+          socket.close()
         }
         return
       }
@@ -89,11 +117,21 @@ export default function useDeviceMirror(serial: string, options: DeviceMirrorStr
       }))
     }
     socket.onerror = () => {
-      setError('Không kết nối được WebSocket.')
-      setState('error')
+      scheduleReconnect('Không kết nối được với màn hình thiết bị.')
     }
+    socket.onclose = () => scheduleReconnect('Thiết bị đã mất kết nối.')
+    frameWatchdog = setInterval(() => {
+      // scrcpy may legitimately stop producing frames while the screen is static.
+      // After the first frame, socket close/error is the reliable disconnect signal.
+      if (hasReceivedFrame || Date.now() - lastFrameAt < 15000) return
+      scheduleReconnect('Không nhận được hình ảnh từ thiết bị.')
+      socket.close()
+    }, 2000)
 
     return () => {
+      disposed = true
+      if (reconnectTimer) clearTimeout(reconnectTimer)
+      if (frameWatchdog) clearInterval(frameWatchdog)
       socket.close()
       if (decoder.state !== 'closed') decoder.close()
     }

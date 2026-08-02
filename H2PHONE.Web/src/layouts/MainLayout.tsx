@@ -1,16 +1,21 @@
 import { Layout } from 'antd'
-import { useState } from 'react'
-import { Outlet } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Outlet, useLocation } from 'react-router-dom'
 import Sidebar from './Sidebar'
 import Header from './Header'
 import { useGetDevicesQuery } from '@/services/devices.service'
 import DeleteConfirmModal from '@/components/DeleteConfirmModal'
 import { DeleteConfirmContext } from '@/Providers/deleteConfirmContext'
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm'
+import { ROUTES } from '@/constants/routes'
+import DeviceMirrorPage from '@/pages/DeviceMirrorPage'
 
 export default function MainLayout() {
   const [collapsed, setCollapsed] = useState(false)
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
+  const location = useLocation()
+  const isDeviceMirrorRoute = location.pathname === ROUTES.DEVICE_MIRROR
+  const [mirrorMounted, setMirrorMounted] = useState(isDeviceMirrorRoute)
   const { confirmDelete, deleteConfirmModalProps } = useDeleteConfirm()
 
   useGetDevicesQuery(undefined, {
@@ -19,6 +24,10 @@ export default function MainLayout() {
     refetchOnMountOrArgChange: false,
     selectFromResult: () => ({}),
   })
+
+  useEffect(() => {
+    if (isDeviceMirrorRoute) setMirrorMounted(true)
+  }, [isDeviceMirrorRoute])
 
   return (
     <DeleteConfirmContext.Provider value={confirmDelete}>
@@ -38,7 +47,14 @@ export default function MainLayout() {
           />
 
           <main className="min-h-[calc(100vh-64px)] min-w-0 !bg-[var(--bg-base)] p-3 sm:p-4 lg:p-5">
-            <Outlet />
+            {mirrorMounted && (
+              <div className={isDeviceMirrorRoute ? 'block' : 'hidden'} aria-hidden={!isDeviceMirrorRoute}>
+                <DeviceMirrorPage />
+              </div>
+            )}
+            <div className={isDeviceMirrorRoute ? 'hidden' : 'block'}>
+              <Outlet />
+            </div>
           </main>
         </Layout>
       </Layout>

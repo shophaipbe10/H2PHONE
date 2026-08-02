@@ -213,6 +213,8 @@ export type DeviceModelWithRealtime = DeviceModel & {
   updatedAt?: string
 }
 
+export type DeviceActionLoading = 'run' | 'stop' | 'stop-after' | 'continue' | null
+
 export type DeviceConfigModel = {
   serial?: string
   name?: string

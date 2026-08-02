@@ -1,0 +1,198 @@
+import { CrownOutlined, PushpinOutlined, SettingOutlined } from '@ant-design/icons'
+import { Form, message, Popover, Tooltip } from 'antd'
+import { useState } from 'react'
+import { MdOutlinePhoneIphone } from 'react-icons/md'
+import { IMAGES } from '@/constants/IMAGES'
+import type { DeviceMirrorDisplaySettings } from '@/types/deviceMirror.types'
+import type { DeviceActionLoading, DeviceModelWithRealtime } from '@/types/devices.types'
+import {
+  useContinueWorkflowAfterCycleMutation,
+  useGetWorkflowsQuery,
+  useRunWorkflowMutation,
+  useStopWorkflowAfterCycleMutation,
+  useStopWorkflowMutation,
+} from '@/services/workFlow.service'
+import { notiError } from '@/utils/notiError'
+import WorkflowRunModal from '@/pages/DevicePage/_components/WorkflowRunModal'
+import DevicesTab from './DevicesTab'
+import SettingsTab from './SettingsTab'
+import VersionTab from './VersionTab'
+
+type Props = {
+  devices: DeviceModelWithRealtime[]
+  value: DeviceMirrorDisplaySettings
+  onChange: (value: DeviceMirrorDisplaySettings) => void
+  onOpenAdb: (deviceIds: string[]) => void
+}
+
+type CenterTab = 'devices' | 'settings' | 'version'
+
+export default function DeviceMirrorControlCenter({ devices, value, onChange, onOpenAdb }: Props) {
+  const [workflowForm] = Form.useForm()
+  const [selectedDevices, setSelectedDevices] = useState<string[]>([])
+  const [popoverOpen, setPopoverOpen] = useState(false)
+  const [pinned, setPinned] = useState(false)
+  const [centerTab, setCenterTab] = useState<CenterTab>('devices')
+  const [actionsOpen, setActionsOpen] = useState(false)
+  const [workflowOpen, setWorkflowOpen] = useState(false)
+  const [selectedWorkflowId, setSelectedWorkflowId] = useState<string>()
+  const [actionLoading, setActionLoading] = useState<DeviceActionLoading>(null)
+
+  const { data: workflows = [], isLoading: workflowsLoading } = useGetWorkflowsQuery(undefined, { skip: !workflowOpen })
+  const [runWorkflow] = useRunWorkflowMutation()
+  const [stopWorkflow] = useStopWorkflowMutation()
+  const [stopWorkflowAfterCycle] = useStopWorkflowAfterCycleMutation()
+  const [continueWorkflowAfterCycle] = useContinueWorkflowAfterCycleMutation()
+
+  const runSelectedWorkflow = async () => {
+    if (!selectedWorkflowId || selectedDevices.length === 0) return
+    setActionLoading('run')
+    try {
+      await Promise.all(selectedDevices.map((deviceId) =>
+        runWorkflow({ deviceIds: [deviceId], workflowId: selectedWorkflowId, runMode: 'sequential' }).unwrap(),
+      ))
+      message.success(`Đã chạy luồng trên ${selectedDevices.length} thiết bị`)
+      setWorkflowOpen(false)
+      setSelectedWorkflowId(undefined)
+      workflowForm.resetFields()
+    } catch (error) {
+      notiError(error, 'Chạy luồng thất bại')
+    } finally {
+      setActionLoading(null)
+    }
+  }
+
+  const stopSelectedWorkflows = async (afterCurrentCycle: boolean) => {
+    if (selectedDevices.length === 0) return
+    setActionLoading(afterCurrentCycle ? 'stop-after' : 'stop')
+    try {
+      await Promise.all(selectedDevices.map((deviceId) =>
+        (afterCurrentCycle ? stopWorkflowAfterCycle(deviceId) : stopWorkflow(deviceId)).unwrap(),
+      ))
+      message.success(afterCurrentCycle ? 'Đã yêu cầu dừng sau lượt hiện tại' : 'Đã gửi lệnh dừng ngay')
+    } catch (error) {
+      notiError(error, afterCurrentCycle ? 'Không thể dừng sau lượt hiện tại' : 'Dừng luồng thất bại')
+    } finally {
+      setActionLoading(null)
+    }
+  }
+
+  const continueSelectedWorkflows = async () => {
+    if (selectedDevices.length === 0) return
+    setActionLoading('continue')
+    try {
+      const results = await Promise.all(selectedDevices.map((deviceId) => continueWorkflowAfterCycle(deviceId).unwrap()))
+      const continuedCount = results.filter((result) => result.success).length
+      if (continuedCount > 0) message.success(`Đã tiếp tục luồng trên ${continuedCount} thiết bị`)
+      if (continuedCount < selectedDevices.length) message.warning(`${selectedDevices.length - continuedCount} thiết bị không thể tiếp tục`)
+    } catch (error) {
+      notiError(error, 'Tiếp tục luồng thất bại')
+    } finally {
+      setActionLoading(null)
+    }
+  }
+
+  const content = (
+    <div className="max-h-[calc(100vh-32px)] w-[min(420px,calc(100vw-32px))] overflow-y-auto bg-white">
+      <div className="flex items-center gap-3 rounded-t-xl border-b border-[#AAD6FF] bg-[#EAF5FF] px-4 py-3">
+        <img src={IMAGES.logo} alt="H2 PHONE" className="h-12 w-12 rounded-xl object-cover" />
+        <div className="min-w-0 flex-1">
+          <div className="font-bold text-[var(--theme-primary)]">H2 PHONE</div>
+          <div className="truncate text-xs text-[var(--text-tertiary)]">Trung tâm điều khiển thiết bị</div>
+        </div>
+        <Tooltip title={pinned ? 'Bỏ ghim' : 'Ghim trung tâm điều khiển'}>
+          <button
+            type="button"
+            aria-label={pinned ? 'Bỏ ghim trung tâm điều khiển' : 'Ghim trung tâm điều khiển'}
+            aria-pressed={pinned}
+            onClick={() => setPinned((current) => !current)}
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition ${pinned ? 'border-blue-600 bg-blue-600 text-white shadow-sm' : 'border-[#AAD6FF] bg-white text-blue-600 hover:border-blue-500 hover:bg-blue-50'}`}
+          >
+            <PushpinOutlined className={pinned ? '-rotate-45' : ''} />
+          </button>
+        </Tooltip>
+      </div>
+
+      <div className="px-3 pb-3">
+        <div className="grid grid-cols-3 border-b border-[#AAD6FF] text-xs text-[var(--text-secondary)]">
+          <TabButton active={centerTab === 'devices'} onClick={() => setCenterTab('devices')} icon={<MdOutlinePhoneIphone className="text-base" />} label="Thiết bị" />
+          <TabButton active={centerTab === 'settings'} onClick={() => setCenterTab('settings')} icon={<SettingOutlined />} label="Cài đặt" />
+          <TabButton active={centerTab === 'version'} onClick={() => setCenterTab('version')} icon={<CrownOutlined />} label="Phiên bản" />
+        </div>
+
+        {centerTab === 'devices' && (
+          <DevicesTab
+            devices={devices}
+            selectedDevices={selectedDevices}
+            actionsOpen={actionsOpen}
+            actionLoading={actionLoading}
+            onSelectedDevicesChange={setSelectedDevices}
+            onActionsOpenChange={setActionsOpen}
+            onRunWorkflow={() => setWorkflowOpen(true)}
+            onStopNow={() => void stopSelectedWorkflows(false)}
+            onStopAfterCycle={() => void stopSelectedWorkflows(true)}
+            onContinue={() => void continueSelectedWorkflows()}
+            onOpenAdb={() => onOpenAdb(selectedDevices)}
+          />
+        )}
+        {centerTab === 'settings' && <SettingsTab value={value} onChange={onChange} />}
+        {centerTab === 'version' && <VersionTab />}
+      </div>
+    </div>
+  )
+
+  return (
+    <>
+      <Popover
+        rootClassName="device-mirror-control-center"
+        trigger="click"
+        placement="bottomRight"
+        open={popoverOpen}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen && pinned) return
+          if (nextOpen) setCenterTab('devices')
+          setPopoverOpen(nextOpen)
+        }}
+        content={content}
+        styles={{ body: { padding: 0, overflow: 'hidden', borderRadius: 12 } }}
+      >
+        <button
+          type="button"
+          aria-label="Mở trung tâm điều khiển"
+          className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl border-2 border-[#AAD6FF] bg-white shadow-[0_8px_20px_rgba(37,99,235,0.3)] transition hover:-translate-y-0.5 hover:border-blue-500"
+        >
+          <img src={IMAGES.logo} alt="H2 PHONE" className="h-full w-full object-cover" />
+        </button>
+      </Popover>
+
+      <WorkflowRunModal
+        open={workflowOpen}
+        form={workflowForm}
+        deviceIds={selectedDevices}
+        workflowId={selectedWorkflowId}
+        workflowOptions={workflows.map((workflow) => ({ label: workflow.name, value: workflow.id }))}
+        loading={workflowsLoading}
+        running={actionLoading === 'run'}
+        onWorkflowChange={setSelectedWorkflowId}
+        onRun={() => void runSelectedWorkflow()}
+        onClose={() => {
+          setWorkflowOpen(false)
+          setSelectedWorkflowId(undefined)
+          workflowForm.resetFields()
+        }}
+      />
+    </>
+  )
+}
+
+function TabButton({ active, onClick, icon, label }: { active: boolean; onClick: () => void; icon: React.ReactNode; label: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`flex items-center justify-center gap-1.5 border-b-2 px-2 py-3 font-medium transition ${active ? 'border-blue-600 text-blue-600' : 'border-transparent hover:bg-blue-50 hover:text-blue-600'}`}
+    >
+      {icon} {label}
+    </button>
+  )
+}

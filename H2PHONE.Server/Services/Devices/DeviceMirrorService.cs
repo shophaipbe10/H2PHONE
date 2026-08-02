@@ -13,15 +13,29 @@ namespace H2PHONE.Server.Services.Devices;
 public sealed class DeviceMirrorService
 {
     private const string Version = "4.1";
-    private readonly ConcurrentDictionary<string, byte> _active = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly HashSet<string> AllowedKeyCodes = new(StringComparer.Ordinal)
+    {
+        "KEYCODE_BACK", "KEYCODE_HOME", "KEYCODE_APP_SWITCH", "KEYCODE_ENTER", "KEYCODE_DEL",
+        "KEYCODE_FORWARD_DEL", "KEYCODE_TAB", "KEYCODE_ESCAPE", "KEYCODE_SPACE",
+        "KEYCODE_DPAD_UP", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_RIGHT"
+    };
+    private readonly ConcurrentDictionary<string, CancellationTokenSource> _active = new(StringComparer.OrdinalIgnoreCase);
 
     public async Task StreamAsync(string serial, WebSocket webSocket, int maxSize, int maxFps, CancellationToken cancellationToken)
     {
-        if (!_active.TryAdd(serial, 0))
+        using CancellationTokenSource sessionCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        while (true)
         {
-            await webSocket.CloseAsync(WebSocketCloseStatus.PolicyViolation, "Thiết bị đang được mở.", cancellationToken);
-            return;
+            if (_active.TryGetValue(serial, out CancellationTokenSource? previousSession))
+            {
+                if (!_active.TryUpdate(serial, sessionCancellation, previousSession)) continue;
+                previousSession.Cancel();
+                break;
+            }
+
+            if (_active.TryAdd(serial, sessionCancellation)) break;
         }
+        CancellationToken sessionToken = sessionCancellation.Token;
 
         int port = GetFreePort();
         string scid = Random.Shared.Next(1, int.MaxValue).ToString("x8");
@@ -29,14 +43,14 @@ public sealed class DeviceMirrorService
         StringBuilder serverLog = new();
         try
         {
-            await RunAdbAsync(serial, ["push", ServerPath, "/data/local/tmp/h2phone-scrcpy-4.1.jar"], cancellationToken);
-            await SendControlSizeAsync(serial, webSocket, cancellationToken);
-            await RunAdbAsync(serial, ["forward", $"tcp:{port}", $"localabstract:scrcpy_{scid}"], cancellationToken);
+            await RunAdbAsync(serial, ["push", ServerPath, "/data/local/tmp/h2phone-scrcpy-4.1.jar"], sessionToken);
+            await SendControlSizeAsync(serial, webSocket, sessionToken);
+            await RunAdbAsync(serial, ["forward", $"tcp:{port}", $"localabstract:scrcpy_{scid}"], sessionToken);
             server = StartServer(serial, scid, maxSize, maxFps, serverLog);
-            await Task.Delay(500, cancellationToken);
-            await ConnectAndForwardAsync(port, webSocket, cancellationToken);
+            await Task.Delay(500, sessionToken);
+            await ConnectAndForwardAsync(port, webSocket, sessionToken);
         }
-        catch (Exception error) when (!cancellationToken.IsCancellationRequested)
+        catch (Exception error) when (!sessionToken.IsCancellationRequested)
         {
             if (webSocket.State == WebSocketState.Open)
             {
@@ -55,18 +69,33 @@ public sealed class DeviceMirrorService
             if (server is { HasExited: false }) try { server.Kill(true); } catch { }
             server?.Dispose();
             try { await RunAdbAsync(serial, ["forward", "--remove", $"tcp:{port}"], CancellationToken.None); } catch { }
-            _active.TryRemove(serial, out _);
+            ((ICollection<KeyValuePair<string, CancellationTokenSource>>)_active)
+                .Remove(new KeyValuePair<string, CancellationTokenSource>(serial, sessionCancellation));
         }
     }
 
-    public Task ControlAsync(string serial, string action, int x, int y, int x2, int y2, int duration, string keyCode, CancellationToken cancellationToken) =>
+    public Task ControlAsync(string serial, string action, int x, int y, int x2, int y2, int duration, string keyCode, string text, CancellationToken cancellationToken) =>
         action.ToLowerInvariant() switch
         {
             "tap" => RunAdbAsync(serial, ["shell", "input", "tap", x.ToString(), y.ToString()], cancellationToken),
             "swipe" => RunAdbAsync(serial, ["shell", "input", "swipe", x.ToString(), y.ToString(), x2.ToString(), y2.ToString(), Math.Clamp(duration, 50, 5000).ToString()], cancellationToken),
-            "key" when new[] { "KEYCODE_BACK", "KEYCODE_HOME", "KEYCODE_APP_SWITCH" }.Contains(keyCode) => RunAdbAsync(serial, ["shell", "input", "keyevent", keyCode], cancellationToken),
+            "key" when AllowedKeyCodes.Contains(keyCode) => RunAdbAsync(serial, ["shell", "input", "keyevent", keyCode], cancellationToken),
+            "text" when !string.IsNullOrEmpty(text) && text.Length <= 64 => RunAdbAsync(serial, ["shell", "input", "text", EscapeInputText(text)], cancellationToken),
             _ => throw new ArgumentException("Thao tác điều khiển không hợp lệ.")
         };
+
+    private static string EscapeInputText(string value)
+    {
+        StringBuilder escaped = new();
+        foreach (char character in value)
+        {
+            if (char.IsControl(character)) continue;
+            if (character == ' ') { escaped.Append("%s"); continue; }
+            if ("\\\"'&|;<>()$`*!?[]{}#~".Contains(character)) escaped.Append('\\');
+            escaped.Append(character);
+        }
+        return escaped.ToString();
+    }
 
     private static async Task ForwardAsync(NetworkStream source, WebSocket target, CancellationToken cancellationToken)
     {

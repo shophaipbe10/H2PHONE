@@ -3,7 +3,7 @@ export type MirrorSize = {
   height: number
 }
 
-export type MirrorState = 'connecting' | 'online' | 'error'
+export type MirrorState = 'connecting' | 'reconnecting' | 'online' | 'error'
 
 export type MirrorControlPoint = {
   x: number
@@ -16,6 +16,13 @@ export type DeviceMirrorDisplaySettings = {
   inactiveWidth: number
   inactiveQuality: number
   inactiveFps: number
+  deviceLabelOpacity: number
+  deviceLabelColor: string
+  deviceCodeVisible: boolean
+  deviceIdVisible: boolean
+  screenGap: number
+  smallScreenLayout: 'auto' | 'fixed'
+  fixedColumns: number
 }
 
 export type DeviceMirrorStreamOptions = {
