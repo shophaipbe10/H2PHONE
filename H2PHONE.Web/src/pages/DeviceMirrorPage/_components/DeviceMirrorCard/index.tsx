@@ -1,5 +1,5 @@
 import { message, Spin } from 'antd'
-import { memo, useEffect, useRef } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { IMAGES } from '@/constants/IMAGES'
 import useDeviceMirror from '@/hooks/useDeviceMirror'
 import { useInstallDeviceApkMutation, useRunDeviceCommandMutation } from '@/services/devices.service'
@@ -43,9 +43,12 @@ function DeviceMirrorCard({
   const tapTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const keyboardQueue = useRef<Promise<void>>(Promise.resolve())
   const apkInputRef = useRef<HTMLInputElement | null>(null)
+  const [screenPowerOff, setScreenPowerOff] = useState(false)
+  const [screenTurningOn, setScreenTurningOn] = useState(false)
+  const [rotation, setRotation] = useState<0 | 1 | 2 | 3>(0)
   const realtimeStatus = deviceStatus?.trim().toLowerCase()
   const mirrorEnabled = !realtimeStatus || realtimeStatus === 'online'
-  const { canvasRef, streamSize, controlSize, state, retry } = useDeviceMirror(serial, streamOptions, mirrorEnabled)
+  const { canvasRef, streamSize, controlSize, state, retry, waitForNextFrame } = useDeviceMirror(serial, streamOptions, mirrorEnabled)
   const [runCommand] = useRunDeviceCommandMutation()
   const [installApk, { isLoading: isInstallingApk }] = useInstallDeviceApkMutation()
 
@@ -62,9 +65,20 @@ function DeviceMirrorCard({
     const sourceHeight = controlSize.height || event.currentTarget.height
     if (!sourceWidth || !sourceHeight || !rect.width || !rect.height) return null
 
+    const visualX = (event.clientX - rect.left) / rect.width
+    const visualY = (event.clientY - rect.top) / rect.height
+    const normalizedPoint =
+      rotation === 1
+        ? { x: visualY, y: 1 - visualX }
+        : rotation === 2
+          ? { x: 1 - visualX, y: 1 - visualY }
+          : rotation === 3
+            ? { x: 1 - visualY, y: visualX }
+            : { x: visualX, y: visualY }
+
     return {
-      x: Math.max(0, Math.min(sourceWidth - 1, Math.round(((event.clientX - rect.left) * sourceWidth) / rect.width))),
-      y: Math.max(0, Math.min(sourceHeight - 1, Math.round(((event.clientY - rect.top) * sourceHeight) / rect.height))),
+      x: Math.max(0, Math.min(sourceWidth - 1, Math.round(normalizedPoint.x * sourceWidth))),
+      y: Math.max(0, Math.min(sourceHeight - 1, Math.round(normalizedPoint.y * sourceHeight))),
       time: performance.now(),
     }
   }
@@ -129,17 +143,33 @@ function DeviceMirrorCard({
     }
   }
 
+  const toggleScreenPower = async () => {
+    const nextPowerOff = !screenPowerOff
+    setScreenPowerOff(nextPowerOff)
+    setScreenTurningOn(!nextPowerOff)
+
+    try {
+      await runCommand({ deviceId: serial, tool: 'adb', command: 'shell input keyevent KEYCODE_POWER' }).unwrap()
+      if (!nextPowerOff) {
+        await waitForNextFrame()
+        await new Promise((resolve) => setTimeout(resolve, 900))
+        setScreenTurningOn(false)
+      }
+      message.success(nextPowerOff ? 'Đã tắt màn hình' : 'Đã bật màn hình')
+    } catch (error) {
+      setScreenPowerOff(!nextPowerOff)
+      setScreenTurningOn(false)
+      notiError(error, 'Không thể bật / tắt màn hình')
+    }
+  }
+
   const handleAction = (key: DeviceMirrorActionKey) => {
     if (!active) return
     if (key === 'refresh') retry()
     else if (key === 'install') apkInputRef.current?.click()
     else if (key === 'settings') void executeCommand('shell am start -a android.settings.SETTINGS', 'Đã mở cài đặt Android')
-    else if (key === 'power') void executeCommand('shell input keyevent KEYCODE_POWER', 'Đã gửi lệnh bật / tắt màn hình')
-    else if (key === 'rotate')
-      void executeCommand(
-        'shell settings put system accelerometer_rotation 0 && shell settings put system user_rotation 1',
-        'Đã xoay màn hình',
-      )
+    else if (key === 'power') void toggleScreenPower()
+    else if (key === 'rotate') setRotation((value) => ((value + 1) % 4) as 0 | 1 | 2 | 3)
     else if (key === 'adb') onOpenAdb(serial)
     else if (key === 'reboot') void executeCommand('reboot', 'Đã gửi lệnh khởi động lại')
     else message.info('Chức năng này đang được hoàn thiện')
@@ -191,15 +221,29 @@ function DeviceMirrorCard({
     }
   }
 
-  const screenAspectRatio = streamSize.width && streamSize.height ? `${streamSize.width} / ${streamSize.height}` : '776 / 1600'
+  const sourceWidth = streamSize.width || 776
+  const sourceHeight = streamSize.height || 1600
+  const isSideways = rotation % 2 === 1
+  const cardWidth = isSideways ? (screenWidth * sourceHeight) / sourceWidth : screenWidth
+  const screenAspectRatio = isSideways ? `${sourceHeight} / ${sourceWidth}` : `${sourceWidth} / ${sourceHeight}`
+  const canvasStyle = isSideways
+    ? {
+        left: '50%',
+        top: '50%',
+        width: `${(sourceWidth / sourceHeight) * 100}%`,
+        height: `${(sourceHeight / sourceWidth) * 100}%`,
+        transform: `translate(-50%, -50%) rotate(${rotation * 90}deg)`,
+      }
+    : { transform: `rotate(${rotation * 90}deg)` }
 
   return (
     <div className="relative" style={{ width: screenWidth + 6 }}>
       <article
         className={`relative w-full overflow-hidden rounded-[24px] border-[4px] bg-blue-50 transition-all duration-200 ${active ? 'z-30 border-[var(--theme-primary)] shadow-[0_16px_34px_rgba(37,99,235,0.34)] ring-1 ring-blue-300' : 'border-[#75BFFF] shadow-[0_6px_16px_rgba(37,99,235,0.22)]'}`}
+        style={{ width: cardWidth + 6 }}
         onDoubleClick={() => onActiveChange(serial, true)}
       >
-        <div className="relative mx-auto w-full overflow-hidden rounded-[20px] bg-slate-950" style={{ maxWidth: screenWidth }}>
+        <div className="relative mx-auto w-full overflow-hidden rounded-[20px] bg-slate-950" style={{ maxWidth: cardWidth }}>
           <div
             className="relative flex w-full items-center justify-center overflow-hidden bg-slate-950"
             style={{ aspectRatio: screenAspectRatio }}
@@ -212,14 +256,17 @@ function DeviceMirrorCard({
             )}
             {(state === 'reconnecting' || state === 'error') && (
               <div className="absolute inset-0 z-20 flex items-center justify-center overflow-hidden bg-slate-950 px-5 text-center">
-                <img
-                  src={IMAGES.logo}
-                  alt=""
-                  aria-hidden="true"
-                  className="absolute inset-0 h-full w-full object-cover opacity-55"
-                />
+                <img src={IMAGES.logo} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover opacity-55" />
                 <div className="absolute inset-0 bg-slate-950/35" />
                 <p className="relative text-sm font-semibold text-white drop-shadow-md">Đang tự động kết nối lại...</p>
+              </div>
+            )}
+            {(screenPowerOff || screenTurningOn) && (
+              <div className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center gap-4 overflow-hidden bg-white p-5">
+                <img src={IMAGES.logo} alt="" aria-hidden="true" className="max-h-[70%] w-full object-contain" />
+                <p className="text-center text-base font-bold text-[var(--theme-primary)]">
+                  {screenTurningOn ? 'Đang bật màn hình...' : 'Màn hình đã tắt'}
+                </p>
               </div>
             )}
             <canvas
@@ -227,6 +274,7 @@ function DeviceMirrorCard({
               tabIndex={active ? 0 : -1}
               aria-label={active ? `Màn hình ${deviceName}, có thể nhập bằng bàn phím` : `Màn hình ${deviceName}`}
               className={`absolute inset-0 h-full w-full touch-none focus:outline-none ${active ? 'cursor-default' : 'cursor-pointer'}`}
+              style={canvasStyle}
               onPointerDown={(event) => {
                 if (active) event.currentTarget.focus()
                 event.currentTarget.setPointerCapture(event.pointerId)
@@ -286,6 +334,8 @@ function DeviceMirrorCard({
             onAction={handleAction}
             onNavigate={(keyCode) => void control({ action: 'key', keyCode })}
             disabledActions={isInstallingApk ? ['install'] : []}
+            screenPowerOff={screenPowerOff}
+            leftOffset={isSideways ? Math.max(14, cardWidth - 204) : undefined}
           />
         </>
       )}

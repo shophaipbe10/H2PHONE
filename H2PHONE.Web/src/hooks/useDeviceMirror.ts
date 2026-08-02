@@ -8,9 +8,7 @@ const getAvcCodec = (data: Uint8Array) => {
   for (let index = 0; index < data.length - 7; index += 1) {
     const isStartCode = data[index] === 0 && data[index + 1] === 0 && data[index + 2] === 0 && data[index + 3] === 1
     if (isStartCode && (data[index + 4] & 31) === 7) {
-      return `avc1.${[data[index + 5], data[index + 6], data[index + 7]]
-        .map((value) => value.toString(16).padStart(2, '0'))
-        .join('')}`
+      return `avc1.${[data[index + 5], data[index + 6], data[index + 7]].map((value) => value.toString(16).padStart(2, '0')).join('')}`
     }
   }
 
@@ -25,11 +23,27 @@ export default function useDeviceMirror(serial: string, options: DeviceMirrorStr
   const [error, setError] = useState('')
   const [retryKey, setRetryKey] = useState(0)
   const reconnectAttemptRef = useRef(0)
+  const frameWaitersRef = useRef(new Set<() => void>())
 
   const retry = useCallback(() => {
     reconnectAttemptRef.current = 0
     setRetryKey((value) => value + 1)
   }, [])
+
+  const waitForNextFrame = useCallback(
+    (timeoutMilliseconds = 5000) =>
+      new Promise<void>((resolve) => {
+        const finish = () => {
+          clearTimeout(timeout)
+          frameWaitersRef.current.delete(finish)
+          resolve()
+        }
+
+        frameWaitersRef.current.add(finish)
+        const timeout = setTimeout(finish, timeoutMilliseconds)
+      }),
+    [],
+  )
 
   useEffect(() => {
     if (!enabled) return
@@ -50,7 +64,7 @@ export default function useDeviceMirror(serial: string, options: DeviceMirrorStr
       }
       setError(message)
       setState('reconnecting')
-      const delay = Math.min(1000 * (2 ** Math.min(reconnectAttemptRef.current, 3)), 8000)
+      const delay = Math.min(1000 * 2 ** Math.min(reconnectAttemptRef.current, 3), 8000)
       reconnectAttemptRef.current += 1
       reconnectTimer = setTimeout(() => {
         reconnectTimer = undefined
@@ -69,6 +83,9 @@ export default function useDeviceMirror(serial: string, options: DeviceMirrorStr
           renderingContext?.drawImage(frame, 0, 0)
         }
         frame.close()
+        const frameWaiters = [...frameWaitersRef.current]
+        frameWaitersRef.current.clear()
+        frameWaiters.forEach((finish) => finish())
         if (isFirstFrame) {
           reconnectAttemptRef.current = 0
           setError('')
@@ -117,11 +134,13 @@ export default function useDeviceMirror(serial: string, options: DeviceMirrorStr
         data.set(codecConfig)
         data.set(payload, codecConfig.length)
       }
-      decoder.decode(new EncodedVideoChunk({
-        type: isKeyFrame ? 'key' : 'delta',
-        timestamp: Number(new DataView(packet.buffer, packet.byteOffset + 1, 8).getBigInt64(0)),
-        data,
-      }))
+      decoder.decode(
+        new EncodedVideoChunk({
+          type: isKeyFrame ? 'key' : 'delta',
+          timestamp: Number(new DataView(packet.buffer, packet.byteOffset + 1, 8).getBigInt64(0)),
+          data,
+        }),
+      )
     }
     socket.onerror = () => {
       scheduleReconnect('Không kết nối được với màn hình thiết bị.')
@@ -151,5 +170,6 @@ export default function useDeviceMirror(serial: string, options: DeviceMirrorStr
     state: enabled ? state : 'reconnecting',
     error: enabled ? error : 'Thiết bị đang offline. Đang chờ thiết bị kết nối lại...',
     retry,
+    waitForNextFrame,
   }
 }
