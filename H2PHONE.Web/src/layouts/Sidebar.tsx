@@ -12,19 +12,24 @@ import { MdOutlinePhoneIphone } from 'react-icons/md'
 import { Link, useLocation } from 'react-router-dom'
 import { HUBS } from '@/constants/hubs'
 import { useSignalRStatus, type RealtimeStatus } from '@/hooks/useSignalRStatus'
+import { useDeviceMirrorWebSocketStatus } from '@/hooks/useDeviceMirrorWebSocketStatus'
 import { useGetProviderBalancesQuery } from '@/services/providerConfig.service'
+import Badge, { type BadgeTone } from '@/components/Badge'
 import ProviderBalanceCard from './_components/ProviderBalanceCard'
 
 const { Sider: AntSider } = Layout
 
-const realtimeStatusMeta: Record<RealtimeStatus, { label: string; className: string; dotClassName: string }> = {
-  online: { label: 'Trực tuyến', className: 'border-emerald-400 bg-emerald-50 text-emerald-700', dotClassName: 'bg-emerald-500' },
+type SystemConnectionStatus = RealtimeStatus | 'idle'
+
+const connectionStatusMeta: Record<SystemConnectionStatus, { label: string; tone: BadgeTone; dotClassName: string }> = {
+  online: { label: 'Trực tuyến', tone: 'success', dotClassName: 'bg-emerald-500' },
   connecting: {
     label: 'Đang kết nối',
-    className: 'border-amber-400 bg-amber-50 text-amber-700',
+    tone: 'warning',
     dotClassName: 'animate-pulse bg-amber-500',
   },
-  offline: { label: 'Ngoại tuyến', className: 'border-red-400 bg-red-50 text-red-700', dotClassName: 'bg-red-500' },
+  offline: { label: 'Ngoại tuyến', tone: 'error', dotClassName: 'bg-red-500' },
+  idle: { label: 'Chưa hoạt động', tone: 'default', dotClassName: 'bg-slate-400' },
 }
 
 const menuItems = [
@@ -72,7 +77,9 @@ const PROVIDER_BALANCE_POLLING_INTERVAL_MS = 5 * 60 * 1000
 export default function Sidebar({ collapsed, mobileOpen, onMobileClose }: SidebarProps) {
   const location = useLocation()
   const realtimeStatus = useSignalRStatus(HUBS.devices)
-  const statusMeta = realtimeStatusMeta[realtimeStatus]
+  const mirrorWebSocketStatus = useDeviceMirrorWebSocketStatus()
+  const signalRStatusMeta = connectionStatusMeta[realtimeStatus]
+  const mirrorStatusMeta = connectionStatusMeta[mirrorWebSocketStatus.status]
   const {
     data: providerBalances = [],
     isLoading: providerBalancesLoading,
@@ -101,15 +108,10 @@ export default function Sidebar({ collapsed, mobileOpen, onMobileClose }: Sideba
       <div className={`flex min-h-0 flex-1 flex-col overflow-y-auto ${isCollapsed ? 'px-2 py-4' : 'px-3 py-4'}`}>
         {!isCollapsed && (
           <div className="mb-4 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-card)] p-3">
-            <div className="mb-1 text-xs font-medium text-[var(--text-tertiary)]">Trạng thái hệ thống</div>
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-sm font-semibold text-[var(--text-primary)]">SignalR</span>
-              <span
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold ${statusMeta.className}`}
-              >
-                <span className={`h-1.5 w-1.5 rounded-full ${statusMeta.dotClassName}`} />
-                {statusMeta.label}
-              </span>
+            <div className="mb-2 text-xs font-medium text-[var(--text-tertiary)]">Trạng thái hệ thống</div>
+            <div className="flex flex-col gap-2">
+              <SystemStatusRow label="SignalR" meta={signalRStatusMeta} />
+              <SystemStatusRow label="Màn hình WS" meta={mirrorStatusMeta} />
             </div>
           </div>
         )}
@@ -157,5 +159,23 @@ export default function Sidebar({ collapsed, mobileOpen, onMobileClose }: Sideba
         {sidebarContent(false, onMobileClose)}
       </Drawer>
     </>
+  )
+}
+
+function SystemStatusRow({
+  label,
+  meta,
+}: {
+  label: string
+  meta: { label: string; tone: BadgeTone; dotClassName: string }
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <span className="text-sm font-semibold text-[var(--text-primary)]">{label}</span>
+      <Badge tone={meta.tone} className="gap-1.5 !px-3 !py-1.5">
+        <span className={`h-1.5 w-1.5 rounded-full ${meta.dotClassName}`} />
+        {meta.label}
+      </Badge>
+    </div>
   )
 }

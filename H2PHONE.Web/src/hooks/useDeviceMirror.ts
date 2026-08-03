@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { DeviceMirrorStreamOptions, MirrorSize, MirrorState } from '@/types/deviceMirror.types'
+import {
+  removeDeviceMirrorConnectionState,
+  setDeviceMirrorConnectionState,
+} from '@/cache/deviceMirrorConnectionStore'
 
 const apiOrigin = import.meta.env.VITE_API_URL.replace(/\/$/, '')
 const wsOrigin = apiOrigin.replace(/^http/, 'ws')
@@ -24,6 +28,13 @@ export default function useDeviceMirror(serial: string, options: DeviceMirrorStr
   const [retryKey, setRetryKey] = useState(0)
   const reconnectAttemptRef = useRef(0)
   const frameWaitersRef = useRef(new Set<() => void>())
+
+  useEffect(() => {
+    if (enabled) setDeviceMirrorConnectionState(serial, state)
+    else removeDeviceMirrorConnectionState(serial)
+  }, [enabled, serial, state])
+
+  useEffect(() => () => removeDeviceMirrorConnectionState(serial), [serial])
 
   const retry = useCallback(() => {
     reconnectAttemptRef.current = 0
