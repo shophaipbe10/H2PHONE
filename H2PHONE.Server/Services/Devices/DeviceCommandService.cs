@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text;
 using H2PHONE.Core.Services.Android;
 
@@ -10,7 +9,6 @@ namespace H2PHONE.Server.Services.Devices
 
         public async Task<string> RunAsync(
             string deviceId,
-            string tool,
             string command,
             CancellationToken cancellationToken
         )
@@ -18,87 +16,23 @@ namespace H2PHONE.Server.Services.Devices
             if (string.IsNullOrWhiteSpace(deviceId))
                 throw new ArgumentException("Thiếu thiết bị.", nameof(deviceId));
 
-            string normalizedTool = (tool ?? string.Empty).Trim().ToLowerInvariant();
             IReadOnlyList<string> arguments = ParseArguments(command ?? string.Empty);
+            var normalizedArguments = arguments.ToList();
+            if (normalizedArguments.Count > 0 && normalizedArguments[0].Equals("adb", StringComparison.OrdinalIgnoreCase))
+                normalizedArguments.RemoveAt(0);
 
-            return normalizedTool switch
-            {
-                "adb" => await RunAdbAsync(deviceId, arguments, cancellationToken),
-                "scrcpy" => OpenScrcpy(deviceId, arguments),
-                _ => throw new ArgumentException("Chỉ hỗ trợ công cụ adb hoặc scrcpy.", nameof(tool))
-            };
-        }
-
-        private static async Task<string> RunAdbAsync(
-            string deviceId,
-            IReadOnlyList<string> commandArguments,
-            CancellationToken cancellationToken
-        )
-        {
-            string adbPath = Path.Combine(AppContext.BaseDirectory, "Resources", "adb.exe");
-            if (!File.Exists(adbPath))
-                throw new FileNotFoundException("Không tìm thấy adb.exe tại: " + adbPath, adbPath);
-
-            var arguments = commandArguments.ToList();
-            if (arguments.Count > 0 && arguments[0].Equals("adb", StringComparison.OrdinalIgnoreCase))
-                arguments.RemoveAt(0);
-
-            if (arguments.Count == 0)
+            if (normalizedArguments.Count == 0)
                 throw new ArgumentException("Vui lòng nhập lệnh ADB.");
 
-            using var process = new Process
-            {
-                StartInfo = new ProcessStartInfo
-                {
-                    FileName = adbPath,
-                    WorkingDirectory = Path.GetDirectoryName(adbPath)!,
-                    UseShellExecute = false,
-                    CreateNoWindow = true,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true
-                }
-            };
-
-            process.StartInfo.ArgumentList.Add("-s");
-            process.StartInfo.ArgumentList.Add(deviceId);
-            foreach (string argument in arguments)
-                process.StartInfo.ArgumentList.Add(argument);
-
-            process.Start();
-            Task<string> outputTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
-            Task<string> errorTask = process.StandardError.ReadToEndAsync(cancellationToken);
-
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(CommandTimeoutMilliseconds);
-            try
-            {
-                await process.WaitForExitAsync(timeout.Token);
-            }
-            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-            {
-                try { process.Kill(true); } catch { }
-                throw new TimeoutException("Lệnh ADB chạy quá 30 giây và đã bị dừng.");
-            }
-
-            string output = (await outputTask).Trim();
-            string error = (await errorTask).Trim();
-            string result = string.Join(Environment.NewLine, new[] { output, error }.Where(value => value.Length > 0));
-
-            if (process.ExitCode != 0)
-                throw new InvalidOperationException(result.Length > 0 ? result : $"ADB kết thúc với mã lỗi {process.ExitCode}.");
-
-            return result.Length > 0 ? result : "Lệnh đã chạy thành công (không có output).";
-        }
-
-        private static string OpenScrcpy(string deviceId, IReadOnlyList<string> commandArguments)
-        {
-            var arguments = commandArguments.ToList();
-            if (arguments.Count > 0 && (arguments[0].Equals("scrcpy", StringComparison.OrdinalIgnoreCase) ||
-                                        arguments[0].Equals("scry", StringComparison.OrdinalIgnoreCase)))
-                arguments.RemoveAt(0);
-
-            ScrcpyService.OpenDeviceScreen(deviceId, arguments);
-            return "Đã mở scrcpy cho thiết bị.";
+            string output = await ADBService.ExecuteAdbAsync(
+                deviceId,
+                normalizedArguments,
+                timeoutMilliseconds: CommandTimeoutMilliseconds,
+                cancellationToken: cancellationToken
+            );
+            return output.Length > 0
+                ? output
+                : "Lệnh đã chạy thành công (không có output).";
         }
 
         private static IReadOnlyList<string> ParseArguments(string command)

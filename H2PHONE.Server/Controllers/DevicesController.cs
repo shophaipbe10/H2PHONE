@@ -44,7 +44,6 @@ namespace H2PHONE.Server.Controllers
 
                 string output = await _deviceCommandService.RunAsync(
                     deviceId,
-                    request.Tool,
                     request.Command,
                     cancellationToken
                 );

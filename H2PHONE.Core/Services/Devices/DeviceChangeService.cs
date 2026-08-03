@@ -395,8 +395,8 @@ namespace H2PHONE.Core.Services.Devices
 
                 await Task.Delay(1000);
 
-                ADBService.InputSwipeEvent(555, 1755, 555, 855, 80, deviceId);
-                ADBService.InputSwipeEvent(555, 1755, 555, 855, 80, deviceId);
+                ADBService.Swipe(deviceId, 555, 1755, 555, 855, 80);
+                ADBService.Swipe(deviceId, 555, 1755, 555, 855, 80);
 
                 ScriptOperatorService.TouchByText(accountsMenuLabel, deviceId);
 

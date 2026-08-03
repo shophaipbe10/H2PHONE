@@ -38,15 +38,25 @@ namespace H2PHONE.Core.Services.Script
         }
         public static void Touch(int x, int y, string deviceId, int delay = 0)
         {
-            ADBService.InputTapEvent(x, y, deviceId);
+            ADBService.Tap(deviceId, x, y);
             Thread.Sleep(delay);
         }
         public static void Key(string keyCode, string deviceId)
         {
-            ADBService.InputKeyEvent(keyCode, deviceId);
+            ADBService.PressKey(deviceId, keyCode);
         }
         public static void Send(string inputText, string deviceId, bool sendTextInBlock = true)
         {
+            if (inputText.Any(character => character > 127))
+            {
+                ADBService.TypeUnicodeText(
+                    deviceId,
+                    inputText,
+                    sendTextInBlock ? 0 : RandomService.RandomInRange(11, 111)
+                );
+                return;
+            }
+
             if (sendTextInBlock)
             {
                 if (inputText.Contains(' '))
@@ -57,11 +67,11 @@ namespace H2PHONE.Core.Services.Script
                     });
                     for (int i = 0; i < words.Length; i++)
                     {
-                        ADBService.InputTextEvent(words[i], deviceId, 0);
+                        ADBService.TypeText(deviceId, words[i]);
                         Thread.Sleep(RandomService.RandomInRange(200, 500));
                         if (i != words.Length - 1)
                         {
-                            ADBService.InputTextEvent(" ", deviceId, 0);
+                            ADBService.TypeText(deviceId, " ");
                         }
                     }
                 }
@@ -71,7 +81,7 @@ namespace H2PHONE.Core.Services.Script
                     for (int j = 0; j < 3; j++)
                     {
                         string empty = string.Empty;
-                        ADBService.InputTextEvent((j == 2) ? inputText.Substring(j * chunkLength) : inputText.Substring(j * chunkLength, chunkLength), deviceId, 0);
+                        ADBService.TypeText(deviceId, (j == 2) ? inputText.Substring(j * chunkLength) : inputText.Substring(j * chunkLength, chunkLength));
                         Thread.Sleep(RandomService.RandomInRange(300, 600));
                     }
                 }
@@ -80,7 +90,7 @@ namespace H2PHONE.Core.Services.Script
             {
                 for (int k = 0; k < inputText.Length; k++)
                 {
-                    ADBService.InputCharEvent(inputText[k], deviceId);
+                    ADBService.TypeText(deviceId, inputText[k].ToString());
                     Thread.Sleep(RandomService.RandomInRange(11, 111));
                 }
             }
@@ -89,12 +99,12 @@ namespace H2PHONE.Core.Services.Script
         {
             for (int i = 0; i < numOfSwipe; i++)
             {
-                ADBService.InputSwipeEvent(RandomService.RandomInRange(500, 700), RandomService.RandomInRange(1000, 1400), RandomService.RandomInRange(850, 950), RandomService.RandomInRange(500, 750), RandomService.RandomInRange(minSpeed, maxSpeed), deviceId);
+                ADBService.Swipe(deviceId, RandomService.RandomInRange(500, 700), RandomService.RandomInRange(1000, 1400), RandomService.RandomInRange(850, 950), RandomService.RandomInRange(500, 750), RandomService.RandomInRange(minSpeed, maxSpeed));
             }
         }
         public static void Swipe(int x1, int y1, int x2, int y2, int duration, string deviceId)
         {
-            ADBService.InputSwipeEvent(x1, y1, x2, y2, duration, deviceId);
+            ADBService.Swipe(deviceId, x1, y1, x2, y2, duration);
         }
         public static bool TouchByText(string targetText, string deviceId)
         {
@@ -103,7 +113,7 @@ namespace H2PHONE.Core.Services.Script
             bool result;
             if (isTextFound)
             {
-                ADBService.InputTapEvent(coordinates!["x"], coordinates!["y"], deviceId);
+                ADBService.Tap(deviceId, coordinates!["x"], coordinates!["y"]);
                 result = true;
             }
             else
@@ -119,7 +129,7 @@ namespace H2PHONE.Core.Services.Script
             bool result;
             if (isTextFound)
             {
-                ADBService.InputTapEvent(coordinates!["x"], coordinates!["y"], deviceId);
+                ADBService.Tap(deviceId, coordinates!["x"], coordinates!["y"]);
                 result = true;
             }
             else
@@ -135,7 +145,7 @@ namespace H2PHONE.Core.Services.Script
             bool result;
             if (isTextFound)
             {
-                ADBService.InputTapEvent(coordinates!["x"], coordinates!["y"], deviceId);
+                ADBService.Tap(deviceId, coordinates!["x"], coordinates!["y"]);
                 result = true;
             }
             else
@@ -241,7 +251,7 @@ namespace H2PHONE.Core.Services.Script
         }
         public static void Roll(int begin, int end, string deviceId)
         {
-            ADBService.InputRollEvent(begin, end, deviceId);
+            ADBService.Roll(deviceId, begin, end);
         }
         public static string GetDumpScreen(string deviceId)
         {
@@ -507,7 +517,7 @@ namespace H2PHONE.Core.Services.Script
                 tapY = customY;
             }
             Console.WriteLine("Touch control {0} at ({1},{2})", control.ToString(), tapX, tapY);
-            ADBService.InputTapEvent(tapX, tapY, deviceId);
+            ADBService.Tap(deviceId, tapX, tapY);
             Thread.Sleep(RandomService.RandomInRange(111, 555));
             return new Point(tapX, tapY);
         }

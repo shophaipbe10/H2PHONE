@@ -136,7 +136,7 @@ function DeviceMirrorCard({
 
   const executeCommand = async (command: string, successMessage: string) => {
     try {
-      await runCommand({ deviceId: serial, tool: 'adb', command }).unwrap()
+      await runCommand({ deviceId: serial, command }).unwrap()
       message.success(successMessage)
     } catch (commandError) {
       notiError(commandError, 'Không thể thực hiện thao tác')
@@ -149,7 +149,7 @@ function DeviceMirrorCard({
     setScreenTurningOn(!nextPowerOff)
 
     try {
-      await runCommand({ deviceId: serial, tool: 'adb', command: 'shell input keyevent KEYCODE_POWER' }).unwrap()
+      await runCommand({ deviceId: serial, command: 'shell input keyevent KEYCODE_POWER' }).unwrap()
       if (!nextPowerOff) {
         await waitForNextFrame()
         await new Promise((resolve) => setTimeout(resolve, 900))

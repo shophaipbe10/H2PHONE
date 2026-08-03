@@ -7,6 +7,7 @@ using H2PHONE.Core.Services.Android;
 using H2PHONE.Core.Services.Devices;
 using H2PHONE.Core.Services.RandomInfo;
 using H2PHONE.Core.Services.WorkFlow.Helpers;
+using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -16,6 +17,12 @@ namespace H2PHONE.Core.Services.WorkFlow
     public sealed class WorkflowNodeExecutor
     {
         private static readonly HttpClient HttpClient = new();
+        private static readonly string[] ProxyConnectivityEndpoints =
+        {
+            "https://api64.ipify.org",
+            "https://ifconfig.me/ip",
+            "https://icanhazip.com"
+        };
 
         private readonly DeviceConfigService _deviceConfigService;
         private readonly WorkflowVariableService _workflowVariableService;
@@ -971,6 +978,25 @@ namespace H2PHONE.Core.Services.WorkFlow
                 );
             }
 
+            string proxyPublicIp;
+            try
+            {
+                proxyPublicIp = await VerifyProxyConnectivityAsync(
+                    deviceId,
+                    normalizedProxy,
+                    cancellationToken
+                );
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch
+            {
+                ClearProxyVariables(variables);
+                throw;
+            }
+
             variables["proxy"] =
                 normalizedProxy;
 
@@ -979,6 +1005,52 @@ namespace H2PHONE.Core.Services.WorkFlow
 
             variables["lastProxyOutput"] =
                 currentProxyValue;
+
+            variables["proxyPublicIp"] =
+                proxyPublicIp;
+        }
+
+        private static void ClearProxyVariables(
+            Dictionary<string, object?> variables
+        )
+        {
+            variables.Remove("proxy");
+            variables.Remove("currentProxy");
+            variables.Remove("proxyPublicIp");
+            variables.Remove("proxyProviderId");
+            variables.Remove("proxyProviderName");
+            variables.Remove("proxyProviderApiKeyId");
+            variables.Remove("proxyProviderApiKeyName");
+            variables.Remove("proxyDeviceConfigId");
+        }
+
+        private static async Task<string> VerifyProxyConnectivityAsync(
+            string deviceId,
+            string proxy,
+            CancellationToken cancellationToken
+        )
+        {
+            foreach (string endpoint in ProxyConnectivityEndpoints)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                string output = await Task.Run(
+                    () => ADBService.RunDeviceCommand(
+                        $"shell curl -sS --connect-timeout 5 --max-time 10 " +
+                        $"--proxy http://{proxy} {endpoint}",
+                        deviceId
+                    ),
+                    cancellationToken
+                ).WaitAsync(cancellationToken);
+
+                string publicIp = output.Trim();
+                if (IPAddress.TryParse(publicIp, out _))
+                    return publicIp;
+            }
+
+            throw new Exception(
+                $"Proxy {proxy} không có kết nối Internet"
+            );
         }
 
         private static async Task RunApiRequestNodeAsync(

@@ -1,9 +1,4 @@
-import {
-  ClearOutlined,
-  CloseOutlined,
-  HolderOutlined,
-  MenuOutlined,
-} from '@ant-design/icons'
+import { ClearOutlined, CloseOutlined, HolderOutlined, MenuOutlined } from '@ant-design/icons'
 import { Input, message, Modal } from 'antd'
 import { useMemo, useRef, useState } from 'react'
 import { useRunDeviceCommandMutation } from '@/services/devices.service'
@@ -20,6 +15,7 @@ type Props = {
 
 const defaultCommands: CommandItem[] = [
   { name: 'Tắt máy', command: 'shell reboot -p' },
+  { name: 'Bật/tắt màn hình', command: 'shell input keyevent KEYCODE_POWER' },
   { name: 'Tăng âm lượng', command: 'shell input keyevent KEYCODE_VOLUME_UP' },
   { name: 'Giảm âm lượng', command: 'shell input keyevent KEYCODE_VOLUME_DOWN' },
   { name: 'Bật WIFI', command: 'shell svc wifi enable' },
@@ -54,7 +50,7 @@ export default function DeviceCommandModal({ open, deviceIds, onClose }: Props) 
     const nextResults = await Promise.all(
       deviceIds.map(async (deviceId): Promise<CommandResult> => {
         try {
-          const response = await runCommand({ deviceId, tool: 'adb', command: command.trim() }).unwrap()
+          const response = await runCommand({ deviceId, command: command.trim() }).unwrap()
           return { deviceId, success: true, output: response.output }
         } catch (error: any) {
           return { deviceId, success: false, output: error?.data?.message || error?.message || 'Không thể chạy lệnh' }
@@ -121,22 +117,46 @@ export default function DeviceCommandModal({ open, deviceIds, onClose }: Props) 
           <h2 className="m-0 flex min-w-0 items-center gap-2 truncate text-xl font-semibold text-slate-700">
             <MenuOutlined className="text-base text-blue-600" /> Bảng điều khiển lệnh ADB - Thiết bị đã chọn ({deviceIds.length})
           </h2>
-          <button type="button" onClick={onClose} aria-label="Đóng" className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#FEE4E2] text-base text-[#D92D20] transition hover:bg-[#FECDCA]">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Đóng"
+            className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#FEE4E2] text-base text-[#D92D20] transition hover:bg-[#FECDCA]"
+          >
             <CloseOutlined />
           </button>
         </header>
 
         <div className="grid grid-cols-[98px_minmax(0,1fr)_105px_158px_104px] gap-3 border-b border-[#AAD6FF] bg-white px-4 py-3">
-          <button type="button" onClick={() => fileInputRef.current?.click()} className="rounded-lg border border-[#AAD6FF] bg-blue-50 px-3 py-2 text-sm font-medium text-blue-600 transition hover:border-blue-400 hover:bg-blue-100">
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="rounded-lg border border-[#AAD6FF] bg-blue-50 px-3 py-2 text-sm font-medium text-blue-600 transition hover:border-blue-400 hover:bg-blue-100"
+          >
             Chọn tệp
           </button>
-          <input ref={fileInputRef} type="file" accept=".txt,.adb,.sh" className="hidden" onChange={(event) => void importFile(event.target.files?.[0])} />
-          <Input value={command} onChange={(event) => setCommand(event.target.value)} placeholder="Lệnh ADB - Nhập @ để mở khóa thêm thao tác" />
-          <button type="button" disabled={isLoading} onClick={() => void execute()} className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:opacity-50">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".txt,.adb,.sh"
+            className="hidden"
+            onChange={(event) => void importFile(event.target.files?.[0])}
+          />
+          <Input value={command} onChange={(event) => setCommand(event.target.value)} placeholder="Lệnh ADB" />
+          <button
+            type="button"
+            disabled={isLoading}
+            onClick={() => void execute()}
+            className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:opacity-50"
+          >
             {isLoading ? 'Đang chạy...' : 'Thực hiện'}
           </button>
           <Input value={commandName} onChange={(event) => setCommandName(event.target.value)} placeholder="Tên" />
-          <button type="button" onClick={addCommand} className="rounded-lg border border-[#AAD6FF] bg-blue-50 px-3 py-2 text-sm font-medium text-blue-600 transition hover:border-blue-400 hover:bg-blue-100">
+          <button
+            type="button"
+            onClick={addCommand}
+            className="rounded-lg border border-[#AAD6FF] bg-blue-50 px-3 py-2 text-sm font-medium text-blue-600 transition hover:border-blue-400 hover:bg-blue-100"
+          >
             Thêm vào
           </button>
         </div>
@@ -159,8 +179,15 @@ export default function DeviceCommandModal({ open, deviceIds, onClose }: Props) 
             ))}
           </nav>
           <div className="flex items-center justify-between px-3 py-2.5">
-            <div className="flex items-center gap-2 text-sm font-semibold text-slate-600"><MenuOutlined className="text-blue-600" /> Nhật ký thực hiện</div>
-            <button type="button" title="Xóa nhật ký" onClick={() => setResults([])} className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#D8EBFF] bg-blue-50 text-base text-blue-600 transition hover:border-red-200 hover:bg-red-50 hover:text-red-500">
+            <div className="flex items-center gap-2 text-sm font-semibold text-slate-600">
+              <MenuOutlined className="text-blue-600" /> Nhật ký thực hiện
+            </div>
+            <button
+              type="button"
+              title="Xóa nhật ký"
+              onClick={() => setResults([])}
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#D8EBFF] bg-blue-50 text-base text-blue-600 transition hover:border-red-200 hover:bg-red-50 hover:text-red-500"
+            >
               <ClearOutlined />
             </button>
           </div>
@@ -168,19 +195,26 @@ export default function DeviceCommandModal({ open, deviceIds, onClose }: Props) 
 
         <div className="grid min-h-0 flex-1 grid-cols-[420px_minmax(0,1fr)] bg-[#F8FBFF]">
           <div className="max-h-[230px] overflow-y-auto border-r border-[#AAD6FF] bg-white py-1">
-            {visibleCommands.length ? visibleCommands.map((item, index) => (
-              <button
-                key={`${item.name}-${index}`}
-                type="button"
-                onClick={() => { setCommand(item.command); setCommandName(item.name) }}
-                className="grid w-full grid-cols-[22px_22px_110px_minmax(0,1fr)] items-center gap-1 border-b border-slate-50 px-4 py-2 text-left text-sm transition last:border-b-0 hover:bg-blue-50"
-              >
-                <HolderOutlined className="text-slate-500" />
-                <span className="text-slate-500">{index + 1}</span>
-                <span className="truncate">{item.name}</span>
-                <span className="truncate text-slate-600">adb {item.command}</span>
-              </button>
-            )) : <div className="px-4 py-8 text-center text-sm text-slate-400">Chưa có dữ liệu</div>}
+            {visibleCommands.length ? (
+              visibleCommands.map((item, index) => (
+                <button
+                  key={`${item.name}-${index}`}
+                  type="button"
+                  onClick={() => {
+                    setCommand(item.command)
+                    setCommandName(item.name)
+                  }}
+                  className="grid w-full grid-cols-[22px_22px_110px_minmax(0,1fr)] items-center gap-1 border-b border-slate-50 px-4 py-2 text-left text-sm transition last:border-b-0 hover:bg-blue-50"
+                >
+                  <HolderOutlined className="text-slate-500" />
+                  <span className="text-slate-500">{index + 1}</span>
+                  <span className="truncate">{item.name}</span>
+                  <span className="truncate text-slate-600">adb {item.command}</span>
+                </button>
+              ))
+            ) : (
+              <div className="px-4 py-8 text-center text-sm text-slate-400">Chưa có dữ liệu</div>
+            )}
           </div>
 
           <div className="max-h-[230px] overflow-auto bg-[#F8FBFF] p-3">

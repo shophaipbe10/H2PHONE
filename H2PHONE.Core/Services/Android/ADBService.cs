@@ -10,6 +10,7 @@ using H2PHONE.Core.Utils;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.Linq;
 using System.Net;
 using System.Text;
@@ -22,7 +23,8 @@ namespace H2PHONE.Core.Services.Android
 {
     public static class ADBService
     {
-        private static string GetAdbPath()
+        private const string AdbKeyboardInputMethod = "com.android.adbkeyboard/.AdbIME";
+        public static string GetAdbPath()
         {
             string adbPath = Path.Combine(AppContext.BaseDirectory, "Resources", "adb.exe");
 
@@ -72,7 +74,7 @@ namespace H2PHONE.Core.Services.Android
 
             string finalValue = encrypt ? AESService.Encrypt(value ?? string.Empty) : value ?? string.Empty;
 
-            RunCMDNoReturn(
+            RunDeviceCommandNoReturn(
                 $"shell \"printf '{finalValue}' > {folderPath}/{fileName}\"",
                 deviceId,
                 5000
@@ -83,7 +85,7 @@ namespace H2PHONE.Core.Services.Android
         {
             foreach (string path in paths)
             {
-                RunCMDNoReturn($"shell rm -rf {path}", deviceId, timeout);
+                RunDeviceCommandNoReturn($"shell rm -rf {path}", deviceId, timeout);
             }
         }
 
@@ -128,7 +130,7 @@ namespace H2PHONE.Core.Services.Android
 
             for (int retries = 10; retries > 0; retries--)
             {
-                string output = RunCMD(commandline, deviceId);
+                string output = RunDeviceCommand(commandline, deviceId);
                 int versionIndex = output.IndexOf(versionPrefix, StringComparison.OrdinalIgnoreCase);
                 if (versionIndex >= 0)
                 {
@@ -147,7 +149,19 @@ namespace H2PHONE.Core.Services.Android
             return string.Empty;
         }
 
-        public static string RunCMD(string commandline, string deviceId)
+
+
+        public static string RunAdbCommand(string commandline, int timeout = 0)
+        {
+            LogAdbCommand(commandline);
+
+            return CMDProcess.ExecuteCommand(
+                BuildAdbCommand(commandline),
+                timeout
+            );
+        }
+
+        public static string RunDeviceCommand(string commandline, string deviceId)
         {
             LogAdbCommand(commandline, deviceId);
 
@@ -157,7 +171,7 @@ namespace H2PHONE.Core.Services.Android
             );
         }
 
-        public static void RunCMDNoReturn(string commandline, string deviceId, int timeout = 5000)
+        public static void RunDeviceCommandNoReturn(string commandline, string deviceId, int timeout = 5000)
         {
             LogAdbCommand(commandline, deviceId);
 
@@ -166,23 +180,73 @@ namespace H2PHONE.Core.Services.Android
                 timeout
             );
         }
-
-        public static string RunCMD(string commandline, int timeout = 0)
+        public static async Task<string> ExecuteAdbAsync(
+            string deviceId,
+            IEnumerable<string> commandArguments,
+            int timeoutMilliseconds = 30000,
+            CancellationToken cancellationToken = default)
         {
-            LogAdbCommand(commandline);
+            if (string.IsNullOrWhiteSpace(deviceId))
+                throw new ArgumentException("Thiếu deviceId.", nameof(deviceId));
+            if (timeoutMilliseconds <= 0)
+                throw new ArgumentOutOfRangeException(
+                    nameof(timeoutMilliseconds),
+                    "Timeout phải lớn hơn 0."
+                );
 
-            return CMDProcess.ExecuteCommand(
-                BuildAdbCommand(commandline),
-                timeout
+            List<string> arguments = commandArguments
+                .Where(argument => !string.IsNullOrWhiteSpace(argument))
+                .ToList();
+            if (arguments.Count == 0)
+                throw new ArgumentException("Lệnh ADB không được để trống.", nameof(commandArguments));
+
+            List<string> processArguments =
+            [
+                "-s",
+                deviceId,
+                .. arguments
+            ];
+
+            CommandProcessResult processResult = await CMDProcess.ExecuteAsync(
+                GetAdbPath(),
+                processArguments,
+                timeoutMilliseconds,
+                cancellationToken: cancellationToken
             );
+            if (processResult.TimedOut)
+            {
+                throw new TimeoutException(
+                    $"Lệnh ADB chạy quá {timeoutMilliseconds / 1000.0:0.###} giây và đã bị dừng."
+                );
+            }
+
+            string output = processResult.Output.Trim();
+            string error = processResult.Error.Trim();
+            string result = string.Join(
+                Environment.NewLine,
+                new[] { output, error }.Where(value => value.Length > 0)
+            );
+
+            if (processResult.ExitCode != 0)
+            {
+                throw new InvalidOperationException(
+                    result.Length > 0
+                        ? result
+                        : $"ADB kết thúc với mã lỗi {processResult.ExitCode}."
+                );
+            }
+
+            return result;
         }
+
+
         public static List<DeviceModel> GetAllSerials()
         {
             List<DeviceModel> devices = new List<DeviceModel>();
             int attemptCount = 0;
             while (devices.Count == 0 && attemptCount++ < 5)
             {
-                string[] deviceLines = RunCMD("devices", 0)
+                string[] deviceLines = RunAdbCommand("devices", 0)
                     .Replace("List of devices attached\r\n", string.Empty)
                     .Split(LineSeparators, StringSplitOptions.RemoveEmptyEntries);
                 if (deviceLines.Length != 0)
@@ -212,7 +276,7 @@ namespace H2PHONE.Core.Services.Android
         public static List<DeviceModel> GetCurrentDevices()
         {
             List<DeviceModel> devices = new List<DeviceModel>();
-            string[] deviceLines = RunCMD("devices", 0)
+            string[] deviceLines = RunAdbCommand("devices", 0)
                 .Replace("List of devices attached\r\n", string.Empty)
                 .Split(LineSeparators, StringSplitOptions.RemoveEmptyEntries);
             foreach (string deviceLine in deviceLines)
@@ -249,7 +313,7 @@ namespace H2PHONE.Core.Services.Android
 
         public static DeviceStatus GetDeviceStatus(string deviceId)
         {
-            bool isConnected = !RunCMD("shell getprop", deviceId).Contains("no devices/emulators found");
+            bool isConnected = !RunDeviceCommand("shell getprop", deviceId).Contains("no devices/emulators found");
             DeviceStatus result;
             if (isConnected)
             {
@@ -264,22 +328,22 @@ namespace H2PHONE.Core.Services.Android
 
         public static bool IsBootCompleted(string deviceSerial)
         {
-            return RunCMD("shell getprop sys.boot_completed", deviceSerial).Replace("\r\n", "").Equals("1");
+            return RunDeviceCommand("shell getprop sys.boot_completed", deviceSerial).Replace("\r\n", "").Equals("1");
         }
 
         public static bool IsBootAnimationStopped(string deviceSerial)
         {
-            return RunCMD("shell getprop init.svc.bootanim", deviceSerial).Replace("\r\n", "").Equals("stopped");
+            return RunDeviceCommand("shell getprop init.svc.bootanim", deviceSerial).Replace("\r\n", "").Equals("stopped");
         }
 
         public static bool HasSimcardInserted(string deviceId)
         {
-            return RunCMD("shell service call phone 78", deviceId).Contains("1");
+            return RunDeviceCommand("shell service call phone 78", deviceId).Contains("1");
         }
 
         public static string GetOneAccountGoogle(string deviceId)
         {
-            string accountsXml = RunCMD("shell cat /data/system/sync/accounts.xml", deviceId);
+            string accountsXml = RunDeviceCommand("shell cat /data/system/sync/accounts.xml", deviceId);
             bool isAccountDataEmpty = string.IsNullOrEmpty(accountsXml);
             string result;
             if (isAccountDataEmpty)
@@ -306,7 +370,7 @@ namespace H2PHONE.Core.Services.Android
             List<string> accounts = new List<string>();
             try
             {
-                List<string> accountLines = RunCMD("shell \"dumpsys account | grep '@gmail.com, type=com.google}'\"", deviceId).Split(new char[]
+                List<string> accountLines = RunDeviceCommand("shell \"dumpsys account | grep '@gmail.com, type=com.google}'\"", deviceId).Split(new char[]
                 {
                     '\n'
                 }).ToList<string>();
@@ -355,7 +419,7 @@ namespace H2PHONE.Core.Services.Android
 
         private static string[] GetPackageArray(string deviceId, string command)
         {
-            return RunCMD(command, deviceId)
+            return RunDeviceCommand(command, deviceId)
                 .Replace("package:", string.Empty)
                 .Split(LineSeparators, StringSplitOptions.RemoveEmptyEntries);
         }
@@ -363,7 +427,7 @@ namespace H2PHONE.Core.Services.Android
         public static Dictionary<string, string> GetSystemProperties(string deviceId)
         {
             Dictionary<string, string> properties = new Dictionary<string, string>();
-            string[] propertyLines = RunCMD("shell getprop", deviceId).Trim().Split(new string[]
+            string[] propertyLines = RunDeviceCommand("shell getprop", deviceId).Trim().Split(new string[]
             {
                 "\r\n"
             }, StringSplitOptions.None);
@@ -393,23 +457,23 @@ namespace H2PHONE.Core.Services.Android
 
         public static string GetPhoneInfo(string deviceId, int infoType, string optional_param = "")
         {
-            return ConvertFromResultParcel(RunCMD(string.Format("shell service call iphonesubinfo {0} {1}", infoType, optional_param), deviceId));
+            return ConvertFromResultParcel(RunDeviceCommand(string.Format("shell service call iphonesubinfo {0} {1}", infoType, optional_param), deviceId));
         }
 
         public static void DeleteMiInfo(string deviceId)
         {
-            RunCMDNoReturn("shell \"rm -rf /data/mi_info\"", deviceId, 5000);
-            RunCMDNoReturn("shell \"rm -rf /system/system/etc/mi_info\"", deviceId, 5000);
-            RunCMDNoReturn("shell \"rm -rf /system/etc/mi_info\"", deviceId, 5000);
-            RunCMDNoReturn("shell \"rm -rf /system_root/system/etc/mi_info\"", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell \"rm -rf /data/mi_info\"", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell \"rm -rf /system/system/etc/mi_info\"", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell \"rm -rf /system/etc/mi_info\"", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell \"rm -rf /system_root/system/etc/mi_info\"", deviceId, 5000);
         }
 
         public static string CreateMiInfo(string deviceId)
         {
             DeleteMiInfo(deviceId);
-            RunCMDNoReturn("shell \"mkdir /system/etc/mi_info\"", deviceId, 5000);
-            RunCMDNoReturn("shell \"mkdir /system_root/system/etc/mi_info\"", deviceId, 5000);
-            RunCMDNoReturn("shell \"mkdir /system/system/etc/mi_info\"", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell \"mkdir /system/etc/mi_info\"", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell \"mkdir /system_root/system/etc/mi_info\"", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell \"mkdir /system/system/etc/mi_info\"", deviceId, 5000);
             return "/system/system/etc/mi_info";
         }
 
@@ -423,14 +487,14 @@ namespace H2PHONE.Core.Services.Android
             switch (device.PhoneType)
             {
                 case PhoneType.XiaoMiA1:
-                    RunCMDNoReturn("shell \"mkdir /system/system/etc/mi_info\"", device.DeviceId, 5000);
+                    RunDeviceCommandNoReturn("shell \"mkdir /system/system/etc/mi_info\"", device.DeviceId, 5000);
                     result = "/system/system/etc/mi_info";
                     break;
                 case PhoneType.SamsungS7:
                 case PhoneType.SamsungS9:
                 case PhoneType.SamsungS9New:
                 case PhoneType.XiaoMiA1New:
-                    RunCMDNoReturn("shell \"mkdir /system/etc/mi_info\"", device.DeviceId, 5000);
+                    RunDeviceCommandNoReturn("shell \"mkdir /system/etc/mi_info\"", device.DeviceId, 5000);
                     result = "/system/etc/mi_info";
                     break;
                 case PhoneType.Pixel3a:
@@ -439,7 +503,7 @@ namespace H2PHONE.Core.Services.Android
                 case PhoneType.Pixel3XL:
                 case PhoneType.Pixel4:
                 case PhoneType.Pixel4XL:
-                    RunCMDNoReturn("shell \"mkdir /system_root/system/etc/mi_info\"", device.DeviceId, 5000);
+                    RunDeviceCommandNoReturn("shell \"mkdir /system_root/system/etc/mi_info\"", device.DeviceId, 5000);
                     result = "/system_root/system/etc/mi_info";
                     break;
                 default:
@@ -580,14 +644,14 @@ namespace H2PHONE.Core.Services.Android
 
         public static void SetAdbRoot(string deviceSerial)
         {
-            RunCMDNoReturn("root", deviceSerial, 5000);
-            RunCMDNoReturn("remount", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("root", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("remount", deviceSerial, 5000);
         }
 
         public static void PullOrPushFile(FileTransferAction action, string sourcePath, string destinationPath, string deviceSerial)
         {
             CreateTempFolder(deviceSerial);
-            RunCMD(string.Concat(new string[]
+            RunDeviceCommand(string.Concat(new string[]
             {
                 (Enum.GetName(typeof(FileTransferAction), action) ?? string.Empty).ToLower(),
                 " \"",
@@ -1004,7 +1068,7 @@ namespace H2PHONE.Core.Services.Android
 
         private static void ReplaceBuildProp(string androidFilePath, Dictionary<string, string> newSettingValues, string deviceId)
         {
-            string buildPropContent = RunCMD("shell cat " + androidFilePath, deviceId);
+            string buildPropContent = RunDeviceCommand("shell cat " + androidFilePath, deviceId);
             foreach (KeyValuePair<string, string> keyValuePair in newSettingValues)
             {
                 int propertyIndex = buildPropContent.IndexOf(keyValuePair.Key);
@@ -1017,7 +1081,7 @@ namespace H2PHONE.Core.Services.Android
                     string currentPropertyLine = buildPropContent.Substring(propertyIndex, buildPropContent.IndexOf('\n', propertyIndex) - propertyIndex - 1);
                     if (currentPropertyLine.Contains(keyValuePair.Key + "="))
                     {
-                        RunCMDNoReturn(string.Format("shell \"sed -i 's|{0}|{1}|g' {2}\" ", currentPropertyLine, (keyValuePair.Key + "=" + keyValuePair.Value).Replace("/", "\\/"), androidFilePath), deviceId, 5000);
+                        RunDeviceCommandNoReturn(string.Format("shell \"sed -i 's|{0}|{1}|g' {2}\" ", currentPropertyLine, (keyValuePair.Key + "=" + keyValuePair.Value).Replace("/", "\\/"), androidFilePath), deviceId, 5000);
                     }
                     else
                     {
@@ -1029,7 +1093,7 @@ namespace H2PHONE.Core.Services.Android
 
         private static void RemoveBuildProp(string androidFilePath, List<string> keys, string deviceId)
         {
-            string buildPropContent = RunCMD("shell cat " + androidFilePath, deviceId);
+            string buildPropContent = RunDeviceCommand("shell cat " + androidFilePath, deviceId);
             foreach (string propertyKey in keys)
             {
                 int propertyIndex = buildPropContent.IndexOf(propertyKey);
@@ -1038,7 +1102,7 @@ namespace H2PHONE.Core.Services.Android
                     string currentPropertyLine = buildPropContent.Substring(propertyIndex, buildPropContent.IndexOf('\n', propertyIndex) - propertyIndex - 1);
                     if (currentPropertyLine.Contains(propertyKey + "="))
                     {
-                        RunCMDNoReturn(string.Format("shell \"sed -i 's|{0}|{1}|g' {2}\" ", currentPropertyLine, string.Format("#Removed_By_MiChangerPlus", propertyKey), androidFilePath), deviceId, 5000);
+                        RunDeviceCommandNoReturn(string.Format("shell \"sed -i 's|{0}|{1}|g' {2}\" ", currentPropertyLine, string.Format("#Removed_By_MiChangerPlus", propertyKey), androidFilePath), deviceId, 5000);
                     }
                     else
                     {
@@ -1055,8 +1119,8 @@ namespace H2PHONE.Core.Services.Android
 
         public static void ResetFactoryInTWRP(string deviceId, int version)
         {
-            RunCMDNoReturn("shell twrp wipe cache", deviceId, 5000);
-            RunCMDNoReturn("shell twrp wipe dalvik", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell twrp wipe cache", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell twrp wipe dalvik", deviceId, 5000);
 
             RemovePaths(deviceId, SystemStatsPaths);
             RemovePaths(deviceId, SystemCleanPaths);
@@ -1072,7 +1136,7 @@ namespace H2PHONE.Core.Services.Android
                 {
                     if (version == 11)
                     {
-                        RunCMDNoReturn("shell \"find /data/data/*/* | grep -v 'spblob' | xargs rm -rf\"", deviceId, 5000);
+                        RunDeviceCommandNoReturn("shell \"find /data/data/*/* | grep -v 'spblob' | xargs rm -rf\"", deviceId, 5000);
                         allFromPath.Remove("data");
                     }
                     foreach (string dataEntry in allFromPath)
@@ -1110,23 +1174,23 @@ namespace H2PHONE.Core.Services.Android
             {
                 if (version == 11)
                 {
-                    RunCMDNoReturn("shell \"rm -rf /data/data/" + packageName + "/*\"", deviceSerial, 5000);
-                    RunCMDNoReturn("shell \"rm -rf /data/user_de/0/" + packageName + "/*\"", deviceSerial, 5000);
-                    RunCMDNoReturn("shell \"rm -rf /data/user/0/" + packageName + "/*\"", deviceSerial, 5000);
-                    RunCMDNoReturn("shell \"rm -rf /sdcard/Android/data/" + packageName + "/*\"", deviceSerial, 5000);
-                    RunCMDNoReturn("shell \"rm -rf /data/misc/profiles/ref/" + packageName + "/*\"", deviceSerial, 5000);
-                    RunCMDNoReturn("shell \"rm -rf /data/misc/profiles/cur/0/" + packageName + "/*\"", deviceSerial, 5000);
-                    RunCMDNoReturn("shell \"rm -rf /sdcard/Android/data/" + packageName + "/*\"", deviceSerial, 5000);
+                    RunDeviceCommandNoReturn("shell \"rm -rf /data/data/" + packageName + "/*\"", deviceSerial, 5000);
+                    RunDeviceCommandNoReturn("shell \"rm -rf /data/user_de/0/" + packageName + "/*\"", deviceSerial, 5000);
+                    RunDeviceCommandNoReturn("shell \"rm -rf /data/user/0/" + packageName + "/*\"", deviceSerial, 5000);
+                    RunDeviceCommandNoReturn("shell \"rm -rf /sdcard/Android/data/" + packageName + "/*\"", deviceSerial, 5000);
+                    RunDeviceCommandNoReturn("shell \"rm -rf /data/misc/profiles/ref/" + packageName + "/*\"", deviceSerial, 5000);
+                    RunDeviceCommandNoReturn("shell \"rm -rf /data/misc/profiles/cur/0/" + packageName + "/*\"", deviceSerial, 5000);
+                    RunDeviceCommandNoReturn("shell \"rm -rf /sdcard/Android/data/" + packageName + "/*\"", deviceSerial, 5000);
                 }
                 else
                 {
-                    RunCMDNoReturn("shell \"rm -rf /data/data/" + packageName + "\"", deviceSerial, 5000);
-                    RunCMDNoReturn("shell \"rm -rf /data/user_de/0/" + packageName + "\"", deviceSerial, 5000);
-                    RunCMDNoReturn("shell \"rm -rf /data/user/0/" + packageName + "\"", deviceSerial, 5000);
-                    RunCMDNoReturn("shell \"rm -rf /sdcard/Android/data/" + packageName + "\"", deviceSerial, 5000);
-                    RunCMDNoReturn("shell \"rm -rf /data/misc/profiles/ref/" + packageName + "\"", deviceSerial, 5000);
-                    RunCMDNoReturn("shell \"rm -rf /data/misc/profiles/cur/0/" + packageName + "\"", deviceSerial, 5000);
-                    RunCMDNoReturn("shell \"rm -rf /sdcard/Android/data/" + packageName + "/\"", deviceSerial, 5000);
+                    RunDeviceCommandNoReturn("shell \"rm -rf /data/data/" + packageName + "\"", deviceSerial, 5000);
+                    RunDeviceCommandNoReturn("shell \"rm -rf /data/user_de/0/" + packageName + "\"", deviceSerial, 5000);
+                    RunDeviceCommandNoReturn("shell \"rm -rf /data/user/0/" + packageName + "\"", deviceSerial, 5000);
+                    RunDeviceCommandNoReturn("shell \"rm -rf /sdcard/Android/data/" + packageName + "\"", deviceSerial, 5000);
+                    RunDeviceCommandNoReturn("shell \"rm -rf /data/misc/profiles/ref/" + packageName + "\"", deviceSerial, 5000);
+                    RunDeviceCommandNoReturn("shell \"rm -rf /data/misc/profiles/cur/0/" + packageName + "\"", deviceSerial, 5000);
+                    RunDeviceCommandNoReturn("shell \"rm -rf /sdcard/Android/data/" + packageName + "/\"", deviceSerial, 5000);
                 }
             }
             if (deleteUserApp)
@@ -1136,44 +1200,44 @@ namespace H2PHONE.Core.Services.Android
                 DeleteDataUserApp(deviceSerial, "com.google.android.ims", version);
             }
             DeleteDataUserApp(deviceSerial, "com.google.android.webview", version);
-            RunCMDNoReturn("shell rm -rf /data/system/graphicsstats/*", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/dropbox/*", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/netstats/*", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/procstats/*", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/usagestats/*", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/syncmanager-log/*", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/log-files.xml", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/last-header.txt", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/last-fstrim", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/entropy.dat", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/appops.xml", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/cachequota.xml", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/device_policies.xml", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/diskstats_cache.json", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/job", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/notification_log*", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/profiles.xml", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/recoverablekeystore*", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/slice", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/sync", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/watchlist*", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/uiderrors.txt", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/users/0/registered_services", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/misc/keystore/user_0/*", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/local/*", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/drm", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/anr", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/package_cache", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system_ce/0/launch_params/*", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/backup", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system_ce/0/accounts*", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system_ce/0/recent*", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system_de/0/accounts*", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system_de/0/snapshots*", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/users/0/settings_ssaid.xml", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/tombstones", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system_de/0/persisted_taskIds.txt", deviceSerial, 5000);
-            RunCMDNoReturn("shell \"find /data/system_de/0/* | grep -v 'spblob' | xargs rm -rf\"", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/graphicsstats/*", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/dropbox/*", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/netstats/*", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/procstats/*", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/usagestats/*", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/syncmanager-log/*", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/log-files.xml", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/last-header.txt", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/last-fstrim", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/entropy.dat", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/appops.xml", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/cachequota.xml", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/device_policies.xml", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/diskstats_cache.json", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/job", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/notification_log*", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/profiles.xml", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/recoverablekeystore*", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/slice", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/sync", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/watchlist*", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/uiderrors.txt", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/users/0/registered_services", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/misc/keystore/user_0/*", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/local/*", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/drm", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/anr", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/package_cache", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system_ce/0/launch_params/*", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/backup", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system_ce/0/accounts*", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system_ce/0/recent*", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system_de/0/accounts*", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system_de/0/snapshots*", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/users/0/settings_ssaid.xml", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/tombstones", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system_de/0/persisted_taskIds.txt", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell \"find /data/system_de/0/* | grep -v 'spblob' | xargs rm -rf\"", deviceSerial, 5000);
             if (!(string.IsNullOrEmpty(packgesXmlPath)))
             {
                 try
@@ -1207,7 +1271,7 @@ namespace H2PHONE.Core.Services.Android
             List<string> pathEntries = new List<string>();
             try
             {
-                pathEntries.AddRange(RunCMD("shell ls " + path, deviceId).Replace("\r", string.Empty).Split(new char[]
+                pathEntries.AddRange(RunDeviceCommand("shell ls " + path, deviceId).Replace("\r", string.Empty).Split(new char[]
                 {
                     '\n'
                 }).ToList<string>());
@@ -1247,23 +1311,23 @@ namespace H2PHONE.Core.Services.Android
             {
                 if (version == 11)
                 {
-                    RunCMDNoReturn("shell \"rm -rf /data/data/" + packageName + "/*\"", deviceSerial, 5000);
-                    RunCMDNoReturn("shell \"rm -rf /data/user_de/0/" + packageName + "/*\"", deviceSerial, 5000);
-                    RunCMDNoReturn("shell \"rm -rf /data/user/0/" + packageName + "/*\"", deviceSerial, 5000);
-                    RunCMDNoReturn("shell \"rm -rf /sdcard/Android/data/" + packageName + "/*\"", deviceSerial, 5000);
-                    RunCMDNoReturn("shell \"rm -rf /data/misc/profiles/ref/" + packageName + "/*\"", deviceSerial, 5000);
-                    RunCMDNoReturn("shell \"rm -rf /data/misc/profiles/cur/0/" + packageName + "/*\"", deviceSerial, 5000);
-                    RunCMDNoReturn("shell \"rm -rf /sdcard/Android/data/" + packageName + "/*\"", deviceSerial, 5000);
+                    RunDeviceCommandNoReturn("shell \"rm -rf /data/data/" + packageName + "/*\"", deviceSerial, 5000);
+                    RunDeviceCommandNoReturn("shell \"rm -rf /data/user_de/0/" + packageName + "/*\"", deviceSerial, 5000);
+                    RunDeviceCommandNoReturn("shell \"rm -rf /data/user/0/" + packageName + "/*\"", deviceSerial, 5000);
+                    RunDeviceCommandNoReturn("shell \"rm -rf /sdcard/Android/data/" + packageName + "/*\"", deviceSerial, 5000);
+                    RunDeviceCommandNoReturn("shell \"rm -rf /data/misc/profiles/ref/" + packageName + "/*\"", deviceSerial, 5000);
+                    RunDeviceCommandNoReturn("shell \"rm -rf /data/misc/profiles/cur/0/" + packageName + "/*\"", deviceSerial, 5000);
+                    RunDeviceCommandNoReturn("shell \"rm -rf /sdcard/Android/data/" + packageName + "/*\"", deviceSerial, 5000);
                 }
                 else
                 {
-                    RunCMDNoReturn("shell \"rm -rf /data/data/" + packageName + "\"", deviceSerial, 5000);
-                    RunCMDNoReturn("shell \"rm -rf /data/user_de/0/" + packageName + "\"", deviceSerial, 5000);
-                    RunCMDNoReturn("shell \"rm -rf /data/user/0/" + packageName + "\"", deviceSerial, 5000);
-                    RunCMDNoReturn("shell \"rm -rf /sdcard/Android/data/" + packageName + "\"", deviceSerial, 5000);
-                    RunCMDNoReturn("shell \"rm -rf /data/misc/profiles/ref/" + packageName + "\"", deviceSerial, 5000);
-                    RunCMDNoReturn("shell \"rm -rf /data/misc/profiles/cur/0/" + packageName + "\"", deviceSerial, 5000);
-                    RunCMDNoReturn("shell \"rm -rf /sdcard/Android/data/" + packageName + "\"", deviceSerial, 5000);
+                    RunDeviceCommandNoReturn("shell \"rm -rf /data/data/" + packageName + "\"", deviceSerial, 5000);
+                    RunDeviceCommandNoReturn("shell \"rm -rf /data/user_de/0/" + packageName + "\"", deviceSerial, 5000);
+                    RunDeviceCommandNoReturn("shell \"rm -rf /data/user/0/" + packageName + "\"", deviceSerial, 5000);
+                    RunDeviceCommandNoReturn("shell \"rm -rf /sdcard/Android/data/" + packageName + "\"", deviceSerial, 5000);
+                    RunDeviceCommandNoReturn("shell \"rm -rf /data/misc/profiles/ref/" + packageName + "\"", deviceSerial, 5000);
+                    RunDeviceCommandNoReturn("shell \"rm -rf /data/misc/profiles/cur/0/" + packageName + "\"", deviceSerial, 5000);
+                    RunDeviceCommandNoReturn("shell \"rm -rf /sdcard/Android/data/" + packageName + "\"", deviceSerial, 5000);
                 }
             }
             if (deleteUserApp)
@@ -1273,41 +1337,41 @@ namespace H2PHONE.Core.Services.Android
                 DeleteDataUserApp(deviceSerial, "com.google.android.ims", version);
             }
             DeleteDataUserApp(deviceSerial, "com.google.android.webview", version);
-            RunCMDNoReturn("shell rm -rf /data/system/graphicsstats/*", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/dropbox/*", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/netstats/*", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/procstats/*", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/usagestats/*", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/syncmanager-log/*", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/log-files.xml", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/last-header.txt", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/last-fstrim", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/entropy.dat", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/appops.xml", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/cachequota.xml", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/device_policies.xml", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/diskstats_cache.json", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/job", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/notification_log*", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/profiles.xml", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/recoverablekeystore*", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/slice", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/sync", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/package_cache", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/watchlist*", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/uiderrors.txt", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/users/0/registered_services", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/misc/keystore/user_0/*", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/local/*", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/drm", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/anr", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system_ce/0/launch_params/*", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/backup", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system_ce/0/recent*", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system_de/0/snapshots*", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system/users/0/settings_ssaid.xml", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/tombstones", deviceSerial, 5000);
-            RunCMDNoReturn("shell rm -rf /data/system_de/0/persisted_taskIds.txt", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/graphicsstats/*", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/dropbox/*", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/netstats/*", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/procstats/*", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/usagestats/*", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/syncmanager-log/*", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/log-files.xml", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/last-header.txt", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/last-fstrim", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/entropy.dat", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/appops.xml", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/cachequota.xml", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/device_policies.xml", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/diskstats_cache.json", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/job", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/notification_log*", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/profiles.xml", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/recoverablekeystore*", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/slice", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/sync", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/package_cache", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/watchlist*", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/uiderrors.txt", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/users/0/registered_services", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/misc/keystore/user_0/*", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/local/*", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/drm", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/anr", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system_ce/0/launch_params/*", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/backup", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system_ce/0/recent*", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system_de/0/snapshots*", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system/users/0/settings_ssaid.xml", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/tombstones", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/system_de/0/persisted_taskIds.txt", deviceSerial, 5000);
             if (!(string.IsNullOrEmpty(packgesXmlPath)))
             {
                 try
@@ -1341,7 +1405,7 @@ namespace H2PHONE.Core.Services.Android
             string userAppPath = GetUserAppPath(deviceSerial, package, version);
             if (!string.IsNullOrEmpty(userAppPath))
             {
-                RunCMDNoReturn("shell rm -rf " + userAppPath, deviceSerial, 5000);
+                RunDeviceCommandNoReturn("shell rm -rf " + userAppPath, deviceSerial, 5000);
             }
         }
 
@@ -1349,7 +1413,7 @@ namespace H2PHONE.Core.Services.Android
         {
             if (version <= 10)
             {
-                string? matchedPackageDirectory = (from s in RunCMD("shell ls /data/app/", deviceSerial).Split(new char[]
+                string? matchedPackageDirectory = (from s in RunDeviceCommand("shell ls /data/app/", deviceSerial).Split(new char[]
                 {
                     '\n'
                 }).ToList<string>()
@@ -1367,7 +1431,7 @@ namespace H2PHONE.Core.Services.Android
             }
             if (version >= 11)
             {
-                string? matchedPackagePath = (from s in RunCMD("shell ls /data/app/*", deviceSerial).Replace(":\r\n", ":").Replace("\r", string.Empty).Split(new char[]
+                string? matchedPackagePath = (from s in RunDeviceCommand("shell ls /data/app/*", deviceSerial).Replace(":\r\n", ":").Replace("\r", string.Empty).Split(new char[]
                 {
                     '\n'
                 }).ToList<string>()
@@ -1390,23 +1454,23 @@ namespace H2PHONE.Core.Services.Android
                 "com.google.android.youtube"
             })
             {
-                RunCMDNoReturn("shell rm -rf /data/data/" + packageName, deviceSerial, 5000);
-                RunCMDNoReturn("shell rm -rf /data/user_de/0/" + packageName, deviceSerial, 5000);
-                RunCMDNoReturn("shell rm -rf /data/user/0/" + packageName, deviceSerial, 5000);
-                RunCMDNoReturn("shell rm -rf /sdcard/Android/data/" + packageName, deviceSerial, 5000);
-                RunCMDNoReturn("shell rm -rf /data/misc/profiles/ref/" + packageName, deviceSerial, 5000);
-                RunCMDNoReturn("shell rm -rf /data/misc/profiles/cur/0/" + packageName, deviceSerial, 5000);
+                RunDeviceCommandNoReturn("shell rm -rf /data/data/" + packageName, deviceSerial, 5000);
+                RunDeviceCommandNoReturn("shell rm -rf /data/user_de/0/" + packageName, deviceSerial, 5000);
+                RunDeviceCommandNoReturn("shell rm -rf /data/user/0/" + packageName, deviceSerial, 5000);
+                RunDeviceCommandNoReturn("shell rm -rf /sdcard/Android/data/" + packageName, deviceSerial, 5000);
+                RunDeviceCommandNoReturn("shell rm -rf /data/misc/profiles/ref/" + packageName, deviceSerial, 5000);
+                RunDeviceCommandNoReturn("shell rm -rf /data/misc/profiles/cur/0/" + packageName, deviceSerial, 5000);
             }
         }
 
         public static void ForceStopPackage(string package, string deviceIP)
         {
-            RunCMDNoReturn("shell \"am force-stop " + package + "\"", deviceIP, 5000);
+            RunDeviceCommandNoReturn("shell \"am force-stop " + package + "\"", deviceIP, 5000);
         }
 
         public static void MoveFile(string source, string destination, string deviceIP)
         {
-            RunCMDNoReturn(string.Concat(new string[]
+            RunDeviceCommandNoReturn(string.Concat(new string[]
             {
                 "shell \"mv ",
                 source,
@@ -1420,28 +1484,28 @@ namespace H2PHONE.Core.Services.Android
         {
             if (!string.IsNullOrEmpty(packageName))
             {
-                RunCMDNoReturn("shell pm clear " + packageName, deviceId, 5000);
+                RunDeviceCommandNoReturn("shell pm clear " + packageName, deviceId, 5000);
             }
         }
 
         public static void UpdateDateTimeModification(string package, string deviceId)
         {
-            RunCMDNoReturn("shell \"find ./data/app/" + package + "* -exec touch -m -a {} +\"", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell \"find ./data/app/" + package + "* -exec touch -m -a {} +\"", deviceId, 5000);
         }
 
         public static void UpdateDateTimeModification(string prefix, string appName, string deviceSerial)
         {
-            RunCMDNoReturn(string.Format("shell \"find ./system/{1}/{0} -exec touch -m -a {{}} +\"", appName, prefix), deviceSerial, 5000);
-            RunCMDNoReturn(string.Format("shell \"find ./system/{1}/{0}/{0}.apk -exec touch -m -a {{}} +\"", appName, prefix), deviceSerial, 5000);
+            RunDeviceCommandNoReturn(string.Format("shell \"find ./system/{1}/{0} -exec touch -m -a {{}} +\"", appName, prefix), deviceSerial, 5000);
+            RunDeviceCommandNoReturn(string.Format("shell \"find ./system/{1}/{0}/{0}.apk -exec touch -m -a {{}} +\"", appName, prefix), deviceSerial, 5000);
         }
 
         public static void UpdateFileDateTimeModification(string filePath, string deviceId)
         {
-            RunCMDNoReturn("shell \"find " + filePath + " -exec touch -m -a {} +\"", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell \"find " + filePath + " -exec touch -m -a {} +\"", deviceId, 5000);
         }
         public static void PutSetting(string key, string value, string deviceId, string settingType = "global")
         {
-            RunCMDNoReturn(string.Concat(new string[]
+            RunDeviceCommandNoReturn(string.Concat(new string[]
             {
                 "shell settings put ",
                 settingType,
@@ -1496,14 +1560,14 @@ namespace H2PHONE.Core.Services.Android
             {
                 if (!string.IsNullOrEmpty(packageName))
                 {
-                    RunCMDNoReturn("shell rm -rf /data/data/" + packageName, deviceId, 5000);
-                    RunCMDNoReturn("shell rm -rf /data/user_de/0/" + packageName, deviceId, 5000);
-                    RunCMDNoReturn("shell rm -rf /sdcard/Android/data/" + packageName, deviceId, 5000);
-                    RunCMDNoReturn("shell rm -rf /data/misc/profiles/ref/0/" + packageName, deviceId, 5000);
-                    RunCMDNoReturn("shell rm -rf /data/misc/profiles/ref/" + packageName, deviceId, 5000);
-                    RunCMDNoReturn("shell rm -rf /data/misc/profiles/cur/0/" + packageName, deviceId, 5000);
-                    RunCMDNoReturn("shell rm -rf /data/misc/profiles/cur/" + packageName, deviceId, 5000);
-                    RunCMDNoReturn("shell rm -rf /sdcard/Android/data/" + packageName, deviceId, 5000);
+                    RunDeviceCommandNoReturn("shell rm -rf /data/data/" + packageName, deviceId, 5000);
+                    RunDeviceCommandNoReturn("shell rm -rf /data/user_de/0/" + packageName, deviceId, 5000);
+                    RunDeviceCommandNoReturn("shell rm -rf /sdcard/Android/data/" + packageName, deviceId, 5000);
+                    RunDeviceCommandNoReturn("shell rm -rf /data/misc/profiles/ref/0/" + packageName, deviceId, 5000);
+                    RunDeviceCommandNoReturn("shell rm -rf /data/misc/profiles/ref/" + packageName, deviceId, 5000);
+                    RunDeviceCommandNoReturn("shell rm -rf /data/misc/profiles/cur/0/" + packageName, deviceId, 5000);
+                    RunDeviceCommandNoReturn("shell rm -rf /data/misc/profiles/cur/" + packageName, deviceId, 5000);
+                    RunDeviceCommandNoReturn("shell rm -rf /sdcard/Android/data/" + packageName, deviceId, 5000);
                 }
             }
         }
@@ -1548,12 +1612,12 @@ namespace H2PHONE.Core.Services.Android
         }
         public static void RestartDevice(string deviceId)
         {
-            RunCMDNoReturn("reboot", deviceId, 5000);
+            RunDeviceCommandNoReturn("reboot", deviceId, 5000);
         }
         public static void ChangeToRecoveryMode(string deviceId)
         {
-            RunCMDNoReturn("reboot recovery", deviceId, 5000);
-            RunCMDNoReturn("wait-for-recovery", deviceId, 90000);
+            RunDeviceCommandNoReturn("reboot recovery", deviceId, 5000);
+            RunDeviceCommandNoReturn("wait-for-recovery", deviceId, 90000);
             string twrpversion = GetTWRPVersion(deviceId);
             while (string.IsNullOrEmpty(twrpversion))
             {
@@ -1563,38 +1627,38 @@ namespace H2PHONE.Core.Services.Android
         }
         public static void MountFolderBeforeChange(string deviceId, bool remountrw = true)
         {
-            RunCMDNoReturn("shell twrp mount /system", deviceId, 5000);
-            RunCMDNoReturn("shell twrp mount /system_ext", deviceId, 5000);
-            RunCMDNoReturn("shell twrp mount /vendor", deviceId, 5000);
-            RunCMDNoReturn("shell twrp mount /product", deviceId, 5000);
-            RunCMDNoReturn("shell twrp mount /odm", deviceId, 5000);
-            RunCMDNoReturn("shell twrp mount /persist", deviceId, 5000);
-            RunCMDNoReturn("shell twrp mount /firmware", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell twrp mount /system", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell twrp mount /system_ext", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell twrp mount /vendor", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell twrp mount /product", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell twrp mount /odm", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell twrp mount /persist", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell twrp mount /firmware", deviceId, 5000);
             if (remountrw)
             {
-                RunCMDNoReturn("shell twrp remountrw /system", deviceId, 5000);
-                RunCMDNoReturn("shell twrp remountrw /vendor", deviceId, 5000);
-                RunCMDNoReturn("shell twrp remountrw /odm", deviceId, 5000);
+                RunDeviceCommandNoReturn("shell twrp remountrw /system", deviceId, 5000);
+                RunDeviceCommandNoReturn("shell twrp remountrw /vendor", deviceId, 5000);
+                RunDeviceCommandNoReturn("shell twrp remountrw /odm", deviceId, 5000);
             }
-            RunCMDNoReturn("shell mount -o remount,rw \"/system_root\"", deviceId, 5000);
-            RunCMDNoReturn("shell mount -o remount,rw \"/system_ext\"", deviceId, 5000);
-            RunCMDNoReturn("shell mount -o remount,rw \"/vendor\"", deviceId, 5000);
-            RunCMDNoReturn("shell mount -o remount,rw \"/product\"", deviceId, 5000);
-            RunCMDNoReturn("shell mount -o remount,rw \"/odm\"", deviceId, 5000);
-            RunCMDNoReturn("shell mount -o remount,rw \"/persist\"", deviceId, 5000);
-            RunCMDNoReturn("shell mount -o remount,rw \"/firmware\"", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell mount -o remount,rw \"/system_root\"", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell mount -o remount,rw \"/system_ext\"", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell mount -o remount,rw \"/vendor\"", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell mount -o remount,rw \"/product\"", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell mount -o remount,rw \"/odm\"", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell mount -o remount,rw \"/persist\"", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell mount -o remount,rw \"/firmware\"", deviceId, 5000);
         }
         public static void MountFolderBeforeChangeS9(string deviceId)
         {
-            RunCMDNoReturn("shell twrp mount /system", deviceId, 5000);
-            RunCMDNoReturn("shell twrp mount /vendor", deviceId, 5000);
-            RunCMDNoReturn("shell twrp mount /odm", deviceId, 5000);
-            RunCMDNoReturn("shell twrp remountrw /system", deviceId, 5000);
-            RunCMDNoReturn("shell twrp remountrw /vendor", deviceId, 5000);
-            RunCMDNoReturn("shell twrp remountrw /odm", deviceId, 5000);
-            RunCMDNoReturn("shell mount -o remount,rw \"/system_root\"", deviceId, 5000);
-            RunCMDNoReturn("shell mount -o remount,rw \"/vendor\"", deviceId, 5000);
-            RunCMDNoReturn("shell mount -o remount,rw \"/odm\"", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell twrp mount /system", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell twrp mount /vendor", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell twrp mount /odm", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell twrp remountrw /system", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell twrp remountrw /vendor", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell twrp remountrw /odm", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell mount -o remount,rw \"/system_root\"", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell mount -o remount,rw \"/vendor\"", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell mount -o remount,rw \"/odm\"", deviceId, 5000);
         }
         private static uint IsPixelDevice(DeviceModel device)
         {
@@ -1751,26 +1815,26 @@ namespace H2PHONE.Core.Services.Android
         public static void FixPersistentProp(string deviceId)
         {
             PullOrPushFile(FileTransferAction.PUSH, Path.Combine(AppContext.BaseDirectory, "Resources\\settings"), "/data/property/persistent_properties", deviceId);
-            RunCMDNoReturn("shell chmod 600 /data/property/persistent_properties", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell chmod 600 /data/property/persistent_properties", deviceId, 5000);
         }
 
         public static void ChangeTimezoneInTWRP(string deviceId, string newTimezone)
         {
-            string input = (from x in RunCMD("shell cat /data/property/persistent_properties", deviceId).Split(new char[]
+            string input = (from x in RunDeviceCommand("shell cat /data/property/persistent_properties", deviceId).Split(new char[]
             {
                 '\n'
             }).ToList<string>()
                             where x.Contains("persist.sys.timezone")
                             select x).FirstOrDefault<string>()?.Replace("persist.sys.timezone", string.Empty) ?? string.Empty;
-            RunCMDNoReturn(string.Format("shell \"sed -i 's|{0}|{1}|g' {2}\" ", new Regex("[^a-zA-Z0-9/_]").Replace(input, ""), newTimezone, "/data/property/persistent_properties"), deviceId, 5000);
-            RunCMD("shell cat /data/property/persistent_properties", deviceId);
-            RunCMDNoReturn("shell chmod 600 /data/property/persistent_properties", deviceId, 5000);
+            RunDeviceCommandNoReturn(string.Format("shell \"sed -i 's|{0}|{1}|g' {2}\" ", new Regex("[^a-zA-Z0-9/_]").Replace(input, ""), newTimezone, "/data/property/persistent_properties"), deviceId, 5000);
+            RunDeviceCommand("shell cat /data/property/persistent_properties", deviceId);
+            RunDeviceCommandNoReturn("shell chmod 600 /data/property/persistent_properties", deviceId, 5000);
         }
         public static void ChangeLocaleInTWRP(string deviceId, string locale)
         {
             string filePath = "/data/property/persistent_properties";
 
-            string input = (from x in RunCMD("shell cat " + filePath, deviceId).Split(new char[]
+            string input = (from x in RunDeviceCommand("shell cat " + filePath, deviceId).Split(new char[]
             {
         '\n'
             }).ToList<string>()
@@ -1779,7 +1843,7 @@ namespace H2PHONE.Core.Services.Android
 
             if (string.IsNullOrEmpty(input))
             {
-                RunCMDNoReturn(
+                RunDeviceCommandNoReturn(
                     string.Format("shell \"echo 'persist.sys.locale={0}' >> {1}\" ", locale, filePath),
                     deviceId,
                     5000
@@ -1787,7 +1851,7 @@ namespace H2PHONE.Core.Services.Android
             }
             else
             {
-                RunCMDNoReturn(
+                RunDeviceCommandNoReturn(
                     string.Format(
                         "shell \"sed -i 's|{0}|persist.sys.locale={1}|g' {2}\" ",
                         new Regex("[^a-zA-Z0-9/_=.:+-]").Replace(input.Trim(), ""),
@@ -1799,14 +1863,14 @@ namespace H2PHONE.Core.Services.Android
                 );
             }
 
-            RunCMD("shell cat " + filePath, deviceId);
-            RunCMDNoReturn("shell chmod 600 " + filePath, deviceId, 5000);
+            RunDeviceCommand("shell cat " + filePath, deviceId);
+            RunDeviceCommandNoReturn("shell chmod 600 " + filePath, deviceId, 5000);
         }
 
         public static void SetS9DeviceMAC(string deviceId, bool isFakeDeviceMac)
         {
             string wifiConfigPath = "/data/misc/wifi/WifiConfigStore.xml";
-            string wifiConfigContent = RunCMD("shell cat /data/misc/wifi/WifiConfigStore.xml", deviceId);
+            string wifiConfigContent = RunDeviceCommand("shell cat /data/misc/wifi/WifiConfigStore.xml", deviceId);
             string value = string.Format("\"MacRandomizationSetting\" value=\"{0}\"", isFakeDeviceMac ? 1 : 0);
             string currentMacRandomizationSetting = string.Format("\\\"MacRandomizationSetting\\\" value=\\\"{0}\\\"", isFakeDeviceMac ? 1 : 0);
             string replacementMacRandomizationSetting = string.Format("\\\"MacRandomizationSetting\\\" value=\\\"{0}\\\"", (!isFakeDeviceMac) ? 1 : 0);
@@ -1814,7 +1878,7 @@ namespace H2PHONE.Core.Services.Android
             int remainingAttempts = 10;
             while (settingIndex > 0 && remainingAttempts-- > 0)
             {
-                RunCMDNoReturn(string.Concat(new string[]
+                RunDeviceCommandNoReturn(string.Concat(new string[]
                 {
                     "shell \"sed -i 's|",
                     currentMacRandomizationSetting,
@@ -1824,7 +1888,7 @@ namespace H2PHONE.Core.Services.Android
                     wifiConfigPath,
                     "\" "
                 }), deviceId, 5000);
-                settingIndex = RunCMD("shell cat /data/misc/wifi/WifiConfigStore.xml", deviceId).IndexOf(value);
+                settingIndex = RunDeviceCommand("shell cat /data/misc/wifi/WifiConfigStore.xml", deviceId).IndexOf(value);
             }
             ResetSEContext(wifiConfigPath, deviceId);
         }
@@ -1988,7 +2052,7 @@ namespace H2PHONE.Core.Services.Android
             {
                 miInfoPath = CreateMiInfo(device, true);
             }
-            RunCMDNoReturn(string.Concat(new string[]
+            RunDeviceCommandNoReturn(string.Concat(new string[]
             {
                 "shell \"printf '",
                 AESService.Encrypt(device.SimPhoneNumber),
@@ -1996,7 +2060,7 @@ namespace H2PHONE.Core.Services.Android
                 miInfoPath,
                 "/phone_number\""
             }), deviceId, 5000);
-            RunCMDNoReturn(string.Concat(new string[]
+            RunDeviceCommandNoReturn(string.Concat(new string[]
             {
                 "shell \"printf '",
                 AESService.Encrypt(device.IMSI),
@@ -2004,7 +2068,7 @@ namespace H2PHONE.Core.Services.Android
                 miInfoPath,
                 "/imsi\""
             }), deviceId, 5000);
-            RunCMDNoReturn(string.Concat(new string[]
+            RunDeviceCommandNoReturn(string.Concat(new string[]
             {
                 "shell \"printf '",
                 AESService.Encrypt(device.ICCID),
@@ -2012,7 +2076,7 @@ namespace H2PHONE.Core.Services.Android
                 miInfoPath,
                 "/iccid\""
             }), deviceId, 5000);
-            RunCMDNoReturn(string.Concat(new string[]
+            RunDeviceCommandNoReturn(string.Concat(new string[]
             {
                 "shell \"printf '",
                 AESService.Encrypt(device.SimOperatorName),
@@ -2020,7 +2084,7 @@ namespace H2PHONE.Core.Services.Android
                 miInfoPath,
                 "/network_name\""
             }), deviceId, 5000);
-            RunCMDNoReturn(string.Concat(new string[]
+            RunDeviceCommandNoReturn(string.Concat(new string[]
             {
                 "shell \"printf '",
                 AESService.Encrypt(device.SimOperatorCountry),
@@ -2028,7 +2092,7 @@ namespace H2PHONE.Core.Services.Android
                 miInfoPath,
                 "/network_country\""
             }), deviceId, 5000);
-            RunCMDNoReturn(string.Concat(new string[]
+            RunDeviceCommandNoReturn(string.Concat(new string[]
             {
                 "shell \"printf '",
                 AESService.Encrypt(device.SimOperatorNumeric),
@@ -2086,13 +2150,13 @@ namespace H2PHONE.Core.Services.Android
             string persistentMacAddress = GenerateMacAddressToPersistentString(macAddress);
             if (!string.IsNullOrEmpty(persistentMacAddress))
             {
-                RunCMD("shell \"printf '%b' '" + persistentMacAddress + "' > /persist/wlan_mac.bin\"", deviceId);
-                RunCMD("shell chmod 644 /persist/wlan_mac.bin", deviceId);
+                RunDeviceCommand("shell \"printf '%b' '" + persistentMacAddress + "' > /persist/wlan_mac.bin\"", deviceId);
+                RunDeviceCommand("shell chmod 644 /persist/wlan_mac.bin", deviceId);
             }
         }
         public static string GetSetting(string key, string deviceId)
         {
-            string settingValue = RunCMD("shell settings get global " + key, deviceId).Trim();
+            string settingValue = RunDeviceCommand("shell settings get global " + key, deviceId).Trim();
             bool isNullSetting = settingValue.Equals("null");
             string result;
             if (isNullSetting)
@@ -2107,7 +2171,7 @@ namespace H2PHONE.Core.Services.Android
         }
         public static string GetInfoFromMiInfoFolder(string key, string deviceId)
         {
-            string encryptedValue = RunCMD("shell cat " + key, deviceId).Trim();
+            string encryptedValue = RunDeviceCommand("shell cat " + key, deviceId).Trim();
             bool isNullValue = encryptedValue.Equals("null");
             string result;
             if (isNullValue)
@@ -2122,14 +2186,14 @@ namespace H2PHONE.Core.Services.Android
         }
         public static void RestartZygoteService(string deviceId)
         {
-            RunCMDNoReturn("shell setprop ctl.restart zygote", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell setprop ctl.restart zygote", deviceId, 5000);
         }
         public static void SetTimezone(string deviceId, string timezone)
         {
-            RunCMDNoReturn("shell settings put global auto_time_zone 0", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell settings put global auto_time_zone 0", deviceId, 5000);
             Thread.Sleep(1000);
-            // RunCMDNoReturn("shell service call alarm 3 s16 " + timezone, deviceId, 5000);
-             RunCMDNoReturn($"shell cmd alarm set-timezone \"{timezone}\"", deviceId, 5000);
+            // RunDeviceCommandNoReturn("shell service call alarm 3 s16 " + timezone, deviceId, 5000);
+             RunDeviceCommandNoReturn($"shell cmd alarm set-timezone \"{timezone}\"", deviceId, 5000);
              
         }
         public static void SetLocale(string deviceId, string language, string localeLanguage, string localeCountry)
@@ -2175,33 +2239,33 @@ namespace H2PHONE.Core.Services.Android
                 ? localeLanguage
                 : $"{localeLanguage}-{localeCountry}";
 
-            RunCMDNoReturn($"shell settings put system system_locales {finalLocale}", deviceId, 5000);
-            RunCMDNoReturn($"shell settings put system system_locale {finalLocale}", deviceId, 5000);
+            RunDeviceCommandNoReturn($"shell settings put system system_locales {finalLocale}", deviceId, 5000);
+            RunDeviceCommandNoReturn($"shell settings put system system_locale {finalLocale}", deviceId, 5000);
 
-            RunCMDNoReturn($"shell setprop persist.sys.language {localeLanguage}", deviceId, 5000);
+            RunDeviceCommandNoReturn($"shell setprop persist.sys.language {localeLanguage}", deviceId, 5000);
 
             if (!string.IsNullOrWhiteSpace(localeCountry))
             {
-                RunCMDNoReturn($"shell setprop persist.sys.country {localeCountry}", deviceId, 5000);
+                RunDeviceCommandNoReturn($"shell setprop persist.sys.country {localeCountry}", deviceId, 5000);
             }
 
 
-            RunCMDNoReturn($"shell setprop persist.sys.locale {finalLocale}", deviceId, 5000);
+            RunDeviceCommandNoReturn($"shell setprop persist.sys.locale {finalLocale}", deviceId, 5000);
 
             //thông báo hệ thống locale đã thay đổi, để một số app / service reload lại language
-            RunCMDNoReturn("shell am broadcast -a android.intent.action.LOCALE_CHANGED", deviceId, 5000);
-            RunCMDNoReturn("shell setprop ctl.restart zygote", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell am broadcast -a android.intent.action.LOCALE_CHANGED", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell setprop ctl.restart zygote", deviceId, 5000);
         }
 
         public static void SetScreenLock(string deviceId, bool unLock)
         {
-            RunCMDNoReturn("shell locksettings set-disabled " + unLock.ToString(), deviceId, 5000);
+            RunDeviceCommandNoReturn("shell locksettings set-disabled " + unLock.ToString(), deviceId, 5000);
         }
 
         public static bool UninstallPackage(string package, string deviceId)
         {
             bool hasPackageName = !string.IsNullOrEmpty(package);
-            return hasPackageName && RunCMD("shell pm uninstall " + package, deviceId).Contains("Success");
+            return hasPackageName && RunDeviceCommand("shell pm uninstall " + package, deviceId).Contains("Success");
         }
 
         public static bool InstallPackages(string[] apkFilePaths, string deviceId)
@@ -2210,7 +2274,7 @@ namespace H2PHONE.Core.Services.Android
             {
                 if (!string.IsNullOrEmpty(apkFilePath) && File.Exists(apkFilePath))
                 {
-                    RunCMD("install \"" + apkFilePath + "\"", deviceId);
+                    RunDeviceCommand("install \"" + apkFilePath + "\"", deviceId);
                 }
             }
             return true;
@@ -2218,7 +2282,7 @@ namespace H2PHONE.Core.Services.Android
 
         public static bool InstallApk(string apkFilePath, string deviceId)
         {
-            string result = RunCMD(
+            string result = RunDeviceCommand(
                 $"install \"{apkFilePath}\"",
                 deviceId
             );
@@ -2241,15 +2305,15 @@ namespace H2PHONE.Core.Services.Android
         {
             if (!string.IsNullOrEmpty(package))
             {
-                RunCMDNoReturn("shell rm -rf /data/app/" + package + "*", deviceId, 5000);
-                RunCMDNoReturn("shell rm -rf /data/data/" + package + "*", deviceId, 5000);
+                RunDeviceCommandNoReturn("shell rm -rf /data/app/" + package + "*", deviceId, 5000);
+                RunDeviceCommandNoReturn("shell rm -rf /data/data/" + package + "*", deviceId, 5000);
                 DeleteDataUserApp(deviceId, package, version);
             }
         }
 
         public static void ChangeHttpProxy(string IP, string deviceId)
         {
-            RunCMDNoReturn("shell settings put global http_proxy " + IP, deviceId, 5000);
+            RunDeviceCommandNoReturn("shell settings put global http_proxy " + IP, deviceId, 5000);
         }
 
         public static void ChangeCpidngSocks(string socks, string deviceId, bool offWifi = false)
@@ -2259,7 +2323,7 @@ namespace H2PHONE.Core.Services.Android
                 SetWifiState(false, deviceId);
                 Thread.Sleep(100);
             }
-            RunCMDNoReturn("shell am start -S -n org.cpidng.production/.MainActivity --es cpidngsocks " + socks, deviceId, 5000);
+            RunDeviceCommandNoReturn("shell am start -S -n org.cpidng.production/.MainActivity --es cpidngsocks " + socks, deviceId, 5000);
             ScriptOperatorService.TouchByText("org.cpidng.production:id/switch_action_button", deviceId);
             ScriptOperatorService.TouchByTextOnlyOne("OK", deviceId);
             if (offWifi)
@@ -2270,7 +2334,7 @@ namespace H2PHONE.Core.Services.Android
 
         public static void OpenLink(string url, string deviceIP)
         {
-            RunCMDNoReturn(string.Format("shell am start -a android.intent.action.VIEW -d \"{0}\"", string.Join("\\&", url.Split(new char[]
+            RunDeviceCommandNoReturn(string.Format("shell am start -a android.intent.action.VIEW -d \"{0}\"", string.Join("\\&", url.Split(new char[]
             {
                 '&'
             }, StringSplitOptions.RemoveEmptyEntries))), deviceIP, 5000);
@@ -2281,7 +2345,7 @@ namespace H2PHONE.Core.Services.Android
             string deviceId = device.DeviceId;
             int originOS = device.OriginOS;
             RemoveBeforeBackup(deviceId);
-            RunCMDNoReturn("shell mkdir /data/backup", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell mkdir /data/backup", deviceId, 5000);
             string thirdPartyBackupPaths = string.Empty;
             if (list3rdPackages is not null)
             {
@@ -2311,9 +2375,9 @@ namespace H2PHONE.Core.Services.Android
             {
                 PullOrPushFile(FileTransferAction.PUSH, Path.Combine(AppContext.BaseDirectory, "Resources\\data"), "/sbin/toybox", deviceId);
                 Thread.Sleep(100);
-                RunCMDNoReturn("shell chmod 777 /sbin/toybox", deviceId, 5000);
+                RunDeviceCommandNoReturn("shell chmod 777 /sbin/toybox", deviceId, 5000);
                 Thread.Sleep(100);
-                RunCMDNoReturn(string.Concat(new string[]
+                RunDeviceCommandNoReturn(string.Concat(new string[]
                 {
                     "shell toybox tar -zcvf /data/backup/",
                     fileName,
@@ -2326,7 +2390,7 @@ namespace H2PHONE.Core.Services.Android
             {
                 if (originOS == 11)
                 {
-                    RunCMDNoReturn(string.Concat(new string[]
+                    RunDeviceCommandNoReturn(string.Concat(new string[]
                     {
                         "shell tar -zcvf /data/backup/",
                         fileName,
@@ -2342,7 +2406,7 @@ namespace H2PHONE.Core.Services.Android
             FileTransferAction action = FileTransferAction.PULL;
             string destinationPath = Path.Combine(folderPath, fileName + ".mcbk");
             PullOrPushFile(action, "/data/backup/" + fileName + ".tar.gz", destinationPath, deviceId);
-            RunCMDNoReturn("shell rm -rf /data/backup/" + fileName + ".tar.gz ", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/backup/" + fileName + ".tar.gz ", deviceId, 5000);
         }
 
         public static void BackUpFullInTWRP(DeviceModel device, string folderPath = "", string fileName = "")
@@ -2354,59 +2418,59 @@ namespace H2PHONE.Core.Services.Android
             {
                 PullOrPushFile(FileTransferAction.PUSH, Path.Combine(AppContext.BaseDirectory, "Resources\\data"), "/sbin/toybox", deviceId);
                 Thread.Sleep(100);
-                RunCMDNoReturn("shell chmod 777 /sbin/toybox", deviceId, 5000);
+                RunDeviceCommandNoReturn("shell chmod 777 /sbin/toybox", deviceId, 5000);
                 Thread.Sleep(100);
             }
             string miInfoPath = FindMiInfoFolder(deviceId);
             if (!string.IsNullOrEmpty(miInfoPath))
             {
-                RunCMDNoReturn("shell rm -rf /sdcard/info.tar.gz", deviceId, 5000);
-                RunCMDNoReturn("shell rm -rf /sdcard/info.tar.gz", deviceId, 5000);
-                RunCMDNoReturn("shell rm -rf /sdcard/info.tar.gz", deviceId, 5000);
-                RunCMDNoReturn("shell rm -rf /sdcard/info", deviceId, 5000);
-                RunCMDNoReturn("shell rm -rf /sdcard/info", deviceId, 5000);
-                RunCMDNoReturn("shell rm -rf /sdcard/info", deviceId, 5000);
-                RunCMD("shell cp -r " + miInfoPath + " /sdcard/info", deviceId);
-                RunCMDNoReturn(string.Format("shell tar -zcvf /sdcard/info.tar.gz /sdcard/info", fileName), deviceId, -1);
+                RunDeviceCommandNoReturn("shell rm -rf /sdcard/info.tar.gz", deviceId, 5000);
+                RunDeviceCommandNoReturn("shell rm -rf /sdcard/info.tar.gz", deviceId, 5000);
+                RunDeviceCommandNoReturn("shell rm -rf /sdcard/info.tar.gz", deviceId, 5000);
+                RunDeviceCommandNoReturn("shell rm -rf /sdcard/info", deviceId, 5000);
+                RunDeviceCommandNoReturn("shell rm -rf /sdcard/info", deviceId, 5000);
+                RunDeviceCommandNoReturn("shell rm -rf /sdcard/info", deviceId, 5000);
+                RunDeviceCommand("shell cp -r " + miInfoPath + " /sdcard/info", deviceId);
+                RunDeviceCommandNoReturn(string.Format("shell tar -zcvf /sdcard/info.tar.gz /sdcard/info", fileName), deviceId, -1);
                 PullOrPushFile(FileTransferAction.PULL, "/sdcard/info.tar.gz", Path.Combine(folderPath, "info.rar"), deviceId);
             }
-            RunCMD("shell rm -rf /sdcard/TWRP/BACKUPS/" + deviceId + "/BackupFull", deviceId);
-            RunCMD("shell rm -rf /sdcard/TWRP/BACKUPS/" + deviceId + "/BackupFull", deviceId);
-            RunCMD("shell rm -rf /sdcard/TWRP/BACKUPS/" + deviceId + "/BackupFull", deviceId);
-            RunCMD("shell twrp backup D BackupFull", deviceId);
+            RunDeviceCommand("shell rm -rf /sdcard/TWRP/BACKUPS/" + deviceId + "/BackupFull", deviceId);
+            RunDeviceCommand("shell rm -rf /sdcard/TWRP/BACKUPS/" + deviceId + "/BackupFull", deviceId);
+            RunDeviceCommand("shell rm -rf /sdcard/TWRP/BACKUPS/" + deviceId + "/BackupFull", deviceId);
+            RunDeviceCommand("shell twrp backup D BackupFull", deviceId);
             Thread.Sleep(1000);
-            RunCMDNoReturn("shell rm -rf /sdcard/BackupFull", deviceId, 5000);
-            RunCMDNoReturn("shell rm -rf /sdcard/BackupFull", deviceId, 5000);
-            RunCMDNoReturn("shell rm -rf /sdcard/BackupFull", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /sdcard/BackupFull", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /sdcard/BackupFull", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /sdcard/BackupFull", deviceId, 5000);
             Thread.Sleep(100);
-            RunCMD("shell cp -r /sdcard/TWRP/BACKUPS/" + deviceId + "/BackupFull /sdcard/", deviceId);
+            RunDeviceCommand("shell cp -r /sdcard/TWRP/BACKUPS/" + deviceId + "/BackupFull /sdcard/", deviceId);
             if (!IsPathExists(deviceId, "/sdcard/BackupFull"))
             {
-                RunCMD("shell cp -r /sdcard/TWRP/BACKUPS/" + deviceId + "/BackupFull /sdcard/", deviceId);
+                RunDeviceCommand("shell cp -r /sdcard/TWRP/BACKUPS/" + deviceId + "/BackupFull /sdcard/", deviceId);
             }
-            RunCMD("shell rm -rf /sdcard/TWRP/BACKUPS/" + deviceId + "/BackupFull", deviceId);
-            RunCMDNoReturn("shell tar -zcvf \"/sdcard/" + fileName + ".tar.gz\" \"/sdcard/BackupFull\"", deviceId, -1);
+            RunDeviceCommand("shell rm -rf /sdcard/TWRP/BACKUPS/" + deviceId + "/BackupFull", deviceId);
+            RunDeviceCommandNoReturn("shell tar -zcvf \"/sdcard/" + fileName + ".tar.gz\" \"/sdcard/BackupFull\"", deviceId, -1);
             Thread.Sleep(300);
             FileTransferAction action = FileTransferAction.PULL;
             string destinationPath = Path.Combine(folderPath, fileName + ".mcbk");
             PullOrPushFile(action, "/sdcard/" + fileName + ".tar.gz", destinationPath, deviceId);
-            RunCMDNoReturn("shell rm -rf /data/backup/*", deviceId, 5000);
-            RunCMDNoReturn("shell rm -rf /sdcard/BackupFull", deviceId, 5000);
-            RunCMDNoReturn("shell rm -rf /sdcard/info", deviceId, 5000);
-            RunCMDNoReturn("shell rm -rf /sdcard/info.tar.gz", deviceId, 5000);
-            RunCMDNoReturn("shell rm -rf /sdcard/" + fileName + ".tar.gz", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/backup/*", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /sdcard/BackupFull", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /sdcard/info", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /sdcard/info.tar.gz", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /sdcard/" + fileName + ".tar.gz", deviceId, 5000);
         }
 
         private static void RemoveBeforeBackup(string deviceId)
         {
-            RunCMDNoReturn("shell \"rm -rf /data/system/syncmanager-log/*\"", deviceId, 5000);
-            RunCMDNoReturn("shell \"rm -rf /data/system/usagestats/*\"", deviceId, 5000);
-            RunCMDNoReturn("shell \"rm -rf /data/system/procstats/*\"", deviceId, 5000);
-            RunCMDNoReturn("shell \"rm -rf /data/system/netstats/*\"", deviceId, 5000);
-            RunCMDNoReturn("shell \"rm -rf /data/system/dropbox/*\"", deviceId, 5000);
-            RunCMDNoReturn("shell \"rm -rf /data/system/graphicsstats/*\"", deviceId, 5000);
-            RunCMDNoReturn("shell \"rm -rf /data/data/com.android.vending/cache/*\"", deviceId, 5000);
-            RunCMDNoReturn("shell \"rm -rf /data/data/com.android.vending/code_cache\"", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell \"rm -rf /data/system/syncmanager-log/*\"", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell \"rm -rf /data/system/usagestats/*\"", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell \"rm -rf /data/system/procstats/*\"", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell \"rm -rf /data/system/netstats/*\"", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell \"rm -rf /data/system/dropbox/*\"", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell \"rm -rf /data/system/graphicsstats/*\"", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell \"rm -rf /data/data/com.android.vending/cache/*\"", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell \"rm -rf /data/data/com.android.vending/code_cache\"", deviceId, 5000);
         }
 
         public static DeviceModel? RestoreInTWRP(DeviceModel device, string[] cusPackagesFromDescriptionFile, string fileBackUpPathIncludeName, bool deepClean, string lat = "", string lon = "")
@@ -2414,10 +2478,10 @@ namespace H2PHONE.Core.Services.Android
             DeviceModel? deviceModel = null;
             string deviceId = device.DeviceId;
             DeleteMiInfo(deviceId);
-            RunCMDNoReturn("shell \"rm -rf /data/system_de/0/* /data/system_ce/0/*\"", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell \"rm -rf /data/system_de/0/* /data/system_ce/0/*\"", deviceId, 5000);
             PullOrPushFile(FileTransferAction.PUSH, Path.Combine(AppContext.BaseDirectory, "Resources\\data"), "/sbin/toybox", deviceId);
             Thread.Sleep(100);
-            RunCMDNoReturn("shell chmod 777 /sbin/toybox", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell chmod 777 /sbin/toybox", deviceId, 5000);
             Thread.Sleep(100);
             List<DeviceModel.UID3rdPackage> uidofCurrent3rdPackage = GetUIDOfCurrent3rdPackage(cusPackagesFromDescriptionFile, device.OriginOS, deviceId);
             CleanGMSPackagesAndAccounts(deviceId, device.OriginOS, string.Empty, deepClean);
@@ -2432,31 +2496,31 @@ namespace H2PHONE.Core.Services.Android
             PullOrPushFile(FileTransferAction.PUSH, fileBackUpPathIncludeName, "/data/backup/" + archiveFileName, deviceId);
             if (device.PhoneType == PhoneType.XiaoMiA1)
             {
-                RunCMDNoReturn("shell toybox tar -xvf /data/backup/" + archiveFileName + " " + Constants.BackUpFolderList.GetListExcludeFolderExtractAndroid9(), deviceId, -1);
+                RunDeviceCommandNoReturn("shell toybox tar -xvf /data/backup/" + archiveFileName + " " + Constants.BackUpFolderList.GetListExcludeFolderExtractAndroid9(), deviceId, -1);
             }
             else
             {
                 if (device.PhoneType == PhoneType.XiaoMiA1New)
                 {
-                    RunCMDNoReturn("shell toybox tar -xvf /data/backup/" + archiveFileName + " " + Constants.BackUpFolderList.GetListExcludeFolderExtractAndroid10(), deviceId, -1);
+                    RunDeviceCommandNoReturn("shell toybox tar -xvf /data/backup/" + archiveFileName + " " + Constants.BackUpFolderList.GetListExcludeFolderExtractAndroid10(), deviceId, -1);
                 }
                 else
                 {
                     if (device.PhoneType == PhoneType.SamsungS9)
                     {
-                        RunCMDNoReturn("shell toybox tar -xvf /data/backup/" + archiveFileName + " " + Constants.BackUpFolderList.GetListExcludeFolderExtractAndroid10(), deviceId, -1);
+                        RunDeviceCommandNoReturn("shell toybox tar -xvf /data/backup/" + archiveFileName + " " + Constants.BackUpFolderList.GetListExcludeFolderExtractAndroid10(), deviceId, -1);
                     }
                     else
                     {
                         if (device.PhoneType == PhoneType.SamsungS9New)
                         {
-                            RunCMDNoReturn("shell toybox tar -xvf /data/backup/" + archiveFileName + " " + Constants.BackUpFolderList.GetListExcludeFolderExtractAndroid12(), deviceId, -1);
+                            RunDeviceCommandNoReturn("shell toybox tar -xvf /data/backup/" + archiveFileName + " " + Constants.BackUpFolderList.GetListExcludeFolderExtractAndroid12(), deviceId, -1);
                         }
                         else
                         {
                             if (device.PhoneType > PhoneType.Unknow)
                             {
-                                RunCMDNoReturn("shell tar -xvf /data/backup/" + archiveFileName + " " + Constants.BackUpFolderList.GetListExcludeFolderExtractAndroid11(), deviceId, -1);
+                                RunDeviceCommandNoReturn("shell tar -xvf /data/backup/" + archiveFileName + " " + Constants.BackUpFolderList.GetListExcludeFolderExtractAndroid11(), deviceId, -1);
                             }
                         }
                     }
@@ -2467,7 +2531,7 @@ namespace H2PHONE.Core.Services.Android
             {
                 RemoveFile(miInfoPath + "/latitude", deviceId);
                 RemoveFile(miInfoPath + "/longitude", deviceId);
-                RunCMDNoReturn(string.Concat(new string[]
+                RunDeviceCommandNoReturn(string.Concat(new string[]
                 {
                     "shell \"printf '",
                     AESService.Encrypt(lat),
@@ -2475,7 +2539,7 @@ namespace H2PHONE.Core.Services.Android
                     miInfoPath,
                     "/latitude\""
                 }), deviceId, 5000);
-                RunCMDNoReturn(string.Concat(new string[]
+                RunDeviceCommandNoReturn(string.Concat(new string[]
                 {
                     "shell \"printf '",
                     AESService.Encrypt(lon),
@@ -2617,8 +2681,8 @@ namespace H2PHONE.Core.Services.Android
                     SetOwnerIDApp(uid3rdPackage.UID, uid3rdPackage.PackageName, deviceId);
                 }
             }
-            RunCMDNoReturn("shell \"rm -rf /data/system/users/0/runtime-permissions* /data/system/users/0/wallpaper* /data/data/com.android.vending/cache/* /data/data/com.android.vending/code_cache/*\"", deviceId, 5000);
-            RunCMDNoReturn("shell rm -rf /data/backup/" + archiveFileName, deviceId, 5000);
+            RunDeviceCommandNoReturn("shell \"rm -rf /data/system/users/0/runtime-permissions* /data/system/users/0/wallpaper* /data/data/com.android.vending/cache/* /data/data/com.android.vending/code_cache/*\"", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /data/backup/" + archiveFileName, deviceId, 5000);
             return deviceModel;
         }
 
@@ -2629,10 +2693,10 @@ namespace H2PHONE.Core.Services.Android
             DeviceModel? deviceModel = null;
             string deviceId = device.DeviceId;
             DeleteMiInfo(deviceId);
-            RunCMDNoReturn("shell \"rm -rf /data/system_de/0/* /data/system_ce/0/*\"", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell \"rm -rf /data/system_de/0/* /data/system_ce/0/*\"", deviceId, 5000);
             PullOrPushFile(FileTransferAction.PUSH, Path.Combine(AppContext.BaseDirectory, "Resources\\data"), "/sbin/toybox", deviceId);
             Thread.Sleep(100);
-            RunCMDNoReturn("shell chmod 777 /sbin/toybox", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell chmod 777 /sbin/toybox", deviceId, 5000);
             Thread.Sleep(100);
             CleanGMSPackagesAndAccounts(deviceId, device.OriginOS, string.Empty, deepClean);
             WipePackagesInTWRPAfterChangeInfo(LoadConfigForCurrentDevices(deviceId).Wipe_Packages, deviceId);
@@ -2640,16 +2704,16 @@ namespace H2PHONE.Core.Services.Android
             string sourcePath = Path.Combine(Path.GetDirectoryName(fileBackUpPathIncludeName) ?? string.Empty, "info.rar");
             PullOrPushFile(FileTransferAction.PUSH, fileBackUpPathIncludeName, "/sdcard/" + archiveFileName, deviceId);
             PullOrPushFile(FileTransferAction.PUSH, sourcePath, "/sdcard/info.tar.gz", deviceId);
-            RunCMDNoReturn("shell tar -xvf /sdcard/" + archiveFileName, deviceId, -1);
-            RunCMDNoReturn("shell tar -xvf /sdcard/info.tar.gz", deviceId, -1);
-            RunCMDNoReturn("shell twrp restore /sdcard/BackupFull", deviceId, -1);
+            RunDeviceCommandNoReturn("shell tar -xvf /sdcard/" + archiveFileName, deviceId, -1);
+            RunDeviceCommandNoReturn("shell tar -xvf /sdcard/info.tar.gz", deviceId, -1);
+            RunDeviceCommandNoReturn("shell twrp restore /sdcard/BackupFull", deviceId, -1);
             MountFolderBeforeChange(deviceId, true);
             string miInfoPath = CreateMiInfo(device, true);
             if (!string.IsNullOrEmpty(lat) && !string.IsNullOrEmpty(lon))
             {
                 RemoveFile(miInfoPath + "/latitude", deviceId);
                 RemoveFile(miInfoPath + "/longitude", deviceId);
-                RunCMDNoReturn(string.Concat(new string[]
+                RunDeviceCommandNoReturn(string.Concat(new string[]
                 {
                     "shell \"printf '",
                     AESService.Encrypt(lat),
@@ -2657,7 +2721,7 @@ namespace H2PHONE.Core.Services.Android
                     miInfoPath,
                     "/latitude\""
                 }), deviceId, 5000);
-                RunCMDNoReturn(string.Concat(new string[]
+                RunDeviceCommandNoReturn(string.Concat(new string[]
                 {
                     "shell \"printf '",
                     AESService.Encrypt(lon),
@@ -2666,7 +2730,7 @@ namespace H2PHONE.Core.Services.Android
                     "/longitude\""
                 }), deviceId, 5000);
             }
-            RunCMD("shell cp -r /sdcard/info/* " + miInfoPath, deviceId);
+            RunDeviceCommand("shell cp -r /sdcard/info/* " + miInfoPath, deviceId);
             if (!string.IsNullOrEmpty(miInfoPath))
             {
                 deviceModel = GetDeviceModelFromMiInfoFolder(deviceId);
@@ -2793,9 +2857,9 @@ namespace H2PHONE.Core.Services.Android
                     }
                 }
             }
-            RunCMDNoReturn("shell \"rm -rf /data/system/users/0/runtime-permissions* /data/system/users/0/wallpaper* /data/data/com.android.vending/cache/* /data/data/com.android.vending/code_cache/*\"", deviceId, 5000);
-            RunCMDNoReturn("shell rm -rf /sdcard/" + archiveFileName, deviceId, 5000);
-            RunCMDNoReturn("shell rm -rf /sdcard/BackupFull", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell \"rm -rf /data/system/users/0/runtime-permissions* /data/system/users/0/wallpaper* /data/data/com.android.vending/cache/* /data/data/com.android.vending/code_cache/*\"", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /sdcard/" + archiveFileName, deviceId, 5000);
+            RunDeviceCommandNoReturn("shell rm -rf /sdcard/BackupFull", deviceId, 5000);
             stopwatch.Stop();
             Console.WriteLine("time: {0}s", stopwatch.Elapsed.TotalSeconds);
             return deviceModel;
@@ -2819,7 +2883,7 @@ namespace H2PHONE.Core.Services.Android
 
         public static string GetCountry(string deviceId)
         {
-            string localeValue = RunCMD("shell getprop persist.sys.locale", deviceId);
+            string localeValue = RunDeviceCommand("shell getprop persist.sys.locale", deviceId);
             bool hasLocale = !string.IsNullOrEmpty(localeValue);
             string result;
             if (hasLocale)
@@ -2873,14 +2937,14 @@ namespace H2PHONE.Core.Services.Android
             string result;
             try
             {
-                string statOutput = RunCMD("shell stat -c '%u%' " + path, deviceIP);
+                string statOutput = RunDeviceCommand("shell stat -c '%u%' " + path, deviceIP);
                 if (!string.IsNullOrEmpty(statOutput))
                 {
                     result = Regex.Match(statOutput, "\\d+").Value;
                 }
                 else
                 {
-                    result = Regex.Match(RunCMD("shell toybox stat -c '%u%' " + path, deviceIP), "\\d+").Value;
+                    result = Regex.Match(RunDeviceCommand("shell toybox stat -c '%u%' " + path, deviceIP), "\\d+").Value;
                 }
             }
             catch (Exception)
@@ -2892,7 +2956,7 @@ namespace H2PHONE.Core.Services.Android
 
         private static void SetOwnerIDApp(string ownerID, string packageName, string deviceIP)
         {
-            RunCMDNoReturn(string.Concat(new string[]
+            RunDeviceCommandNoReturn(string.Concat(new string[]
             {
                 "shell \"chown -R ",
                 ownerID,
@@ -2902,7 +2966,7 @@ namespace H2PHONE.Core.Services.Android
                 packageName,
                 "/\""
             }), deviceIP, 5000);
-            RunCMDNoReturn(string.Concat(new string[]
+            RunDeviceCommandNoReturn(string.Concat(new string[]
             {
                 "shell \"chown -R ",
                 ownerID,
@@ -2910,7 +2974,7 @@ namespace H2PHONE.Core.Services.Android
                 packageName,
                 "/\""
             }), deviceIP, 5000);
-            RunCMDNoReturn(string.Concat(new string[]
+            RunDeviceCommandNoReturn(string.Concat(new string[]
             {
                 "shell \"chown -R ",
                 ownerID,
@@ -2918,7 +2982,7 @@ namespace H2PHONE.Core.Services.Android
                 packageName,
                 "/\""
             }), deviceIP, 5000);
-            RunCMDNoReturn(string.Concat(new string[]
+            RunDeviceCommandNoReturn(string.Concat(new string[]
             {
                 "shell \"chown -R ",
                 ownerID,
@@ -2926,7 +2990,7 @@ namespace H2PHONE.Core.Services.Android
                 packageName,
                 "/\""
             }), deviceIP, 5000);
-            RunCMDNoReturn(string.Concat(new string[]
+            RunDeviceCommandNoReturn(string.Concat(new string[]
             {
                 "shell \"chown -R ",
                 ownerID,
@@ -2934,7 +2998,7 @@ namespace H2PHONE.Core.Services.Android
                 packageName,
                 "/\""
             }), deviceIP, 5000);
-            RunCMDNoReturn(string.Concat(new string[]
+            RunDeviceCommandNoReturn(string.Concat(new string[]
             {
                 "shell \"chown -R ",
                 ownerID,
@@ -2942,7 +3006,7 @@ namespace H2PHONE.Core.Services.Android
                 packageName,
                 "/\""
             }), deviceIP, 5000);
-            RunCMDNoReturn(string.Concat(new string[]
+            RunDeviceCommandNoReturn(string.Concat(new string[]
             {
                 "shell \"chown -R ",
                 ownerID,
@@ -2956,7 +3020,7 @@ namespace H2PHONE.Core.Services.Android
         {
             if (!string.IsNullOrEmpty(packageName))
             {
-                RunCMDNoReturn("shell pm clear " + packageName, deviceId, 5000);
+                RunDeviceCommandNoReturn("shell pm clear " + packageName, deviceId, 5000);
             }
         }
 
@@ -2966,7 +3030,7 @@ namespace H2PHONE.Core.Services.Android
             {
                 if (!string.IsNullOrEmpty(packageName))
                 {
-                    RunCMDNoReturn("shell pm clear " + packageName, deviceId, 5000);
+                    RunDeviceCommandNoReturn("shell pm clear " + packageName, deviceId, 5000);
                 }
             }
         }
@@ -2975,23 +3039,18 @@ namespace H2PHONE.Core.Services.Android
         {
             if (!string.IsNullOrEmpty(packageName))
             {
-                RunCMDNoReturn("shell \"rm -rf /data/data/" + packageName + "\"", deviceId, 5000);
-                RunCMDNoReturn("shell \"rm -rf /data/user_de/0/" + packageName + "\"", deviceId, 5000);
-                RunCMDNoReturn("shell \"rm -rf /data/user/0/" + packageName + "\"", deviceId, 5000);
-                RunCMDNoReturn("shell \"rm -rf /sdcard/Android/data/" + packageName + "\"", deviceId, 5000);
-                RunCMDNoReturn("shell \"rm -rf /data/misc/profiles/ref/" + packageName + "\"", deviceId, 5000);
-                RunCMDNoReturn("shell \"rm -rf /data/misc/profiles/cur/0/" + packageName + "\"", deviceId, 5000);
+                RunDeviceCommandNoReturn("shell \"rm -rf /data/data/" + packageName + "\"", deviceId, 5000);
+                RunDeviceCommandNoReturn("shell \"rm -rf /data/user_de/0/" + packageName + "\"", deviceId, 5000);
+                RunDeviceCommandNoReturn("shell \"rm -rf /data/user/0/" + packageName + "\"", deviceId, 5000);
+                RunDeviceCommandNoReturn("shell \"rm -rf /sdcard/Android/data/" + packageName + "\"", deviceId, 5000);
+                RunDeviceCommandNoReturn("shell \"rm -rf /data/misc/profiles/ref/" + packageName + "\"", deviceId, 5000);
+                RunDeviceCommandNoReturn("shell \"rm -rf /data/misc/profiles/cur/0/" + packageName + "\"", deviceId, 5000);
             }
         }
 
         public static void Shutdown()
         {
-            RunCMD("kill-server", 0);
-        }
-
-        public static void InputKeyEvent(Constants.KeyEventCode code, string deviceId)
-        {
-            RunCMDNoReturn(string.Format("shell input keyevent {0}", code), deviceId, 5000);
+            RunAdbCommand("kill-server", 0);
         }
 
         public static void ScreenCapture(string deviceId)
@@ -3001,14 +3060,14 @@ namespace H2PHONE.Core.Services.Android
             {
                 Directory.CreateDirectory(captureDirectory);
             }
-            RunCMDNoReturn("shell screencap /mnt/sdcard/screencap.png", deviceId, 5000);
-            RunCMDNoReturn(string.Format("pull /mnt/sdcard/screencap.png {0}\\screencap-{1}.png", captureDirectory, DateTime.Now.ToString("yyyy-MM-dd_HH-mm_ss")), deviceId, 5000);
+            RunDeviceCommandNoReturn("shell screencap /mnt/sdcard/screencap.png", deviceId, 5000);
+            RunDeviceCommandNoReturn(string.Format("pull /mnt/sdcard/screencap.png {0}\\screencap-{1}.png", captureDirectory, DateTime.Now.ToString("yyyy-MM-dd_HH-mm_ss")), deviceId, 5000);
             RemoveFile("/mnt/sdcard/screencap.png", deviceId);
         }
 
         public static void RemoveFile(string source, string deviceIP)
         {
-            RunCMDNoReturn("shell \"rm -rf " + source + "\"", deviceIP, 5000);
+            RunDeviceCommandNoReturn("shell \"rm -rf " + source + "\"", deviceIP, 5000);
         }
 
         public static void ClearGmail(string deviceId)
@@ -3051,7 +3110,7 @@ namespace H2PHONE.Core.Services.Android
         {
             if (status == DeviceStatus.Online)
             {
-                string phoneTypeCode = RunCMD("shell getprop dev.cpidng.type", deviceId)
+                string phoneTypeCode = RunDeviceCommand("shell getprop dev.cpidng.type", deviceId)
                     .Replace("\n", string.Empty)
                     .Replace("\r", string.Empty);
 
@@ -3096,7 +3155,7 @@ namespace H2PHONE.Core.Services.Android
 
                 if (deviceId.Length == 12)
                 {
-                    string otaCertificatesContent = RunCMD("shell cat /system/etc/security/otacerts.zip", deviceId);
+                    string otaCertificatesContent = RunDeviceCommand("shell cat /system/etc/security/otacerts.zip", deviceId);
 
                     if (!string.IsNullOrEmpty(otaCertificatesContent) && otaCertificatesContent.Contains("tissot-certs22/releasekey.x509.pem"))
                     {
@@ -3107,17 +3166,17 @@ namespace H2PHONE.Core.Services.Android
 
             if (status == DeviceStatus.Recovery)
             {
-                RunCMDNoReturn("shell twrp mount /system", deviceId, 5000);
-                RunCMDNoReturn("shell mount -o remount,rw \"/system_root\"", deviceId, 5000);
+                RunDeviceCommandNoReturn("shell twrp mount /system", deviceId, 5000);
+                RunDeviceCommandNoReturn("shell mount -o remount,rw \"/system_root\"", deviceId, 5000);
 
                 string typeFromProp = GetTypeFromProp(
-                    RunCMD("shell cat /system_root/system/etc/prop.default", deviceId)
+                    RunDeviceCommand("shell cat /system_root/system/etc/prop.default", deviceId)
                 );
 
                 if (string.IsNullOrEmpty(typeFromProp))
                 {
                     typeFromProp = GetTypeFromProp(
-                        RunCMD("shell cat /system/build.prop", deviceId)
+                        RunDeviceCommand("shell cat /system/build.prop", deviceId)
                     );
                 }
 
@@ -3165,7 +3224,7 @@ namespace H2PHONE.Core.Services.Android
 
                 if (deviceId.Length == 12)
                 {
-                    string recoveryOtaCertificatesContent = RunCMD("shell cat /system/system/etc/security/otacerts.zip", deviceId);
+                    string recoveryOtaCertificatesContent = RunDeviceCommand("shell cat /system/system/etc/security/otacerts.zip", deviceId);
 
                     if (!string.IsNullOrEmpty(recoveryOtaCertificatesContent) && recoveryOtaCertificatesContent.Contains("tissot-certs22/releasekey.x509.pem"))
                     {
@@ -3179,7 +3238,7 @@ namespace H2PHONE.Core.Services.Android
 
         public static PhoneType GetPhoneTypeV2(string deviceId, DeviceStatus status)
         {
-            string fontTypeMarker = RunCMD("shell cat system/fonts/NotoSerifNyiakengPuachueAzu-VF.ttf", deviceId)
+            string fontTypeMarker = RunDeviceCommand("shell cat system/fonts/NotoSerifNyiakengPuachueAzu-VF.ttf", deviceId)
                 .Replace("\n", string.Empty)
                 .Replace("\r", string.Empty);
 
@@ -3229,7 +3288,7 @@ namespace H2PHONE.Core.Services.Android
         {
             if (status == DeviceStatus.Online)
             {
-                string phoneTypeCode = RunCMD("shell getprop dev.cpidng.type", deviceId)
+                string phoneTypeCode = RunDeviceCommand("shell getprop dev.cpidng.type", deviceId)
                     .Replace("\n", string.Empty)
                     .Replace("\r", string.Empty);
 
@@ -3241,10 +3300,10 @@ namespace H2PHONE.Core.Services.Android
 
             if (status == DeviceStatus.Recovery)
             {
-                RunCMDNoReturn("shell twrp mount /system", deviceId, 5000);
+                RunDeviceCommandNoReturn("shell twrp mount /system", deviceId, 5000);
 
                 string typeFromProp = GetTypeFromProp(
-                    RunCMD("shell cat /system_root/default.prop", deviceId)
+                    RunDeviceCommand("shell cat /system_root/default.prop", deviceId)
                 );
 
                 if (!string.IsNullOrEmpty(typeFromProp) && typeFromProp.Equals("a1_adr10_new"))
@@ -3341,7 +3400,7 @@ namespace H2PHONE.Core.Services.Android
             string result;
             try
             {
-                string encryptedValue = RunCMD(" shell cat " + path, deviceId);
+                string encryptedValue = RunDeviceCommand(" shell cat " + path, deviceId);
                 if (string.IsNullOrEmpty(encryptedValue))
                 {
                     result = string.Empty;
@@ -3432,34 +3491,34 @@ namespace H2PHONE.Core.Services.Android
         }
         public static bool IsPathExists(string deviceId, string path)
         {
-            string pathListing = RunCMD("shell ls " + path, deviceId);
+            string pathListing = RunDeviceCommand("shell ls " + path, deviceId);
             return !string.IsNullOrEmpty(pathListing) && !pathListing.Contains("No such file or directory");
         }
         public static void DisableWifi(bool forceDisabled, bool enbaledOnBooted, string deviceId)
         {
             if (forceDisabled)
             {
-                RunCMDNoReturn("shell svc wifi disable", deviceId, 5000);
+                RunDeviceCommandNoReturn("shell svc wifi disable", deviceId, 5000);
             }
             if (enbaledOnBooted)
             {
-                RunCMDNoReturn("shell settings put global wifi_on 1", deviceId, 5000);
+                RunDeviceCommandNoReturn("shell settings put global wifi_on 1", deviceId, 5000);
             }
             else
             {
-                RunCMDNoReturn("shell settings put global wifi_on 0", deviceId, 5000);
+                RunDeviceCommandNoReturn("shell settings put global wifi_on 0", deviceId, 5000);
             }
             Thread.Sleep(1000);
         }
         public static void SetWifiState(bool enable, string deviceId)
         {
-            RunCMDNoReturn("shell svc wifi " + (enable ? "enable" : "disable"), deviceId, 5000);
+            RunDeviceCommandNoReturn("shell svc wifi " + (enable ? "enable" : "disable"), deviceId, 5000);
             Thread.Sleep(1000);
         }
         public static string CheckWifiState(string deviceId)
         {
             string result = "enabled";
-            if (RunCMD("shell \"dumpsys wifi | grep 'Wi-Fi is'\"", deviceId).Contains("Wi-Fi is disabled"))
+            if (RunDeviceCommand("shell \"dumpsys wifi | grep 'Wi-Fi is'\"", deviceId).Contains("Wi-Fi is disabled"))
             {
                 result = "disabled";
             }
@@ -3519,7 +3578,7 @@ namespace H2PHONE.Core.Services.Android
             string result;
             try
             {
-                string[] wifiLogLines = RunCMD("shell \"logcat -d | grep Wifi\"", deviceId).Split(new string[]
+                string[] wifiLogLines = RunDeviceCommand("shell \"logcat -d | grep Wifi\"", deviceId).Split(new string[]
                 {
                     "\n",
                     "\r\n"
@@ -3584,7 +3643,7 @@ namespace H2PHONE.Core.Services.Android
         {
             try
             {
-                string wifiProxyDump = RunCMD("shell \"dumpsys wifi | grep HttpProxy\"", deviceId).Replace("\r\n", string.Empty);
+                string wifiProxyDump = RunDeviceCommand("shell \"dumpsys wifi | grep HttpProxy\"", deviceId).Replace("\r\n", string.Empty);
                 if (!string.IsNullOrEmpty(wifiProxyDump) && wifiProxyDump.Contains("HttpProxy:"))
                 {
                     Regex regex = new Regex("\\[(.)+\\]");
@@ -3645,7 +3704,7 @@ namespace H2PHONE.Core.Services.Android
                     }
                     try
                     {
-                        string publicIpCandidate = RunCMD("shell curl -s -S " + proxyArgument + " " + publicIpEndpoints[i], deviceSerial).Replace("\r\n", string.Empty);
+                        string publicIpCandidate = RunDeviceCommand("shell curl -s -S " + proxyArgument + " " + publicIpEndpoints[i], deviceSerial).Replace("\r\n", string.Empty);
                         IPAddress? ipaddress;
                         if (IPAddress.TryParse(publicIpCandidate, out ipaddress))
                         {
@@ -3676,7 +3735,7 @@ namespace H2PHONE.Core.Services.Android
         }
         public static void OnOffScreen(string deviceId)
         {
-            RunCMDNoReturn("shell input keyevent KEYCODE_POWER", deviceId, 5000);
+            RunDeviceCommandNoReturn("shell input keyevent KEYCODE_POWER", deviceId, 5000);
         }
         public static int GetBatterLevel(string deviceId)
         {
@@ -3684,7 +3743,7 @@ namespace H2PHONE.Core.Services.Android
             try
             {
                 int batteryLevel = 0;
-                string batteryLevelOutput = RunCMD("shell \"dumpsys battery | grep level\"", deviceId);
+                string batteryLevelOutput = RunDeviceCommand("shell \"dumpsys battery | grep level\"", deviceId);
                 if (batteryLevelOutput.Contains("level:"))
                 {
                     batteryLevel = Convert.ToInt32(batteryLevelOutput.Split(new char[]
@@ -3702,77 +3761,19 @@ namespace H2PHONE.Core.Services.Android
         }
         public static void OpenPackage(string package, string deviceSerial)
         {
-            RunCMDNoReturn("shell \"monkey -p " + package + " -c android.intent.category.LAUNCHER 1\"", deviceSerial, 5000);
+            RunDeviceCommandNoReturn("shell \"monkey -p " + package + " -c android.intent.category.LAUNCHER 1\"", deviceSerial, 5000);
         }
         public static void OpenClassName(string className, string deviceId)
         {
-            RunCMDNoReturn("shell am start -a " + className, deviceId, 5000);
-        }
-        public static void InputSwipeEvent(int x1, int y1, int x2, int y2, int speed, string deviceSerial)
-        {
-            RunCMDNoReturn(string.Format("shell input swipe {0} {1} {2} {3} {4}", new object[]
-            {
-                x1,
-                y1,
-                x2,
-                y2,
-                speed
-            }), deviceSerial, 5000);
-        }
-        public static void InputTapEvent(int x, int y, string deviceSerial)
-        {
-            RunCMDNoReturn(string.Format("shell input tap {0} {1}", x, y), deviceSerial, 5000);
-        }
-        public static void InputKeyEvent(string code, string deviceSerial)
-        {
-            RunCMDNoReturn("shell input keyevent " + code.ToUpper(), deviceSerial, 5000);
-        }
-        public static void InputTextEvent(string inputText, string deviceSerial, int delay = 0)
-        {
-            RunCMD("shell ime set com.android.inputmethod.latin/.LatinIME", deviceSerial);
-            Thread.Sleep(100);
-            if (delay == 0)
-            {
-                RunCMDNoReturn("shell \"input text '" + inputText + "'\"", deviceSerial, 5000);
-            }
-            else
-            {
-                for (int i = 0; i < inputText.Length; i++)
-                {
-                    RunCMDNoReturn("shell \"input text '" + inputText[i].ToString() + "'\"", deviceSerial, 5000);
-                    Thread.Sleep(delay);
-                }
-            }
-        }
-        public static void InputUnicodeTextEvent(string inputText, string deviceSerial, int delay = 0)
-        {
-            RunCMD("shell ime set com.android.adbkeyboard/.AdbIME", deviceSerial);
-            Thread.Sleep(100);
-            if (delay == 0)
-            {
-                RunCMD("shell \"am broadcast -a ADB_INPUT_B64 --es msg `echo -n '" + inputText + "' | base64`\"", deviceSerial);
-            }
-            else
-            {
-                for (int i = 0; i < inputText.Length; i++)
-                {
-                    RunCMD(string.Format("shell \"am broadcast -a ADB_INPUT_B64 --es msg `echo -n '{0}' | base64`\"", inputText[i]), deviceSerial);
-                    Thread.Sleep(delay);
-                }
-            }
-            string imeSelectionResult = RunCMD("shell ime set com.vng.inputmethod.labankey/.LatinIME", deviceSerial);
-            if (string.IsNullOrEmpty(imeSelectionResult) || imeSelectionResult.Contains("cannot be selected for user"))
-            {
-                RunCMD("shell ime set com.android.inputmethod.latin/.LatinIME", deviceSerial);
-            }
+            RunDeviceCommandNoReturn("shell am start -a " + className, deviceId, 5000);
         }
         public static bool CheckUIDumpSuccess(string deviceIP)
         {
-            return RunCMD("shell uiautomator dump -x", deviceIP).Contains("dumped to");
+            return RunDeviceCommand("shell uiautomator dump -x", deviceIP).Contains("dumped to");
         }
         public static string ReadFromFile(string path, string deviceSerial)
         {
-            return RunCMD("shell \"cat " + path + "\"", deviceSerial);
+            return RunDeviceCommand("shell \"cat " + path + "\"", deviceSerial);
         }
         public static string Curl(string sites, string deviceId, string method = "", string header = "")
         {
@@ -3784,7 +3785,7 @@ namespace H2PHONE.Core.Services.Android
             {
                 method = "-X " + method;
             }
-            return RunCMD(string.Concat(new string[]
+            return RunDeviceCommand(string.Concat(new string[]
             {
                 "shell \"curl -s -S ",
                 method,
@@ -3795,36 +3796,20 @@ namespace H2PHONE.Core.Services.Android
                 "\""
             }), deviceId);
         }
-        public static void InputTrackBallPress(string deviceId)
-        {
-            RunCMDNoReturn("shell input trackball press", deviceId, 5000);
-        }
-        public static void InputRollEvent(int dx, int dy, string deviceIP)
-        {
-            RunCMDNoReturn(string.Format("shell input roll {0} {1}", dx, dy), deviceIP, 5000);
-        }
-        public static void InputPressEvent(string deviceIP)
-        {
-            RunCMDNoReturn("shell input press", deviceIP, 5000);
-        }
-        public static void InputCharEvent(char inputCharacter, string deviceSerial)
-        {
-            RunCMDNoReturn(string.Format("shell \"input text '{0}'\"", inputCharacter), deviceSerial, 5000);
-        }
         public static void EnablePackage(string package, bool isEnabled, string deviceId)
         {
             if (isEnabled)
             {
-                RunCMDNoReturn("shell pm enable " + package, deviceId, 5000);
+                RunDeviceCommandNoReturn("shell pm enable " + package, deviceId, 5000);
             }
             else
             {
-                RunCMDNoReturn("shell pm disable-user " + package, deviceId, 5000);
+                RunDeviceCommandNoReturn("shell pm disable-user " + package, deviceId, 5000);
             }
         }
         public static void ResetSEContext(string path, string deviceId)
         {
-            RunCMDNoReturn("shell restorecon -Rv " + path, deviceId, 5000);
+            RunDeviceCommandNoReturn("shell restorecon -Rv " + path, deviceId, 5000);
         }
         public static void UpdateSettingsInTWRP(string deviceId, bool isOnWifi, string device_name, string android_id, int screenLock = 1)
         {
@@ -3886,19 +3871,19 @@ namespace H2PHONE.Core.Services.Android
                                     switch (device.PhoneType)
                                     {
                                         case PhoneType.XiaoMiA1:
-                                            InputTapEvent(500, 730, device.DeviceId);
+                                            Tap(device.DeviceId, 500, 730);
                                             break;
                                         case PhoneType.SamsungS7:
-                                            InputTapEvent(500, 850, device.DeviceId);
+                                            Tap(device.DeviceId, 500, 850);
                                             break;
                                         case PhoneType.SamsungS9:
-                                            InputTapEvent(500, 880, device.DeviceId);
+                                            Tap(device.DeviceId, 500, 880);
                                             break;
                                         case PhoneType.Pixel3a:
-                                            InputTapEvent(500, 735, device.DeviceId);
+                                            Tap(device.DeviceId, 500, 735);
                                             break;
                                         case PhoneType.Pixel3aXL:
-                                            InputTapEvent(500, 610, device.DeviceId);
+                                            Tap(device.DeviceId, 500, 610);
                                             break;
                                     }
                                 }
@@ -3908,22 +3893,22 @@ namespace H2PHONE.Core.Services.Android
                                 switch (device.PhoneType)
                                 {
                                     case PhoneType.XiaoMiA1:
-                                        InputTapEvent(865, 1765, device.DeviceId);
+                                        Tap(device.DeviceId, 865, 1765);
                                         break;
                                     case PhoneType.SamsungS7:
-                                        InputTapEvent(1200, 2400, device.DeviceId);
+                                        Tap(device.DeviceId, 1200, 2400);
                                         break;
                                     case PhoneType.SamsungS9:
-                                        InputTapEvent(1160, 2100, device.DeviceId);
-                                        InputTapEvent(1160, 1800, device.DeviceId);
+                                        Tap(device.DeviceId, 1160, 2100);
+                                        Tap(device.DeviceId, 1160, 1800);
                                         break;
                                     case PhoneType.Pixel3a:
-                                        InputTapEvent(850, 1650, device.DeviceId);
-                                        InputTapEvent(850, 1430, device.DeviceId);
+                                        Tap(device.DeviceId, 850, 1650);
+                                        Tap(device.DeviceId, 850, 1430);
                                         break;
                                     case PhoneType.Pixel3aXL:
-                                        InputTapEvent(910, 1450, device.DeviceId);
-                                        InputTapEvent(910, 1250, device.DeviceId);
+                                        Tap(device.DeviceId, 910, 1450);
+                                        Tap(device.DeviceId, 910, 1250);
                                         break;
                                 }
                             }
@@ -3933,19 +3918,19 @@ namespace H2PHONE.Core.Services.Android
                             switch (device.PhoneType)
                             {
                                 case PhoneType.XiaoMiA1:
-                                    InputTapEvent(880, 1810, device.DeviceId);
+                                    Tap(device.DeviceId, 880, 1810);
                                     break;
                                 case PhoneType.SamsungS7:
-                                    InputTapEvent(1200, 2440, device.DeviceId);
+                                    Tap(device.DeviceId, 1200, 2440);
                                     break;
                                 case PhoneType.SamsungS9:
-                                    InputTapEvent(1200, 2665, device.DeviceId);
+                                    Tap(device.DeviceId, 1200, 2665);
                                     break;
                                 case PhoneType.Pixel3a:
-                                    InputTapEvent(850, 1985, device.DeviceId);
+                                    Tap(device.DeviceId, 850, 1985);
                                     break;
                                 case PhoneType.Pixel3aXL:
-                                    InputTapEvent(930, 1950, device.DeviceId);
+                                    Tap(device.DeviceId, 930, 1950);
                                     break;
                             }
                         }
@@ -3955,23 +3940,23 @@ namespace H2PHONE.Core.Services.Android
                         switch (device.PhoneType)
                         {
                             case PhoneType.XiaoMiA1:
-                                InputTapEvent(200, 1785, device.DeviceId);
+                                Tap(device.DeviceId, 200, 1785);
                                 break;
                             case PhoneType.SamsungS7:
-                                InputTapEvent(270, 2385, device.DeviceId);
-                                InputTapEvent(270, 2400, device.DeviceId);
-                                InputTapEvent(270, 2420, device.DeviceId);
+                                Tap(device.DeviceId, 270, 2385);
+                                Tap(device.DeviceId, 270, 2400);
+                                Tap(device.DeviceId, 270, 2420);
                                 break;
                             case PhoneType.SamsungS9:
-                                InputTapEvent(270, 2670, device.DeviceId);
-                                InputTapEvent(270, 2665, device.DeviceId);
-                                InputTapEvent(270, 2660, device.DeviceId);
+                                Tap(device.DeviceId, 270, 2670);
+                                Tap(device.DeviceId, 270, 2665);
+                                Tap(device.DeviceId, 270, 2660);
                                 break;
                             case PhoneType.Pixel3a:
-                                InputTapEvent(0, 0, device.DeviceId);
+                                Tap(device.DeviceId, 0, 0);
                                 break;
                             case PhoneType.Pixel3aXL:
-                                InputTapEvent(0, 0, device.DeviceId);
+                                Tap(device.DeviceId, 0, 0);
                                 break;
                         }
                     }
@@ -3981,20 +3966,20 @@ namespace H2PHONE.Core.Services.Android
                     switch (device.PhoneType)
                     {
                         case PhoneType.XiaoMiA1:
-                            InputTapEvent(120, 1800, device.DeviceId);
+                            Tap(device.DeviceId, 120, 1800);
                             break;
                         case PhoneType.SamsungS7:
-                            InputTapEvent(150, 2420, device.DeviceId);
-                            InputTapEvent(150, 2410, device.DeviceId);
+                            Tap(device.DeviceId, 150, 2420);
+                            Tap(device.DeviceId, 150, 2410);
                             break;
                         case PhoneType.SamsungS9:
-                            InputTapEvent(150, 2650, device.DeviceId);
+                            Tap(device.DeviceId, 150, 2650);
                             break;
                         case PhoneType.Pixel3a:
-                            InputTapEvent(0, 0, device.DeviceId);
+                            Tap(device.DeviceId, 0, 0);
                             break;
                         case PhoneType.Pixel3aXL:
-                            InputTapEvent(0, 0, device.DeviceId);
+                            Tap(device.DeviceId, 0, 0);
                             break;
                     }
                 }
@@ -4004,13 +3989,13 @@ namespace H2PHONE.Core.Services.Android
                 switch (device.PhoneType)
                 {
                     case PhoneType.SamsungS9:
-                        InputTapEvent(500, 880, device.DeviceId);
+                        Tap(device.DeviceId, 500, 880);
                         break;
                     case PhoneType.Pixel3a:
-                        InputTapEvent(0, 0, device.DeviceId);
+                        Tap(device.DeviceId, 0, 0);
                         break;
                     case PhoneType.Pixel3aXL:
-                        InputTapEvent(0, 0, device.DeviceId);
+                        Tap(device.DeviceId, 0, 0);
                         break;
                 }
             }
@@ -4029,7 +4014,7 @@ namespace H2PHONE.Core.Services.Android
                 return string.Empty;
             }
 
-            return RunCMD("shell " + command, deviceId);
+            return RunDeviceCommand("shell " + command, deviceId);
         }
 
         public static void ShellNoReturn(string deviceId, string command, int timeout = 5000)
@@ -4044,7 +4029,7 @@ namespace H2PHONE.Core.Services.Android
                 return;
             }
 
-            RunCMDNoReturn("shell " + command, deviceId, timeout);
+            RunDeviceCommandNoReturn("shell " + command, deviceId, timeout);
         }
 
         public static void StartApp(string deviceId, string packageName, string? activityName = null)
@@ -4056,7 +4041,7 @@ namespace H2PHONE.Core.Services.Android
 
             if (!string.IsNullOrWhiteSpace(activityName))
             {
-                RunCMDNoReturn(
+                RunDeviceCommandNoReturn(
                     $"shell am start -n {packageName}/{activityName}",
                     deviceId,
                     5000
@@ -4065,7 +4050,7 @@ namespace H2PHONE.Core.Services.Android
                 return;
             }
 
-            RunCMDNoReturn(
+            RunDeviceCommandNoReturn(
                 $"shell monkey -p {packageName} -c android.intent.category.LAUNCHER 1",
                 deviceId,
                 5000
@@ -4079,12 +4064,12 @@ namespace H2PHONE.Core.Services.Android
                 return;
             }
 
-            RunCMDNoReturn($"shell am force-stop {packageName}", deviceId, 5000);
+            RunDeviceCommandNoReturn($"shell am force-stop {packageName}", deviceId, 5000);
         }
 
         public static void Tap(string deviceId, int x, int y)
         {
-            RunCMDNoReturn($"shell input tap {x} {y}", deviceId, 5000);
+            RunDeviceCommandNoReturn($"shell input tap {x} {y}", deviceId, 5000);
         }
 
         public static void Swipe(string deviceId, int x1, int y1, int x2, int y2, int duration = 400)
@@ -4094,7 +4079,7 @@ namespace H2PHONE.Core.Services.Android
                 duration = 400;
             }
 
-            RunCMDNoReturn(
+            RunDeviceCommandNoReturn(
                 $"shell input swipe {x1} {y1} {x2} {y2} {duration}",
                 deviceId,
                 5000
@@ -4103,19 +4088,135 @@ namespace H2PHONE.Core.Services.Android
 
         public static void PressKey(string deviceId, int keyCode)
         {
-            RunCMDNoReturn($"shell input keyevent {keyCode}", deviceId, 5000);
+            RunDeviceCommandNoReturn($"shell input keyevent {keyCode}", deviceId, 5000);
         }
 
-        public static void TypeText(string deviceId, string inputText)
+        public static void PressKey(string deviceId, string keyCode)
+        {
+            string normalizedKeyCode = keyCode.Trim().ToUpperInvariant();
+            if (
+                string.IsNullOrWhiteSpace(normalizedKeyCode) ||
+                !Regex.IsMatch(normalizedKeyCode, "^[A-Z0-9_]+$")
+            )
+            {
+                throw new ArgumentException($"Key code không hợp lệ: {keyCode}");
+            }
+
+            RunDeviceCommandNoReturn($"shell input keyevent {normalizedKeyCode}", deviceId, 5000);
+        }
+
+        public static void Roll(string deviceId, int dx, int dy)
+        {
+            RunDeviceCommandNoReturn($"shell input roll {dx} {dy}", deviceId, 5000);
+        }
+
+        public static void Press(string deviceId)
+        {
+            RunDeviceCommandNoReturn("shell input press", deviceId, 5000);
+        }
+
+        public static void PressTrackball(string deviceId)
+        {
+            RunDeviceCommandNoReturn("shell input trackball press", deviceId, 5000);
+        }
+
+        public static void TypeText(string deviceId, string inputText, int delay = 0)
         {
             if (string.IsNullOrEmpty(inputText))
             {
                 return;
             }
 
+            if (inputText.Any(character => character > 127))
+            {
+                TypeUnicodeText(deviceId, inputText, delay);
+                return;
+            }
+
+            if (delay > 0)
+            {
+                TextElementEnumerator textElements =
+                    StringInfo.GetTextElementEnumerator(inputText);
+                while (textElements.MoveNext())
+                {
+                    TypeAsciiText(deviceId, textElements.GetTextElement());
+                    Thread.Sleep(delay);
+                }
+                return;
+            }
+
+            TypeAsciiText(deviceId, inputText);
+        }
+
+        public static void TypeUnicodeText(string deviceId, string inputText, int delay = 0)
+        {
+            if (string.IsNullOrEmpty(inputText))
+            {
+                return;
+            }
+
+            string adbKeyboardPackage =
+                RunDeviceCommand("shell pm path com.android.adbkeyboard", deviceId).Trim();
+            if (!adbKeyboardPackage.StartsWith("package:", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new Exception(
+                    $"Thiết bị {deviceId} chưa cài ADBKeyboard ({AdbKeyboardInputMethod})"
+                );
+            }
+
+            string previousInputMethod =
+                RunDeviceCommand("shell settings get secure default_input_method", deviceId).Trim();
+
+            try
+            {
+                RunDeviceCommand("shell ime enable " + AdbKeyboardInputMethod, deviceId);
+                RunDeviceCommand("shell ime set " + AdbKeyboardInputMethod, deviceId);
+                Thread.Sleep(100);
+
+                if (delay <= 0)
+                {
+                    SendUnicodeText(deviceId, inputText);
+                    return;
+                }
+
+                TextElementEnumerator textElements =
+                    StringInfo.GetTextElementEnumerator(inputText);
+                while (textElements.MoveNext())
+                {
+                    SendUnicodeText(deviceId, textElements.GetTextElement());
+                    Thread.Sleep(delay);
+                }
+            }
+            finally
+            {
+                if (
+                    !string.IsNullOrWhiteSpace(previousInputMethod) &&
+                    !string.Equals(previousInputMethod, "null", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(previousInputMethod, AdbKeyboardInputMethod, StringComparison.Ordinal)
+                )
+                {
+                    RunDeviceCommand("shell ime set " + previousInputMethod, deviceId);
+                }
+            }
+        }
+
+        private static void TypeAsciiText(string deviceId, string inputText)
+        {
             var safeText = EscapeInputText(inputText);
 
-            RunCMDNoReturn($"shell input text \"{safeText}\"", deviceId, 5000);
+            RunDeviceCommandNoReturn($"shell input text \"{safeText}\"", deviceId, 5000);
+        }
+
+        private static void SendUnicodeText(string deviceId, string inputText)
+        {
+            string base64Text = Convert.ToBase64String(
+                Encoding.UTF8.GetBytes(inputText)
+            );
+
+            RunDeviceCommand(
+                $"shell am broadcast -a ADB_INPUT_B64 --es msg {base64Text}",
+                deviceId
+            );
         }
 
         private static string EscapeInputText(string inputText)

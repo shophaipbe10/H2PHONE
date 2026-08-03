@@ -555,23 +555,17 @@ namespace H2PHONE.Core.Services.WorkFlow
             int consecutiveErrors = 0;
             int maxErrors = Math.Max(1, config.MaxConsecutiveErrors);
             CancellationToken cancellationToken = _workflowCancellationService.GetToken(deviceId);
-            bool previousConfiguredCycleCompleted = false;
-            int previousCycleLength = 0;
             while (consecutiveErrors < maxErrors)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (
-                    previousConfiguredCycleCompleted &&
-                    _workflowCancellationService.ShouldStopAfterCurrentCycle(deviceId)
-                )
+                if (_workflowCancellationService.ShouldStopAfterCurrentCycle(deviceId))
                 {
                     await StatusNotifier.NotifyAsync(
                         onStatusChanged,
-                        $"Đã dừng sau khi hoàn tất lượt hiện tại - Đã chạy: {previousCycleLength} / {previousCycleLength}"
+                        "Đã dừng sau khi hoàn tất lượt hiện tại"
                     );
                     return;
                 }
-                previousConfiguredCycleCompleted = false;
 
                 LinkQuotaService.Reservation? reservation = useLegacyConfig
                     ? await _linkQuotaService.ReserveAsync(config.Links, config.Mode ?? "random")
@@ -871,17 +865,11 @@ namespace H2PHONE.Core.Services.WorkFlow
                     $"Tiến độ vòng lặp - Đã chạy: {position} / {cycleLength}"
                 );
 
-                bool completedConfiguredCycle = position == cycleLength;
-                previousConfiguredCycleCompleted = completedConfiguredCycle;
-                previousCycleLength = cycleLength;
-                if (
-                    completedConfiguredCycle &&
-                    _workflowCancellationService.ShouldStopAfterCurrentCycle(deviceId)
-                )
+                if (_workflowCancellationService.ShouldStopAfterCurrentCycle(deviceId))
                 {
                     await StatusNotifier.NotifyAsync(
                         onStatusChanged,
-                        $"Đã dừng sau khi hoàn tất lượt hiện tại - Đã chạy: {cycleLength} / {cycleLength}"
+                        $"Đã dừng sau khi hoàn tất lượt hiện tại - Đã chạy: {position} / {cycleLength}"
                     );
                     return;
                 }

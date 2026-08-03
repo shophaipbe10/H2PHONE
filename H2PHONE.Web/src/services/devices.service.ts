@@ -138,12 +138,12 @@ export const devicesApi = baseApi.injectEndpoints({
 
     runDeviceCommand: builder.mutation<
       { deviceId: string; output: string },
-      { deviceId: string; tool: 'adb' | 'scrcpy'; command: string }
+      { deviceId: string; command: string }
     >({
-      query: ({ deviceId, tool, command }) => ({
+      query: ({ deviceId, command }) => ({
         url: `/devices/${encodeURIComponent(deviceId)}/command`,
         method: 'POST',
-        data: { tool, command },
+        data: { command },
       }),
       transformResponse: (response: ApiResponse<{ deviceId: string; output: string }>) => getResponseData(response),
       invalidatesTags: (_result, _error, { deviceId }) => [
