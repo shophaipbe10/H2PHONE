@@ -1,5 +1,6 @@
 ﻿using H2PHONE.Core.Models.WorkFlow;
 using H2PHONE.Core.Services.Android;
+using H2PHONE.Core.Services.Files;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using System.Xml.XPath;
@@ -220,8 +221,7 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
             const string dumpFilePath =
                 "/sdcard/window_dump.xml";
             ADBService.CreateTempFolder(deviceId);
-            string localDumpFilePath = Path.Combine(
-                AppContext.BaseDirectory,
+            string localDumpFilePath = AppStoragePathService.Default.GetPath(
                 deviceId,
                 "window_dump.xml"
             );

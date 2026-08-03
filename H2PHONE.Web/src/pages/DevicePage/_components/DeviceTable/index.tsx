@@ -1,4 +1,4 @@
-import { ExperimentOutlined, FileSearchOutlined, PauseCircleOutlined, PlayCircleOutlined, StopOutlined, ThunderboltOutlined } from '@ant-design/icons'
+import { DeleteOutlined, ExperimentOutlined, FileSearchOutlined, PauseCircleOutlined, PlayCircleOutlined, StopOutlined, ThunderboltOutlined } from '@ant-design/icons'
 import { Button, Empty, Table, Tooltip } from 'antd'
 import Badge from '@/components/Badge'
 import ListCardTable, { type ListCardColumn } from '@/components/ListCardTable'
@@ -27,6 +27,7 @@ type DeviceTableProps = {
   onStopWorkflow: (device: DeviceModelWithRealtime) => void
   onStopWorkflowAfterCycle: (device: DeviceModelWithRealtime) => void
   onContinueWorkflow: (device: DeviceModelWithRealtime) => void
+  onDelete: (device: DeviceModelWithRealtime) => void
 }
 
 function DeviceTable({
@@ -45,6 +46,7 @@ function DeviceTable({
   onStopWorkflow,
   onStopWorkflowAfterCycle,
   onContinueWorkflow,
+  onDelete,
 }: DeviceTableProps) {
   const isDesktop = useMediaQuery('(min-width: 768px)')
   const { currentPage, pageSize, pageData, showPagination, handlePageChange } = useClientPagination(devices)
@@ -56,6 +58,7 @@ function DeviceTable({
     const isRandomLoading = randomLoading && selectedDeviceId === currentDeviceId
     const isWorkflowLoading = runningWorkflowIdSet.has(currentDeviceId)
     const isGracefulStopRequested = gracefulStopIdSet.has(currentDeviceId)
+    const isOffline = getPhoneStatusColor(record) === 'error'
 
     return (
       <div className="device-action-buttons flex flex-nowrap items-center justify-end gap-2">
@@ -128,6 +131,18 @@ function DeviceTable({
               disabled={actionLoading !== null && actionLoading !== 'stop'}
               onClick={() => onStopWorkflow(record)}
               aria-label="Dừng ngay"
+              className="!h-10 !w-10 !min-w-10"
+            />
+          </Tooltip>
+        )}
+        {isOffline && (
+          <Tooltip title="Xoá thiết bị offline">
+            <Button
+              danger
+              shape="circle"
+              icon={<DeleteOutlined />}
+              onClick={() => onDelete(record)}
+              aria-label={`Xoá thiết bị ${currentDeviceId}`}
               className="!h-10 !w-10 !min-w-10"
             />
           </Tooltip>

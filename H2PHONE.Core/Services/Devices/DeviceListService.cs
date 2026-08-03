@@ -1,5 +1,6 @@
 using H2PHONE.Core.Models.Devices;
 using H2PHONE.Core.Services.Android;
+using H2PHONE.Core.Enums;
 
 namespace H2PHONE.Core.Services.Devices
 {
@@ -7,16 +8,19 @@ namespace H2PHONE.Core.Services.Devices
     {
         private readonly DevicePropertyService _devicePropertyService;
         private readonly DeviceConfigService _deviceConfigService;
+        private readonly LocalDeviceService _localDeviceService;
 
         private readonly object _lock = new();
         private List<DeviceModel> _devices = new();
 
         public DeviceListService(
             DevicePropertyService devicePropertyService,
-            DeviceConfigService deviceConfigService)
+            DeviceConfigService deviceConfigService,
+            LocalDeviceService localDeviceService)
         {
             _devicePropertyService = devicePropertyService;
             _deviceConfigService = deviceConfigService;
+            _localDeviceService = localDeviceService;
         }
 
         public List<DeviceModel> GetDevices()
@@ -92,22 +96,98 @@ namespace H2PHONE.Core.Services.Devices
 
         public void LoadDevices()
         {
-            List<DeviceModel> devices = ADBService.GetCurrentDevices();
+            List<DeviceModel> connectedDevices = ADBService.GetCurrentDevices();
 
-            foreach (DeviceModel device in devices)
+            foreach (DeviceModel device in connectedDevices)
             {
                 FillBaseDeviceInfo(device);
                 FillConfigInfo(device);
             }
 
-            _devicePropertyService.GetPropertyAndLicenseOfDevices(devices);
+            _devicePropertyService.GetPropertyAndLicenseOfDevices(connectedDevices);
 
-            foreach (DeviceModel device in devices)
+            foreach (DeviceModel device in connectedDevices)
             {
                 FillConfigInfo(device);
             }
 
-            _devices = devices;
+            List<DeviceModel> knownDevices = LoadKnownDevices();
+            Dictionary<string, DeviceModel> devicesById = knownDevices
+                .Where(device => !string.IsNullOrWhiteSpace(device.DeviceId))
+                .GroupBy(device => device.DeviceId, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(group => group.Key, group => group.Last(), StringComparer.OrdinalIgnoreCase);
+
+            foreach (DeviceModel knownDevice in devicesById.Values)
+            {
+                knownDevice.Status = DeviceStatus.Offline;
+                FillConfigInfo(knownDevice);
+            }
+
+            foreach (DeviceModel connectedDevice in connectedDevices)
+            {
+                devicesById[connectedDevice.DeviceId] = connectedDevice;
+            }
+
+            _devices = devicesById.Values.ToList();
+
+            // Do not replace the registry with a transient/partial ADB result. The
+            // union keeps every device seen successfully and lets the UI retain its
+            // screen slot while that device is disconnected.
+            if (connectedDevices.Count > 0)
+            {
+                SaveKnownDevices(_devices);
+            }
+        }
+
+        public bool DeleteOfflineDevice(string deviceId)
+        {
+            lock (_lock)
+            {
+                DeviceModel? currentDevice = ADBService.GetCurrentDevices().FirstOrDefault(device =>
+                    string.Equals(device.DeviceId, deviceId, StringComparison.OrdinalIgnoreCase)
+                );
+
+                if (currentDevice?.Status == DeviceStatus.Online)
+                {
+                    throw new InvalidOperationException("Không thể xoá thiết bị đang online");
+                }
+
+                _devices.RemoveAll(device =>
+                    string.Equals(device.DeviceId, deviceId, StringComparison.OrdinalIgnoreCase)
+                );
+
+                return _localDeviceService.DeleteDevice(deviceId);
+            }
+        }
+
+        public int DeleteAllOfflineDevices()
+        {
+            lock (_lock)
+            {
+                HashSet<string> onlineDeviceIds = ADBService.GetCurrentDevices()
+                    .Where(device => device.Status == DeviceStatus.Online)
+                    .Select(device => device.DeviceId)
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                List<string> offlineDeviceIds = LoadKnownDevices()
+                    .Where(device => !onlineDeviceIds.Contains(device.DeviceId))
+                    .Select(device => device.DeviceId)
+                    .ToList();
+
+                _devices.RemoveAll(device => !onlineDeviceIds.Contains(device.DeviceId));
+
+                return _localDeviceService.DeleteDevices(offlineDeviceIds);
+            }
+        }
+
+        private List<DeviceModel> LoadKnownDevices()
+        {
+            return _localDeviceService.GetAllDevice();
+        }
+
+        private void SaveKnownDevices(List<DeviceModel> devices)
+        {
+            _localDeviceService.SaveAllDevice(devices);
         }
 
         public void UpdateDeviceInfoAfterChange(DeviceModel deviceModel, DeviceModel tempInfo)

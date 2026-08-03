@@ -3,6 +3,7 @@ using H2PHONE.Core.Helpers;
 using H2PHONE.Core.Models.Devices;
 using H2PHONE.Core.Services.Android;
 using H2PHONE.Core.Services.Script;
+using H2PHONE.Core.Services.Files;
 using Constants = H2PHONE.Core.Enums.Constants;
 
 namespace H2PHONE.Core.Services.Devices
@@ -94,7 +95,7 @@ namespace H2PHONE.Core.Services.Devices
 
                 ADBService.ChangeToRecoveryMode(deviceId);
 
-                if (IsPixelDevice(deviceModel))
+                if (ADBService.IsPixelDevice(deviceModel))
                 {
                     await Task.Delay(4500);
                 }
@@ -105,7 +106,7 @@ namespace H2PHONE.Core.Services.Devices
 
                     ADBService.MountFolderBeforeChange(
                         deviceId,
-                        !IsPixelDevice(deviceModel)
+                        !ADBService.IsPixelDevice(deviceModel)
                     );
                 }
                 while (!ADBService.IsSystemMounted(deviceModel));
@@ -141,8 +142,7 @@ namespace H2PHONE.Core.Services.Devices
             {
                 await StatusNotifier.NotifyAsync(onStatusChanged, DeviceActionStatus.Wipe);
 
-                string workFolder = Path.Combine(
-                    AppDomain.CurrentDomain.BaseDirectory,
+                string workFolder = AppStoragePathService.Default.GetPath(
                     deviceModel.DeviceId
                 );
 
@@ -298,7 +298,7 @@ namespace H2PHONE.Core.Services.Devices
                     deviceConfigModel.IsChangeTimeZone
                 );
             }
-            else if (IsPixelDevice(deviceModel))
+            else if (ADBService.IsPixelDevice(deviceModel))
             {
                 ADBService.SavePixelDeviceInfo(
                     deviceModel.DeviceId,
@@ -420,9 +420,6 @@ namespace H2PHONE.Core.Services.Devices
             ScriptOperatorService.Key("HOME", deviceId);
         }
 
-        private static bool IsPixelDevice(DeviceModel device)
-        {
-            return device.PhoneType - PhoneType.Pixel3a <= 5;
-        }
+    
     }
 }

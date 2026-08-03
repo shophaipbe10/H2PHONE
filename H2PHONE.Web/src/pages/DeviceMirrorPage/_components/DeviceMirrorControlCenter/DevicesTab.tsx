@@ -53,15 +53,17 @@ export default function DevicesTab({
 
   return (
     <div className="py-4">
-      <div className="mb-3 flex items-center justify-between text-sm font-semibold text-[var(--text-secondary)]">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm font-semibold text-[var(--text-secondary)]">
         <span>Thiết bị ({devices.length})</span>
-        <button
-          type="button"
-          className="text-sm font-medium text-blue-600 hover:text-blue-700"
-          onClick={() => onSelectedDevicesChange(allSelected ? [] : deviceIds)}
-        >
-          {allSelected ? 'Bỏ chọn' : 'Chọn tất cả'}
-        </button>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            className="text-sm font-medium text-blue-600 hover:text-blue-700"
+            onClick={() => onSelectedDevicesChange(allSelected ? [] : deviceIds)}
+          >
+            {allSelected ? 'Bỏ chọn' : 'Chọn tất cả'}
+          </button>
+        </div>
       </div>
 
       {selectedDevices.length > 0 && (

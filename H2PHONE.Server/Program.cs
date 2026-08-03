@@ -13,6 +13,7 @@ using CoreProviderConfigSqliteService = H2PHONE.Core.Services.ProviderConfig.Pro
 using CoreDeviceChangeService = H2PHONE.Core.Services.Devices.DeviceChangeService;
 using CoreDeviceConfigService = H2PHONE.Core.Services.Devices.DeviceConfigService;
 using CoreDeviceListService = H2PHONE.Core.Services.Devices.DeviceListService;
+using CoreLocalDeviceService = H2PHONE.Core.Services.Devices.LocalDeviceService;
 using CoreDevicePropertyService = H2PHONE.Core.Services.Devices.DevicePropertyService;
 using CoreDeviceRandomService = H2PHONE.Core.Services.Devices.DeviceRandomService;
 using CoreDeviceSqliteService = H2PHONE.Core.Services.Devices.DeviceSqliteService;
@@ -20,6 +21,7 @@ using CoreProxyService = H2PHONE.Core.Services.Proxy.ProxyService;
 using CoreProxySqliteService = H2PHONE.Core.Services.Proxy.ProxySqliteService;
 using CoreWorkflowEngineService = H2PHONE.Core.Services.WorkFlow.WorkflowService;
 using CoreWorkflowSqliteService = H2PHONE.Core.Services.WorkFlow.WorkflowSqliteService;
+using CoreAppStoragePathService = H2PHONE.Core.Services.Files.AppStoragePathService;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -37,10 +39,12 @@ builder.Services.AddSwaggerGen();
 // DEVICE
 // ================================
 
+builder.Services.AddSingleton<CoreAppStoragePathService>();
 builder.Services.AddSingleton<CoreDeviceSqliteService>();
 builder.Services.AddSingleton<PhoneDataOffline>();
 builder.Services.AddSingleton<CoreDevicePropertyService>();
 builder.Services.AddSingleton<CoreDeviceConfigService>();
+builder.Services.AddSingleton<CoreLocalDeviceService>();
 builder.Services.AddSingleton<CoreDeviceRandomService>();
 builder.Services.AddSingleton<CoreDeviceChangeService>();
 builder.Services.AddSingleton<CoreDeviceListService>();

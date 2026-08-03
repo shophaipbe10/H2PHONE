@@ -44,7 +44,11 @@ namespace H2PHONE.Core.Services.RandomInfo
             List<Location> locations = new List<Location>();
             try
             {
-                string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "MiChanger", "config", "locations.txt");
+                string path = AppStoragePathService.Default.GetUserProfilePath(
+                    "MiChanger",
+                    "config",
+                    "locations.txt"
+                );
                 if (File.Exists(path))
                 {
                     foreach (string locationLine in File.ReadLines(path))

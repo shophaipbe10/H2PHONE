@@ -18,7 +18,7 @@ import DeviceWorkflowLogDrawer from './_components/DeviceWorkflowLogDrawer'
 import DeviceCommandModal from './_components/DeviceCommandModal'
 import WorkflowRunModal from './_components/WorkflowRunModal'
 import { useGetCarriersQuery, useGetCountriesQuery } from '@/services/options.service'
-import { useGetDeviceConfigQuery, useGetDevicesQuery } from '@/services/devices.service'
+import { useDeleteOfflineDeviceMutation, useGetDeviceConfigQuery, useGetDevicesQuery } from '@/services/devices.service'
 import {
   useGetRunningWorkflowsQuery,
   useGetWorkflowsQuery,
@@ -30,6 +30,7 @@ import {
 import { getDeviceKey } from './helper'
 import { notiError } from '@/utils/notiError'
 import { isFormValidateError, scrollToFirstError } from '@/utils/formScrollToError'
+import { useDeleteConfirmAction } from '@/hooks/useDeleteConfirmAction'
 import './device.css'
 
 export default function DevicePage() {
@@ -63,6 +64,8 @@ export default function DevicePage() {
   const [stopWorkflow, { isLoading: isStoppingWorkflow }] = useStopWorkflowMutation()
   const [stopWorkflowAfterCycle, { isLoading: isStoppingWorkflowAfterCycle }] = useStopWorkflowAfterCycleMutation()
   const [continueWorkflowAfterCycle, { isLoading: isContinuingWorkflow }] = useContinueWorkflowAfterCycleMutation()
+  const [deleteOfflineDevice] = useDeleteOfflineDeviceMutation()
+  const { confirmDelete } = useDeleteConfirmAction()
 
   const {
     data: savedConfig,
@@ -214,6 +217,22 @@ export default function DevicePage() {
     }
   }, [continueWorkflowAfterCycle])
 
+  const handleDeleteDevice = useCallback((device: DeviceModelWithRealtime) => {
+    const deviceId = getDeviceKey(device)
+    if (!deviceId) return
+
+    confirmDelete({
+      title: 'Xoá thiết bị offline?',
+      description: `Thiết bị ${device.model || device.Model || deviceId} sẽ bị xoá khỏi danh sách.`,
+      confirmText: 'Xoá thiết bị',
+      onConfirm: async () => {
+        await deleteOfflineDevice(deviceId).unwrap()
+        setSelectedDeviceIds((current) => current.filter((id) => id !== deviceId))
+        message.success('Đã xoá thiết bị offline')
+      },
+    })
+  }, [confirmDelete, deleteOfflineDevice])
+
   const runBulkAction = async (action: Exclude<DeviceActionLoading, 'run' | null>) => {
     if (selectedDeviceIds.length === 0) return
 
@@ -350,6 +369,7 @@ export default function DevicePage() {
         onStopWorkflow={handleStopWorkflow}
         onStopWorkflowAfterCycle={handleStopWorkflowAfterCycle}
         onContinueWorkflow={handleContinueWorkflow}
+        onDelete={handleDeleteDevice}
       />
 
       <DeviceWorkflowLogDrawer open={!!logDeviceId} deviceId={logDeviceId} onClose={() => setLogDeviceId('')} />

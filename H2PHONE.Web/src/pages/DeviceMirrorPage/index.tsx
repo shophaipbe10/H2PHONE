@@ -1,10 +1,12 @@
-import { Empty } from 'antd'
+import { Empty, message } from 'antd'
 import { useCallback, useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import PageSkeleton from '@/components/PageSkeleton'
 import { ROUTES } from '@/constants/routes'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
-import { useGetDevicesQuery } from '@/services/devices.service'
+import { useDeleteOfflineDeviceMutation, useGetDevicesQuery } from '@/services/devices.service'
+import { useDeleteConfirmAction } from '@/hooks/useDeleteConfirmAction'
+import { notiError } from '@/utils/notiError'
 import type { DeviceMirrorDisplaySettings } from '@/types/deviceMirror.types'
 import { getDeviceKey } from '@/utils/device'
 import DeviceCommandModal from '../DevicePage/_components/DeviceCommandModal'
@@ -29,6 +31,8 @@ const defaultDisplaySettings: DeviceMirrorDisplaySettings = {
 export default function DeviceMirrorPage() {
   const location = useLocation()
   const { data: devices = [], isLoading } = useGetDevicesQuery()
+  const [deleteOfflineDevice] = useDeleteOfflineDeviceMutation()
+  const { confirmDelete } = useDeleteConfirmAction()
   const [activeDevice, setActiveDevice] = useState<string | null>(null)
   const [commandDevices, setCommandDevices] = useState<string[]>([])
   const [logDevices, setLogDevices] = useState<string[]>([])
@@ -44,6 +48,22 @@ export default function DeviceMirrorPage() {
     setActiveDevice(active ? serial : null)
   }, [])
   const handleOpenAdb = useCallback((deviceId: string) => setCommandDevices([deviceId]), [])
+  const handleDeleteOfflineDevice = useCallback((deviceId: string, deviceName: string) => {
+    confirmDelete({
+      title: 'Xoá thiết bị offline?',
+      description: `Thiết bị ${deviceName} sẽ bị xoá khỏi danh sách. Nếu kết nối lại, thiết bị sẽ tự động được thêm lại.`,
+      confirmText: 'Xoá thiết bị',
+      onConfirm: async () => {
+        try {
+          await deleteOfflineDevice(deviceId).unwrap()
+          message.success('Đã xoá thiết bị offline')
+        } catch (error) {
+          notiError(error, 'Không thể xoá thiết bị')
+          return false
+        }
+      },
+    })
+  }, [confirmDelete, deleteOfflineDevice])
 
   return (
     <div>
@@ -84,6 +104,7 @@ export default function DeviceMirrorPage() {
                       serial={serial}
                       deviceName={deviceName}
                       deviceStatus={device.deviceStatus}
+                      deviceStatusCode={device.status}
                       order={index + 1}
                       screenWidth={activeDevice === serial ? displaySettings.activeWidth : displaySettings.inactiveWidth}
                       labelOpacity={displaySettings.deviceLabelOpacity}
@@ -94,6 +115,7 @@ export default function DeviceMirrorPage() {
                       active={activeDevice === serial}
                       onActiveChange={handleActiveChange}
                       onOpenAdb={handleOpenAdb}
+                      onDelete={() => handleDeleteOfflineDevice(serial, deviceName)}
                     />
                   )
                 })}

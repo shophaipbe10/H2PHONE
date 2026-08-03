@@ -2,6 +2,7 @@ import {
   CloseOutlined,
   CodeOutlined,
   DownloadOutlined,
+  DeleteOutlined,
   EditOutlined,
   MobileOutlined,
   PoweroffOutlined,
@@ -35,6 +36,7 @@ const actions: Array<{ key: DeviceMirrorActionKey; icon: React.ReactNode; label:
   { key: 'adb', icon: <CodeOutlined />, label: 'Lệnh ADB' },
   { key: 'power', icon: <PoweroffOutlined />, label: 'Tắt màn hình' },
   { key: 'rotate', icon: <RotateRightOutlined />, label: 'Xoay phải' },
+  { key: 'delete', icon: <DeleteOutlined />, label: 'Xoá thiết bị', danger: true },
 ]
 
 export default function DeviceActionPanel({

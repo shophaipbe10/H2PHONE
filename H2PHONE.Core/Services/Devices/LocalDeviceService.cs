@@ -1,40 +1,82 @@
-using System.Text.Json;
 using H2PHONE.Core.Models.Devices;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Reflection;
-using System.Text;
-using System.Threading.Tasks;
+using H2PHONE.Core.Services.Files;
 
 namespace H2PHONE.Core.Services.Devices
 {
     public class LocalDeviceService
     {
-        public static List<DeviceModel> GetAllDevice()
+        private readonly string _deviceDirectory;
+
+        public LocalDeviceService()
+            : this(new AppStoragePathService())
         {
-            string baseDirectory = Path.GetDirectoryName(
-                Assembly.GetExecutingAssembly().Location
-            ) ?? AppContext.BaseDirectory;
-            string path = Path.Combine(baseDirectory, "devices\\device.json");
-            List<DeviceModel> result = new List<DeviceModel>();
-            if (File.Exists(path))
+        }
+
+        public LocalDeviceService(AppStoragePathService storagePathService)
+        {
+            _deviceDirectory = storagePathService.GetDirectoryPath("ConfigDevice");
+        }
+
+        public LocalDeviceService(string deviceDirectory)
+        {
+            _deviceDirectory = string.IsNullOrWhiteSpace(deviceDirectory)
+                ? new AppStoragePathService().GetDirectoryPath("ConfigDevice")
+                : deviceDirectory;
+        }
+
+        public string GetDevicePath() =>
+            Path.Combine(_deviceDirectory, "device.json");
+
+        public List<DeviceModel> GetAllDevice()
+        {
+            return JsonService<DeviceModel>.LoadConfiguration(GetDevicePath());
+        }
+
+        public void SaveAllDevice(List<DeviceModel> devices)
+        {
+            JsonService<DeviceModel>.SaveConfiguration(
+                GetDevicePath(),
+                devices ?? new List<DeviceModel>()
+            );
+        }
+
+        public bool DeleteDevice(string deviceId)
+        {
+            List<DeviceModel> devices = GetAllDevice();
+            int removedCount = devices.RemoveAll(device =>
+                string.Equals(device.DeviceId, deviceId, StringComparison.OrdinalIgnoreCase)
+            );
+
+            if (removedCount > 0)
             {
-                try
-                {
-                    result = JsonSerializer.Deserialize<List<DeviceModel>>(
-                        File.ReadAllText(path),
-                        new JsonSerializerOptions
-                        {
-                            PropertyNameCaseInsensitive = true
-                        }
-                    ) ?? new List<DeviceModel>();
-                }
-                catch
-                {
-                }
+                SaveAllDevice(devices);
             }
-            return result;
+
+            return removedCount > 0;
+        }
+
+        public int DeleteDevices(IEnumerable<string> deviceIds)
+        {
+            HashSet<string> targetDeviceIds = deviceIds
+                .Where(deviceId => !string.IsNullOrWhiteSpace(deviceId))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            if (targetDeviceIds.Count == 0)
+            {
+                return 0;
+            }
+
+            List<DeviceModel> devices = GetAllDevice();
+            int removedCount = devices.RemoveAll(device =>
+                targetDeviceIds.Contains(device.DeviceId)
+            );
+
+            if (removedCount > 0)
+            {
+                SaveAllDevice(devices);
+            }
+
+            return removedCount;
         }
     }
 }

@@ -1,6 +1,8 @@
 using System.Text;
 using Whisper.net;
 
+using H2PHONE.Core.Services.Files;
+
 namespace H2PHONE.Core.Services.Android
 {
     public sealed class WhisperTranscriptionService :
@@ -11,8 +13,7 @@ namespace H2PHONE.Core.Services.Android
 
         public WhisperTranscriptionService(string? modelPath = null)
         {
-            string resolvedModelPath = modelPath ?? Path.Combine(
-                AppContext.BaseDirectory,
+            string resolvedModelPath = modelPath ?? AppStoragePathService.Default.GetPath(
                 "Resources",
                 "whisper",
                 "ggml-base.en.bin"

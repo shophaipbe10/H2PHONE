@@ -30,7 +30,7 @@ const menuItems = [
   {
     key: ROUTES.DEVICE_MIRROR,
     icon: <MdOutlinePhoneIphone />,
-    label: <Link to={ROUTES.DEVICE_MIRROR}>Màn hình điện thoại</Link>,
+    label: <Link to={ROUTES.DEVICE_MIRROR}>Màn hình</Link>,
   },
   {
     key: ROUTES.DEVICES,
@@ -72,7 +72,12 @@ export default function Sidebar({ collapsed, mobileOpen, onMobileClose }: Sideba
   const realtimeStatus = useSignalRStatus(HUBS.devices)
   const mirrorWebSocketStatus = useDeviceMirrorWebSocketStatus()
   const signalRStatusMeta = connectionStatusMeta[realtimeStatus]
-  const mirrorStatusMeta = connectionStatusMeta[mirrorWebSocketStatus.status]
+  const mirrorStatusMeta = {
+    ...connectionStatusMeta[mirrorWebSocketStatus.status],
+    ...(mirrorWebSocketStatus.activeConnections > 0 && {
+      label: `${mirrorWebSocketStatus.onlineConnections}/${mirrorWebSocketStatus.activeConnections} trực tuyến`,
+    }),
+  }
   const {
     data: providerBalances = [],
     isLoading: providerBalancesLoading,

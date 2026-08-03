@@ -74,6 +74,24 @@ export const devicesApi = baseApi.injectEndpoints({
       },
     }),
 
+    deleteOfflineDevice: builder.mutation<{ deviceId: string }, string>({
+      query: (deviceId) => ({
+        url: `/devices/${encodeURIComponent(deviceId)}`,
+        method: 'DELETE',
+      }),
+      transformResponse: (response: ApiResponse<{ deviceId: string }>) => getResponseData(response),
+      invalidatesTags: ['Devices'],
+    }),
+
+    deleteAllOfflineDevices: builder.mutation<{ deletedCount: number }, void>({
+      query: () => ({
+        url: '/devices/offline',
+        method: 'DELETE',
+      }),
+      transformResponse: (response: ApiResponse<{ deletedCount: number }>) => getResponseData(response),
+      invalidatesTags: ['Devices'],
+    }),
+
     randomDeviceInfo: builder.mutation<DeviceModelWithRealtime, { deviceId: string; body: any }>({
       query: ({ deviceId, body }) => ({
         url: `/devices/${deviceId}/random`,
@@ -180,4 +198,6 @@ export const {
   useSaveDeviceConfigMutation,
   useRunDeviceCommandMutation,
   useInstallDeviceApkMutation,
+  useDeleteOfflineDeviceMutation,
+  useDeleteAllOfflineDevicesMutation,
 } = devicesApi

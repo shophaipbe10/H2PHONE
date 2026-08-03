@@ -164,6 +164,32 @@ namespace H2PHONE.Server.Controllers
             }
         }
 
+        [HttpDelete("offline")]
+        public IActionResult DeleteAllOfflineDevices()
+        {
+            int deletedCount = _deviceManager.DeleteAllOfflineDevices();
+            return Ok(new { success = true, data = new { deletedCount } });
+        }
+
+        [HttpDelete("{deviceId}")]
+        public IActionResult DeleteOfflineDevice(string deviceId)
+        {
+            try
+            {
+                bool deleted = _deviceManager.DeleteOfflineDevice(deviceId);
+                if (!deleted)
+                {
+                    return NotFound(new { success = false, message = "Không tìm thấy thiết bị", deviceId });
+                }
+
+                return Ok(new { success = true, data = new { deviceId } });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Conflict(new { success = false, message = ex.Message, deviceId });
+            }
+        }
+
         [HttpPost("{deviceId}/random")]
         public async Task<IActionResult> RandomDeviceInfo(
             string deviceId,

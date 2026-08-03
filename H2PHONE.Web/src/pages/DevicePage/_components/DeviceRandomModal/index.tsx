@@ -92,6 +92,7 @@ export default function DeviceRandomModal({
       return
     }
 
+    if (optionLoading) return
     if (!selectedDevice || !selectedDeviceId) return
     if (initializedDeviceIdRef.current === selectedDeviceId) return
 
@@ -108,7 +109,7 @@ export default function DeviceRandomModal({
     if (initialCountryCode) {
       onCountryChange(initialCountryCode)
     }
-  }, [open, selectedDeviceId, selectedDevice, countries, savedConfig, form, onCountryChange])
+  }, [open, optionLoading, selectedDeviceId, selectedDevice, countries, savedConfig, form, onCountryChange])
 
   useEffect(() => {
     if (!open) return

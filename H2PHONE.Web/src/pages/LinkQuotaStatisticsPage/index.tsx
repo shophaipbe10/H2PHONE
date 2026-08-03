@@ -125,8 +125,8 @@ export default function LinkQuotaStatisticsPage() {
                 type="select"
                 style={STYLES.DEFAULT}
                 options={[
-                  { label: 'Reg', value: 'reg' },
-                  { label: 'No Reg', value: 'no_reg' },
+                  { label: 'REG', value: 'reg' },
+                  { label: 'NO REG', value: 'no_reg' },
                 ]}
                 onChange={(value) => setSelectedRunType(value === 'no_reg' ? 'no_reg' : 'reg')}
               />

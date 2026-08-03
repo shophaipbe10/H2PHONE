@@ -1,6 +1,7 @@
 using H2PHONE.Core.Models.WorkFlow;
 using System.Globalization;
 using System.Text.Json;
+using H2PHONE.Core.Services.Files;
 
 namespace H2PHONE.Core.Services.WorkFlow
 {
@@ -16,7 +17,7 @@ namespace H2PHONE.Core.Services.WorkFlow
         private readonly Dictionary<string, Reservation> _reservations = new();
         private readonly Dictionary<string, string> _lastRandomUrlByScope = new(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _completionNotifications = new(StringComparer.OrdinalIgnoreCase);
-        private readonly string _directoryPath = Path.Combine(AppContext.BaseDirectory, "LinkQuota");
+        private readonly string _directoryPath = AppStoragePathService.Default.GetDirectoryPath("LinkQuota");
 
         public async Task<Reservation?> ReserveAsync(IReadOnlyCollection<QuotaLinkItem> configuredLinks, string mode)
         {

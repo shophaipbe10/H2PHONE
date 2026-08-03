@@ -31,7 +31,7 @@ export default function useDeviceMirror(serial: string, options: DeviceMirrorStr
 
   useEffect(() => {
     if (enabled) setDeviceMirrorConnectionState(serial, state)
-    else removeDeviceMirrorConnectionState(serial)
+    else setDeviceMirrorConnectionState(serial, 'error')
   }, [enabled, serial, state])
 
   useEffect(() => () => removeDeviceMirrorConnectionState(serial), [serial])

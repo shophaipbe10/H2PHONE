@@ -1,5 +1,6 @@
 ﻿using System.Diagnostics;
 using H2PHONE.Core.Models.Audio;
+using H2PHONE.Core.Services.Files;
 
 namespace H2PHONE.Core.Services.Android
 {
@@ -9,8 +10,7 @@ namespace H2PHONE.Core.Services.Android
 
         private static string GetScrcpyPath()
         {
-            string scrcpyPath = Path.Combine(
-                AppContext.BaseDirectory,
+            string scrcpyPath = AppStoragePathService.Default.GetPath(
                 "Resources",
                 "scrcpy",
                 "scrcpy.exe"
@@ -86,7 +86,7 @@ namespace H2PHONE.Core.Services.Android
 
             string scrcpyPath = GetScrcpyPath();
             ADBService.CreateTempFolder(deviceId);
-            string deviceFolder = Path.Combine(AppContext.BaseDirectory, deviceId);
+            string deviceFolder = AppStoragePathService.Default.GetPath(deviceId);
             string audioPath = Path.Combine(deviceFolder, "phone-audio.wav");
 
 

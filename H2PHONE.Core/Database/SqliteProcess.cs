@@ -1,12 +1,13 @@
 ﻿using System.Data.SQLite;
 
+using H2PHONE.Core.Services.Files;
+
 namespace H2PHONE.Core.Database
 {
     public static class SqliteProcess
     {
         private static readonly string DatabaseDirectory =
-            Path.Combine(
-                AppContext.BaseDirectory,
+            AppStoragePathService.Default.GetPath(
                 "Database"
             );
 

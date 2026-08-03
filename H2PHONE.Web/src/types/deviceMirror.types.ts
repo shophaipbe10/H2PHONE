@@ -41,5 +41,6 @@ export type DeviceMirrorActionKey =
   | 'adb'
   | 'power'
   | 'rotate'
+  | 'delete'
 
 export type DeviceMirrorNavigationKey = 'KEYCODE_APP_SWITCH' | 'KEYCODE_HOME' | 'KEYCODE_BACK'

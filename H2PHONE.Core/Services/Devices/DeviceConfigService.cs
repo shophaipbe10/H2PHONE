@@ -8,23 +8,24 @@ namespace H2PHONE.Core.Services.Devices
         private readonly string _configDirectory;
 
         public DeviceConfigService()
+            : this(new AppStoragePathService())
         {
-            _configDirectory = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ConfigDevice");
+        }
+
+        public DeviceConfigService(AppStoragePathService storagePathService)
+        {
+            _configDirectory = storagePathService.GetDirectoryPath("ConfigDevice");
         }
 
         public DeviceConfigService(string configDirectory)
         {
             _configDirectory = string.IsNullOrWhiteSpace(configDirectory)
-                ? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ConfigDevice")
+                ? new AppStoragePathService().GetDirectoryPath("ConfigDevice")
                 : configDirectory;
         }
 
-        public string GetDeviceConfigPath()
-        {
-            Directory.CreateDirectory(_configDirectory);
-
-            return Path.Combine(_configDirectory, "configs.json");
-        }
+        public string GetDeviceConfigPath() =>
+            Path.Combine(_configDirectory, "configs.json");
 
         public DeviceConfigModel LoadConfigForDevice(string serial)
         {

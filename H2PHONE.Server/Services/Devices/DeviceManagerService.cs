@@ -44,6 +44,16 @@ namespace H2PHONE.Server.Services.Devices
             return _deviceListService.GetDevice(deviceId);
         }
 
+        public bool DeleteOfflineDevice(string deviceId)
+        {
+            return _deviceListService.DeleteOfflineDevice(deviceId);
+        }
+
+        public int DeleteAllOfflineDevices()
+        {
+            return _deviceListService.DeleteAllOfflineDevices();
+        }
+
         public DeviceConfigModel GetDeviceConfig(string deviceId)
         {
             return _deviceConfigService.LoadConfigForDevice(deviceId);

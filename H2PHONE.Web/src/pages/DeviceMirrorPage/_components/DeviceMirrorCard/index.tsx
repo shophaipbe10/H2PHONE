@@ -1,5 +1,5 @@
 import { message, Spin } from 'antd'
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { IMAGES } from '@/constants/IMAGES'
 import useDeviceMirror from '@/hooks/useDeviceMirror'
 import { useInstallDeviceApkMutation, useRunDeviceCommandMutation } from '@/services/devices.service'
@@ -12,6 +12,7 @@ type Props = {
   serial: string
   deviceName: string
   deviceStatus?: string
+  deviceStatusCode?: number
   order: number
   screenWidth: number
   labelOpacity: number
@@ -22,12 +23,14 @@ type Props = {
   active: boolean
   onActiveChange: (serial: string, active: boolean) => void
   onOpenAdb: (serial: string) => void
+  onDelete: () => void
 }
 
 function DeviceMirrorCard({
   serial,
   deviceName,
   deviceStatus,
+  deviceStatusCode,
   order,
   screenWidth,
   labelOpacity,
@@ -38,6 +41,7 @@ function DeviceMirrorCard({
   active,
   onActiveChange,
   onOpenAdb,
+  onDelete,
 }: Props) {
   const pointerStart = useRef<MirrorControlPoint | null>(null)
   const tapTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -47,7 +51,7 @@ function DeviceMirrorCard({
   const [screenTurningOn, setScreenTurningOn] = useState(false)
   const [rotation, setRotation] = useState<0 | 1 | 2 | 3>(0)
   const realtimeStatus = deviceStatus?.trim().toLowerCase()
-  const mirrorEnabled = !realtimeStatus || realtimeStatus === 'online'
+  const mirrorEnabled = realtimeStatus ? realtimeStatus === 'online' : deviceStatusCode === 0
   const { canvasRef, streamSize, controlSize, state, retry, waitForNextFrame } = useDeviceMirror(serial, streamOptions, mirrorEnabled)
   const [runCommand] = useRunDeviceCommandMutation()
   const [installApk, { isLoading: isInstallingApk }] = useInstallDeviceApkMutation()
@@ -83,14 +87,17 @@ function DeviceMirrorCard({
     }
   }
 
-  const control = (body: object) => axiosInstance.post(`/api/devices/${encodeURIComponent(serial)}/mirror/control`, body)
+  const control = useCallback(
+    (body: object) => axiosInstance.post(`/api/devices/${encodeURIComponent(serial)}/mirror/control`, body),
+    [serial],
+  )
 
-  const enqueueControl = (body: object) => {
+  const enqueueControl = useCallback((body: object) => {
     keyboardQueue.current = keyboardQueue.current
       .catch(() => undefined)
       .then(() => control(body))
       .then(() => undefined)
-  }
+  }, [control])
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLCanvasElement>) => {
     if (!active || event.nativeEvent.isComposing || event.ctrlKey || event.metaKey || event.altKey) return
@@ -121,18 +128,28 @@ function DeviceMirrorCard({
     }
   }
 
-  const handlePaste = (event: React.ClipboardEvent<HTMLCanvasElement>) => {
+  useEffect(() => {
     if (!active) return
 
-    const pastedText = event.clipboardData.getData('text').replace(/\r?\n/g, ' ')
-    if (!pastedText) return
+    const handlePaste = (event: ClipboardEvent) => {
+      const target = event.target
+      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || (target instanceof HTMLElement && target.isContentEditable)) {
+        return
+      }
 
-    event.preventDefault()
-    const characters = Array.from(pastedText)
-    for (let index = 0; index < characters.length; index += 32) {
-      enqueueControl({ action: 'text', text: characters.slice(index, index + 32).join('') })
+      const pastedText = event.clipboardData?.getData('text').replace(/\r?\n/g, ' ')
+      if (!pastedText) return
+
+      event.preventDefault()
+      const characters = Array.from(pastedText)
+      for (let index = 0; index < characters.length; index += 32) {
+        enqueueControl({ action: 'text', text: characters.slice(index, index + 32).join('') })
+      }
     }
-  }
+
+    window.addEventListener('paste', handlePaste)
+    return () => window.removeEventListener('paste', handlePaste)
+  }, [active, enqueueControl])
 
   const executeCommand = async (command: string, successMessage: string) => {
     try {
@@ -172,6 +189,7 @@ function DeviceMirrorCard({
     else if (key === 'rotate') setRotation((value) => ((value + 1) % 4) as 0 | 1 | 2 | 3)
     else if (key === 'adb') onOpenAdb(serial)
     else if (key === 'reboot') void executeCommand('reboot', 'Đã gửi lệnh khởi động lại')
+    else if (key === 'delete') onDelete()
     else message.info('Chức năng này đang được hoàn thiện')
   }
 
@@ -281,7 +299,6 @@ function DeviceMirrorCard({
               }}
               onPointerUp={handlePointerUp}
               onKeyDown={handleKeyDown}
-              onPaste={handlePaste}
               onDoubleClick={(event) => {
                 event.preventDefault()
                 if (tapTimer.current) clearTimeout(tapTimer.current)
@@ -332,7 +349,10 @@ function DeviceMirrorCard({
             onClose={() => onActiveChange(serial, false)}
             onAction={handleAction}
             onNavigate={(keyCode) => void control({ action: 'key', keyCode })}
-            disabledActions={isInstallingApk ? ['install'] : []}
+            disabledActions={[
+              ...(isInstallingApk ? (['install'] as DeviceMirrorActionKey[]) : []),
+              ...(mirrorEnabled ? (['delete'] as DeviceMirrorActionKey[]) : []),
+            ]}
             screenPowerOff={screenPowerOff}
             leftOffset={isSideways ? Math.max(14, cardWidth - 204) : undefined}
           />
