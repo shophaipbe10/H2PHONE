@@ -266,16 +266,6 @@ namespace H2PHONE.Core.Services.WorkFlow
         )
         {
             Dictionary<string, object?> variables = sharedVariables ?? new();
-            Func<string, string?, Task>? contextualStatusChanged =
-                onStatusChanged == null
-                    ? null
-                    : (message, errorMessage) => onStatusChanged(
-                        errorMessage == null &&
-                        message.EndsWith("thành công", StringComparison.OrdinalIgnoreCase)
-                            ? AppendWorkflowContext(message, variables)
-                            : message,
-                        errorMessage
-                    );
             List<object> errors = new();
             CancellationToken cancellationToken = _workflowCancellationService.GetToken(deviceId);
 
@@ -358,9 +348,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                         changeDeviceInfoAsync,
                         onError,
                         onWarning,
-                        currentNode.Type.Equals("end", StringComparison.OrdinalIgnoreCase)
-                            ? contextualStatusChanged
-                            : onStatusChanged
+                        onStatusChanged
                     );
 
                     if (nodeSucceeded && onNodeSucceeded != null)
@@ -859,6 +847,17 @@ namespace H2PHONE.Core.Services.WorkFlow
                         onStatusChanged, requireCompletionNode: false
                     );
                 }
+
+                string cycleActionText = string.IsNullOrWhiteSpace(node.ActionText)
+                    ? "Vòng lặp"
+                    : node.ActionText.Trim();
+                await StatusNotifier.NotifyAsync(
+                    onStatusChanged,
+                    AppendWorkflowContext(
+                        $"{cycleActionText} - Hoàn thành lượt {position} / {cycleLength} thành công",
+                        childVariables
+                    )
+                );
 
                 await StatusNotifier.NotifyAsync(
                     onStatusChanged,
