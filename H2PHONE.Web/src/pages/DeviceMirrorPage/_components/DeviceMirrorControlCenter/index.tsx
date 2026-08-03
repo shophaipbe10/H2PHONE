@@ -140,7 +140,7 @@ export default function DeviceMirrorControlCenter({ devices, value, onChange, on
       </div>
 
       <div className="px-3 pb-3">
-        <div className="grid grid-cols-3 border-b border-[#AAD6FF] text-xs text-[var(--text-secondary)]">
+        <div className="grid grid-cols-3 border-b border-[#AAD6FF] text-sm text-[var(--text-secondary)]">
           <TabButton active={centerTab === 'devices'} onClick={() => setCenterTab('devices')} icon={<MdOutlinePhoneIphone className="text-base" />} label="Thiết bị" />
           <TabButton active={centerTab === 'settings'} onClick={() => setCenterTab('settings')} icon={<SettingOutlined />} label="Cài đặt" />
           <TabButton active={centerTab === 'version'} onClick={() => setCenterTab('version')} icon={<CrownOutlined />} label="Phiên bản" />
@@ -218,9 +218,9 @@ function TabButton({ active, onClick, icon, label }: { active: boolean; onClick:
     <button
       type="button"
       onClick={onClick}
-      className={`flex items-center justify-center gap-1.5 border-b-2 px-2 py-3 font-medium transition ${active ? 'border-blue-600 text-blue-600' : 'border-transparent hover:bg-blue-50 hover:text-blue-600'}`}
+      className={`flex items-center justify-center gap-2 border-b-2 px-2 py-3.5 font-semibold transition ${active ? 'border-blue-600 text-blue-600' : 'border-transparent hover:bg-blue-50 hover:text-blue-600'}`}
     >
-      {icon} {label}
+      <span className="flex text-base">{icon}</span> {label}
     </button>
   )
 }

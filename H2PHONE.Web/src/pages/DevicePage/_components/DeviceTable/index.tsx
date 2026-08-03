@@ -135,18 +135,17 @@ function DeviceTable({
             />
           </Tooltip>
         )}
-        {isOffline && (
-          <Tooltip title="Xoá thiết bị offline">
-            <Button
-              danger
-              shape="circle"
-              icon={<DeleteOutlined />}
-              onClick={() => onDelete(record)}
-              aria-label={`Xoá thiết bị ${currentDeviceId}`}
-              className="!h-10 !w-10 !min-w-10"
-            />
-          </Tooltip>
-        )}
+        <Tooltip title={isOffline ? 'Xoá thiết bị offline' : 'Chỉ có thể xoá thiết bị offline'}>
+          <Button
+            danger
+            shape="circle"
+            icon={<DeleteOutlined />}
+            disabled={!isOffline}
+            onClick={() => onDelete(record)}
+            aria-label={`Xoá thiết bị ${currentDeviceId}`}
+            className="!h-10 !w-10 !min-w-10"
+          />
+        </Tooltip>
       </div>
     )
   }
