@@ -1083,6 +1083,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                         randomDeviceInfoAsync,
                         changeDeviceInfoAsync,
                         onWarning,
+                        onStatusChanged,
                         cancellationToken
                     );
 

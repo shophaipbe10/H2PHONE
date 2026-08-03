@@ -7,6 +7,7 @@ using H2PHONE.Core.Services.Android;
 using H2PHONE.Core.Services.Devices;
 using H2PHONE.Core.Services.RandomInfo;
 using H2PHONE.Core.Services.WorkFlow.Helpers;
+using H2PHONE.Core.Helpers;
 using System.Net;
 using System.Net.Http;
 using System.Text;
@@ -55,6 +56,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 Task
             > changeDeviceInfoAsync,
             Action<string>? onWarning = null,
+            Func<string, string?, Task>? onStatusChanged = null,
             CancellationToken cancellationToken = default
         )
         {
@@ -173,6 +175,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                         deviceId,
                         node,
                         variables,
+                        onStatusChanged,
                         cancellationToken
                     );
                     return;
@@ -829,6 +832,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             string deviceId,
             WorkflowNodeRequest node,
             Dictionary<string, object?> variables,
+            Func<string, string?, Task>? onStatusChanged,
             CancellationToken cancellationToken
         )
         {
@@ -977,6 +981,11 @@ namespace H2PHONE.Core.Services.WorkFlow
                     $"Current={currentProxyValue}"
                 );
             }
+
+            await StatusNotifier.NotifyAsync(
+                onStatusChanged,
+                "Đang kiểm tra proxy"
+            );
 
             string proxyPublicIp;
             try
