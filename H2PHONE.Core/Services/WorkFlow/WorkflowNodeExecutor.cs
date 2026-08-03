@@ -12,6 +12,7 @@ using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Text.RegularExpressions;
+using Constants = H2PHONE.Core.Enums.Constants;
 
 namespace H2PHONE.Core.Services.WorkFlow
 {
@@ -20,9 +21,9 @@ namespace H2PHONE.Core.Services.WorkFlow
         private static readonly HttpClient HttpClient = new();
         private static readonly string[] ProxyConnectivityEndpoints =
         {
-            "https://api64.ipify.org",
-            "https://ifconfig.me/ip",
-            "https://icanhazip.com"
+            Constants.URL_CHECK_PROXY.URL_CHECK_IPv4v6_API64,
+            Constants.URL_CHECK_PROXY.URL_CHECK_IPv4v6_IFCONFIG,
+            Constants.URL_CHECK_PROXY.URL_CHECK_IPv4v6
         };
 
         private readonly DeviceConfigService _deviceConfigService;
@@ -991,7 +992,6 @@ namespace H2PHONE.Core.Services.WorkFlow
             try
             {
                 proxyPublicIp = await VerifyProxyConnectivityAsync(
-                    deviceId,
                     normalizedProxy,
                     cancellationToken
                 );
@@ -1034,27 +1034,45 @@ namespace H2PHONE.Core.Services.WorkFlow
         }
 
         private static async Task<string> VerifyProxyConnectivityAsync(
-            string deviceId,
             string proxy,
             CancellationToken cancellationToken
         )
         {
+            using HttpClientHandler handler = new()
+            {
+                Proxy = new WebProxy($"http://{proxy}"),
+                UseProxy = true
+            };
+            using HttpClient proxyClient = new(handler)
+            {
+                Timeout = TimeSpan.FromSeconds(10)
+            };
+            proxyClient.DefaultRequestHeaders.UserAgent.ParseAdd("H2PHONE/1.0");
+
             foreach (string endpoint in ProxyConnectivityEndpoints)
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                string output = await Task.Run(
-                    () => ADBService.RunDeviceCommand(
-                        $"shell curl -sS --connect-timeout 5 --max-time 10 " +
-                        $"--proxy http://{proxy} {endpoint}",
-                        deviceId
-                    ),
-                    cancellationToken
-                ).WaitAsync(cancellationToken);
+                try
+                {
+                    string output = await proxyClient.GetStringAsync(
+                        endpoint,
+                        cancellationToken
+                    );
 
-                string publicIp = output.Trim();
-                if (IPAddress.TryParse(publicIp, out _))
-                    return publicIp;
+                    string publicIp = output.Trim();
+                    if (IPAddress.TryParse(publicIp, out _))
+                        return publicIp;
+                }
+                catch (OperationCanceledException)
+                    when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch
+                {
+                    // Thử endpoint kế tiếp nếu proxy hoặc endpoint hiện tại lỗi.
+                }
             }
 
             throw new Exception(

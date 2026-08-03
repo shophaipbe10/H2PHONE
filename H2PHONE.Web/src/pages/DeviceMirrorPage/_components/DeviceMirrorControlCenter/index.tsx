@@ -14,6 +14,7 @@ import {
   useStopWorkflowMutation,
 } from '@/services/workFlow.service'
 import { notiError } from '@/utils/notiError'
+import { useLocalStorageState } from '@/hooks/useLocalStorageState'
 import WorkflowRunModal from '@/pages/DevicePage/_components/WorkflowRunModal'
 import DevicesTab from './DevicesTab'
 import SettingsTab from './SettingsTab'
@@ -29,11 +30,13 @@ type Props = {
 
 type CenterTab = 'devices' | 'settings' | 'version'
 
+const CONTROL_CENTER_PINNED_KEY = 'deviceMirrorControlCenterPinned'
+
 export default function DeviceMirrorControlCenter({ devices, value, onChange, onOpenAdb, onOpenLogs }: Props) {
   const [workflowForm] = Form.useForm()
   const [selectedDevices, setSelectedDevices] = useState<string[]>([])
-  const [popoverOpen, setPopoverOpen] = useState(false)
-  const [pinned, setPinned] = useState(false)
+  const [pinned, setPinned] = useLocalStorageState(CONTROL_CENTER_PINNED_KEY, false)
+  const [popoverOpen, setPopoverOpen] = useState(pinned)
   const [centerTab, setCenterTab] = useState<CenterTab>('devices')
   const [actionsOpen, setActionsOpen] = useState(false)
   const [workflowOpen, setWorkflowOpen] = useState(false)
@@ -55,6 +58,12 @@ export default function DeviceMirrorControlCenter({ devices, value, onChange, on
     () => workflows.map((workflow) => ({ label: workflow.name, value: workflow.id })),
     [workflows],
   )
+
+  const togglePinned = () => {
+    const nextPinned = !pinned
+    setPinned(nextPinned)
+    if (nextPinned) setPopoverOpen(true)
+  }
 
   const runSelectedWorkflow = async () => {
     if (!selectedWorkflowId || selectedDevices.length === 0) return
@@ -122,7 +131,7 @@ export default function DeviceMirrorControlCenter({ devices, value, onChange, on
             type="button"
             aria-label={pinned ? 'Bỏ ghim trung tâm điều khiển' : 'Ghim trung tâm điều khiển'}
             aria-pressed={pinned}
-            onClick={() => setPinned((current) => !current)}
+            onClick={togglePinned}
             className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition ${pinned ? 'border-blue-600 bg-blue-600 text-white shadow-sm' : 'border-[#AAD6FF] bg-white text-blue-600 hover:border-blue-500 hover:bg-blue-50'}`}
           >
             <PushpinOutlined className={pinned ? '-rotate-45' : ''} />
