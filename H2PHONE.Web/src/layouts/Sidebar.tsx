@@ -1,12 +1,6 @@
 import { ROUTES } from '@/constants/routes'
 import { IMAGES } from '@/constants/IMAGES'
-import {
-  AppstoreOutlined,
-  BarChartOutlined,
-  CloudServerOutlined,
-  PlayCircleOutlined,
-  SettingOutlined,
-} from '@ant-design/icons'
+import { AppstoreOutlined, BarChartOutlined, CloudServerOutlined, PlayCircleOutlined, SettingOutlined } from '@ant-design/icons'
 import { Drawer, Image, Layout, Menu } from 'antd'
 import { MdOutlinePhoneIphone } from 'react-icons/md'
 import { Link, useLocation } from 'react-router-dom'
@@ -63,7 +57,6 @@ const menuItems = [
     icon: <SettingOutlined />,
     label: <Link to={ROUTES.PROVIDER_CONFIG}>Cấu hình Provider</Link>,
   },
-
 ]
 
 type SidebarProps = {
@@ -111,7 +104,7 @@ export default function Sidebar({ collapsed, mobileOpen, onMobileClose }: Sideba
             <div className="mb-2 text-xs font-medium text-[var(--text-tertiary)]">Trạng thái hệ thống</div>
             <div className="flex flex-col gap-2">
               <SystemStatusRow label="SignalR" meta={signalRStatusMeta} />
-              <SystemStatusRow label="Màn hình WS" meta={mirrorStatusMeta} />
+              <SystemStatusRow label="WS" meta={mirrorStatusMeta} />
             </div>
           </div>
         )}
@@ -162,13 +155,7 @@ export default function Sidebar({ collapsed, mobileOpen, onMobileClose }: Sideba
   )
 }
 
-function SystemStatusRow({
-  label,
-  meta,
-}: {
-  label: string
-  meta: { label: string; tone: BadgeTone; dotClassName: string }
-}) {
+function SystemStatusRow({ label, meta }: { label: string; meta: { label: string; tone: BadgeTone; dotClassName: string } }) {
   return (
     <div className="flex items-center justify-between gap-3">
       <span className="text-sm font-semibold text-[var(--text-primary)]">{label}</span>
