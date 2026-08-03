@@ -279,6 +279,7 @@ When creating or substantially redesigning a page, use the existing application 
 ### Shared page actions and state
 
 - Every delete action must call `confirmDelete` from `useDeleteConfirmAction`. The shared `DeleteConfirmModal` is mounted once at the `MainLayout` boundary through `useDeleteConfirm`; pages must not mount their own delete-confirm provider or modal.
+- React pages, components, and feature hooks that persist UI state in `localStorage` must use `src/hooks/useLocalStorageState`. Do not call `localStorage.getItem`, `localStorage.setItem`, or duplicate JSON parsing/error handling inside UI components. Direct `localStorage` access is allowed only in non-React infrastructure where hooks cannot be used, such as Axios authentication setup.
 - Keep API calls scoped to the page or feature hook that consumes them. Only truly application-wide bootstrap/realtime subscriptions belong in `MainLayout`.
 - Query loading must not block navigation or replace the whole layout. Use cached data immediately when safe, show the shared skeleton for required first-load data, and show localized loading states for refreshes and mutations.
 - Use RTK Query cache tags from the shared `baseApi`. Prefer service-level `providesTags`/`invalidatesTags`; do not add manual refetch effects after mutations when tag invalidation can update the page.
