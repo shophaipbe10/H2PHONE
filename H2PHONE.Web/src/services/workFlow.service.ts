@@ -142,7 +142,7 @@ export const workFlowApi = baseApi.injectEndpoints({
         url: `/workflows/stop/${encodeURIComponent(deviceId)}`,
         method: 'POST',
       }),
-      invalidatesTags: ['Devices', 'RunningWorkflows', 'WorkflowLogs'],
+      invalidatesTags: ['RunningWorkflows', 'WorkflowLogs'],
     }),
 
     stopWorkflowAfterCycle: builder.mutation<{ success: boolean; message: string }, string>({
@@ -150,7 +150,7 @@ export const workFlowApi = baseApi.injectEndpoints({
         url: `/workflows/stop-after-cycle/${encodeURIComponent(deviceId)}`,
         method: 'POST',
       }),
-      invalidatesTags: ['Devices', 'RunningWorkflows'],
+      invalidatesTags: ['RunningWorkflows'],
     }),
 
     continueWorkflowAfterCycle: builder.mutation<{ success: boolean; message: string }, string>({
@@ -158,7 +158,7 @@ export const workFlowApi = baseApi.injectEndpoints({
         url: `/workflows/continue-after-cycle/${encodeURIComponent(deviceId)}`,
         method: 'POST',
       }),
-      invalidatesTags: ['Devices', 'RunningWorkflows'],
+      invalidatesTags: ['RunningWorkflows'],
     }),
 
     runWorkflowPayload: builder.mutation<
