@@ -1,5 +1,5 @@
 import { Empty, message } from 'antd'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import PageSkeleton from '@/components/PageSkeleton'
 import { ROUTES } from '@/constants/routes'
@@ -34,6 +34,10 @@ export default function DeviceMirrorPage() {
   const [deleteOfflineDevice] = useDeleteOfflineDeviceMutation()
   const { confirmDelete } = useDeleteConfirmAction()
   const [activeDevice, setActiveDevice] = useState<string | null>(null)
+  const [selectedDevices, setSelectedDevices] = useState<string[]>([])
+  const mirrorSectionRef = useRef<HTMLElement | null>(null)
+  const selectionStartRef = useRef<{ x: number; y: number } | null>(null)
+  const [selectionRect, setSelectionRect] = useState<{ left: number; top: number; width: number; height: number } | null>(null)
   const [commandDevices, setCommandDevices] = useState<string[]>([])
   const [logDevices, setLogDevices] = useState<string[]>([])
   const [displaySettings, setDisplaySettings] = useState(defaultDisplaySettings)
@@ -48,6 +52,35 @@ export default function DeviceMirrorPage() {
     setActiveDevice(active ? serial : null)
   }, [])
   const handleOpenAdb = useCallback((deviceId: string) => setCommandDevices([deviceId]), [])
+  const updateMarqueeSelection = useCallback((clientX: number, clientY: number) => {
+    const section = mirrorSectionRef.current
+    const start = selectionStartRef.current
+    if (!section || !start) return
+
+    const sectionBounds = section.getBoundingClientRect()
+    const current = { x: clientX - sectionBounds.left, y: clientY - sectionBounds.top }
+    const nextRect = {
+      left: Math.min(start.x, current.x),
+      top: Math.min(start.y, current.y),
+      width: Math.abs(current.x - start.x),
+      height: Math.abs(current.y - start.y),
+    }
+    setSelectionRect(nextRect)
+
+    const selectionBounds = {
+      left: sectionBounds.left + nextRect.left,
+      right: sectionBounds.left + nextRect.left + nextRect.width,
+      top: sectionBounds.top + nextRect.top,
+      bottom: sectionBounds.top + nextRect.top + nextRect.height,
+    }
+    const selected = Array.from(section.querySelectorAll<HTMLElement>('[data-device-mirror-card]'))
+      .filter((card) => {
+        const bounds = card.getBoundingClientRect()
+        return bounds.left < selectionBounds.right && bounds.right > selectionBounds.left && bounds.top < selectionBounds.bottom && bounds.bottom > selectionBounds.top
+      })
+      .map((card) => card.dataset.deviceMirrorCard as string)
+    setSelectedDevices(selected)
+  }, [])
   const handleDeleteOfflineDevice = useCallback((deviceId: string, deviceName: string) => {
     confirmDelete({
       title: 'Xoá thiết bị offline?',
@@ -70,19 +103,45 @@ export default function DeviceMirrorPage() {
       {isLoading ? (
         <PageSkeleton />
       ) : (
-        <section className="relative h-[calc(100dvh-104px)] min-h-[680px] overflow-hidden rounded-2xl border border-[#AAD6FF] bg-white shadow-[0px_4px_4px_0px_#ACC9FF99]">
+        <section ref={mirrorSectionRef} className="relative h-[calc(100dvh-104px)] min-h-[680px] overflow-hidden rounded-2xl border border-[#AAD6FF] bg-white shadow-[0px_4px_4px_0px_#ACC9FF99]">
           {isDeviceMirrorRoute && (
             <div className="absolute right-4 top-4 z-[60]">
               <DeviceMirrorControlCenter
                 devices={devices}
+                selectedDevices={selectedDevices}
                 value={displaySettings}
                 onChange={setDisplaySettings}
+                onSelectedDevicesChange={setSelectedDevices}
                 onOpenAdb={setCommandDevices}
                 onOpenLogs={setLogDevices}
               />
             </div>
           )}
-          <div className="h-full overflow-auto px-5 pb-5 pt-7 sm:px-7 sm:pb-7 sm:pt-8">
+          <div
+            className="h-full overflow-auto px-5 pb-5 pt-7 sm:px-7 sm:pb-7 sm:pt-8"
+            onPointerDown={(event) => {
+              if (event.button !== 0 || (event.target as HTMLElement).closest('[data-device-mirror-card]')) return
+              const sectionBounds = mirrorSectionRef.current?.getBoundingClientRect()
+              if (!sectionBounds) return
+              event.currentTarget.setPointerCapture(event.pointerId)
+              selectionStartRef.current = { x: event.clientX - sectionBounds.left, y: event.clientY - sectionBounds.top }
+              setSelectedDevices([])
+              updateMarqueeSelection(event.clientX, event.clientY)
+            }}
+            onPointerMove={(event) => {
+              if (selectionStartRef.current) updateMarqueeSelection(event.clientX, event.clientY)
+            }}
+            onPointerUp={(event) => {
+              if (!selectionStartRef.current) return
+              selectionStartRef.current = null
+              setSelectionRect(null)
+              if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
+            }}
+            onPointerCancel={() => {
+              selectionStartRef.current = null
+              setSelectionRect(null)
+            }}
+          >
             {devices.length === 0 ? (
               <div className="flex h-full min-h-96 items-center justify-center">
                 <Empty description="Chưa có thiết bị kết nối" />
@@ -99,8 +158,8 @@ export default function DeviceMirrorPage() {
                   const serial = getDeviceKey(device)
                   const deviceName = device.model || device.Model || serial
                   return (
+                    <div key={serial} data-device-mirror-card={serial}>
                     <DeviceMirrorCard
-                      key={serial}
                       serial={serial}
                       deviceName={deviceName}
                       deviceStatus={device.deviceStatus}
@@ -113,15 +172,23 @@ export default function DeviceMirrorPage() {
                       deviceIdVisible={displaySettings.deviceIdVisible}
                       streamOptions={streamOptions}
                       active={activeDevice === serial}
+                      selected={selectedDevices.includes(serial)}
                       onActiveChange={handleActiveChange}
                       onOpenAdb={handleOpenAdb}
                       onDelete={() => handleDeleteOfflineDevice(serial, deviceName)}
                     />
+                    </div>
                   )
                 })}
               </div>
             )}
           </div>
+          {selectionRect && (
+            <div
+              className="pointer-events-none absolute z-50 border-2 border-blue-500 bg-blue-400/20"
+              style={selectionRect}
+            />
+          )}
         </section>
       )}
 

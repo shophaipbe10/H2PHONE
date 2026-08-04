@@ -128,12 +128,30 @@ export function DelayField() {
 
 export function NodeBehaviorOptions({ nodeType }: { nodeType: AdbNodeType }) {
   const canCompleteCycle = nodeType !== 'start' && nodeType !== 'end' && nodeType !== 'workflow_cycle'
+  const form = Form.useFormInstance()
+
+  const selectExclusiveErrorBehavior = (selected: 'retryUntilSuccess' | 'restartCycleOnError', checked: boolean) => {
+    if (!checked) return
+
+    form.setFieldValue(selected === 'retryUntilSuccess' ? 'restartCycleOnError' : 'retryUntilSuccess', false)
+  }
 
   return (
-    <section className="rounded-2xl border border-[#AAD6FF] bg-white p-4">
+    <section className="space-y-4 rounded-2xl border border-[#AAD6FF] bg-white p-4">
+      <Form.Item className="!mb-0" name="checkOnlineFromThisNode" valuePropName="checked" initialValue={false}>
+        <Checkbox>
+          <span className="inline-flex items-center gap-2">
+            Kiểm tra online từ node này
+            <Tooltip title="Từ node này trở về sau, mỗi node đều kiểm tra thiết bị. Nếu offline, hệ thống gửi Telegram và dừng ngay toàn bộ workflow/vòng lặp.">
+              <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
+            </Tooltip>
+          </span>
+        </Checkbox>
+      </Form.Item>
+
       {canCompleteCycle && (
         <>
-          <Form.Item name="isCycleCompletionNode" valuePropName="checked" initialValue={false}>
+          <Form.Item className="!mb-0" name="isCycleCompletionNode" valuePropName="checked" initialValue={false}>
             <Checkbox>
               <span className="inline-flex items-center gap-2">
                 Chốt lượt
@@ -143,7 +161,7 @@ export function NodeBehaviorOptions({ nodeType }: { nodeType: AdbNodeType }) {
               </span>
             </Checkbox>
           </Form.Item>
-          <Form.Item className="mt-4" name="isChildWorkflowTriggerNode" valuePropName="checked" initialValue={false}>
+          <Form.Item className="!mb-0" name="isChildWorkflowTriggerNode" valuePropName="checked" initialValue={false}>
             <Checkbox>
               <span className="inline-flex items-center gap-2">
                 Mốc chạy luồng con
@@ -157,7 +175,7 @@ export function NodeBehaviorOptions({ nodeType }: { nodeType: AdbNodeType }) {
       )}
 
       <Form.Item
-        className={canCompleteCycle ? 'mt-4' : undefined}
+        className="!mb-0"
         name="notifyTelegramOnError"
         valuePropName="checked"
         initialValue={false}
@@ -179,8 +197,8 @@ export function NodeBehaviorOptions({ nodeType }: { nodeType: AdbNodeType }) {
       </Form.Item>
 
       {nodeType !== 'workflow_cycle' && (
-        <Form.Item className="mt-4" name="retryUntilSuccess" valuePropName="checked" initialValue={false}>
-          <Checkbox>
+        <Form.Item className="!mb-0" name="retryUntilSuccess" valuePropName="checked" initialValue={false}>
+          <Checkbox onChange={(event) => selectExclusiveErrorBehavior('retryUntilSuccess', event.target.checked)}>
             <span className="inline-flex items-center gap-2">
               Tự thử lại khi lỗi
               <Tooltip title="Sau khi chạy hết một chu kỳ retry mà vẫn lỗi, chờ 10 giây, đặt lại bộ đếm và bắt đầu chu kỳ retry mới. Lặp tới khi thành công hoặc luồng bị dừng.">
@@ -192,8 +210,8 @@ export function NodeBehaviorOptions({ nodeType }: { nodeType: AdbNodeType }) {
       )}
 
       {canCompleteCycle && (
-        <Form.Item className="mt-4" name="restartCycleOnError" valuePropName="checked" initialValue={false}>
-          <Checkbox>
+        <Form.Item className="!mb-0" name="restartCycleOnError" valuePropName="checked" initialValue={false}>
+          <Checkbox onChange={(event) => selectExclusiveErrorBehavior('restartCycleOnError', event.target.checked)}>
             <span className="inline-flex items-center gap-2">
               Lỗi thì chạy lại vòng lặp ngay
               <Tooltip title="Sau khi node chạy hết retry mà vẫn lỗi, bỏ các node còn lại của lượt hiện tại và bắt đầu lượt workflow_cycle mới.">

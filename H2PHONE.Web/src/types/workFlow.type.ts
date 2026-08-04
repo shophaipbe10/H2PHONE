@@ -177,6 +177,9 @@ export type AdbNodeConfig = {
   /** Khi node lỗi, kết thúc lượt hiện tại để workflow_cycle chạy lượt mới. */
   restartCycleOnError?: boolean
 
+  /** Từ node này trở đi, dừng toàn bộ workflow nếu thiết bị offline. */
+  checkOnlineFromThisNode?: boolean
+
   /** Delay trước khi chạy node, đơn vị giây. */
   delaySeconds?: number
 
@@ -208,6 +211,7 @@ export type AdbNodeConfig = {
   sampleOutput?: string
   regex?: string
   saveAs?: string
+  fallbackValue?: string
 
   /** Swipe */
   x1?: number

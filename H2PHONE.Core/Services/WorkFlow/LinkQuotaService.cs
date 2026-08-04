@@ -87,7 +87,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                     selected.Url,
                     selected.NextSequence,
                     selected.Target,
-                    "reg"
+                    "reg",
+                    selected.NextSequence
                 );
                 _reservations[reservation.Token] = reservation;
                 return reservation;
@@ -216,7 +217,14 @@ namespace H2PHONE.Core.Services.WorkFlow
                 }
 
                 Reservation reservation = new(
-                    Guid.NewGuid().ToString("N"), date, selected.Url, sequence, selected.Target, runType);
+                    Guid.NewGuid().ToString("N"),
+                    date,
+                    selected.Url,
+                    sequence,
+                    selected.Target,
+                    runType,
+                    selected.Completed + 1
+                );
                 _reservations[reservation.Token] = reservation;
                 return reservation;
             }
@@ -574,7 +582,8 @@ namespace H2PHONE.Core.Services.WorkFlow
             string Url,
             int Sequence,
             int Target,
-            string RunType
+            string RunType,
+            int LinkSequence
         );
         public sealed record ScheduledQuotaPlan(
             string RunType,

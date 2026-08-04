@@ -379,6 +379,12 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                 />
                 <FloatingField name="regex" label="Regex tự sinh" type="textarea" style={STYLES.DEFAULT} />
                 <FloatingField name="saveAs" label="Tên biến lưu (ví dụ: customerId)" required style={STYLES.DEFAULT} />
+                <FloatingField
+                  name="fallbackValue"
+                  label="Giá trị fallback khi không tìm thấy"
+                  type="textarea"
+                  style={STYLES.DEFAULT}
+                />
                 <FloatingField name="timeoutSeconds" label="Thời gian chờ tìm phần tử (giây)" type="number" style={STYLES.DEFAULT} />
               </div>
             )}

@@ -10,6 +10,8 @@
 
         public bool RestartCycleOnError { get; set; }
 
+        public bool CheckOnlineFromThisNode { get; set; }
+
         public bool IsCycleCompletionNode { get; set; }
 
         public bool IsChildWorkflowTriggerNode { get; set; }
@@ -152,6 +154,7 @@
         public string? SampleOutput { get; set; }
         public string? Regex { get; set; }
         public string? SaveAs { get; set; }
+        public string? FallbackValue { get; set; }
     }
 
     public class SwipeConfig : NodeBaseConfig

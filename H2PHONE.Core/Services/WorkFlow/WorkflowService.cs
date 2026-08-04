@@ -7,6 +7,7 @@ using H2PHONE.Core.Requests.WorkFlow;
 using H2PHONE.Core.Services.WorkFlow.Helpers;
 using H2PHONE.Core.Services.ProviderConfig;
 using H2PHONE.Core.Services.Notifications;
+using H2PHONE.Core.Services.Android;
 
 namespace H2PHONE.Core.Services.WorkFlow
 {
@@ -600,6 +601,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 }
 
                 int position;
+                int childWorkflowPosition;
                 int cycleLength;
                 string workflowId;
                 string childWorkflowId;
@@ -617,6 +619,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                     }
                     cycleLength = Math.Max(1, legacyLink.CycleLength);
                     position = ((reservation.Sequence - 1) % cycleLength) + 1;
+                    childWorkflowPosition = ((reservation.LinkSequence - 1) % cycleLength) + 1;
                     (workflowId, childWorkflowId) = ResolveScheduledWorkflowPair(legacyLink, position);
                     childWorkflowEnabled = legacyLink.EnableChildWorkflowTrigger;
                     activePlan = defaultPlan;
@@ -630,6 +633,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 {
                     cycleLength = Math.Max(1, schedule!.CycleLength);
                     position = ((reservation.Sequence - 1) % cycleLength) + 1;
+                    childWorkflowPosition = ((reservation.LinkSequence - 1) % cycleLength) + 1;
                     WorkflowCycleRule? matchedRule = rules.FirstOrDefault(rule =>
                         ParsePositions(rule.Positions).Contains(position));
                     workflowId = matchedRule?.WorkflowId?.Trim()
@@ -682,7 +686,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                             WorkflowNodeConfigParser.Parse<NodeBaseConfig>(completedNode);
                         bool appliesToPosition =
                             activeTriggerRule == null ||
-                            ParsePositions(activeTriggerRule.Positions).Contains(position);
+                            ParsePositions(activeTriggerRule.Positions).Contains(childWorkflowPosition);
                         if (
                             childWorkflowEnabled &&
                             appliesToPosition &&
@@ -709,6 +713,12 @@ namespace H2PHONE.Core.Services.WorkFlow
                         }
                     }
                 );
+                if (childVariables.TryGetValue("stopWorkflowOnOffline", out object? stopOnOffline) && stopOnOffline is true)
+                {
+                    await _linkQuotaService.ReleaseAsync(reservation.Token);
+                    childVariables.Remove("linkQuotaToken");
+                    throw new Exception($"Thiết bị {deviceId} offline, đã dừng toàn bộ workflow vòng lặp");
+                }
                 completionNodeReached =
                     childVariables.TryGetValue("cycleCompleted", out object? completedValue) &&
                     completedValue is true;
@@ -717,7 +727,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                     triggerNodeValue is true;
                 bool childWorkflowAppliesToPosition =
                     activeTriggerRule == null ||
-                    ParsePositions(activeTriggerRule.Positions).Contains(position);
+                    ParsePositions(activeTriggerRule.Positions).Contains(childWorkflowPosition);
 
                 if (
                     childWorkflowEnabled &&
@@ -1059,6 +1069,28 @@ namespace H2PHONE.Core.Services.WorkFlow
             CancellationToken cancellationToken =
                 _workflowCancellationService.GetToken(deviceId);
 
+            if (config?.CheckOnlineFromThisNode == true)
+                variables["checkDeviceOnline"] = true;
+
+            if (variables.TryGetValue("checkDeviceOnline", out object? checkOnlineValue) &&
+                checkOnlineValue is true &&
+                !IsDeviceReady(deviceId))
+            {
+                variables["stopWorkflowOnOffline"] = true;
+                await StatusNotifier.NotifyAsync(
+                    onStatusChanged,
+                    $"{actionText} - thiết bị offline, đã dừng workflow"
+                );
+                await TrySendConnectionNotificationAsync(
+                    deviceId,
+                    node,
+                    false,
+                    onError,
+                    cancellationToken
+                );
+                throw new Exception($"Thiết bị {deviceId} offline tại node {actionText}");
+            }
+
             while (true)
             {
                 try
@@ -1168,6 +1200,46 @@ namespace H2PHONE.Core.Services.WorkFlow
 
                     return false;
                 }
+            }
+        }
+
+        private static bool IsDeviceReady(string deviceId)
+        {
+            try
+            {
+                return ADBService.IsDeviceConnected(deviceId) &&
+                    (ADBService.IsBootCompleted(deviceId) || ADBService.IsBootAnimationStopped(deviceId));
+            }
+            catch { return false; }
+        }
+
+        private async Task TrySendConnectionNotificationAsync(
+            string deviceId,
+            WorkflowNodeRequest node,
+            bool online,
+            Action<Exception, string>? onError,
+            CancellationToken cancellationToken
+        )
+        {
+            try
+            {
+                await _telegramNotificationService.SendDeviceConnectionChangedAsync(
+                    deviceId,
+                    node,
+                    online,
+                    cancellationToken
+                );
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                onError?.Invoke(
+                    exception,
+                    $"Send device connection Telegram notification failed: deviceId={deviceId}, nodeId={node.Id}"
+                );
             }
         }
 

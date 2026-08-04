@@ -603,6 +603,17 @@ namespace H2PHONE.Core.Services.WorkFlow
 
             if (elementText == null)
             {
+                if (!string.IsNullOrWhiteSpace(config.FallbackValue))
+                {
+                    string fallbackValue = WorkflowVariableHelper.ReplaceVariables(
+                        config.FallbackValue,
+                        variables
+                    );
+                    variables[saveAs] = fallbackValue;
+                    variables["lastExtractedText"] = fallbackValue;
+                    return;
+                }
+
                 throw new Exception($"Không tìm thấy element: {by}={value}");
             }
 

@@ -2,6 +2,7 @@ import { ClearOutlined, CloseOutlined, HolderOutlined, MenuOutlined } from '@ant
 import { Input, message, Modal } from 'antd'
 import { useMemo, useRef, useState } from 'react'
 import { useRunDeviceCommandMutation } from '@/services/devices.service'
+import { getScreenPowerAction, getScreenPowerOffFromDumpsys, notifyDeviceScreenPowerChanged } from '@/utils/deviceScreenPowerEvent'
 
 type CommandResult = { deviceId: string; success: boolean; output: string }
 type CommandItem = { name: string; command: string }
@@ -16,6 +17,8 @@ type Props = {
 const defaultCommands: CommandItem[] = [
   { name: 'Tắt máy', command: 'shell reboot -p' },
   { name: 'Bật/tắt màn hình', command: 'shell input keyevent KEYCODE_POWER' },
+  { name: 'Bật tọa độ X Y', command: 'shell settings put system pointer_location 1' },
+  { name: 'Tắt tọa độ X Y', command: 'shell settings put system pointer_location 0' },
   { name: 'Tăng âm lượng', command: 'shell input keyevent KEYCODE_VOLUME_UP' },
   { name: 'Giảm âm lượng', command: 'shell input keyevent KEYCODE_VOLUME_DOWN' },
   { name: 'Bật WIFI', command: 'shell svc wifi enable' },
@@ -47,10 +50,21 @@ export default function DeviceCommandModal({ open, deviceIds, onClose }: Props) 
       return
     }
 
+    const executedCommand = command.trim()
+    const screenPowerAction = getScreenPowerAction(executedCommand)
     const nextResults = await Promise.all(
       deviceIds.map(async (deviceId): Promise<CommandResult> => {
         try {
-          const response = await runCommand({ deviceId, command: command.trim() }).unwrap()
+          const response = await runCommand({ deviceId, command: executedCommand }).unwrap()
+          if (screenPowerAction) {
+            await new Promise((resolve) => setTimeout(resolve, 250))
+            const powerState = await runCommand({ deviceId, command: 'shell dumpsys power' }).unwrap()
+            const screenPowerOff = getScreenPowerOffFromDumpsys(powerState.output)
+            notifyDeviceScreenPowerChanged(
+              deviceId,
+              screenPowerOff == null ? screenPowerAction : screenPowerOff ? 'off' : 'on',
+            )
+          }
           return { deviceId, success: true, output: response.output }
         } catch (error: any) {
           return { deviceId, success: false, output: error?.data?.message || error?.message || 'Không thể chạy lệnh' }

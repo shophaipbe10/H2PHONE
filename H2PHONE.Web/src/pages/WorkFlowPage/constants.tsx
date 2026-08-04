@@ -243,6 +243,7 @@ export const DEFAULT_NODE_CONFIG: Record<AdbNodeType, any> = {
     sampleOutput: '',
     regex: '',
     saveAs: '',
+    fallbackValue: '',
     timeoutSeconds: 5,
   },
 

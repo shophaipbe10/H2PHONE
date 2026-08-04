@@ -112,6 +112,28 @@ namespace H2PHONE.Core.Services.Notifications
             response.EnsureSuccessStatusCode();
         }
 
+        public Task SendDeviceConnectionChangedAsync(
+            string deviceId,
+            WorkflowNodeRequest node,
+            bool online,
+            CancellationToken cancellationToken = default
+        )
+        {
+            string actionText = string.IsNullOrWhiteSpace(node.ActionText)
+                ? node.Type
+                : node.ActionText.Trim();
+            string message = string.Join(Environment.NewLine,
+            [
+                online ? "✅ H2 PHONE - Thiết bị đã kết nối lại" : "🚨 H2 PHONE - Thiết bị mất kết nối",
+                $"Device: {deviceId}",
+                $"Node đang chờ: {actionText}",
+                $"Node ID: {node.Id}",
+                $"Thời gian: {FormatTelegramTime()}"
+            ]);
+
+            return SendMessageAsync(message, cancellationToken);
+        }
+
         public async Task SendAllQuotasCompletedAsync(
             string deviceId,
             WorkflowNodeRequest node,
@@ -166,5 +188,19 @@ namespace H2PHONE.Core.Services.Notifications
 
         private static string FormatTelegramTime() =>
             DateTimeOffset.Now.ToString("dd/MM/yyyy HH:mm");
+
+        private async Task SendMessageAsync(string message, CancellationToken cancellationToken)
+        {
+            if (!IsConfigured)
+                throw new InvalidOperationException("Telegram chưa được cấu hình BotToken và ChatId");
+
+            string endpoint = $"https://api.telegram.org/bot{BotToken.Trim()}/sendMessage";
+            using HttpResponseMessage response = await _httpClient.PostAsJsonAsync(
+                endpoint,
+                new { chat_id = ChatId.Trim(), text = message },
+                cancellationToken
+            );
+            response.EnsureSuccessStatusCode();
+        }
     }
 }

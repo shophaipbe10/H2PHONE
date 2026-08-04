@@ -6,6 +6,10 @@ import { useInstallDeviceApkMutation, useRunDeviceCommandMutation } from '@/serv
 import type { DeviceMirrorActionKey, DeviceMirrorStreamOptions, MirrorControlPoint } from '@/types/deviceMirror.types'
 import { axiosInstance } from '@/utils/axiosInstance'
 import { notiError } from '@/utils/notiError'
+import {
+  DEVICE_SCREEN_POWER_TOGGLED_EVENT,
+  type DeviceScreenPowerEventDetail,
+} from '@/utils/deviceScreenPowerEvent'
 import DeviceActionPanel from '../DeviceActionPanel'
 
 type Props = {
@@ -21,6 +25,7 @@ type Props = {
   deviceIdVisible: boolean
   streamOptions: DeviceMirrorStreamOptions
   active: boolean
+  selected: boolean
   onActiveChange: (serial: string, active: boolean) => void
   onOpenAdb: (serial: string) => void
   onDelete: () => void
@@ -39,6 +44,7 @@ function DeviceMirrorCard({
   deviceIdVisible,
   streamOptions,
   active,
+  selected,
   onActiveChange,
   onOpenAdb,
   onDelete,
@@ -47,14 +53,38 @@ function DeviceMirrorCard({
   const tapTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const keyboardQueue = useRef<Promise<void>>(Promise.resolve())
   const apkInputRef = useRef<HTMLInputElement | null>(null)
+  const initialScreenWakeSentRef = useRef(false)
   const [screenPowerOff, setScreenPowerOff] = useState(false)
   const [screenTurningOn, setScreenTurningOn] = useState(false)
   const [rotation, setRotation] = useState<0 | 1 | 2 | 3>(0)
   const realtimeStatus = deviceStatus?.trim().toLowerCase()
   const mirrorEnabled = realtimeStatus ? realtimeStatus === 'online' : deviceStatusCode === 0
-  const { canvasRef, streamSize, controlSize, state, retry, waitForNextFrame } = useDeviceMirror(serial, streamOptions, mirrorEnabled)
+  const { canvasRef, streamSize, controlSize, state, retry } = useDeviceMirror(serial, streamOptions, mirrorEnabled)
   const [runCommand] = useRunDeviceCommandMutation()
   const [installApk, { isLoading: isInstallingApk }] = useInstallDeviceApkMutation()
+
+  useEffect(() => {
+    if (!mirrorEnabled || initialScreenWakeSentRef.current) return
+
+    initialScreenWakeSentRef.current = true
+    let cancelled = false
+    const wakeScreenOnFirstOpen = async () => {
+      try {
+        await runCommand({ deviceId: serial, command: 'shell input keyevent KEYCODE_WAKEUP' }).unwrap()
+        if (!cancelled) {
+          setScreenPowerOff(false)
+          setScreenTurningOn(false)
+        }
+      } catch {
+        // Thiết bị có thể chưa sẵn sàng đúng lúc giao diện mirror vừa mở.
+      }
+    }
+
+    void wakeScreenOnFirstOpen()
+    return () => {
+      cancelled = true
+    }
+  }, [mirrorEnabled, runCommand, serial])
 
   useEffect(
     () => () => {
@@ -91,6 +121,18 @@ function DeviceMirrorCard({
     (body: object) => axiosInstance.post(`/api/devices/${encodeURIComponent(serial)}/mirror/control`, body),
     [serial],
   )
+
+  useEffect(() => {
+    const handleScreenPowerToggled = (event: Event) => {
+      const detail = (event as CustomEvent<DeviceScreenPowerEventDetail>).detail
+      if (detail.deviceId !== serial) return
+      setScreenTurningOn(false)
+      setScreenPowerOff((current) => (detail.action === 'toggle' ? !current : detail.action === 'off'))
+    }
+
+    window.addEventListener(DEVICE_SCREEN_POWER_TOGGLED_EVENT, handleScreenPowerToggled)
+    return () => window.removeEventListener(DEVICE_SCREEN_POWER_TOGGLED_EVENT, handleScreenPowerToggled)
+  }, [serial])
 
   const enqueueControl = useCallback((body: object) => {
     keyboardQueue.current = keyboardQueue.current
@@ -167,11 +209,7 @@ function DeviceMirrorCard({
 
     try {
       await runCommand({ deviceId: serial, command: 'shell input keyevent KEYCODE_POWER' }).unwrap()
-      if (!nextPowerOff) {
-        await waitForNextFrame()
-        await new Promise((resolve) => setTimeout(resolve, 900))
-        setScreenTurningOn(false)
-      }
+      setScreenTurningOn(false)
       message.success(nextPowerOff ? 'Đã tắt màn hình' : 'Đã bật màn hình')
     } catch (error) {
       setScreenPowerOff(!nextPowerOff)
@@ -257,7 +295,7 @@ function DeviceMirrorCard({
   return (
     <div className="relative" style={{ width: screenWidth + 6 }}>
       <article
-        className={`relative w-full overflow-hidden rounded-[24px] border-[4px] bg-blue-50 transition-all duration-200 ${active ? 'z-30 border-[var(--theme-primary)] shadow-[0_16px_34px_rgba(37,99,235,0.34)] ring-1 ring-blue-300' : 'border-[#75BFFF] shadow-[0_6px_16px_rgba(37,99,235,0.22)]'}`}
+        className={`relative w-full overflow-hidden rounded-[24px] border-[4px] bg-blue-50 transition-all duration-200 ${active ? 'z-30 border-[var(--theme-primary)] shadow-[0_16px_34px_rgba(37,99,235,0.34)] ring-1 ring-blue-300' : selected ? 'border-blue-600 shadow-[0_10px_26px_rgba(37,99,235,0.32)] ring-4 ring-blue-200' : 'border-[#75BFFF] shadow-[0_6px_16px_rgba(37,99,235,0.22)]'}`}
         style={{ width: cardWidth + 6 }}
         onDoubleClick={() => onActiveChange(serial, true)}
       >

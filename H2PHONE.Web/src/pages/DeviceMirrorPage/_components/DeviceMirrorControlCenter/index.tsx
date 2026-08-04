@@ -22,8 +22,10 @@ import VersionTab from './VersionTab'
 
 type Props = {
   devices: DeviceModelWithRealtime[]
+  selectedDevices: string[]
   value: DeviceMirrorDisplaySettings
   onChange: (value: DeviceMirrorDisplaySettings) => void
+  onSelectedDevicesChange: (deviceIds: string[]) => void
   onOpenAdb: (deviceIds: string[]) => void
   onOpenLogs: (deviceIds: string[]) => void
 }
@@ -32,9 +34,16 @@ type CenterTab = 'devices' | 'settings' | 'version'
 
 const CONTROL_CENTER_PINNED_KEY = 'deviceMirrorControlCenterPinned'
 
-export default function DeviceMirrorControlCenter({ devices, value, onChange, onOpenAdb, onOpenLogs }: Props) {
+export default function DeviceMirrorControlCenter({
+  devices,
+  selectedDevices,
+  value,
+  onChange,
+  onSelectedDevicesChange,
+  onOpenAdb,
+  onOpenLogs,
+}: Props) {
   const [workflowForm] = Form.useForm()
-  const [selectedDevices, setSelectedDevices] = useState<string[]>([])
   const [pinned, setPinned] = useLocalStorageState(CONTROL_CENTER_PINNED_KEY, false)
   const [popoverOpen, setPopoverOpen] = useState(pinned)
   const [centerTab, setCenterTab] = useState<CenterTab>('devices')
@@ -153,7 +162,7 @@ export default function DeviceMirrorControlCenter({ devices, value, onChange, on
             runningWorkflowDeviceIds={runningWorkflowDeviceIds}
             actionsOpen={actionsOpen}
             actionLoading={actionLoading}
-            onSelectedDevicesChange={setSelectedDevices}
+            onSelectedDevicesChange={onSelectedDevicesChange}
             onActionsOpenChange={setActionsOpen}
             onRunWorkflow={() => setWorkflowOpen(true)}
             onStopNow={() => void stopSelectedWorkflows(false)}
