@@ -132,7 +132,7 @@ export default function DevicesTab({
         </div>
       )}
 
-      <div className="max-h-[360px] space-y-1 overflow-y-auto pr-1">
+      <div className="max-h-[min(430px,calc(100vh-280px))] space-y-1 overflow-y-auto pr-1">
         {devices.map((device, index) => {
           const serial = getDeviceKey(device)
           const isOnline = getPhoneStatusColor(device) === 'success'

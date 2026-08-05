@@ -3,7 +3,7 @@ import { IMAGES } from '@/constants/IMAGES'
 import { AppstoreOutlined, BarChartOutlined, CloudServerOutlined, PlayCircleOutlined, SettingOutlined } from '@ant-design/icons'
 import { Drawer, Image, Layout, Menu } from 'antd'
 import { MdOutlinePhoneIphone } from 'react-icons/md'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { HUBS } from '@/constants/hubs'
 import { useSignalRStatus, type RealtimeStatus } from '@/hooks/useSignalRStatus'
 import { useDeviceMirrorWebSocketStatus } from '@/hooks/useDeviceMirrorWebSocketStatus'
@@ -69,6 +69,7 @@ const PROVIDER_BALANCE_POLLING_INTERVAL_MS = 5 * 60 * 1000
 
 export default function Sidebar({ collapsed, mobileOpen, onMobileClose }: SidebarProps) {
   const location = useLocation()
+  const navigate = useNavigate()
   const realtimeStatus = useSignalRStatus(HUBS.devices)
   const mirrorWebSocketStatus = useDeviceMirrorWebSocketStatus()
   const signalRStatusMeta = connectionStatusMeta[realtimeStatus]
@@ -108,8 +109,8 @@ export default function Sidebar({ collapsed, mobileOpen, onMobileClose }: Sideba
           <div className="mb-4 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-card)] p-3">
             <div className="mb-2 text-xs font-medium text-[var(--text-tertiary)]">Trạng thái hệ thống</div>
             <div className="flex flex-col gap-2">
-              <SystemStatusRow label="SignalR" meta={signalRStatusMeta} />
-              <SystemStatusRow label="WS" meta={mirrorStatusMeta} />
+              <SystemStatusRow label="Device" meta={mirrorStatusMeta} />
+              <SystemStatusRow label="Notify" meta={signalRStatusMeta} />
             </div>
           </div>
         )}
@@ -118,7 +119,10 @@ export default function Sidebar({ collapsed, mobileOpen, onMobileClose }: Sideba
           inlineCollapsed={isCollapsed}
           selectedKeys={[selectedKey]}
           items={menuItems}
-          onClick={onNavigate}
+          onClick={({ key }) => {
+            navigate(key)
+            onNavigate?.()
+          }}
           className="custom-sidebar-menu !border-none !bg-transparent"
         />
         {!isCollapsed && (

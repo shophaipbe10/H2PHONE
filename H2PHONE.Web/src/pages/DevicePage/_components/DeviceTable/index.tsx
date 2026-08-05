@@ -1,5 +1,5 @@
-import { DeleteOutlined, ExperimentOutlined, FileSearchOutlined, PauseCircleOutlined, PlayCircleOutlined, StopOutlined, ThunderboltOutlined } from '@ant-design/icons'
-import { Button, Empty, Table, Tooltip } from 'antd'
+import { DeleteOutlined, ExperimentOutlined, FileSearchOutlined, MoreOutlined, PauseCircleOutlined, PlayCircleOutlined, StopOutlined, ThunderboltOutlined } from '@ant-design/icons'
+import { Button, Dropdown, Empty, Table, Tooltip } from 'antd'
 import Badge from '@/components/Badge'
 import ListCardTable, { type ListCardColumn } from '@/components/ListCardTable'
 import TablePagination from '@/components/TablePagination'
@@ -59,6 +59,34 @@ function DeviceTable({
     const isWorkflowLoading = runningWorkflowIdSet.has(currentDeviceId)
     const isGracefulStopRequested = gracefulStopIdSet.has(currentDeviceId)
     const isOffline = getPhoneStatusColor(record) === 'error'
+    const menuItems = [
+      { key: 'run', icon: <ThunderboltOutlined />, label: 'Chạy luồng', disabled: isWorkflowLoading },
+      { key: 'logs', icon: <FileSearchOutlined />, label: 'Xem nhật ký luồng chạy' },
+      ...(isWorkflowLoading
+        ? [
+            isGracefulStopRequested
+              ? { key: 'continue', icon: <PlayCircleOutlined />, label: 'Tiếp tục chạy', disabled: actionLoading !== null }
+              : { key: 'stop-after', icon: <PauseCircleOutlined />, label: 'Dừng sau lượt hiện tại', disabled: actionLoading !== null },
+            { key: 'stop', icon: <StopOutlined />, label: 'Dừng ngay', danger: true, disabled: actionLoading !== null },
+          ]
+        : []),
+      {
+        key: 'delete',
+        icon: <DeleteOutlined />,
+        label: isOffline ? 'Xoá thiết bị' : 'Chỉ có thể xoá thiết bị offline',
+        danger: true,
+        disabled: !isOffline,
+      },
+    ]
+
+    const handleMenuAction = ({ key }: { key: string }) => {
+      if (key === 'run') onOpenWorkflow(record)
+      else if (key === 'logs') onOpenLogs(record)
+      else if (key === 'stop-after') onStopWorkflowAfterCycle(record)
+      else if (key === 'continue') onContinueWorkflow(record)
+      else if (key === 'stop') onStopWorkflow(record)
+      else if (key === 'delete') onDelete(record)
+    }
 
     return (
       <div className="device-action-buttons flex flex-nowrap items-center justify-end gap-2">
@@ -77,75 +105,14 @@ function DeviceTable({
             }}
           />
         </Tooltip>
-        <Tooltip title="Chạy luồng">
+        <Dropdown menu={{ items: menuItems, onClick: handleMenuAction }} trigger={['click']} placement="bottomRight">
           <Button
             shape="circle"
-            icon={<ThunderboltOutlined />}
-            loading={isWorkflowLoading}
-            disabled={isWorkflowLoading}
-            onClick={() => onOpenWorkflow(record)}
-            className="!h-10 !w-10 !min-w-10 !border-amber-300 !bg-amber-50 !text-amber-700 hover:!border-amber-400 hover:!bg-amber-100"
-          />
-        </Tooltip>
-        <Tooltip title="Xem nhật ký luồng chạy">
-          <Button
-            shape="circle"
-            icon={<FileSearchOutlined />}
-            onClick={() => onOpenLogs(record)}
+            icon={<MoreOutlined />}
+            aria-label={`Mở thao tác thiết bị ${currentDeviceId}`}
             className="!h-10 !w-10 !min-w-10 !border-blue-300 !bg-blue-50 !text-blue-700 hover:!border-blue-500 hover:!bg-blue-100"
           />
-        </Tooltip>
-        {isWorkflowLoading && !isGracefulStopRequested && (
-          <Tooltip title="Dừng sau khi chạy xong lượt hiện tại">
-            <Button
-              shape="circle"
-              icon={<PauseCircleOutlined />}
-              loading={actionLoading === 'stop-after'}
-              disabled={actionLoading !== null && actionLoading !== 'stop-after'}
-              onClick={() => onStopWorkflowAfterCycle(record)}
-              aria-label="Dừng vòng lặp sau lượt hiện tại"
-              className="!h-10 !w-10 !min-w-10 !border-amber-300 !bg-amber-50 !text-amber-700 hover:!border-amber-400 hover:!bg-amber-100"
-            />
-          </Tooltip>
-        )}
-        {isWorkflowLoading && isGracefulStopRequested && (
-          <Tooltip title="Tiếp tục chạy">
-            <Button
-              shape="circle"
-              icon={<PlayCircleOutlined />}
-              loading={actionLoading === 'continue'}
-              disabled={actionLoading !== null && actionLoading !== 'continue'}
-              onClick={() => onContinueWorkflow(record)}
-              aria-label="Hủy yêu cầu dừng và tiếp tục chạy"
-              className="!h-10 !w-10 !min-w-10 !border-emerald-300 !bg-emerald-50 !text-emerald-700 hover:!border-emerald-400 hover:!bg-emerald-100"
-            />
-          </Tooltip>
-        )}
-        {isWorkflowLoading && (
-          <Tooltip title="Dừng ngay">
-            <Button
-              danger
-              shape="circle"
-              icon={<StopOutlined />}
-              loading={actionLoading === 'stop'}
-              disabled={actionLoading !== null && actionLoading !== 'stop'}
-              onClick={() => onStopWorkflow(record)}
-              aria-label="Dừng ngay"
-              className="!h-10 !w-10 !min-w-10"
-            />
-          </Tooltip>
-        )}
-        <Tooltip title={isOffline ? 'Xoá thiết bị offline' : 'Chỉ có thể xoá thiết bị offline'}>
-          <Button
-            danger
-            shape="circle"
-            icon={<DeleteOutlined />}
-            disabled={!isOffline}
-            onClick={() => onDelete(record)}
-            aria-label={`Xoá thiết bị ${currentDeviceId}`}
-            className="!h-10 !w-10 !min-w-10"
-          />
-        </Tooltip>
+        </Dropdown>
       </div>
     )
   }
@@ -210,7 +177,7 @@ function DeviceTable({
     {
       title: 'Thao tác',
       key: 'actions',
-      width: 310,
+      width: 130,
       align: 'center',
       fixed: 'right',
       mobile: { visible: true, className: 'min-[420px]:col-span-2' },

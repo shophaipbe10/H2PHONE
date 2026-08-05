@@ -26,6 +26,11 @@ export default function ProxyDeviceConfigs({
 }) {
   const form = Form.useFormInstance<ProxyDeviceConfigsState>()
   const { confirmDelete } = useDeleteConfirmAction()
+  const deviceConfigs = Form.useWatch('deviceConfigs', form) ?? []
+  const selectedDeviceIds = useMemo(
+    () => new Set(deviceConfigs.map((config) => config?.deviceId).filter((deviceId): deviceId is string => Boolean(deviceId))),
+    [deviceConfigs],
+  )
   const availableProviders = useMemo(
     () => providers.filter((provider) => provider.id && provider.apiKeys?.some((item) => item.id)),
     [providers],
@@ -87,7 +92,9 @@ export default function ProxyDeviceConfigs({
                         label="Mã thiết bị / Số sê-ri"
                         type="select"
                         required
-                        options={deviceOptions}
+                        options={deviceOptions.filter(
+                          (option) => option.value === deviceConfigs[field.name]?.deviceId || !selectedDeviceIds.has(option.value),
+                        )}
                         style={STYLES.DEFAULT}
                         config={{ loading: devicesLoading, select: { showSearch: true } }}
                       />

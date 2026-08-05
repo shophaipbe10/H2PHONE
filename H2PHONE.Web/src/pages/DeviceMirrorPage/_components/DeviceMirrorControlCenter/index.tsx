@@ -1,6 +1,6 @@
 import { CrownOutlined, PushpinOutlined, SettingOutlined } from '@ant-design/icons'
 import { Form, message, Popover, Tooltip } from 'antd'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { MdOutlinePhoneIphone } from 'react-icons/md'
 import { IMAGES } from '@/constants/IMAGES'
 import type { DeviceMirrorDisplaySettings } from '@/types/deviceMirror.types'
@@ -43,6 +43,7 @@ export default function DeviceMirrorControlCenter({
   onOpenAdb,
   onOpenLogs,
 }: Props) {
+  const workflowActionInFlightRef = useRef(false)
   const [workflowForm] = Form.useForm()
   const [pinned, setPinned] = useLocalStorageState(CONTROL_CENTER_PINNED_KEY, false)
   const [popoverOpen, setPopoverOpen] = useState(pinned)
@@ -96,18 +97,27 @@ export default function DeviceMirrorControlCenter({
   }
 
   const stopSelectedWorkflows = async (afterCurrentCycle: boolean) => {
-    if (selectedDevices.length === 0) return
-    const targetDeviceIds = [...selectedDevices]
+    if (selectedDevices.length === 0 || workflowActionInFlightRef.current) return
+    workflowActionInFlightRef.current = true
+    const targetDeviceIds = [...new Set(selectedDevices)]
     setActionLoading(afterCurrentCycle ? 'stop-after' : 'stop')
     try {
       const results = await Promise.all(targetDeviceIds.map((deviceId) =>
         (afterCurrentCycle ? stopWorkflowAfterCycle(deviceId) : stopWorkflow(deviceId)).unwrap(),
       ))
       const successfulCount = results.filter((result) => result.success).length
-      message.success(`Đã gửi thao tác tới ${successfulCount}/${targetDeviceIds.length} thiết bị`)
+      const feedback = {
+        key: afterCurrentCycle ? 'bulk-workflow-stop-after' : 'bulk-workflow-stop',
+        content: successfulCount > 0
+          ? `Đã gửi thao tác tới ${successfulCount}/${targetDeviceIds.length} thiết bị`
+          : 'Không có workflow đang chạy để dừng',
+      }
+      if (!afterCurrentCycle && successfulCount === 0) message.warning(feedback)
+      else message.success(feedback)
     } catch (error) {
       notiError(error, afterCurrentCycle ? 'Không thể dừng sau lượt hiện tại' : 'Dừng luồng thất bại')
     } finally {
+      workflowActionInFlightRef.current = false
       setActionLoading(null)
     }
   }

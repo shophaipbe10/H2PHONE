@@ -24,8 +24,12 @@ namespace H2PHONE.Core.Services.WorkFlow
         public bool Stop(string deviceId)
         {
             if (!_sources.TryGetValue(deviceId, out CancellationTokenSource? source)) return false;
-            source.Cancel();
-            return true;
+            lock (source)
+            {
+                if (source.IsCancellationRequested) return false;
+                source.Cancel();
+                return true;
+            }
         }
 
         public bool StopAfterCurrentCycle(string deviceId)

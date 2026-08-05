@@ -138,16 +138,36 @@ export function NodeBehaviorOptions({ nodeType }: { nodeType: AdbNodeType }) {
 
   return (
     <section className="space-y-4 rounded-2xl border border-[#AAD6FF] bg-white p-4">
-      <Form.Item className="!mb-0" name="checkOnlineFromThisNode" valuePropName="checked" initialValue={false}>
-        <Checkbox>
-          <span className="inline-flex items-center gap-2">
-            Kiểm tra online từ node này
-            <Tooltip title="Từ node này trở về sau, mỗi node đều kiểm tra thiết bị. Nếu offline, hệ thống gửi Telegram và dừng ngay toàn bộ workflow/vòng lặp.">
-              <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
-            </Tooltip>
-          </span>
-        </Checkbox>
-      </Form.Item>
+      {nodeType !== 'workflow_cycle' && (
+        <Form.Item className="!mb-0" name="checkOnlineFromThisNode" valuePropName="checked" initialValue={false}>
+          <Checkbox>
+            <span className="inline-flex items-center gap-2">
+              Kiểm tra online từ node này
+              <Tooltip title="Từ node này trở về sau, mỗi node đều kiểm tra thiết bị. Nếu offline, hệ thống gửi Telegram và dừng ngay toàn bộ workflow/vòng lặp.">
+                <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
+              </Tooltip>
+            </span>
+          </Checkbox>
+        </Form.Item>
+      )}
+
+      {nodeType === 'workflow_cycle' && (
+        <Form.Item
+          className="!mb-0"
+          name={['workflowCycle', 'autoContinueNextDay']}
+          valuePropName="checked"
+          initialValue={false}
+        >
+          <Checkbox>
+            <span className="inline-flex items-center gap-2">
+              Tự động chờ và chạy tiếp sang ngày mới
+              <Tooltip title="Khi hoàn thành toàn bộ target trong ngày, thiết bị giữ trạng thái chờ và tự chạy lại sau 00:00. Khi sang ngày mới, tiến độ Reg và No Reg đều được tính lại từ đầu, kể cả ngày trước chưa đủ target. Bỏ chọn để kết thúc workflow như bình thường.">
+                <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
+              </Tooltip>
+            </span>
+          </Checkbox>
+        </Form.Item>
+      )}
 
       {canCompleteCycle && (
         <>

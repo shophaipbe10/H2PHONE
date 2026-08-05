@@ -537,6 +537,8 @@ namespace H2PHONE.Core.Services.WorkFlow
             string password = WorkflowVariableHelper.GetText(variables, "password").Trim();
             string token = variables.TryGetValue("linkQuotaToken", out object? tokenValue) ? tokenValue?.ToString() ?? string.Empty : string.Empty;
             string linkCode = WorkflowVariableHelper.GetText(variables, "linkCode").Trim();
+            string fallbackMarker = $"__fallbackValue:{variableName}";
+            bool usedFallback = variables.TryGetValue(fallbackMarker, out object? fallbackValue) && fallbackValue is true;
             if (string.IsNullOrWhiteSpace(data)) throw new Exception($"Biến {{{{{variableName}}}}} chưa có dữ liệu");
 
             if (string.IsNullOrWhiteSpace(token))
@@ -546,7 +548,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                     data,
                     deviceId,
                     account,
-                    password
+                    password,
+                    usedFallback
                 );
             }
             else
@@ -556,11 +559,13 @@ namespace H2PHONE.Core.Services.WorkFlow
                     data,
                     deviceId,
                     account,
-                    password
+                    password,
+                    usedFallback
                 );
             }
 
             variables.Remove("linkQuotaToken");
+            variables.Remove(fallbackMarker);
             variables["savedData"] = data;
         }
 
@@ -611,6 +616,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                     );
                     variables[saveAs] = fallbackValue;
                     variables["lastExtractedText"] = fallbackValue;
+                    variables[$"__fallbackValue:{saveAs}"] = true;
                     return;
                 }
 
@@ -651,6 +657,7 @@ namespace H2PHONE.Core.Services.WorkFlow
 
             variables[saveAs] = extracted;
             variables["lastExtractedText"] = extracted;
+            variables.Remove($"__fallbackValue:{saveAs}");
         }
 
         private static string BuildExtractionRegex(string? sampleInput, string? sampleOutput)

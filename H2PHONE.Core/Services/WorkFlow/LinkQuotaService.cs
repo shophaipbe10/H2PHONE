@@ -101,7 +101,8 @@ namespace H2PHONE.Core.Services.WorkFlow
             string data,
             string deviceId,
             string account,
-            string password
+            string password,
+            bool skipDuplicateCheck = false
         )
         {
             await _lock.WaitAsync();
@@ -112,7 +113,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 if (reservation.RunType == "no_reg")
                     throw new Exception("Lượt No Reg không được lưu tài khoản");
                 LinkProgressFile progress = await ReadAsync(reservation.Date);
-                if (progress.Values.SelectMany(link => link.SavedData).Any(item => item.Data.Equals(data, StringComparison.OrdinalIgnoreCase)))
+                if (!skipDuplicateCheck && progress.Values.SelectMany(link => link.SavedData).Any(item => item.Data.Equals(data, StringComparison.OrdinalIgnoreCase)))
                     throw new Exception($"Dữ liệu đã tồn tại trong file tiến độ: {data}");
                 if (!progress.TryGetValue(reservation.Url, out LinkProgress? link))
                     throw new Exception($"Không tìm thấy link trong file tiến độ: {reservation.Url}");
@@ -236,7 +237,8 @@ namespace H2PHONE.Core.Services.WorkFlow
             string data,
             string deviceId,
             string account,
-            string password
+            string password,
+            bool skipDuplicateCheck = false
         )
         {
             string normalizedLinkCode = linkCode.Trim();
@@ -247,20 +249,16 @@ namespace H2PHONE.Core.Services.WorkFlow
             try
             {
                 string date = DateTime.Now.ToString("yyyy-MM-dd");
-                LinkProgressFile progress = await ReadManualAsync(date);
+                LinkProgressFile progress = await ReadAsync(date);
 
-                if (progress.Values.SelectMany(link => link.SavedData).Any(item =>
+                if (!skipDuplicateCheck && progress.Values.SelectMany(link => link.SavedData).Any(item =>
                     item.Data.Equals(data, StringComparison.OrdinalIgnoreCase)))
                     throw new Exception($"Dữ liệu đã tồn tại trong file tiến độ: {data}");
 
                 if (!progress.TryGetValue(normalizedLinkCode, out LinkProgress? link))
                 {
-                    link = new LinkProgress { Target = 1 };
+                    link = new LinkProgress();
                     progress[normalizedLinkCode] = link;
-                }
-                else
-                {
-                    link.Target = 1;
                 }
 
                 link.SavedData.Add(new SavedDataRecord
@@ -272,8 +270,10 @@ namespace H2PHONE.Core.Services.WorkFlow
                     SaveMode = "manual",
                     CreatedAt = DateTimeOffset.Now
                 });
+                if (link.SavedData.All(record => record.SaveMode == "manual"))
+                    link.Target = GetCompletedCount(link);
 
-                await WriteManualAsync(date, progress);
+                await WriteAsync(date, progress);
             }
             finally { _lock.Release(); }
         }
@@ -430,18 +430,10 @@ namespace H2PHONE.Core.Services.WorkFlow
             {
                 LinkProgressFile progress = runType == "no_reg"
                     ? await ReadNoRegAsync(date)
-                    : mode == "manual" ? new LinkProgressFile() : await ReadAsync(date);
-                LinkProgressFile manualProgress = runType == "no_reg" || mode == "auto"
-                    ? new LinkProgressFile()
-                    : await ReadManualAsync(date);
-
-                foreach ((string linkCode, LinkProgress manualLink) in manualProgress)
-                {
-                    string displayKey = mode == "manual" ? linkCode : $"[Tay] {linkCode}";
-                    progress[displayKey] = manualLink;
-                }
+                    : await ReadAsync(date);
 
                 List<LinkStatistics> links = progress
+                    .Where(item => mode == "all" || item.Value.SavedData.Any(record => record.SaveMode == mode))
                     .Select(item =>
                     {
                         int reserved = _reservations.Values.Count(reservation =>
@@ -451,6 +443,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                         );
                         List<SavedDataStatistics> savedData = item.Value.SavedData
                             .Where(record => !IsLegacyCycleRecord(record))
+                            .Where(record => mode == "all" || record.SaveMode == mode)
                             .OrderByDescending(record => record.CreatedAt)
                             .Select(record => new SavedDataStatistics(
                                 record.Data,
@@ -462,12 +455,20 @@ namespace H2PHONE.Core.Services.WorkFlow
                             ))
                             .ToList();
 
+                        int completed = mode switch
+                        {
+                            "manual" => item.Value.SavedData.Count(record => record.SaveMode == "manual"),
+                            "auto" => item.Value.SavedData.Count(record => record.SaveMode == "auto") + Math.Max(0, item.Value.CompletedCycles),
+                            _ => GetCompletedCount(item.Value)
+                        };
+                        int target = mode == "manual" ? completed : item.Value.Target;
+
                         return new LinkStatistics(
                             item.Key,
-                            item.Value.Target,
-                            GetCompletedCount(item.Value),
+                            target,
+                            completed,
                             reserved,
-                            Math.Max(0, item.Value.Target - GetCompletedCount(item.Value) - reserved),
+                            Math.Max(0, target - completed - reserved),
                             savedData
                         );
                     })
@@ -501,32 +502,23 @@ namespace H2PHONE.Core.Services.WorkFlow
                 }
             }
 
-            if (!File.Exists(filePath)) return new LinkProgressFile();
-            await using FileStream stream = File.OpenRead(filePath);
-            return await JsonSerializer.DeserializeAsync<LinkProgressFile>(stream, JsonOptions) ?? new LinkProgressFile();
+            LinkProgressFile progress;
+            if (!File.Exists(filePath))
+            {
+                progress = new LinkProgressFile();
+            }
+            else
+            {
+                await using FileStream stream = File.OpenRead(filePath);
+                progress = await JsonSerializer.DeserializeAsync<LinkProgressFile>(stream, JsonOptions) ?? new LinkProgressFile();
+            }
+
+            return progress;
         }
 
         private async Task WriteAsync(string date, LinkProgressFile progress)
         {
             string filePath = GetAutoFilePath(date);
-            Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
-            string temporaryPath = filePath + ".tmp";
-            await using (FileStream stream = File.Create(temporaryPath))
-                await JsonSerializer.SerializeAsync(stream, progress, JsonOptions);
-            File.Move(temporaryPath, filePath, true);
-        }
-
-        private async Task<LinkProgressFile> ReadManualAsync(string date)
-        {
-            string filePath = GetManualFilePath(date);
-            if (!File.Exists(filePath)) return new LinkProgressFile();
-            await using FileStream stream = File.OpenRead(filePath);
-            return await JsonSerializer.DeserializeAsync<LinkProgressFile>(stream, JsonOptions) ?? new LinkProgressFile();
-        }
-
-        private async Task WriteManualAsync(string date, LinkProgressFile progress)
-        {
-            string filePath = GetManualFilePath(date);
             Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
             string temporaryPath = filePath + ".tmp";
             await using (FileStream stream = File.Create(temporaryPath))
@@ -553,7 +545,6 @@ namespace H2PHONE.Core.Services.WorkFlow
         }
 
         private string GetAutoFilePath(string date) => Path.Combine(_directoryPath, date, "auto.json");
-        private string GetManualFilePath(string date) => Path.Combine(_directoryPath, date, "manual.json");
         private string GetNoRegFilePath(string date) => Path.Combine(_directoryPath, date, "no_reg.json");
         private string GetLegacyFilePath(string date) => Path.Combine(_directoryPath, $"{date}.json");
         private static (int Minimum, int Maximum) ResolveTargetRange(QuotaLinkItem configured)

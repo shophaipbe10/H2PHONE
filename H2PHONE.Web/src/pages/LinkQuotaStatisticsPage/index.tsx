@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import dayjs from 'dayjs'
 import { BarChartOutlined, ReloadOutlined } from '@ant-design/icons'
 import { Empty, Form } from 'antd'
@@ -18,10 +18,11 @@ import { getProgressStatus, ProgressBar, ProgressPercentBadge } from '@/componen
 import LinkQuotaSavedDataTable from './_components/LinkQuotaSavedDataTable'
 import './statistics.css'
 
-const today = dayjs().format('YYYY-MM-DD')
+const getToday = () => dayjs().format('YYYY-MM-DD')
 
 export default function LinkQuotaStatisticsPage() {
-  const [selectedDate, setSelectedDate] = useState(today)
+  const [dateForm] = Form.useForm()
+  const [selectedDate, setSelectedDate] = useState(getToday)
   const [selectedMode, setSelectedMode] = useState<'all' | 'auto' | 'manual'>('all')
   const [selectedRunType, setSelectedRunType] = useState<'reg' | 'no_reg'>('reg')
   const { data, isLoading, isFetching, refetch } = useGetLinkQuotaStatisticsQuery({
@@ -31,6 +32,23 @@ export default function LinkQuotaStatisticsPage() {
   })
   const resolvedData = useDeferredRenderValue(data)
   const isPreparingData = isLoading || (Boolean(data) && !resolvedData)
+
+  useEffect(() => {
+    let currentDate = getToday()
+    const timer = window.setInterval(() => {
+      const nextDate = getToday()
+      if (nextDate === currentDate) return
+
+      setSelectedDate((value) => {
+        if (value !== currentDate) return value
+        dateForm.setFieldValue('date', dayjs(nextDate))
+        return nextDate
+      })
+      currentDate = nextDate
+    }, 30_000)
+
+    return () => window.clearInterval(timer)
+  }, [dateForm])
 
   const summaryItems: Array<{ label: string; value: number; tone: StatisticCardTone }> = [
     { label: 'Tổng link', value: resolvedData?.totalLinks ?? 0, tone: 'blue' },
@@ -108,14 +126,14 @@ export default function LinkQuotaStatisticsPage() {
         description="Hiển thị toàn bộ dữ liệu trong file LinkQuota theo ngày."
         actions={
           <>
-            <Form initialValues={{ date: dayjs() }} className="w-full sm:min-w-[220px] lg:w-[240px] [&_.ant-form-item]:!mb-0">
+            <Form form={dateForm} initialValues={{ date: dayjs() }} className="w-full sm:min-w-[220px] lg:w-[240px] [&_.ant-form-item]:!mb-0">
               <FloatingField
                 name="date"
                 label="Ngày thống kê"
                 type="date"
                 style={STYLES.DEFAULT}
                 config={{ allowClear: false, date: { format: 'DD/MM/YYYY' } }}
-                onChange={(value) => setSelectedDate(formatDate(value, 'ymd-dash') || today)}
+                onChange={(value) => setSelectedDate(formatDate(value, 'ymd-dash') || getToday())}
               />
             </Form>
             <Form initialValues={{ runType: 'reg' }} className="w-full sm:min-w-[180px] lg:w-[200px] [&_.ant-form-item]:!mb-0">

@@ -124,6 +124,7 @@ export type QuotaLinkItem = {
 }
 export type SaveDataConfig = { variableName?: string }
 export type WorkflowCycleRule = {
+  enabled?: boolean
   scheduleGroupId?: string
   positions?: string
   runType?: 'reg' | 'no_reg'
@@ -147,6 +148,7 @@ export type WorkflowCycleConfig = {
   delayBetweenCyclesSeconds?: number
   codeConfigId?: string
   telegramProgressInterval?: number
+  autoContinueNextDay?: boolean
   enableChildWorkflowTrigger?: boolean
   scheduleConfigId?: string
   defaultRunType?: 'reg' | 'no_reg'

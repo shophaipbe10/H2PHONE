@@ -10,7 +10,7 @@ import {
   StopOutlined,
 } from '@ant-design/icons'
 import { Form, message } from 'antd'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import type { DeviceActionLoading, DeviceModel, DeviceModelWithRealtime } from '@/types/devices.types'
 import DeviceTable from './_components/DeviceTable'
 import DeviceRandomModal from './_components/DeviceRandomModal'
@@ -35,6 +35,8 @@ import './device.css'
 
 export default function DevicePage() {
   const [workflowForm] = Form.useForm()
+  const bulkActionInFlightRef = useRef(false)
+  const deviceActionsInFlightRef = useRef(new Set<string>())
   const [selectedDeviceId, setSelectedDeviceId] = useState('')
   const [selectedDeviceIds, setSelectedDeviceIds] = useState<string[]>([])
   const [selectedCountryCode, setSelectedCountryCode] = useState<string | undefined>()
@@ -175,8 +177,9 @@ export default function DevicePage() {
 
   const handleStopWorkflow = useCallback(async (device: DeviceModelWithRealtime) => {
     const deviceId = getDeviceKey(device)
-    if (!deviceId) return
+    if (!deviceId || deviceActionsInFlightRef.current.has(deviceId)) return
 
+    deviceActionsInFlightRef.current.add(deviceId)
     try {
       const result = await stopWorkflow(deviceId).unwrap()
       if (result.success) message.info(result.message)
@@ -184,6 +187,8 @@ export default function DevicePage() {
       refetchRunningWorkflows()
     } catch (error: any) {
       notiError(error, 'Dừng luồng thất bại')
+    } finally {
+      deviceActionsInFlightRef.current.delete(deviceId)
     }
   }, [refetchRunningWorkflows, stopWorkflow])
 
@@ -234,9 +239,10 @@ export default function DevicePage() {
   }, [confirmDelete, deleteOfflineDevice])
 
   const runBulkAction = async (action: Exclude<DeviceActionLoading, 'run' | null>) => {
-    if (selectedDeviceIds.length === 0) return
+    if (selectedDeviceIds.length === 0 || bulkActionInFlightRef.current) return
 
-    const targetDeviceIds = [...selectedDeviceIds]
+    bulkActionInFlightRef.current = true
+    const targetDeviceIds = [...new Set(selectedDeviceIds)]
     setBulkAction(action)
 
     try {
@@ -256,11 +262,19 @@ export default function DevicePage() {
         setGracefulStopDeviceIds((current) => current.filter((id) => !successfulIds.includes(id)))
       }
 
-      message.success(`Đã gửi thao tác tới ${successfulIds.length}/${targetDeviceIds.length} thiết bị`)
+      const feedback = {
+        key: `bulk-workflow-${action}`,
+        content: successfulIds.length > 0
+          ? `Đã gửi thao tác tới ${successfulIds.length}/${targetDeviceIds.length} thiết bị`
+          : 'Không có workflow đang chạy để dừng',
+      }
+      if (action === 'stop' && successfulIds.length === 0) message.warning(feedback)
+      else message.success(feedback)
       refetchRunningWorkflows()
     } catch (error: any) {
       notiError(error, 'Thao tác hàng loạt thất bại')
     } finally {
+      bulkActionInFlightRef.current = false
       setBulkAction(null)
     }
   }

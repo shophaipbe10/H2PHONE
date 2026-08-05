@@ -517,7 +517,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 if (defaultCodeSet == null) throw new Exception("Không tìm thấy bộ code mặc định đã chọn");
                 if (schedule == null) throw new Exception("Không tìm thấy mẫu lượt đã chọn trong Cấu hình lượt");
 
-                rules = ResolveScheduleRules(config.Rules, schedule);
+                rules = ResolveScheduleRules(config.Rules.Where(rule => rule.Enabled), schedule);
                 triggerRule = config.EnableChildWorkflowTrigger
                     ? ResolveScheduleRule(config.TriggerRule, schedule)
                     : null;
@@ -525,14 +525,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                     NormalizeRunType(config.DefaultRunType), BuildQuotaLinks(defaultCodeSet));
                 foreach (WorkflowCycleRule rule in rules)
                 {
-                    CodeSetConfig? ruleCodeSet = string.IsNullOrWhiteSpace(rule.CodeConfigId)
-                        ? defaultCodeSet
-                        : savedConfig.CodeConfigs.FirstOrDefault(item =>
-                            string.Equals(item.Id, rule.CodeConfigId, StringComparison.OrdinalIgnoreCase));
-                    if (ruleCodeSet == null)
-                        throw new Exception("Không tìm thấy bộ code đã chọn cho một tên lượt");
                     LinkQuotaService.ScheduledQuotaPlan plan = new(
-                        NormalizeRunType(rule.RunType), BuildQuotaLinks(ruleCodeSet));
+                        NormalizeRunType(rule.RunType), BuildQuotaLinks(defaultCodeSet));
                     foreach (int rulePosition in ParsePositions(rule.Positions))
                         plansByPosition.TryAdd(rulePosition, plan);
                 }
@@ -581,10 +575,6 @@ namespace H2PHONE.Core.Services.WorkFlow
                                 completionClaim.Progress,
                                 cancellationToken
                             );
-                            await StatusNotifier.NotifyAsync(
-                                onStatusChanged,
-                                "Đã hoàn thành toàn bộ quota"
-                            );
                         }
                         catch (Exception telegramException)
                         {
@@ -597,7 +587,48 @@ namespace H2PHONE.Core.Services.WorkFlow
                             );
                         }
                     }
-                    return;
+
+                    // Mọi thiết bị đều phải thể hiện đã đủ target. Claim phía trên
+                    // chỉ dùng để giới hạn thông báo Telegram còn một lần.
+                    await StatusNotifier.NotifyAsync(
+                        onStatusChanged,
+                        "Đã hoàn thành toàn bộ quota trong ngày"
+                    );
+
+                    if (!config.AutoContinueNextDay) return;
+
+                    await StatusNotifier.NotifyAsync(
+                        onStatusChanged,
+                        "Đang chờ sang ngày mới để tiếp tục chạy"
+                    );
+
+                    DateTime completedDate = DateTime.Now.Date;
+                    while (DateTime.Now.Date == completedDate)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        if (_workflowCancellationService.ShouldStopAfterCurrentCycle(deviceId))
+                        {
+                            await StatusNotifier.NotifyAsync(
+                                onStatusChanged,
+                                "Đã dừng trong lúc chờ sang ngày mới"
+                            );
+                            return;
+                        }
+
+                        TimeSpan untilNextDay = completedDate.AddDays(1) - DateTime.Now;
+                        TimeSpan waitTime = untilNextDay < TimeSpan.FromSeconds(30)
+                            ? untilNextDay
+                            : TimeSpan.FromSeconds(30);
+                        if (waitTime > TimeSpan.Zero)
+                            await Task.Delay(waitTime, cancellationToken);
+                    }
+
+                    consecutiveErrors = 0;
+                    await StatusNotifier.NotifyAsync(
+                        onStatusChanged,
+                        "Đã sang ngày mới, tiếp tục chạy vòng lặp"
+                    );
+                    continue;
                 }
 
                 int position;
@@ -976,7 +1007,7 @@ namespace H2PHONE.Core.Services.WorkFlow
         )
         {
             WorkflowCycleRule? matched = link.Rules.FirstOrDefault(rule =>
-                ParsePositions(rule.Positions).Contains(position));
+                rule.Enabled && ParsePositions(rule.Positions).Contains(position));
 
             return (
                 matched?.WorkflowId?.Trim() ?? link.DefaultWorkflowId?.Trim() ?? string.Empty,
@@ -999,6 +1030,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                     throw new Exception($"Tên lượt đã chọn không còn tồn tại trong mẫu {schedule.Name}");
                 return new WorkflowCycleRule
                 {
+                    Enabled = rule.Enabled,
                     ScheduleGroupId = rule.ScheduleGroupId,
                     Positions = group?.Positions ?? rule.Positions,
                     RunType = NormalizeRunType(rule.RunType),

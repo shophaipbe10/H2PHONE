@@ -224,6 +224,7 @@ export const DEFAULT_NODE_CONFIG: Record<AdbNodeType, any> = {
       delayBetweenCyclesSeconds: 0,
       codeConfigId: '',
       telegramProgressInterval: 0,
+      autoContinueNextDay: false,
       enableChildWorkflowTrigger: false,
       scheduleConfigId: '',
       defaultRunType: 'reg',
