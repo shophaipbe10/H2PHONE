@@ -106,14 +106,17 @@ export default function DeviceMirrorControlCenter({
         (afterCurrentCycle ? stopWorkflowAfterCycle(deviceId) : stopWorkflow(deviceId)).unwrap(),
       ))
       const successfulCount = results.filter((result) => result.success).length
-      const feedback = {
-        key: afterCurrentCycle ? 'bulk-workflow-stop-after' : 'bulk-workflow-stop',
-        content: successfulCount > 0
-          ? `Đã gửi thao tác tới ${successfulCount}/${targetDeviceIds.length} thiết bị`
-          : 'Không có workflow đang chạy để dừng',
+      if (!afterCurrentCycle && successfulCount > 0) {
+        const successfulDeviceIds = targetDeviceIds.filter((_, index) => results[index]?.success)
+        onSelectedDevicesChange(selectedDevices.filter((deviceId) => !successfulDeviceIds.includes(deviceId)))
       }
-      if (!afterCurrentCycle && successfulCount === 0) message.warning(feedback)
-      else message.success(feedback)
+      if (afterCurrentCycle || successfulCount > 0) {
+        message.success({
+          key: afterCurrentCycle ? 'bulk-workflow-stop-after' : 'bulk-workflow-stop',
+          content: `Đã gửi thao tác tới ${successfulCount}/${targetDeviceIds.length} thiết bị`,
+          duration: 2,
+        })
+      }
     } catch (error) {
       notiError(error, afterCurrentCycle ? 'Không thể dừng sau lượt hiện tại' : 'Dừng luồng thất bại')
     } finally {

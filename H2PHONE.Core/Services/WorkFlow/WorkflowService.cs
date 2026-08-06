@@ -744,12 +744,6 @@ namespace H2PHONE.Core.Services.WorkFlow
                         }
                     }
                 );
-                if (childVariables.TryGetValue("stopWorkflowOnOffline", out object? stopOnOffline) && stopOnOffline is true)
-                {
-                    await _linkQuotaService.ReleaseAsync(reservation.Token);
-                    childVariables.Remove("linkQuotaToken");
-                    throw new Exception($"Thiết bị {deviceId} offline, đã dừng toàn bộ workflow vòng lặp");
-                }
                 completionNodeReached =
                     childVariables.TryGetValue("cycleCompleted", out object? completedValue) &&
                     completedValue is true;
@@ -1108,10 +1102,9 @@ namespace H2PHONE.Core.Services.WorkFlow
                 checkOnlineValue is true &&
                 !IsDeviceReady(deviceId))
             {
-                variables["stopWorkflowOnOffline"] = true;
                 await StatusNotifier.NotifyAsync(
                     onStatusChanged,
-                    $"{actionText} - thiết bị offline, đã dừng workflow"
+                    $"{actionText} - thiết bị offline, đang chờ kết nối lại"
                 );
                 await TrySendConnectionNotificationAsync(
                     deviceId,
@@ -1120,7 +1113,24 @@ namespace H2PHONE.Core.Services.WorkFlow
                     onError,
                     cancellationToken
                 );
-                throw new Exception($"Thiết bị {deviceId} offline tại node {actionText}");
+
+                while (!IsDeviceReady(deviceId))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    await Task.Delay(TimeSpan.FromSeconds(5), cancellationToken);
+                }
+
+                await StatusNotifier.NotifyAsync(
+                    onStatusChanged,
+                    $"{actionText} - thiết bị đã online, tiếp tục chạy node hiện tại"
+                );
+                await TrySendConnectionNotificationAsync(
+                    deviceId,
+                    node,
+                    true,
+                    onError,
+                    cancellationToken
+                );
             }
 
             while (true)

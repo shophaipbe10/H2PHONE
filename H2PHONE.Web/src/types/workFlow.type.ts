@@ -179,7 +179,7 @@ export type AdbNodeConfig = {
   /** Khi node lỗi, kết thúc lượt hiện tại để workflow_cycle chạy lượt mới. */
   restartCycleOnError?: boolean
 
-  /** Từ node này trở đi, dừng toàn bộ workflow nếu thiết bị offline. */
+  /** Từ node này trở đi, giữ nguyên node và chờ thiết bị online lại nếu thiết bị offline. */
   checkOnlineFromThisNode?: boolean
 
   /** Delay trước khi chạy node, đơn vị giây. */

@@ -143,7 +143,7 @@ export function NodeBehaviorOptions({ nodeType }: { nodeType: AdbNodeType }) {
           <Checkbox>
             <span className="inline-flex items-center gap-2">
               Kiểm tra online từ node này
-              <Tooltip title="Từ node này trở về sau, mỗi node đều kiểm tra thiết bị. Nếu offline, hệ thống gửi Telegram và dừng ngay toàn bộ workflow/vòng lặp.">
+              <Tooltip title="Từ node này trở về sau, mỗi node đều kiểm tra thiết bị. Nếu offline, hệ thống gửi Telegram và giữ nguyên node hiện tại để chờ thiết bị kết nối lại. Khi online, hệ thống gửi thông báo và tiếp tục chạy node đó.">
                 <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
               </Tooltip>
             </span>

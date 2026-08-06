@@ -433,7 +433,11 @@ namespace H2PHONE.Core.Services.WorkFlow
                     : await ReadAsync(date);
 
                 List<LinkStatistics> links = progress
-                    .Where(item => mode == "all" || item.Value.SavedData.Any(record => record.SaveMode == mode))
+                    .Where(item =>
+                        runType == "no_reg" ||
+                        mode == "all" ||
+                        item.Value.SavedData.Any(record => record.SaveMode == mode)
+                    )
                     .Select(item =>
                     {
                         int reserved = _reservations.Values.Count(reservation =>

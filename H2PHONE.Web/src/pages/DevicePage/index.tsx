@@ -260,16 +260,17 @@ export default function DevicePage() {
         setGracefulStopDeviceIds((current) => [...new Set([...current, ...successfulIds])])
       } else if (action === 'continue') {
         setGracefulStopDeviceIds((current) => current.filter((id) => !successfulIds.includes(id)))
+      } else if (action === 'stop') {
+        setSelectedDeviceIds((current) => current.filter((id) => !successfulIds.includes(id)))
       }
 
-      const feedback = {
-        key: `bulk-workflow-${action}`,
-        content: successfulIds.length > 0
-          ? `Đã gửi thao tác tới ${successfulIds.length}/${targetDeviceIds.length} thiết bị`
-          : 'Không có workflow đang chạy để dừng',
+      if (action !== 'stop' || successfulIds.length > 0) {
+        message.success({
+          key: `bulk-workflow-${action}`,
+          content: `Đã gửi thao tác tới ${successfulIds.length}/${targetDeviceIds.length} thiết bị`,
+          duration: 2,
+        })
       }
-      if (action === 'stop' && successfulIds.length === 0) message.warning(feedback)
-      else message.success(feedback)
       refetchRunningWorkflows()
     } catch (error: any) {
       notiError(error, 'Thao tác hàng loạt thất bại')
