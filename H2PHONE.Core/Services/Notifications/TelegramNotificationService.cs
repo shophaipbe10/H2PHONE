@@ -7,7 +7,8 @@ namespace H2PHONE.Core.Services.Notifications
     public sealed class TelegramNotificationService
     {
         private const string BotToken = "7997653909:AAEwla3aKPb-511u_-KDr4W6dMdqlaOclHI";
-        private const string ChatId = "6370709278";
+        private const string ErrorChatId = "-1004426529945";
+        private const string SuccessChatId = "-1004470933742";
 
         private readonly HttpClient _httpClient;
 
@@ -18,7 +19,8 @@ namespace H2PHONE.Core.Services.Notifications
 
         public bool IsConfigured =>
             !string.IsNullOrWhiteSpace(BotToken) &&
-            !string.IsNullOrWhiteSpace(ChatId);
+            !string.IsNullOrWhiteSpace(ErrorChatId) &&
+            !string.IsNullOrWhiteSpace(SuccessChatId);
 
         public async Task SendNodeErrorAsync(
             string deviceId,
@@ -61,7 +63,7 @@ namespace H2PHONE.Core.Services.Notifications
                 $"https://api.telegram.org/bot{BotToken.Trim()}/sendMessage";
             using HttpResponseMessage response = await _httpClient.PostAsJsonAsync(
                 endpoint,
-                new { chat_id = ChatId.Trim(), text = message },
+                new { chat_id = ErrorChatId.Trim(), text = message },
                 cancellationToken
             );
             response.EnsureSuccessStatusCode();
@@ -104,7 +106,7 @@ namespace H2PHONE.Core.Services.Notifications
                 endpoint,
                 new
                 {
-                    chat_id = ChatId.Trim(),
+                    chat_id = SuccessChatId.Trim(),
                     text = string.Join(Environment.NewLine, messageLines)
                 },
                 cancellationToken
@@ -131,7 +133,11 @@ namespace H2PHONE.Core.Services.Notifications
                 $"Thời gian: {FormatTelegramTime()}"
             ]);
 
-            return SendMessageAsync(message, cancellationToken);
+            return SendMessageAsync(
+                message,
+                online ? SuccessChatId : ErrorChatId,
+                cancellationToken
+            );
         }
 
         public async Task SendAllQuotasCompletedAsync(
@@ -168,7 +174,7 @@ namespace H2PHONE.Core.Services.Notifications
                 endpoint,
                 new
                 {
-                    chat_id = ChatId.Trim(),
+                    chat_id = SuccessChatId.Trim(),
                     text = string.Join(Environment.NewLine, messageLines)
                 },
                 cancellationToken
@@ -189,7 +195,11 @@ namespace H2PHONE.Core.Services.Notifications
         private static string FormatTelegramTime() =>
             DateTimeOffset.Now.ToString("dd/MM/yyyy HH:mm");
 
-        private async Task SendMessageAsync(string message, CancellationToken cancellationToken)
+        private async Task SendMessageAsync(
+            string message,
+            string chatId,
+            CancellationToken cancellationToken
+        )
         {
             if (!IsConfigured)
                 throw new InvalidOperationException("Telegram chưa được cấu hình BotToken và ChatId");
@@ -197,7 +207,7 @@ namespace H2PHONE.Core.Services.Notifications
             string endpoint = $"https://api.telegram.org/bot{BotToken.Trim()}/sendMessage";
             using HttpResponseMessage response = await _httpClient.PostAsJsonAsync(
                 endpoint,
-                new { chat_id = ChatId.Trim(), text = message },
+                new { chat_id = chatId.Trim(), text = message },
                 cancellationToken
             );
             response.EnsureSuccessStatusCode();

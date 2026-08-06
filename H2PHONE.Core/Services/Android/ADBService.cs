@@ -90,6 +90,9 @@ namespace H2PHONE.Core.Services.Android
         }
 
         private static readonly string[] LineSeparators = { "\r\n", "\n" };
+        private static readonly object AdbServerRecoveryLock = new();
+        private static readonly TimeSpan AdbServerRecoveryCooldown = TimeSpan.FromSeconds(30);
+        private static DateTimeOffset _lastAdbServerRecoveryAt = DateTimeOffset.MinValue;
 
         private static readonly string[] SystemStatsPaths =
         {
@@ -276,9 +279,7 @@ namespace H2PHONE.Core.Services.Android
         public static List<DeviceModel> GetCurrentDevices()
         {
             List<DeviceModel> devices = new List<DeviceModel>();
-            string[] deviceLines = RunAdbCommand("devices", 0)
-                .Replace("List of devices attached\r\n", string.Empty)
-                .Split(LineSeparators, StringSplitOptions.RemoveEmptyEntries);
+            string[] deviceLines = GetDeviceLinesWithUnauthorizedRecovery();
             foreach (string deviceLine in deviceLines)
             {
                 DeviceStatus deviceStatus = (!deviceLine.Contains("device")) ? ((!deviceLine.Contains("recovery")) ? DeviceStatus.Offline : DeviceStatus.Recovery) : DeviceStatus.Online;
@@ -309,6 +310,49 @@ namespace H2PHONE.Core.Services.Android
                 }
             }
             return devices;
+        }
+
+        private static string[] GetDeviceLinesWithUnauthorizedRecovery()
+        {
+            string[] deviceLines = GetDeviceLines();
+            if (!deviceLines.Any(IsUnauthorizedDeviceLine))
+            {
+                return deviceLines;
+            }
+
+            lock (AdbServerRecoveryLock)
+            {
+                DateTimeOffset now = DateTimeOffset.UtcNow;
+                if (now - _lastAdbServerRecoveryAt < AdbServerRecoveryCooldown)
+                {
+                    return GetDeviceLines();
+                }
+
+                RunAdbCommand("kill-server", 0);
+
+                // `adb devices` automatically starts the ADB server again.
+                string[] refreshedDeviceLines = GetDeviceLines();
+                _lastAdbServerRecoveryAt = now;
+                return refreshedDeviceLines;
+            }
+        }
+
+        private static string[] GetDeviceLines()
+        {
+            return RunAdbCommand("devices", 0)
+                .Replace("List of devices attached\r\n", string.Empty)
+                .Split(LineSeparators, StringSplitOptions.RemoveEmptyEntries);
+        }
+
+        private static bool IsUnauthorizedDeviceLine(string deviceLine)
+        {
+            string[] columns = deviceLine.Split(
+                new[] { ' ', '\t' },
+                StringSplitOptions.RemoveEmptyEntries
+            );
+
+            return columns.Length >= 2 &&
+                string.Equals(columns[1], "unauthorized", StringComparison.OrdinalIgnoreCase);
         }
 
         public static DeviceStatus GetDeviceStatus(string deviceId)

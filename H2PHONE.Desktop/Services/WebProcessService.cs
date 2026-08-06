@@ -20,12 +20,6 @@ public sealed class WebProcessService : IDisposable
     {
         ThrowIfDisposed();
 
-        // Nếu Web đang chạy sẵn thì không khởi động thêm.
-        if (await IsWebReadyAsync(cancellationToken))
-        {
-            return;
-        }
-
         string solutionRoot = GetSolutionRoot();
 
         string webDirectory = Path.Combine(
@@ -86,6 +80,13 @@ public sealed class WebProcessService : IDisposable
             throw new FileNotFoundException(
                 $"Build Web hoàn tất nhưng không tìm thấy:\n{distIndexPath}"
             );
+        }
+
+        // Luôn build trước để một Vite Preview còn chạy từ phiên trước không
+        // tiếp tục phục vụ bundle cũ. Preview đọc lại dist cho request mới.
+        if (await IsWebReadyAsync(cancellationToken))
+        {
+            return;
         }
 
         ProcessStartInfo startInfo = new()
