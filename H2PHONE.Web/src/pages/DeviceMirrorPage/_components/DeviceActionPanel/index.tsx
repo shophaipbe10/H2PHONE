@@ -10,6 +10,7 @@ import {
   RotateRightOutlined,
   SearchOutlined,
   SettingOutlined,
+  ThunderboltOutlined,
   UploadOutlined,
 } from '@ant-design/icons'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -37,6 +38,7 @@ const actions: Array<{ key: DeviceMirrorActionKey; icon: React.ReactNode; label:
   { key: 'import', icon: <DownloadOutlined />, label: 'Nhập tệp' },
   { key: 'export', icon: <UploadOutlined />, label: 'Xuất tệp' },
   { key: 'adb', icon: <CodeOutlined />, label: 'Lệnh ADB' },
+  { key: 'workflow', icon: <ThunderboltOutlined />, label: 'Chạy nhiệm vụ' },
   { key: 'power', icon: <PoweroffOutlined />, label: 'Tắt màn hình' },
   { key: 'rotate', icon: <RotateRightOutlined />, label: 'Xoay phải' },
   { key: 'delete', icon: <DeleteOutlined />, label: 'Xoá thiết bị', danger: true },

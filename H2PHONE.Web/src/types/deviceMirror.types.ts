@@ -39,6 +39,7 @@ export type DeviceMirrorActionKey =
   | 'import'
   | 'export'
   | 'adb'
+  | 'workflow'
   | 'power'
   | 'rotate'
   | 'delete'

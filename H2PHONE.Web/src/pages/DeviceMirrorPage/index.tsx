@@ -1,16 +1,18 @@
-import { Empty, message } from 'antd'
+import { Empty, Form, message } from 'antd'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import PageSkeleton from '@/components/PageSkeleton'
 import { ROUTES } from '@/constants/routes'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useDeleteOfflineDeviceMutation, useGetDevicesQuery } from '@/services/devices.service'
+import { useGetWorkflowsQuery, useRunWorkflowMutation } from '@/services/workFlow.service'
 import { useDeleteConfirmAction } from '@/hooks/useDeleteConfirmAction'
 import { notiError } from '@/utils/notiError'
 import type { DeviceMirrorDisplaySettings } from '@/types/deviceMirror.types'
 import { getDeviceKey } from '@/utils/device'
 import DeviceCommandModal from '../DevicePage/_components/DeviceCommandModal'
 import DeviceWorkflowLogDrawer from '../DevicePage/_components/DeviceWorkflowLogDrawer'
+import WorkflowRunModal from '../DevicePage/_components/WorkflowRunModal'
 import DeviceMirrorControlCenter from './_components/DeviceMirrorControlCenter'
 import DeviceMirrorCard from './_components/DeviceMirrorCard'
 
@@ -29,6 +31,7 @@ const defaultDisplaySettings: DeviceMirrorDisplaySettings = {
 }
 
 export default function DeviceMirrorPage() {
+  const [workflowForm] = Form.useForm()
   const location = useLocation()
   const { data: devices = [], isLoading } = useGetDevicesQuery()
   const [deleteOfflineDevice] = useDeleteOfflineDeviceMutation()
@@ -40,6 +43,8 @@ export default function DeviceMirrorPage() {
   const [selectionRect, setSelectionRect] = useState<{ left: number; top: number; width: number; height: number } | null>(null)
   const [commandDevices, setCommandDevices] = useState<string[]>([])
   const [logDevices, setLogDevices] = useState<string[]>([])
+  const [workflowDeviceIds, setWorkflowDeviceIds] = useState<string[]>([])
+  const [selectedWorkflowId, setSelectedWorkflowId] = useState<string | undefined>()
   const [displaySettings, setDisplaySettings] = useState(defaultDisplaySettings)
   const columnWidth = displaySettings.inactiveWidth + 6
   const isDeviceMirrorRoute = location.pathname === ROUTES.DEVICE_MIRROR
@@ -48,10 +53,44 @@ export default function DeviceMirrorPage() {
     [displaySettings.inactiveFps, displaySettings.inactiveQuality],
   )
   const streamOptions = useDebouncedValue(requestedStreamOptions, 300)
+  const workflowModalOpen = workflowDeviceIds.length > 0
+  const { data: workflows = [], isLoading: isLoadingWorkflows } = useGetWorkflowsQuery(undefined, { skip: !workflowModalOpen })
+  const [runWorkflow, { isLoading: isRunningWorkflow }] = useRunWorkflowMutation()
+  const workflowOptions = useMemo(
+    () => workflows.map((workflow) => ({ label: workflow.name, value: workflow.id })),
+    [workflows],
+  )
   const handleActiveChange = useCallback((serial: string, active: boolean) => {
     setActiveDevice(active ? serial : null)
   }, [])
   const handleOpenAdb = useCallback((deviceId: string) => setCommandDevices([deviceId]), [])
+  const handleOpenWorkflow = useCallback((deviceId: string) => {
+    setWorkflowDeviceIds([deviceId])
+    setSelectedWorkflowId(undefined)
+    workflowForm.resetFields()
+  }, [workflowForm])
+  const handleCloseWorkflow = useCallback(() => {
+    setWorkflowDeviceIds([])
+    setSelectedWorkflowId(undefined)
+    workflowForm.resetFields()
+  }, [workflowForm])
+  const handleRunWorkflow = useCallback(async () => {
+    if (!selectedWorkflowId || workflowDeviceIds.length === 0) return
+
+    try {
+      await workflowForm.validateFields()
+      await runWorkflow({
+        deviceIds: workflowDeviceIds,
+        workflowId: selectedWorkflowId,
+        runMode: 'sequential',
+      }).unwrap()
+      message.success('Đã bắt đầu chạy nhiệm vụ')
+      handleCloseWorkflow()
+    } catch (error: any) {
+      if (error?.errorFields) return
+      notiError(error, 'Chạy nhiệm vụ thất bại')
+    }
+  }, [handleCloseWorkflow, runWorkflow, selectedWorkflowId, workflowDeviceIds, workflowForm])
   const updateMarqueeSelection = useCallback((clientX: number, clientY: number) => {
     const section = mirrorSectionRef.current
     const start = selectionStartRef.current
@@ -175,6 +214,7 @@ export default function DeviceMirrorPage() {
                       selected={selectedDevices.includes(serial)}
                       onActiveChange={handleActiveChange}
                       onOpenAdb={handleOpenAdb}
+                      onOpenWorkflow={handleOpenWorkflow}
                       onDelete={() => handleDeleteOfflineDevice(serial, deviceName)}
                     />
                     </div>
@@ -196,6 +236,18 @@ export default function DeviceMirrorPage() {
         <>
           <DeviceCommandModal open={commandDevices.length > 0} deviceIds={commandDevices} onClose={() => setCommandDevices([])} />
           <DeviceWorkflowLogDrawer open={logDevices.length > 0} deviceIds={logDevices} onClose={() => setLogDevices([])} />
+          <WorkflowRunModal
+            open={workflowModalOpen}
+            form={workflowForm}
+            deviceIds={workflowDeviceIds}
+            workflowId={selectedWorkflowId}
+            workflowOptions={workflowOptions}
+            loading={isLoadingWorkflows}
+            running={isRunningWorkflow}
+            onWorkflowChange={setSelectedWorkflowId}
+            onRun={() => void handleRunWorkflow()}
+            onClose={handleCloseWorkflow}
+          />
         </>
       )}
     </div>

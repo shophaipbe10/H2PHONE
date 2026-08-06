@@ -28,6 +28,7 @@ type Props = {
   selected: boolean
   onActiveChange: (serial: string, active: boolean) => void
   onOpenAdb: (serial: string) => void
+  onOpenWorkflow: (serial: string) => void
   onDelete: () => void
 }
 
@@ -47,6 +48,7 @@ function DeviceMirrorCard({
   selected,
   onActiveChange,
   onOpenAdb,
+  onOpenWorkflow,
   onDelete,
 }: Props) {
   const pointerStart = useRef<MirrorControlPoint | null>(null)
@@ -226,6 +228,7 @@ function DeviceMirrorCard({
     else if (key === 'power') void toggleScreenPower()
     else if (key === 'rotate') setRotation((value) => ((value + 1) % 4) as 0 | 1 | 2 | 3)
     else if (key === 'adb') onOpenAdb(serial)
+    else if (key === 'workflow') onOpenWorkflow(serial)
     else if (key === 'reboot') void executeCommand('reboot', 'Đã gửi lệnh khởi động lại')
     else if (key === 'delete') onDelete()
     else message.info('Chức năng này đang được hoàn thiện')
