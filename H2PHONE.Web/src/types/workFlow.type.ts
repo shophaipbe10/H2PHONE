@@ -18,6 +18,7 @@ export type AdbNodeType =
   | 'set_variable'
   | 'get_variable'
   | 'set_proxy'
+  | 'connect_wifi'
   | 'random_text'
   | 'captcha'
 
@@ -109,6 +110,11 @@ export type CaptchaConfig = {
 
 export type SetProxyConfig = {
   proxy?: string
+}
+
+export type ConnectWifiConfig = {
+  ssid?: string
+  password?: string
 }
 
 export type OpenWebConfig = {
@@ -245,6 +251,7 @@ export type AdbNodeConfig = {
 
   /** Set Proxy */
   setProxy?: SetProxyConfig
+  connectWifi?: ConnectWifiConfig
 
   /** Random Text */
   randomText?: RandomTextConfig

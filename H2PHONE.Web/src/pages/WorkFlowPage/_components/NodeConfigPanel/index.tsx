@@ -879,10 +879,31 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
             {nodeType === 'set_proxy' && (
               <div className="flex flex-col gap-4">
                 <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
-                  Nhập proxy dạng host:port, sử dụng biến {'{{proxy}}'}, nhập :0 để xoá proxy hoặc bỏ trống để lấy tự động từ provider.
+                  Bắt buộc nhập biến proxy, ví dụ {'{{proxy}}'}, hoặc nhập :0 để xoá proxy.
                 </div>
 
-                <FloatingField name={['setProxy', 'proxy']} label="Proxy" style={STYLES.DEFAULT} />
+                <FloatingField
+                  name={['setProxy', 'proxy']}
+                  label="Proxy"
+                  required
+                  rules={[
+                    {
+                      pattern: /^(?:\{\{[^{}]+\}\}|:0)$/,
+                      message: 'Chỉ được nhập biến proxy dạng {{proxy}} hoặc :0',
+                    },
+                  ]}
+                  style={STYLES.DEFAULT}
+                />
+              </div>
+            )}
+
+            {nodeType === 'connect_wifi' && (
+              <div className="flex flex-col gap-4">
+                <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
+                  Nếu thiết bị đang kết nối Wi-Fi thì node bỏ qua. Nếu chưa kết nối mạng nào, hệ thống tự bật Wi-Fi và kết nối bằng SSID/mật khẩu đã nhập.
+                </div>
+                <FloatingField name={['connectWifi', 'ssid']} label="Tên Wi-Fi (SSID)" required style={STYLES.DEFAULT} />
+                <FloatingField name={['connectWifi', 'password']} label="Mật khẩu Wi-Fi" required style={STYLES.DEFAULT} />
               </div>
             )}
 

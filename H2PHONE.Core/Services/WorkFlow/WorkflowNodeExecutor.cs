@@ -181,6 +181,15 @@ namespace H2PHONE.Core.Services.WorkFlow
                     );
                     return;
 
+                case "connect_wifi":
+                    await RunConnectWifiNodeAsync(
+                        deviceId,
+                        node,
+                        onStatusChanged,
+                        cancellationToken
+                    );
+                    return;
+
                 case "api_request":
                     await RunApiRequestNodeAsync(
                         node,
@@ -847,6 +856,90 @@ namespace H2PHONE.Core.Services.WorkFlow
             );
         }
 
+        private static async Task RunConnectWifiNodeAsync(
+            string deviceId,
+            WorkflowNodeRequest node,
+            Func<string, string?, Task>? onStatusChanged,
+            CancellationToken cancellationToken
+        )
+        {
+            ConnectWifiConfig? config = WorkflowNodeConfigParser
+                .Parse<ConnectWifiConfigWrapper>(node)?
+                .ConnectWifi;
+            string ssid = config?.Ssid?.Trim() ?? string.Empty;
+            string password = config?.Password ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(ssid))
+                throw new Exception("Kết nối Wi-Fi cần nhập SSID");
+            if (string.IsNullOrWhiteSpace(password))
+                throw new Exception("Kết nối Wi-Fi cần nhập mật khẩu");
+
+            string wifiStatus = await ADBService.ExecuteAdbAsync(
+                deviceId,
+                ["shell", "cmd", "wifi", "status"],
+                cancellationToken: cancellationToken
+            );
+            if (IsConnectedToAnyWifi(wifiStatus))
+            {
+                await StatusNotifier.NotifyAsync(
+                    onStatusChanged,
+                    "Thiết bị đã kết nối Wi-Fi, bỏ qua kết nối lại"
+                );
+                return;
+            }
+
+            await StatusNotifier.NotifyAsync(
+                onStatusChanged,
+                $"Đang kết nối Wi-Fi {ssid}"
+            );
+            await ADBService.ExecuteAdbAsync(
+                deviceId,
+                ["shell", "svc", "wifi", "enable"],
+                cancellationToken: cancellationToken
+            );
+            await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
+
+            string connectOutput = await ADBService.ExecuteAdbAsync(
+                deviceId,
+                ["shell", "cmd", "wifi", "connect-network", ssid, "wpa2", password],
+                cancellationToken: cancellationToken
+            );
+
+            for (int retry = 0; retry < 15; retry++)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
+                wifiStatus = await ADBService.ExecuteAdbAsync(
+                    deviceId,
+                    ["shell", "cmd", "wifi", "status"],
+                    cancellationToken: cancellationToken
+                );
+                if (IsConnectedToWifi(wifiStatus, ssid))
+                {
+                    await StatusNotifier.NotifyAsync(
+                        onStatusChanged,
+                        $"Đã kết nối Wi-Fi {ssid}"
+                    );
+                    return;
+                }
+            }
+
+            throw new Exception(
+                $"Không thể kết nối Wi-Fi {ssid}. Kết quả: {connectOutput.Trim()}"
+            );
+        }
+
+        private static bool IsConnectedToWifi(string status, string ssid) =>
+            status.Contains("Supplicant state: COMPLETED", StringComparison.OrdinalIgnoreCase) &&
+            (
+                status.Contains($"SSID: {ssid},", StringComparison.OrdinalIgnoreCase) ||
+                status.Contains($"SSID: \"{ssid}\"", StringComparison.OrdinalIgnoreCase)
+            );
+
+        private static bool IsConnectedToAnyWifi(string status) =>
+            status.Contains("Supplicant state: COMPLETED", StringComparison.OrdinalIgnoreCase) &&
+            status.Contains("SSID:", StringComparison.OrdinalIgnoreCase) &&
+            !status.Contains("<unknown ssid>", StringComparison.OrdinalIgnoreCase) &&
+            !status.Contains("SSID: <none>", StringComparison.OrdinalIgnoreCase);
+
         private async Task RunSetProxyNodeAsync(
             string deviceId,
             WorkflowNodeRequest node,
@@ -860,10 +953,20 @@ namespace H2PHONE.Core.Services.WorkFlow
                     .Parse<SetProxyConfigWrapper>(node)?
                     .SetProxy;
 
+            string proxyInput = config?.Proxy?.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(proxyInput))
+                throw new Exception("Proxy không được để trống. Hãy nhập biến {{proxy}} hoặc :0");
+            if (
+                !string.Equals(proxyInput, ":0", StringComparison.OrdinalIgnoreCase) &&
+                !(proxyInput.StartsWith("{{", StringComparison.Ordinal) &&
+                  proxyInput.EndsWith("}}", StringComparison.Ordinal))
+            )
+                throw new Exception("Chỉ được nhập biến proxy dạng {{proxy}} hoặc :0");
+
             string proxy =
                 WorkflowVariableHelper
                     .ReplaceVariables(
-                        config?.Proxy,
+                        proxyInput,
                         variables
                     )
                     .Trim();
@@ -956,6 +1059,11 @@ namespace H2PHONE.Core.Services.WorkFlow
             string normalizedProxy =
                 NormalizeProxyEndpoint(proxy);
 
+            await EnsureDeviceWifiConnectedAsync(
+                deviceId,
+                cancellationToken
+            );
+
             ADBService.ChangeHttpProxy(
                 normalizedProxy,
                 deviceId
@@ -1011,6 +1119,10 @@ namespace H2PHONE.Core.Services.WorkFlow
             {
                 proxyPublicIp = await VerifyProxyConnectivityAsync(
                     normalizedProxy,
+                    cancellationToken
+                );
+                await VerifyDeviceInternetConnectivityAsync(
+                    deviceId,
                     cancellationToken
                 );
             }
@@ -1096,6 +1208,113 @@ namespace H2PHONE.Core.Services.WorkFlow
             throw new Exception(
                 $"Proxy {proxy} không có kết nối Internet"
             );
+        }
+
+        private static async Task<string> VerifyDeviceProxyConnectivityAsync(
+            string deviceId,
+            string proxy,
+            CancellationToken cancellationToken
+        )
+        {
+            foreach (string endpoint in ProxyConnectivityEndpoints)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                try
+                {
+                    string output = await Task.Run(
+                        () => ADBService.Shell(
+                            deviceId,
+                            $"curl -sS --connect-timeout 5 --max-time 10 " +
+                            $"--proxy http://{proxy} '{endpoint}'"
+                        ),
+                        cancellationToken
+                    );
+
+                    string publicIp = output.Trim();
+                    if (IPAddress.TryParse(publicIp, out _))
+                        return publicIp;
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch
+                {
+                    // Thử endpoint tiếp theo trực tiếp từ thiết bị.
+                }
+            }
+
+            throw new Exception(
+                $"Thiết bị {deviceId} không có kết nối Internet qua proxy {proxy}"
+            );
+        }
+
+        private static async Task VerifyDeviceInternetConnectivityAsync(
+            string deviceId,
+            CancellationToken cancellationToken
+        )
+        {
+            string connectivity = await ADBService.ExecuteAdbAsync(
+                deviceId,
+                ["shell", "dumpsys", "connectivity"],
+                cancellationToken: cancellationToken
+            );
+            int wifiNetworkIndex = connectivity.IndexOf(
+                "ni{WIFI CONNECTED",
+                StringComparison.OrdinalIgnoreCase
+            );
+            if (wifiNetworkIndex < 0)
+                throw new Exception($"Thiết bị {deviceId}: Wi-Fi chưa kết nối");
+
+            int nextNetworkIndex = connectivity.IndexOf(
+                "NetworkAgentInfo{",
+                wifiNetworkIndex + 1,
+                StringComparison.OrdinalIgnoreCase
+            );
+            string wifiNetwork = nextNetworkIndex > wifiNetworkIndex
+                ? connectivity[wifiNetworkIndex..nextNetworkIndex]
+                : connectivity[wifiNetworkIndex..];
+            if (!wifiNetwork.Contains("VALIDATED", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new Exception(
+                    $"Thiết bị {deviceId} đã kết nối Wi-Fi nhưng không có Internet"
+                );
+            }
+        }
+
+        private static async Task EnsureDeviceWifiConnectedAsync(
+            string deviceId,
+            CancellationToken cancellationToken
+        )
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            string wifiState = await Task.Run(
+                () => ADBService.CheckWifiState(deviceId),
+                cancellationToken
+            );
+            if (string.Equals(wifiState, "disabled", StringComparison.OrdinalIgnoreCase))
+                throw new Exception($"Thiết bị {deviceId}: Wi-Fi đã tắt");
+
+            string wifiStatus = await Task.Run(
+                () => ADBService.Shell(deviceId, "cmd wifi status"),
+                cancellationToken
+            );
+            bool hasConnectedSupplicant = wifiStatus.Contains(
+                "Supplicant state: COMPLETED",
+                StringComparison.OrdinalIgnoreCase
+            );
+            bool hasValidSsid = wifiStatus.Contains("SSID:", StringComparison.OrdinalIgnoreCase) &&
+                !wifiStatus.Contains("<unknown ssid>", StringComparison.OrdinalIgnoreCase) &&
+                !wifiStatus.Contains("SSID: <none>", StringComparison.OrdinalIgnoreCase);
+
+            if (!hasConnectedSupplicant || !hasValidSsid)
+            {
+                throw new Exception(
+                    $"Thiết bị {deviceId}: Wi-Fi đang bật nhưng chưa kết nối mạng nào"
+                );
+            }
         }
 
         private static async Task RunApiRequestNodeAsync(

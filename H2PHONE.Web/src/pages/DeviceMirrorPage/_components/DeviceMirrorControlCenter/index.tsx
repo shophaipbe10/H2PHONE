@@ -88,7 +88,9 @@ export default function DeviceMirrorControlCenter({
         runWorkflow({ deviceIds: [deviceId], workflowId, runMode: 'sequential' }).unwrap(),
       ))
       const successfulCount = results.filter((result) => result.results.some((item) => item.success)).length
-      message.success(`Đã gửi thao tác tới ${successfulCount}/${targetDeviceIds.length} thiết bị`)
+      if (successfulCount > 0) {
+        message.success(`Đã chạy workflow thành công trên ${successfulCount}/${targetDeviceIds.length} thiết bị`)
+      }
     } catch (error) {
       notiError(error, 'Chạy luồng thất bại')
     } finally {
@@ -98,8 +100,9 @@ export default function DeviceMirrorControlCenter({
 
   const stopSelectedWorkflows = async (afterCurrentCycle: boolean) => {
     const action = afterCurrentCycle ? 'stop-after' : 'stop'
-    if (selectedDevices.length === 0 || !beginBulkWorkflowAction(action)) return
-    const targetDeviceIds = [...new Set(selectedDevices)]
+    const runningDeviceIdSet = new Set(runningWorkflowDeviceIds)
+    const targetDeviceIds = [...new Set(selectedDevices)].filter((deviceId) => runningDeviceIdSet.has(deviceId))
+    if (targetDeviceIds.length === 0 || !beginBulkWorkflowAction(action)) return
     setActionLoading(action)
     try {
       const results = await Promise.all(targetDeviceIds.map((deviceId) =>

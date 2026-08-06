@@ -62,6 +62,17 @@
         public string? Proxy { get; set; }
     }
 
+    public class ConnectWifiConfigWrapper : NodeBaseConfig
+    {
+        public ConnectWifiConfig? ConnectWifi { get; set; }
+    }
+
+    public class ConnectWifiConfig
+    {
+        public string? Ssid { get; set; }
+        public string? Password { get; set; }
+    }
+
     public class TouchConfig : NodeBaseConfig
     {
         public int X { get; set; }

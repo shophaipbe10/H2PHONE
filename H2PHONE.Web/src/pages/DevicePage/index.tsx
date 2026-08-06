@@ -244,9 +244,13 @@ export default function DevicePage() {
   }, [confirmDelete, deleteOfflineDevice])
 
   const runBulkAction = async (action: BulkWorkflowAction) => {
-    if (selectedDeviceIds.length === 0 || !beginBulkWorkflowAction(action)) return
+    const selectedTargets = [...new Set(selectedDeviceIds)]
+    const runningDeviceIdSet = new Set(runningWorkflowDeviceIds)
+    const targetDeviceIds = action === 'stop' || action === 'stop-after'
+      ? selectedTargets.filter((deviceId) => runningDeviceIdSet.has(deviceId))
+      : selectedTargets
+    if (targetDeviceIds.length === 0 || !beginBulkWorkflowAction(action)) return
 
-    const targetDeviceIds = [...new Set(selectedDeviceIds)]
     setBulkAction(action)
 
     try {

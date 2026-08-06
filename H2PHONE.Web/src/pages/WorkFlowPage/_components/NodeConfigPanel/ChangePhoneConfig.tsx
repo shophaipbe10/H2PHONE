@@ -208,7 +208,7 @@ export default function ChangePhoneConfig({ value, onChange }: Props) {
           </Form.Item>
 
           <Form.Item name="isRandomCarrier" valuePropName="checked" className={checkboxItemClassName}>
-            <Checkbox>Chọn ngẫu nhiên nhà mạng theo quốc gia</Checkbox>
+            <Checkbox>Chọn ngẫu nhiên nhà mạng</Checkbox>
           </Form.Item>
 
           <Form.Item name="isChangeTimeZone" valuePropName="checked" className={checkboxItemClassName}>

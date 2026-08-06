@@ -355,11 +355,15 @@ namespace H2PHONE.Core.Services.WorkFlow
                     if (nodeSucceeded && onNodeSucceeded != null)
                         await onNodeSucceeded(currentNode);
 
+                    if (variables.ContainsKey("restartWorkflowCycleRequested"))
+                        break;
+
                     if (
                         variables.Remove("restartWorkflowCycle") &&
                         !nodeSucceeded
                     )
                     {
+                        variables["restartWorkflowCycleRequested"] = true;
                         break;
                     }
 
@@ -740,6 +744,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                                     randomDeviceInfoAsync, changeDeviceInfoAsync, onError,
                                     onWarning, onStatusChanged, requireCompletionNode: false
                                 );
+                                if (triggerVariables.Remove("restartWorkflowCycleRequested"))
+                                    childVariables["restartWorkflowCycleRequested"] = true;
                             }
                         }
                     }
@@ -881,6 +887,14 @@ namespace H2PHONE.Core.Services.WorkFlow
                         randomDeviceInfoAsync, changeDeviceInfoAsync, onError, onWarning,
                         onStatusChanged, requireCompletionNode: false
                     );
+                    if (afterWorkflowVariables.Remove("restartWorkflowCycleRequested"))
+                    {
+                        await StatusNotifier.NotifyAsync(
+                            onStatusChanged,
+                            "Luồng con lỗi, bắt đầu lượt vòng lặp mới"
+                        );
+                        break;
+                    }
                 }
 
                 string cycleActionText = string.IsNullOrWhiteSpace(node.ActionText)

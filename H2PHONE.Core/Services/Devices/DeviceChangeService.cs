@@ -35,6 +35,24 @@ namespace H2PHONE.Core.Services.Devices
             tempInfo.PhoneType = deviceModel.PhoneType;
             tempInfo.DeviceId = deviceModel.DeviceId;
 
+            if (deviceModel.Status == DeviceStatus.Recovery)
+            {
+                await StatusNotifier.NotifyAsync(
+                    onStatusChanged,
+                    DeviceActionStatus.Rebooting,
+                    "Thiết bị đang ở Recovery, khởi động lại Android trước khi đổi thông tin"
+                );
+                ADBService.RestartDevice(deviceId);
+
+                await StatusNotifier.NotifyAsync(
+                    onStatusChanged,
+                    DeviceActionStatus.WaitingForOnline
+                );
+                await WaitDeviceOnlineAsync(deviceId, 300);
+                await Task.Delay(5000);
+                deviceModel.Status = DeviceStatus.Online;
+            }
+
             if (!deviceConfigModel.IsFakeLocation)
             {
                 tempInfo.Longitude = string.Empty;

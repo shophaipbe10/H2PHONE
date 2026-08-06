@@ -131,6 +131,11 @@ export const ADB_NODE_OPTIONS: {
     icon: <WifiOutlined />,
   },
   {
+    type: 'connect_wifi',
+    label: 'Kết nối Wi-Fi',
+    icon: <WifiOutlined />,
+  },
+  {
     type: 'api_request',
     label: 'Gọi API custom',
     icon: <ApiOutlined />,
@@ -288,6 +293,14 @@ export const DEFAULT_NODE_CONFIG: Record<AdbNodeType, any> = {
     delaySeconds: 1,
     setProxy: {
       proxy: '{{proxy}}',
+    },
+  },
+
+  connect_wifi: {
+    delaySeconds: 1,
+    connectWifi: {
+      ssid: '',
+      password: '',
     },
   },
 
