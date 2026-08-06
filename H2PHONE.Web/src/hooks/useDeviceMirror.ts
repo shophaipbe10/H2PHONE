@@ -66,7 +66,6 @@ export default function useDeviceMirror(serial: string, options: DeviceMirrorStr
     let hasReceivedFrame = false
     let codecConfig: Uint8Array | undefined
     let decoderReady = false
-    let awaitingKeyFrame = false
     let renderingContext: CanvasRenderingContext2D | null = null
     const scheduleReconnect = (message: string) => {
       if (disposed || reconnectTimer) return
@@ -137,19 +136,9 @@ export default function useDeviceMirror(serial: string, options: DeviceMirrorStr
         decoderReady = true
         return
       }
-      if (!decoderReady) return
+      if (!decoderReady || decoder.decodeQueueSize > 2) return
 
       const isKeyFrame = (flags & 2) !== 0
-      if (decoder.decodeQueueSize > 2) awaitingKeyFrame = true
-      if (awaitingKeyFrame) {
-        if (!isKeyFrame) return
-
-        decoder.reset()
-        decoder.configure({ codec: getAvcCodec(codecConfig ?? payload), optimizeForLatency: true })
-        decoderReady = true
-        awaitingKeyFrame = false
-      }
-
       let data = payload
       if (isKeyFrame && codecConfig) {
         data = new Uint8Array(codecConfig.length + payload.length)

@@ -90,7 +90,7 @@ namespace H2PHONE.Server.Services.WorkFlow
                     _deviceManagerService.RandomDeviceInfoAsync,
 
                 changeDeviceInfoAsync:
-                    _deviceManagerService.StartChangeDeviceInfoAsync,
+                    _deviceManagerService.ChangeDeviceInfoForWorkflowAsync,
 
                 onError: (exception, message) =>
                 {

@@ -100,6 +100,25 @@ namespace H2PHONE.Server.Services.Devices
             bool resetFactory
         )
         {
+            return ChangeDeviceInfoAsync(deviceId, tempInfo, resetFactory, throwOnError: false);
+        }
+
+        public Task ChangeDeviceInfoForWorkflowAsync(
+            string deviceId,
+            DeviceModel tempInfo,
+            bool resetFactory
+        )
+        {
+            return ChangeDeviceInfoAsync(deviceId, tempInfo, resetFactory, throwOnError: true);
+        }
+
+        private Task ChangeDeviceInfoAsync(
+            string deviceId,
+            DeviceModel tempInfo,
+            bool resetFactory,
+            bool throwOnError
+        )
+        {
             return Task.Run(async () =>
             {
                 DeviceModel? device =
@@ -163,6 +182,8 @@ namespace H2PHONE.Server.Services.Devices
                         status,
                         message
                     );
+
+                    if (throwOnError) throw;
                 }
             });
         }

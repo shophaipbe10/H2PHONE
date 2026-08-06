@@ -44,7 +44,7 @@ namespace H2PHONE.Core.Services.Devices
             if (deviceModel.PhoneType == PhoneType.Unknow)
             {
                 await StatusNotifier.NotifyAsync(onStatusChanged, DeviceActionStatus.Idle, "Không xác định được thiết bị");
-                return;
+                throw new Exception("Không xác định được thiết bị");
             }
 
             deviceModel.GmailInfo = null;
@@ -128,7 +128,7 @@ namespace H2PHONE.Core.Services.Devices
                     $"TWRP {twrpVersion}, Yêu cầu 3.4.0-0"
                 );
 
-                return;
+                throw new Exception($"TWRP {twrpVersion}, yêu cầu 3.4.0-0");
             }
 
             SaveDeviceInfoByPhoneType(deviceModel, tempInfo, deviceConfigModel);
