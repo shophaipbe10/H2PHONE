@@ -1290,16 +1290,34 @@ namespace H2PHONE.Core.Services.WorkFlow
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            string wifiState = await Task.Run(
-                () => ADBService.CheckWifiState(deviceId),
-                cancellationToken
-            );
-            if (string.Equals(wifiState, "disabled", StringComparison.OrdinalIgnoreCase))
-                throw new Exception($"Thiết bị {deviceId}: Wi-Fi đã tắt");
+            // `dumpsys wifi | grep 'Wi-Fi is'` is not stable across Android
+            // versions. wifi_on is the authoritative persisted state and also
+            // lets us distinguish Wi-Fi being off from Wi-Fi being on but idle.
+            string wifiState = (
+                await ADBService.ExecuteAdbAsync(
+                    deviceId,
+                    ["shell", "settings", "get", "global", "wifi_on"],
+                    cancellationToken: cancellationToken
+                )
+            ).Trim();
+            if (wifiState == "0")
+                throw new Exception($"Thiết bị {deviceId}: Wi-Fi chưa bật");
 
-            string wifiStatus = await Task.Run(
-                () => ADBService.Shell(deviceId, "cmd wifi status"),
-                cancellationToken
+            // Some ROMs do not expose wifi_on. Retain the dumpsys fallback for
+            // those devices instead of treating an unknown value as disabled.
+            if (wifiState != "1" && string.Equals(
+                await Task.Run(() => ADBService.CheckWifiState(deviceId), cancellationToken),
+                "disabled",
+                StringComparison.OrdinalIgnoreCase
+            ))
+            {
+                throw new Exception($"Thiết bị {deviceId}: Wi-Fi chưa bật");
+            }
+
+            string wifiStatus = await ADBService.ExecuteAdbAsync(
+                deviceId,
+                ["shell", "cmd", "wifi", "status"],
+                cancellationToken: cancellationToken
             );
             bool hasConnectedSupplicant = wifiStatus.Contains(
                 "Supplicant state: COMPLETED",
@@ -1308,8 +1326,33 @@ namespace H2PHONE.Core.Services.WorkFlow
             bool hasValidSsid = wifiStatus.Contains("SSID:", StringComparison.OrdinalIgnoreCase) &&
                 !wifiStatus.Contains("<unknown ssid>", StringComparison.OrdinalIgnoreCase) &&
                 !wifiStatus.Contains("SSID: <none>", StringComparison.OrdinalIgnoreCase);
+            bool reportsConnected = wifiStatus.Contains(
+                "Wifi is connected to",
+                StringComparison.OrdinalIgnoreCase
+            );
 
-            if (!hasConnectedSupplicant || !hasValidSsid)
+            // `cmd wifi status` on several Android/LineageOS versions omits
+            // Supplicant state and/or SSID. Confirm against ConnectivityService
+            // before declaring a manually connected device disconnected.
+            bool isConnected = reportsConnected || (hasConnectedSupplicant && hasValidSsid);
+            if (!isConnected)
+            {
+                string connectivity = await ADBService.ExecuteAdbAsync(
+                    deviceId,
+                    ["shell", "dumpsys", "connectivity"],
+                    cancellationToken: cancellationToken
+                );
+                isConnected = connectivity.Contains(
+                    "ni{WIFI CONNECTED",
+                    StringComparison.OrdinalIgnoreCase
+                ) || Regex.IsMatch(
+                    connectivity,
+                    @"NetworkAgentInfo\{[^\r\n]*(?:WIFI[^\r\n]*CONNECTED|CONNECTED[^\r\n]*WIFI)",
+                    RegexOptions.IgnoreCase
+                );
+            }
+
+            if (!isConnected)
             {
                 throw new Exception(
                     $"Thiết bị {deviceId}: Wi-Fi đang bật nhưng chưa kết nối mạng nào"

@@ -541,6 +541,8 @@ namespace H2PHONE.Core.Services.WorkFlow
 
             int consecutiveErrors = 0;
             int maxErrors = Math.Max(1, config.MaxConsecutiveErrors);
+            Dictionary<string, string> reportedNodeErrors =
+                new(StringComparer.OrdinalIgnoreCase);
             CancellationToken cancellationToken = _workflowCancellationService.GetToken(deviceId);
             while (consecutiveErrors < maxErrors)
             {
@@ -703,7 +705,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                     ["linkQuotaConfiguredLinks"] = activePlan.ConfiguredLinks,
                     ["runType"] = reservation.RunType,
                     ["cyclePosition"] = position,
-                    ["deferLinkQuotaRelease"] = true
+                    ["deferLinkQuotaRelease"] = true,
+                    ["reportedNodeErrors"] = reportedNodeErrors
                 };
 
                 HashSet<string> triggeredAfterWorkflows = new(StringComparer.OrdinalIgnoreCase);
@@ -712,7 +715,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                     Dictionary<string, object?> Variables
                 )> queuedAfterWorkflows = new();
                 bool completionNodeReached = false;
-                bool saved = await RunSavedWorkflowAsync(
+                await RunSavedWorkflowAsync(
                     workflowId, deviceId, childVariables, randomDeviceInfoAsync,
                     changeDeviceInfoAsync, onError, onWarning, onStatusChanged,
                     onNodeSucceeded: async completedNode =>
@@ -779,7 +782,13 @@ namespace H2PHONE.Core.Services.WorkFlow
                         ? hasReservationToken
                         : !hasReservationToken && childVariables.ContainsKey("linkQuotaCurrent");
 
-                if (!saved || !completionNodeReached || !quotaCompleted)
+                // A node without RetryUntilSuccess is allowed to fail once and
+                // continue along the workflow. Do not replay the entire saved
+                // workflow merely because it recorded such an error; reaching
+                // the completion node and completing quota means this cycle is
+                // finished. Explicit node retry/restart behavior is handled by
+                // RunNodeSafeAsync and restartWorkflowCycleRequested.
+                if (!completionNodeReached || !quotaCompleted)
                 {
                     await _linkQuotaService.ReleaseAsync(reservation.Token);
                     childVariables.Remove("linkQuotaToken");
@@ -1108,6 +1117,11 @@ namespace H2PHONE.Core.Services.WorkFlow
                 WorkflowNodeConfigParser.Parse<NodeBaseConfig>(node);
             CancellationToken cancellationToken =
                 _workflowCancellationService.GetToken(deviceId);
+            bool finishBeforeStopping = string.Equals(
+                node.Type,
+                "change_phone",
+                StringComparison.OrdinalIgnoreCase
+            );
 
             if (config?.CheckOnlineFromThisNode == true)
                 variables["checkDeviceOnline"] = true;
@@ -1171,13 +1185,24 @@ namespace H2PHONE.Core.Services.WorkFlow
                         changeDeviceInfoAsync,
                         onWarning,
                         onStatusChanged,
-                        cancellationToken
+                        // Changing device identity is a multi-step operation that
+                        // must not be interrupted halfway. An immediate stop is
+                        // observed by the workflow immediately after it finishes.
+                        finishBeforeStopping
+                            ? CancellationToken.None
+                            : cancellationToken
                     );
 
                     await StatusNotifier.NotifyAsync(
                         onStatusChanged,
                         $"{actionText} thành công"
                     );
+
+                    if (variables.TryGetValue("reportedNodeErrors", out object? reportedValue) &&
+                        reportedValue is Dictionary<string, string> reportedErrors)
+                    {
+                        reportedErrors.Remove(node.Id);
+                    }
 
                     return true;
                 }
@@ -1187,6 +1212,9 @@ namespace H2PHONE.Core.Services.WorkFlow
                 }
                 catch (Exception exception)
                 {
+                    if (finishBeforeStopping && cancellationToken.IsCancellationRequested)
+                        throw new OperationCanceledException(cancellationToken);
+
                     onError?.Invoke(
                         exception,
                         $"Run node failed but continue: " +
@@ -1201,7 +1229,23 @@ namespace H2PHONE.Core.Services.WorkFlow
                         exception.Message
                     );
 
-                    if (config?.NotifyTelegramOnError == true)
+                    Dictionary<string, string> reportedErrors;
+                    if (variables.TryGetValue("reportedNodeErrors", out object? reportedValue) &&
+                        reportedValue is Dictionary<string, string> existingReportedErrors)
+                    {
+                        reportedErrors = existingReportedErrors;
+                    }
+                    else
+                    {
+                        reportedErrors = new(StringComparer.OrdinalIgnoreCase);
+                        variables["reportedNodeErrors"] = reportedErrors;
+                    }
+
+                    bool isDuplicateNotification =
+                        reportedErrors.TryGetValue(node.Id, out string? reportedMessage) &&
+                        string.Equals(reportedMessage, exception.Message, StringComparison.Ordinal);
+
+                    if (config?.NotifyTelegramOnError == true && !isDuplicateNotification)
                     {
                         try
                         {
@@ -1212,6 +1256,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                                 variables,
                                 cancellationToken
                             );
+                            reportedErrors[node.Id] = exception.Message;
                         }
                         catch (OperationCanceledException)
                         {
