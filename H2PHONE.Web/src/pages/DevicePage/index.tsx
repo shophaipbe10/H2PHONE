@@ -31,11 +31,16 @@ import { getDeviceKey } from './helper'
 import { notiError } from '@/utils/notiError'
 import { isFormValidateError, scrollToFirstError } from '@/utils/formScrollToError'
 import { useDeleteConfirmAction } from '@/hooks/useDeleteConfirmAction'
+import {
+  beginBulkWorkflowAction,
+  endBulkWorkflowAction,
+  showBulkWorkflowActionResult,
+  type BulkWorkflowAction,
+} from '@/utils/bulkWorkflowAction'
 import './device.css'
 
 export default function DevicePage() {
   const [workflowForm] = Form.useForm()
-  const bulkActionInFlightRef = useRef(false)
   const deviceActionsInFlightRef = useRef(new Set<string>())
   const [selectedDeviceId, setSelectedDeviceId] = useState('')
   const [selectedDeviceIds, setSelectedDeviceIds] = useState<string[]>([])
@@ -238,10 +243,9 @@ export default function DevicePage() {
     })
   }, [confirmDelete, deleteOfflineDevice])
 
-  const runBulkAction = async (action: Exclude<DeviceActionLoading, 'run' | null>) => {
-    if (selectedDeviceIds.length === 0 || bulkActionInFlightRef.current) return
+  const runBulkAction = async (action: BulkWorkflowAction) => {
+    if (selectedDeviceIds.length === 0 || !beginBulkWorkflowAction(action)) return
 
-    bulkActionInFlightRef.current = true
     const targetDeviceIds = [...new Set(selectedDeviceIds)]
     setBulkAction(action)
 
@@ -264,18 +268,12 @@ export default function DevicePage() {
         setSelectedDeviceIds((current) => current.filter((id) => !successfulIds.includes(id)))
       }
 
-      if (action !== 'stop' || successfulIds.length > 0) {
-        message.success({
-          key: `bulk-workflow-${action}`,
-          content: `Đã gửi thao tác tới ${successfulIds.length}/${targetDeviceIds.length} thiết bị`,
-          duration: 2,
-        })
-      }
+      showBulkWorkflowActionResult(action, successfulIds.length, targetDeviceIds.length)
       refetchRunningWorkflows()
     } catch (error: any) {
       notiError(error, 'Thao tác hàng loạt thất bại')
     } finally {
-      bulkActionInFlightRef.current = false
+      endBulkWorkflowAction(action)
       setBulkAction(null)
     }
   }

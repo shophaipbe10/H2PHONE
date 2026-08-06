@@ -1,6 +1,6 @@
 import { CrownOutlined, PushpinOutlined, SettingOutlined } from '@ant-design/icons'
 import { Form, message, Popover, Tooltip } from 'antd'
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { MdOutlinePhoneIphone } from 'react-icons/md'
 import { IMAGES } from '@/constants/IMAGES'
 import type { DeviceMirrorDisplaySettings } from '@/types/deviceMirror.types'
@@ -15,6 +15,7 @@ import {
 } from '@/services/workFlow.service'
 import { notiError } from '@/utils/notiError'
 import { useLocalStorageState } from '@/hooks/useLocalStorageState'
+import { beginBulkWorkflowAction, endBulkWorkflowAction, showBulkWorkflowActionResult } from '@/utils/bulkWorkflowAction'
 import WorkflowRunModal from '@/pages/DevicePage/_components/WorkflowRunModal'
 import DevicesTab from './DevicesTab'
 import SettingsTab from './SettingsTab'
@@ -43,7 +44,6 @@ export default function DeviceMirrorControlCenter({
   onOpenAdb,
   onOpenLogs,
 }: Props) {
-  const workflowActionInFlightRef = useRef(false)
   const [workflowForm] = Form.useForm()
   const [pinned, setPinned] = useLocalStorageState(CONTROL_CENTER_PINNED_KEY, false)
   const [popoverOpen, setPopoverOpen] = useState(pinned)
@@ -97,10 +97,10 @@ export default function DeviceMirrorControlCenter({
   }
 
   const stopSelectedWorkflows = async (afterCurrentCycle: boolean) => {
-    if (selectedDevices.length === 0 || workflowActionInFlightRef.current) return
-    workflowActionInFlightRef.current = true
+    const action = afterCurrentCycle ? 'stop-after' : 'stop'
+    if (selectedDevices.length === 0 || !beginBulkWorkflowAction(action)) return
     const targetDeviceIds = [...new Set(selectedDevices)]
-    setActionLoading(afterCurrentCycle ? 'stop-after' : 'stop')
+    setActionLoading(action)
     try {
       const results = await Promise.all(targetDeviceIds.map((deviceId) =>
         (afterCurrentCycle ? stopWorkflowAfterCycle(deviceId) : stopWorkflow(deviceId)).unwrap(),
@@ -110,17 +110,11 @@ export default function DeviceMirrorControlCenter({
         const successfulDeviceIds = targetDeviceIds.filter((_, index) => results[index]?.success)
         onSelectedDevicesChange(selectedDevices.filter((deviceId) => !successfulDeviceIds.includes(deviceId)))
       }
-      if (afterCurrentCycle || successfulCount > 0) {
-        message.success({
-          key: afterCurrentCycle ? 'bulk-workflow-stop-after' : 'bulk-workflow-stop',
-          content: `Đã gửi thao tác tới ${successfulCount}/${targetDeviceIds.length} thiết bị`,
-          duration: 2,
-        })
-      }
+      showBulkWorkflowActionResult(action, successfulCount, targetDeviceIds.length)
     } catch (error) {
       notiError(error, afterCurrentCycle ? 'Không thể dừng sau lượt hiện tại' : 'Dừng luồng thất bại')
     } finally {
-      workflowActionInFlightRef.current = false
+      endBulkWorkflowAction(action)
       setActionLoading(null)
     }
   }
