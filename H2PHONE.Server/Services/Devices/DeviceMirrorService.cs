@@ -81,9 +81,21 @@ public sealed class DeviceMirrorService
             "double_tap" => RunDoubleTapAsync(serial, x, y, cancellationToken),
             "swipe" => RunAdbAsync(serial, ["shell", "input", "swipe", x.ToString(), y.ToString(), x2.ToString(), y2.ToString(), Math.Clamp(duration, 50, 5000).ToString()], cancellationToken),
             "key" when AllowedKeyCodes.Contains(keyCode) => RunAdbAsync(serial, ["shell", "input", "keyevent", keyCode], cancellationToken),
+            "typing_key" when IsAsciiLetter(text) => RunTypingKeyAsync(serial, text[0], cancellationToken),
             "text" when !string.IsNullOrEmpty(text) && text.Length <= 64 => RunAdbAsync(serial, ["shell", "input", "text", EscapeInputText(text)], cancellationToken),
             _ => throw new ArgumentException("Thao tác điều khiển không hợp lệ.")
         };
+
+    private static bool IsAsciiLetter(string text) =>
+        text.Length == 1 && ((text[0] >= 'a' && text[0] <= 'z') || (text[0] >= 'A' && text[0] <= 'Z'));
+
+    private static Task RunTypingKeyAsync(string serial, char character, CancellationToken cancellationToken)
+    {
+        string keyCode = $"KEYCODE_{char.ToUpperInvariant(character)}";
+        return char.IsUpper(character)
+            ? RunAdbAsync(serial, ["shell", "input", "keycombination", "KEYCODE_SHIFT_LEFT", keyCode], cancellationToken)
+            : RunAdbAsync(serial, ["shell", "input", "keyevent", keyCode], cancellationToken);
+    }
 
     private static async Task RunDoubleTapAsync(string serial, int x, int y, CancellationToken cancellationToken)
     {

@@ -603,6 +603,26 @@ namespace H2PHONE.Core.Services.WorkFlow
 
                     if (!config.AutoContinueNextDay) return;
 
+                    try
+                    {
+                        await ADBService.ExecuteAdbAsync(
+                            deviceId,
+                            ["shell", "input", "keyevent", "KEYCODE_HOME"],
+                            cancellationToken: cancellationToken
+                        );
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        throw;
+                    }
+                    catch (Exception homeException)
+                    {
+                        onError?.Invoke(
+                            homeException,
+                            $"Return device to Home before waiting for next day failed: deviceId={deviceId}"
+                        );
+                    }
+
                     await StatusNotifier.NotifyAsync(
                         onStatusChanged,
                         "Đang chờ sang ngày mới để tiếp tục chạy"

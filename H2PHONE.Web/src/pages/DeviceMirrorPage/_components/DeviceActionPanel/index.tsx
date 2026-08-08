@@ -13,7 +13,7 @@ import {
   ThunderboltOutlined,
   UploadOutlined,
 } from '@ant-design/icons'
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { DeviceMirrorActionKey, DeviceMirrorNavigationKey } from '@/types/deviceMirror.types'
 
 type Props = {
@@ -25,9 +25,6 @@ type Props = {
   screenPowerOff?: boolean
   leftOffset?: number
 }
-
-const PANEL_GAP = 14
-const VIEWPORT_GAP = 8
 
 const actions: Array<{ key: DeviceMirrorActionKey; icon: React.ReactNode; label: string; danger?: boolean }> = [
   { key: 'refresh', icon: <ReloadOutlined />, label: 'Kết nối lại màn hình' },
@@ -54,51 +51,15 @@ export default function DeviceActionPanel({
   leftOffset,
 }: Props) {
   const [search, setSearch] = useState('')
-  const panelRef = useRef<HTMLElement | null>(null)
-  const [panelLeft, setPanelLeft] = useState<number | undefined>(leftOffset)
   const visibleActions = useMemo(() => {
     const keyword = search.trim().toLocaleLowerCase('vi')
     return actions.filter((item) => item.label.toLocaleLowerCase('vi').includes(keyword))
   }, [search])
 
-  useLayoutEffect(() => {
-    const panel = panelRef.current
-    const anchor = panel?.parentElement
-    if (!panel || !anchor) return
-
-    const updatePosition = () => {
-      const anchorRect = anchor.getBoundingClientRect()
-      const panelWidth = panel.getBoundingClientRect().width
-      const preferredLeft = leftOffset ?? anchorRect.width + PANEL_GAP
-      const preferredRight = anchorRect.left + preferredLeft + panelWidth
-
-      // Keep the usual placement on the right, but flip the panel to the left
-      // of the device when the right edge would be outside the viewport.
-      setPanelLeft(preferredRight > window.innerWidth - VIEWPORT_GAP ? -panelWidth - PANEL_GAP : preferredLeft)
-    }
-
-    updatePosition()
-    window.addEventListener('resize', updatePosition)
-    window.addEventListener('scroll', updatePosition, true)
-    const resizeObserver = new ResizeObserver(updatePosition)
-    let observedElement: HTMLElement | null = anchor
-    while (observedElement) {
-      resizeObserver.observe(observedElement)
-      observedElement = observedElement.parentElement
-    }
-
-    return () => {
-      window.removeEventListener('resize', updatePosition)
-      window.removeEventListener('scroll', updatePosition, true)
-      resizeObserver.disconnect()
-    }
-  }, [leftOffset])
-
   return (
     <aside
-      ref={panelRef}
       className="absolute left-[calc(100%+14px)] top-1/2 z-50 flex max-h-[min(640px,80vh)] w-[190px] -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-[#AAD6FF] bg-white shadow-[0_12px_30px_rgba(37,99,235,0.24)]"
-      style={panelLeft === undefined ? undefined : { left: panelLeft }}
+      style={leftOffset === undefined ? undefined : { left: leftOffset }}
     >
       <div className="flex items-center justify-between gap-2 border-b border-[#AAD6FF] bg-blue-50 px-3 py-2 text-[var(--theme-primary)]">
         <strong className="min-w-0 truncate text-sm">{deviceName}</strong>

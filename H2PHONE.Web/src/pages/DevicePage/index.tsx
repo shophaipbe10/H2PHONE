@@ -10,7 +10,7 @@ import {
   StopOutlined,
 } from '@ant-design/icons'
 import { Form, message } from 'antd'
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { DeviceActionLoading, DeviceModel, DeviceModelWithRealtime } from '@/types/devices.types'
 import DeviceTable from './_components/DeviceTable'
 import DeviceRandomModal from './_components/DeviceRandomModal'
@@ -65,7 +65,10 @@ export default function DevicePage() {
 
   const { data: countries = [], isLoading: isLoadingCountries } = useGetCountriesQuery(undefined, { skip: !open })
   const { data: workflows = [], isLoading: isLoadingWorkflows } = useGetWorkflowsQuery(undefined, { skip: !workflowModalOpen })
-  const { data: serverRunningDeviceIds = [], refetch: refetchRunningWorkflows } = useGetRunningWorkflowsQuery()
+  const { data: serverRunningDeviceIds = [], refetch: refetchRunningWorkflows } = useGetRunningWorkflowsQuery(undefined, {
+    pollingInterval: 2000,
+    skipPollingIfUnfocused: true,
+  })
 
   const [runWorkflow] = useRunWorkflowMutation()
   const [stopWorkflow, { isLoading: isStoppingWorkflow }] = useStopWorkflowMutation()
@@ -96,6 +99,14 @@ export default function DevicePage() {
   const runningWorkflowDeviceIds = useMemo(() => {
     return [...new Set([...serverRunningDeviceIds, ...startingWorkflowDeviceIds])]
   }, [serverRunningDeviceIds, startingWorkflowDeviceIds])
+
+  useEffect(() => {
+    const runningDeviceIdSet = new Set(runningWorkflowDeviceIds)
+    setGracefulStopDeviceIds((current) => {
+      const next = current.filter((deviceId) => runningDeviceIdSet.has(deviceId))
+      return next.length === current.length ? current : next
+    })
+  }, [runningWorkflowDeviceIds])
 
   const workflowOptions = useMemo(() => {
     return workflows.map((item) => ({

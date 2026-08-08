@@ -168,7 +168,7 @@ function DeviceMirrorCard({
 
     if (event.key.length === 1) {
       event.preventDefault()
-      enqueueControl({ action: 'text', text: event.key })
+      enqueueControl({ action: /^[a-z]$/i.test(event.key) ? 'typing_key' : 'text', text: event.key })
     }
   }
 
