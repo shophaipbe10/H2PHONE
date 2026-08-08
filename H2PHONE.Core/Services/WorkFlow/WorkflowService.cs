@@ -1287,7 +1287,9 @@ namespace H2PHONE.Core.Services.WorkFlow
 
                         // Execute the whole node again. Any retry counter owned by the
                         // node/provider is local to ExecuteAsync, so the new run starts
-                        // from its first configured attempt.
+                        // from its first configured attempt. The next exhausted retry
+                        // cycle must also be allowed to send its own Telegram alert.
+                        reportedErrors.Remove(node.Id);
                         continue;
                     }
 
