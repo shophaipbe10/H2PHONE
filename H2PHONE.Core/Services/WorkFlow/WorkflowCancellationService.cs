@@ -69,7 +69,6 @@ namespace H2PHONE.Core.Services.WorkFlow
         public IReadOnlyList<string> GetRunningDeviceIds()
         {
             return _sources
-                .Where(item => !item.Value.IsCancellationRequested)
                 .Select(item => item.Key)
                 .OrderBy(deviceId => deviceId, StringComparer.OrdinalIgnoreCase)
                 .ToList();
