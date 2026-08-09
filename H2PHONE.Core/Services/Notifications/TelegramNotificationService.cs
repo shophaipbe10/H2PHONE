@@ -7,8 +7,8 @@ namespace H2PHONE.Core.Services.Notifications
     public sealed class TelegramNotificationService
     {
         private const string BotToken = "7997653909:AAEwla3aKPb-511u_-KDr4W6dMdqlaOclHI";
-        private const string ErrorChatId = "-1004426529945";
-        private const string SuccessChatId = "-1004470933742";
+        private const string SystemChatId = "-1004426529945";
+        private const string QuotaStatisticsChatId = "-1004470933742";
 
         private readonly HttpClient _httpClient;
 
@@ -19,8 +19,8 @@ namespace H2PHONE.Core.Services.Notifications
 
         public bool IsConfigured =>
             !string.IsNullOrWhiteSpace(BotToken) &&
-            !string.IsNullOrWhiteSpace(ErrorChatId) &&
-            !string.IsNullOrWhiteSpace(SuccessChatId);
+            !string.IsNullOrWhiteSpace(SystemChatId) &&
+            !string.IsNullOrWhiteSpace(QuotaStatisticsChatId);
 
         public async Task SendNodeErrorAsync(
             string deviceId,
@@ -63,7 +63,7 @@ namespace H2PHONE.Core.Services.Notifications
                 $"https://api.telegram.org/bot{BotToken.Trim()}/sendMessage";
             using HttpResponseMessage response = await _httpClient.PostAsJsonAsync(
                 endpoint,
-                new { chat_id = ErrorChatId.Trim(), text = message },
+                new { chat_id = SystemChatId.Trim(), text = message },
                 cancellationToken
             );
             response.EnsureSuccessStatusCode();
@@ -106,7 +106,7 @@ namespace H2PHONE.Core.Services.Notifications
                 endpoint,
                 new
                 {
-                    chat_id = SuccessChatId.Trim(),
+                    chat_id = QuotaStatisticsChatId.Trim(),
                     text = string.Join(Environment.NewLine, messageLines)
                 },
                 cancellationToken
@@ -135,7 +135,7 @@ namespace H2PHONE.Core.Services.Notifications
 
             return SendMessageAsync(
                 message,
-                online ? SuccessChatId : ErrorChatId,
+                SystemChatId,
                 cancellationToken
             );
         }
@@ -174,7 +174,7 @@ namespace H2PHONE.Core.Services.Notifications
                 endpoint,
                 new
                 {
-                    chat_id = SuccessChatId.Trim(),
+                    chat_id = QuotaStatisticsChatId.Trim(),
                     text = string.Join(Environment.NewLine, messageLines)
                 },
                 cancellationToken
