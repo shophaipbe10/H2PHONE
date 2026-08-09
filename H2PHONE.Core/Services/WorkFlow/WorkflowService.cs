@@ -603,6 +603,13 @@ namespace H2PHONE.Core.Services.WorkFlow
 
                     if (!config.AutoContinueNextDay) return;
 
+                    // Giữ trạng thái chờ ngay khi đã đủ quota. Việc đưa thiết bị về Home
+                    // chỉ là thao tác chuẩn bị và không được che mất trạng thái chờ ngày mới.
+                    await StatusNotifier.NotifyAsync(
+                        onStatusChanged,
+                        "Đang chờ sang ngày mới để tiếp tục chạy"
+                    );
+
                     try
                     {
                         await ADBService.ExecuteAdbAsync(
@@ -622,11 +629,6 @@ namespace H2PHONE.Core.Services.WorkFlow
                             $"Return device to Home before waiting for next day failed: deviceId={deviceId}"
                         );
                     }
-
-                    await StatusNotifier.NotifyAsync(
-                        onStatusChanged,
-                        "Đang chờ sang ngày mới để tiếp tục chạy"
-                    );
 
                     DateTime completedDate = DateTime.Now.Date;
                     while (DateTime.Now.Date == completedDate)
