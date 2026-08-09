@@ -866,7 +866,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             ConnectWifiConfig? config = WorkflowNodeConfigParser
                 .Parse<ConnectWifiConfigWrapper>(node)?
                 .ConnectWifi;
-            string ssid = config?.Ssid?.Trim() ?? string.Empty;
+            string ssid = config?.Ssid ?? string.Empty;
             string password = config?.Password ?? string.Empty;
             if (string.IsNullOrWhiteSpace(ssid))
                 throw new Exception("Kết nối Wi-Fi cần nhập SSID");
@@ -880,11 +880,29 @@ namespace H2PHONE.Core.Services.WorkFlow
             );
             if (IsConnectedToAnyWifi(wifiStatus))
             {
-                await StatusNotifier.NotifyAsync(
-                    onStatusChanged,
-                    "Thiết bị đã kết nối Wi-Fi, bỏ qua kết nối lại"
-                );
-                return;
+                try
+                {
+                    await VerifyDeviceDirectInternetConnectivityAsync(
+                        deviceId,
+                        cancellationToken
+                    );
+                    await StatusNotifier.NotifyAsync(
+                        onStatusChanged,
+                        "Thiết bị đã kết nối Wi-Fi và truy cập được Internet"
+                    );
+                    return;
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch
+                {
+                    await StatusNotifier.NotifyAsync(
+                        onStatusChanged,
+                        "Wi-Fi hiện tại không truy cập được Internet, đang kết nối lại"
+                    );
+                }
             }
 
             await StatusNotifier.NotifyAsync(
@@ -898,9 +916,26 @@ namespace H2PHONE.Core.Services.WorkFlow
             );
             await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
 
+            await StatusNotifier.NotifyAsync(
+                onStatusChanged,
+                "Đang xoá các mạng Wi-Fi đã lưu"
+            );
+            await ForgetSavedWifiNetworksAsync(
+                deviceId,
+                cancellationToken
+            );
+
             string connectOutput = await ADBService.ExecuteAdbAsync(
                 deviceId,
-                ["shell", "cmd", "wifi", "connect-network", ssid, "wpa2", password],
+                [
+                    "shell",
+                    "cmd",
+                    "wifi",
+                    "connect-network",
+                    QuoteAndroidShellArgument(ssid),
+                    "wpa2",
+                    QuoteAndroidShellArgument(password)
+                ],
                 cancellationToken: cancellationToken
             );
 
@@ -912,11 +947,20 @@ namespace H2PHONE.Core.Services.WorkFlow
                     ["shell", "cmd", "wifi", "status"],
                     cancellationToken: cancellationToken
                 );
-                if (IsConnectedToWifi(wifiStatus, ssid))
+                if (await IsConnectedToWifiAsync(
+                    deviceId,
+                    wifiStatus,
+                    ssid,
+                    cancellationToken
+                ))
                 {
+                    await VerifyDeviceDirectInternetConnectivityAsync(
+                        deviceId,
+                        cancellationToken
+                    );
                     await StatusNotifier.NotifyAsync(
                         onStatusChanged,
-                        $"Đã kết nối Wi-Fi {ssid}"
+                        $"Đã kết nối Wi-Fi {ssid} và truy cập được Internet"
                     );
                     return;
                 }
@@ -927,12 +971,131 @@ namespace H2PHONE.Core.Services.WorkFlow
             );
         }
 
-        private static bool IsConnectedToWifi(string status, string ssid) =>
-            status.Contains("Supplicant state: COMPLETED", StringComparison.OrdinalIgnoreCase) &&
-            (
-                status.Contains($"SSID: {ssid},", StringComparison.OrdinalIgnoreCase) ||
-                status.Contains($"SSID: \"{ssid}\"", StringComparison.OrdinalIgnoreCase)
+        private static async Task ForgetSavedWifiNetworksAsync(
+            string deviceId,
+            CancellationToken cancellationToken
+        )
+        {
+            string savedNetworks = await ADBService.ExecuteAdbAsync(
+                deviceId,
+                ["shell", "cmd", "wifi", "list-networks"],
+                cancellationToken: cancellationToken
             );
+
+            MatchCollection networkIdMatches = Regex.Matches(
+                savedNetworks,
+                @"(?m)^\s*(\d+)\s+"
+            );
+
+            foreach (Match match in networkIdMatches)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                await ADBService.ExecuteAdbAsync(
+                    deviceId,
+                    ["shell", "cmd", "wifi", "forget-network", match.Groups[1].Value],
+                    cancellationToken: cancellationToken
+                );
+            }
+        }
+
+        private static async Task<string> VerifyDeviceDirectInternetConnectivityAsync(
+            string deviceId,
+            CancellationToken cancellationToken
+        )
+        {
+            string[] pingTargets = ["1.1.1.1", "8.8.8.8"];
+            foreach (string target in pingTargets)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                try
+                {
+                    string output = await ADBService.ExecuteAdbAsync(
+                        deviceId,
+                        [
+                            "shell",
+                            "ping",
+                            "-c",
+                            "1",
+                            "-W",
+                            "5",
+                            target
+                        ],
+                        cancellationToken: cancellationToken
+                    );
+
+                    if (
+                        output.Contains("bytes from", StringComparison.OrdinalIgnoreCase) &&
+                        !output.Contains("100% packet loss", StringComparison.OrdinalIgnoreCase)
+                    )
+                    {
+                        return target;
+                    }
+                }
+                catch (OperationCanceledException)
+                    when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch
+                {
+                    // Thử địa chỉ Internet kế tiếp từ chính thiết bị.
+                }
+            }
+
+            throw new Exception(
+                $"Thiết bị {deviceId} đã kết nối Wi-Fi nhưng không truy cập được Internet"
+            );
+        }
+
+        private static async Task<bool> IsConnectedToWifiAsync(
+            string deviceId,
+            string status,
+            string ssid,
+            CancellationToken cancellationToken
+        )
+        {
+            bool statusMatches =
+                status.Contains("Supplicant state: COMPLETED", StringComparison.OrdinalIgnoreCase) &&
+                (
+                    status.Contains($"SSID: {ssid},", StringComparison.Ordinal) ||
+                    status.Contains($"SSID: \"{ssid}\"", StringComparison.Ordinal)
+                );
+            if (statusMatches)
+                return true;
+
+            // Một số máy fake WifiInfo/SSID hiển thị. ConnectivityService vẫn giữ
+            // SSID cấu hình thật trong active Wi-Fi NetworkAgentInfo.
+            string connectivity = await ADBService.ExecuteAdbAsync(
+                deviceId,
+                ["shell", "dumpsys", "connectivity"],
+                cancellationToken: cancellationToken
+            );
+            int wifiNetworkIndex = connectivity.IndexOf(
+                "ni{WIFI CONNECTED",
+                StringComparison.OrdinalIgnoreCase
+            );
+            if (wifiNetworkIndex < 0)
+                return false;
+
+            int nextNetworkIndex = connectivity.IndexOf(
+                "NetworkAgentInfo{",
+                wifiNetworkIndex + 1,
+                StringComparison.OrdinalIgnoreCase
+            );
+            string activeWifiNetwork = nextNetworkIndex > wifiNetworkIndex
+                ? connectivity[wifiNetworkIndex..nextNetworkIndex]
+                : connectivity[wifiNetworkIndex..];
+
+            return activeWifiNetwork.Contains(
+                $"SSID=\"{ssid}\"",
+                StringComparison.Ordinal
+            );
+        }
+
+        private static string QuoteAndroidShellArgument(string value) =>
+            $"'{value.Replace("'", "'\\''", StringComparison.Ordinal)}'";
 
         private static bool IsConnectedToAnyWifi(string status) =>
             status.Contains("Supplicant state: COMPLETED", StringComparison.OrdinalIgnoreCase) &&

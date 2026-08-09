@@ -115,6 +115,8 @@
     {
         public string? Mode { get; set; } = "random";
         public int MaxConsecutiveErrors { get; set; } = 3;
+        public bool AutoRestartAfterErrors { get; set; }
+        public double ErrorRestartDelayMinutes { get; set; } = 0;
         public double DelayBetweenCyclesSeconds { get; set; } = 0;
         public string? CodeConfigId { get; set; }
 

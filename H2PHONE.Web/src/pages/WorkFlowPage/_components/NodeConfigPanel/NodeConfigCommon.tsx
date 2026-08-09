@@ -1,5 +1,6 @@
 import { Checkbox, Form, Tooltip } from 'antd'
 import { QuestionCircleOutlined } from '@ant-design/icons'
+import type { ReactNode } from 'react'
 import FloatingField from '@/components/FloatingField'
 import { STYLES } from '@/components/FloatingField/floating-presets'
 import type { AdbNodeType } from '@/types/workFlow.type'
@@ -126,7 +127,7 @@ export function DelayField() {
   return <FloatingField name="delaySeconds" label="Độ trễ trước khi chạy (giây)" type="number" style={STYLES.DEFAULT} />
 }
 
-export function NodeBehaviorOptions({ nodeType }: { nodeType: AdbNodeType }) {
+export function NodeBehaviorOptions({ nodeType, children }: { nodeType: AdbNodeType; children?: ReactNode }) {
   const canCompleteCycle = nodeType !== 'start' && nodeType !== 'end' && nodeType !== 'workflow_cycle'
   const form = Form.useFormInstance()
 
@@ -138,6 +139,8 @@ export function NodeBehaviorOptions({ nodeType }: { nodeType: AdbNodeType }) {
 
   return (
     <section className="space-y-4 rounded-2xl border border-[#AAD6FF] bg-white p-4">
+      {children}
+
       {nodeType !== 'workflow_cycle' && (
         <Form.Item className="!mb-0" name="checkOnlineFromThisNode" valuePropName="checked" initialValue={false}>
           <Checkbox>
@@ -152,15 +155,10 @@ export function NodeBehaviorOptions({ nodeType }: { nodeType: AdbNodeType }) {
       )}
 
       {nodeType === 'workflow_cycle' && (
-        <Form.Item
-          className="!mb-0"
-          name={['workflowCycle', 'autoContinueNextDay']}
-          valuePropName="checked"
-          initialValue={false}
-        >
+        <Form.Item className="!mb-0" name={['workflowCycle', 'autoContinueNextDay']} valuePropName="checked" initialValue={false}>
           <Checkbox>
             <span className="inline-flex items-center gap-2">
-              Tự động chờ và chạy tiếp sang ngày mới
+              Chạy tiếp sang ngày mới
               <Tooltip title="Khi hoàn thành toàn bộ target trong ngày, thiết bị giữ trạng thái chờ và tự chạy lại sau 00:00. Khi sang ngày mới, tiến độ Reg và No Reg đều được tính lại từ đầu, kể cả ngày trước chưa đủ target. Bỏ chọn để kết thúc workflow như bình thường.">
                 <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
               </Tooltip>
@@ -194,12 +192,7 @@ export function NodeBehaviorOptions({ nodeType }: { nodeType: AdbNodeType }) {
         </>
       )}
 
-      <Form.Item
-        className="!mb-0"
-        name="notifyTelegramOnError"
-        valuePropName="checked"
-        initialValue={false}
-      >
+      <Form.Item className="!mb-0" name="notifyTelegramOnError" valuePropName="checked" initialValue={false}>
         <Checkbox>
           <span className="inline-flex items-center gap-2">
             Báo Telegram khi lỗi

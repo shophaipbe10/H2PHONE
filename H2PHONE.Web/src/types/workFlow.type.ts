@@ -151,6 +151,8 @@ export type WorkflowCycleLink = QuotaLinkItem & {
 export type WorkflowCycleConfig = {
   mode?: 'random' | 'sequential'
   maxConsecutiveErrors?: number
+  autoRestartAfterErrors?: boolean
+  errorRestartDelayMinutes?: number
   delayBetweenCyclesSeconds?: number
   codeConfigId?: string
   telegramProgressInterval?: number

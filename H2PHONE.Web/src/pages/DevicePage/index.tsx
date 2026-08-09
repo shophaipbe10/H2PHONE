@@ -10,7 +10,7 @@ import {
   StopOutlined,
 } from '@ant-design/icons'
 import { Form, message } from 'antd'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import type { DeviceActionLoading, DeviceModel, DeviceModelWithRealtime } from '@/types/devices.types'
 import DeviceTable from './_components/DeviceTable'
 import DeviceRandomModal from './_components/DeviceRandomModal'
@@ -100,13 +100,10 @@ export default function DevicePage() {
     return [...new Set([...serverRunningDeviceIds, ...startingWorkflowDeviceIds])]
   }, [serverRunningDeviceIds, startingWorkflowDeviceIds])
 
-  useEffect(() => {
+  const activeGracefulStopDeviceIds = useMemo(() => {
     const runningDeviceIdSet = new Set(runningWorkflowDeviceIds)
-    setGracefulStopDeviceIds((current) => {
-      const next = current.filter((deviceId) => runningDeviceIdSet.has(deviceId))
-      return next.length === current.length ? current : next
-    })
-  }, [runningWorkflowDeviceIds])
+    return gracefulStopDeviceIds.filter((deviceId) => runningDeviceIdSet.has(deviceId))
+  }, [gracefulStopDeviceIds, runningWorkflowDeviceIds])
 
   const workflowOptions = useMemo(() => {
     return workflows.map((item) => ({
@@ -167,6 +164,7 @@ export default function DevicePage() {
     const workflowId = selectedWorkflowId
     const targetDeviceIds = [...workflowTargetDeviceIds]
 
+    setGracefulStopDeviceIds((current) => current.filter((id) => !targetDeviceIds.includes(id)))
     setStartingWorkflowDeviceIds((current) => [...new Set([...current, ...targetDeviceIds])])
 
     // Đóng modal chọn workflow ngay khi người dùng bấm Chạy.
@@ -389,7 +387,7 @@ export default function DevicePage() {
                 ? 'continue'
                 : null
         }
-        gracefulStopDeviceIds={gracefulStopDeviceIds}
+        gracefulStopDeviceIds={activeGracefulStopDeviceIds}
         runningWorkflowDeviceIds={runningWorkflowDeviceIds}
         onOpenRandom={handleOpenRandom}
         onOpenWorkflow={handleOpenWorkflowModal}

@@ -226,6 +226,8 @@ export const DEFAULT_NODE_CONFIG: Record<AdbNodeType, any> = {
     workflowCycle: {
       mode: 'random',
       maxConsecutiveErrors: 3,
+      autoRestartAfterErrors: false,
+      errorRestartDelayMinutes: 0,
       delayBetweenCyclesSeconds: 0,
       codeConfigId: '',
       telegramProgressInterval: 0,

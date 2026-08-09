@@ -51,6 +51,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
   const selectedBy = Form.useWatch('by', form)
   const selectedScheduleId = Form.useWatch(['workflowCycle', 'scheduleConfigId'], form)
   const enableChildWorkflowTrigger = Form.useWatch(['workflowCycle', 'enableChildWorkflowTrigger'], form)
+  const autoRestartAfterErrors = Form.useWatch(['workflowCycle', 'autoRestartAfterErrors'], form)
   const { data: providerConfig } = useGetProviderConfigQuery(undefined, {
     skip: selectedNode?.data.type !== 'workflow_cycle',
   })
@@ -177,7 +178,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
           <Form className="flex flex-col gap-4 [&_.ant-form-item]:mb-0" form={form} layout="vertical">
             <FloatingField name="actionText" label="Nội dung hành động" type="textarea" style={STYLES.DEFAULT} />
 
-            <NodeBehaviorOptions nodeType={nodeType} />
+            {nodeType !== 'workflow_cycle' && <NodeBehaviorOptions nodeType={nodeType} />}
 
             {nodeType === 'start_app' && (
               <div className="flex flex-col gap-4">
@@ -379,12 +380,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                 />
                 <FloatingField name="regex" label="Regex tự sinh" type="textarea" style={STYLES.DEFAULT} />
                 <FloatingField name="saveAs" label="Tên biến lưu (ví dụ: customerId)" required style={STYLES.DEFAULT} />
-                <FloatingField
-                  name="fallbackValue"
-                  label="Giá trị fallback khi không tìm thấy"
-                  type="textarea"
-                  style={STYLES.DEFAULT}
-                />
+                <FloatingField name="fallbackValue" label="Giá trị fallback khi không tìm thấy" type="textarea" style={STYLES.DEFAULT} />
                 <FloatingField name="timeoutSeconds" label="Thời gian chờ tìm phần tử (giây)" type="number" style={STYLES.DEFAULT} />
               </div>
             )}
@@ -488,30 +484,16 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                     <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
                   </Tooltip>
                 </div>
-                <FloatingField
-                  name={['workflowCycle', 'mode']}
-                  label="Cách chọn code"
-                  type="select"
-                  options={[
-                    { label: 'Ngẫu nhiên', value: 'random' },
-                    { label: 'Tuần tự', value: 'sequential' },
-                  ]}
-                  style={STYLES.DEFAULT}
-                />
-                <FloatingField
-                  name={['workflowCycle', 'maxConsecutiveErrors']}
-                  label="Dừng sau số lỗi liên tiếp"
-                  type="number"
-                  required
-                  style={STYLES.DEFAULT}
-                />
-                <FloatingField
-                  name={['workflowCycle', 'telegramProgressInterval']}
-                  label="Gửi thống kê Telegram mỗi (lượt)"
-                  type="number"
-                  rules={[{ type: 'number', min: 0, message: 'Nhập 0 để tắt hoặc số lượt lớn hơn 0' }]}
-                  style={STYLES.DEFAULT}
-                />
+                <NodeBehaviorOptions nodeType={nodeType}>
+                  <div className="text-sm font-bold text-[var(--text-primary)]">Thông báo và tiếp tục</div>
+                  <FloatingField
+                    name={['workflowCycle', 'telegramProgressInterval']}
+                    label="Gửi thống kê Telegram mỗi (lượt)"
+                    type="number"
+                    rules={[{ type: 'number', min: 0, message: 'Nhập 0 để tắt hoặc số lượt lớn hơn 0' }]}
+                    style={STYLES.DEFAULT}
+                  />
+                </NodeBehaviorOptions>
                 <section className="flex flex-col gap-4 rounded-2xl border border-[#AAD6FF] bg-white p-4">
                   <div>
                     <div className="text-sm font-bold text-[var(--text-primary)]">Nguồn code và lịch lượt</div>
@@ -519,6 +501,16 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                       Mã, hạn mức và tên lượt lấy từ trang Cấu hình nhà cung cấp; bước này chỉ chọn cấu hình và gán luồng chạy.
                     </div>
                   </div>
+                  <FloatingField
+                    name={['workflowCycle', 'mode']}
+                    label="Cách chọn code"
+                    type="select"
+                    options={[
+                      { label: 'Ngẫu nhiên', value: 'random' },
+                      { label: 'Tuần tự', value: 'sequential' },
+                    ]}
+                    style={STYLES.DEFAULT}
+                  />
                   <FloatingField
                     name={['workflowCycle', 'codeConfigId']}
                     label="Bộ code mặc định"
@@ -576,12 +568,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                       <div className="flex flex-col gap-3">
                         {ruleFields.map((ruleField) => (
                           <div key={ruleField.key} className="flex flex-col gap-3 rounded-xl bg-[var(--bg-layout)] p-3">
-                            <Form.Item
-                              name={[ruleField.name, 'enabled']}
-                              valuePropName="checked"
-                              initialValue={true}
-                              className="!mb-0"
-                            >
+                            <Form.Item name={[ruleField.name, 'enabled']} valuePropName="checked" initialValue={true} className="!mb-0">
                               <Checkbox>Chạy luồng theo tên lượt này</Checkbox>
                             </Form.Item>
                             <FloatingField
@@ -639,9 +626,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                           <ActionButton
                             variant="secondary"
                             disabled={!selectedSchedule}
-                            onClick={() =>
-                              add({ enabled: true, scheduleGroupId: '', runType: 'reg', workflowId: '', childWorkflowId: '' })
-                            }
+                            onClick={() => add({ enabled: true, scheduleGroupId: '', runType: 'reg', workflowId: '', childWorkflowId: '' })}
                           >
                             + Gán luồng cho tên lượt
                           </ActionButton>
@@ -852,6 +837,42 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                     </Form.List>
                   </div>
                 )}
+
+                <section className="flex flex-col gap-4 rounded-2xl border border-[#AAD6FF] bg-white p-4">
+                  <div className="text-sm font-bold text-[var(--text-primary)]">Thời gian và xử lý lỗi</div>
+                  <FloatingField
+                    name={['workflowCycle', 'maxConsecutiveErrors']}
+                    label="Ngưỡng số lỗi liên tiếp"
+                    type="number"
+                    required
+                    style={STYLES.DEFAULT}
+                  />
+                  <Form.Item
+                    className="!mb-0"
+                    name={['workflowCycle', 'autoRestartAfterErrors']}
+                    valuePropName="checked"
+                    initialValue={false}
+                  >
+                    <Checkbox>Tự chạy lại sau khi đạt ngưỡng lỗi</Checkbox>
+                  </Form.Item>
+                  {autoRestartAfterErrors && (
+                    <FloatingField
+                      name={['workflowCycle', 'errorRestartDelayMinutes']}
+                      label="Thời gian chờ chạy lại (phút)"
+                      type="number"
+                      required
+                      rules={[{ type: 'number', min: 0, message: 'Số phút phải lớn hơn hoặc bằng 0' }]}
+                      style={STYLES.DEFAULT}
+                    />
+                  )}
+                  <DelayField />
+                  <FloatingField
+                    name={['workflowCycle', 'delayBetweenCyclesSeconds']}
+                    label="Thời gian chạy tiếp theo (giây)"
+                    type="number"
+                    style={STYLES.DEFAULT}
+                  />
+                </section>
               </div>
             )}
 
@@ -900,7 +921,8 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
             {nodeType === 'connect_wifi' && (
               <div className="flex flex-col gap-4">
                 <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
-                  Nếu thiết bị đang kết nối Wi-Fi thì node bỏ qua. Nếu chưa kết nối mạng nào, hệ thống tự bật Wi-Fi và kết nối bằng SSID/mật khẩu đã nhập.
+                  Nếu thiết bị đang kết nối Wi-Fi thì node bỏ qua. Nếu chưa kết nối mạng nào, hệ thống tự bật Wi-Fi và kết nối bằng SSID/mật
+                  khẩu đã nhập.
                 </div>
                 <FloatingField name={['connectWifi', 'ssid']} label="Tên Wi-Fi (SSID)" required style={STYLES.DEFAULT} />
                 <FloatingField name={['connectWifi', 'password']} label="Mật khẩu Wi-Fi" required style={STYLES.DEFAULT} />
@@ -913,15 +935,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
               </div>
             )}
 
-            {nodeType !== 'start' && nodeType !== 'end' && <DelayField />}
-            {nodeType === 'workflow_cycle' && (
-              <FloatingField
-                name={['workflowCycle', 'delayBetweenCyclesSeconds']}
-                label="Chờ trước khi chạy lượt tiếp theo (giây)"
-                type="number"
-                style={STYLES.DEFAULT}
-              />
-            )}
+            {nodeType !== 'start' && nodeType !== 'end' && nodeType !== 'workflow_cycle' && <DelayField />}
           </Form>
 
           {nodeType === 'change_phone' && (

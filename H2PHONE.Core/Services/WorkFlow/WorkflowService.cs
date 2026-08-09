@@ -844,7 +844,32 @@ namespace H2PHONE.Core.Services.WorkFlow
                             }
                         }
 
-                        throw cycleException;
+                        double restartDelayMinutes = Math.Max(
+                            0,
+                            config.ErrorRestartDelayMinutes
+                        );
+                        if (!config.AutoRestartAfterErrors)
+                            throw cycleException;
+
+                        await StatusNotifier.NotifyAsync(
+                            onStatusChanged,
+                            $"Đã lỗi {maxErrors} lượt liên tiếp, chờ " +
+                            $"{restartDelayMinutes:0.##} phút để chạy lại vòng lặp"
+                        );
+                        if (restartDelayMinutes > 0)
+                        {
+                            await Task.Delay(
+                                TimeSpan.FromMinutes(restartDelayMinutes),
+                                cancellationToken
+                            );
+                        }
+
+                        consecutiveErrors = 0;
+                        reportedNodeErrors.Clear();
+                        await StatusNotifier.NotifyAsync(
+                            onStatusChanged,
+                            "Đã hết thời gian chờ, tiếp tục chạy vòng lặp"
+                        );
                     }
                     continue;
                 }
