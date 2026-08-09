@@ -19,6 +19,7 @@ type Props = {
   devices: DeviceModelWithRealtime[]
   selectedDevices: string[]
   runningWorkflowDeviceIds: string[]
+  gracefulStopDeviceIds: string[]
   actionsOpen: boolean
   actionLoading: DeviceActionLoading
   onSelectedDevicesChange: (deviceIds: string[]) => void
@@ -35,6 +36,7 @@ export default function DevicesTab({
   devices,
   selectedDevices,
   runningWorkflowDeviceIds,
+  gracefulStopDeviceIds,
   actionsOpen,
   actionLoading,
   onSelectedDevicesChange,
@@ -49,6 +51,7 @@ export default function DevicesTab({
   const deviceIds = useMemo(() => devices.map(getDeviceKey), [devices])
   const selectedDeviceSet = useMemo(() => new Set(selectedDevices), [selectedDevices])
   const runningDeviceSet = useMemo(() => new Set(runningWorkflowDeviceIds), [runningWorkflowDeviceIds])
+  const gracefulStopDeviceSet = useMemo(() => new Set(gracefulStopDeviceIds), [gracefulStopDeviceIds])
   const allSelected = deviceIds.length > 0 && deviceIds.every((deviceId) => selectedDeviceSet.has(deviceId))
 
   return (
@@ -137,7 +140,9 @@ export default function DevicesTab({
           const serial = getDeviceKey(device)
           const isOnline = getPhoneStatusColor(device) === 'success'
           const selected = selectedDeviceSet.has(serial)
-          const isRunning = runningDeviceSet.has(serial)
+          const workflowHasStopped = device.descriptionStatus?.trim().startsWith('Đã dừng') === true
+          const isRunning = runningDeviceSet.has(serial) && !workflowHasStopped
+          const isGracefulStopRequested = gracefulStopDeviceSet.has(serial)
           return (
             <label
               key={serial}
@@ -167,8 +172,11 @@ export default function DevicesTab({
                   {isOnline ? 'Online' : 'Offline'}
                 </Badge>
                 {isRunning && (
-                  <Badge tone="processing" className="!px-2.5 !py-1.5 !text-xs !font-semibold">
-                    Đang chạy
+                  <Badge
+                    tone={isGracefulStopRequested ? 'warning' : 'processing'}
+                    className="!px-2.5 !py-1.5 !text-xs !font-semibold"
+                  >
+                    {isGracefulStopRequested ? 'Chờ dừng' : 'Đang chạy'}
                   </Badge>
                 )}
               </div>

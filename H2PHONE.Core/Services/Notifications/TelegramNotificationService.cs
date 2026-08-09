@@ -140,6 +140,33 @@ namespace H2PHONE.Core.Services.Notifications
             );
         }
 
+        public Task SendAdbConnectionChangedAsync(
+            string deviceId,
+            WorkflowNodeRequest node,
+            bool connected,
+            CancellationToken cancellationToken = default
+        )
+        {
+            string actionText = string.IsNullOrWhiteSpace(node.ActionText)
+                ? node.Type
+                : node.ActionText.Trim();
+            string message = string.Join(Environment.NewLine,
+            [
+                connected
+                    ? "✅ H2 PHONE - ADB đã hoạt động lại"
+                    : "⚠️ H2 PHONE - ADB đang được reset hoặc mất kết nối tạm thời",
+                $"Device: {deviceId}",
+                $"Node đang chờ: {actionText}",
+                $"Node ID: {node.Id}",
+                connected
+                    ? "Workflow tiếp tục chạy lại node đang dở."
+                    : "Workflow đang giữ nguyên node và chờ ADB kết nối lại.",
+                $"Thời gian: {FormatTelegramTime()}"
+            ]);
+
+            return SendMessageAsync(message, SystemChatId, cancellationToken);
+        }
+
         public async Task SendAllQuotasCompletedAsync(
             string deviceId,
             WorkflowNodeRequest node,

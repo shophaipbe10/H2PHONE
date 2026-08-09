@@ -52,6 +52,7 @@ export default function DeviceMirrorControlCenter({
   const [workflowOpen, setWorkflowOpen] = useState(false)
   const [selectedWorkflowId, setSelectedWorkflowId] = useState<string>()
   const [startingWorkflowDeviceIds, setStartingWorkflowDeviceIds] = useState<string[]>([])
+  const [gracefulStopDeviceIds, setGracefulStopDeviceIds] = useState<string[]>([])
   const [actionLoading, setActionLoading] = useState<DeviceActionLoading>(null)
 
   const { data: workflows = [], isLoading: workflowsLoading } = useGetWorkflowsQuery(undefined, { skip: !workflowOpen })
@@ -64,6 +65,10 @@ export default function DeviceMirrorControlCenter({
     () => [...new Set([...serverRunningDeviceIds, ...startingWorkflowDeviceIds])],
     [serverRunningDeviceIds, startingWorkflowDeviceIds],
   )
+  const activeGracefulStopDeviceIds = useMemo(() => {
+    const runningDeviceIdSet = new Set(runningWorkflowDeviceIds)
+    return gracefulStopDeviceIds.filter((deviceId) => runningDeviceIdSet.has(deviceId))
+  }, [gracefulStopDeviceIds, runningWorkflowDeviceIds])
   const workflowOptions = useMemo(
     () => workflows.map((workflow) => ({ label: workflow.name, value: workflow.id })),
     [workflows],
@@ -79,6 +84,7 @@ export default function DeviceMirrorControlCenter({
     if (!selectedWorkflowId || selectedDevices.length === 0) return
     const workflowId = selectedWorkflowId
     const targetDeviceIds = [...selectedDevices]
+    setGracefulStopDeviceIds((current) => current.filter((deviceId) => !targetDeviceIds.includes(deviceId)))
     setStartingWorkflowDeviceIds((current) => [...new Set([...current, ...targetDeviceIds])])
     setWorkflowOpen(false)
     setSelectedWorkflowId(undefined)
@@ -109,8 +115,11 @@ export default function DeviceMirrorControlCenter({
         (afterCurrentCycle ? stopWorkflowAfterCycle(deviceId) : stopWorkflow(deviceId)).unwrap(),
       ))
       const successfulCount = results.filter((result) => result.success).length
-      if (!afterCurrentCycle && successfulCount > 0) {
-        const successfulDeviceIds = targetDeviceIds.filter((_, index) => results[index]?.success)
+      const successfulDeviceIds = targetDeviceIds.filter((_, index) => results[index]?.success)
+      if (afterCurrentCycle && successfulDeviceIds.length > 0) {
+        setGracefulStopDeviceIds((current) => [...new Set([...current, ...successfulDeviceIds])])
+      } else if (!afterCurrentCycle && successfulDeviceIds.length > 0) {
+        setGracefulStopDeviceIds((current) => current.filter((deviceId) => !successfulDeviceIds.includes(deviceId)))
         onSelectedDevicesChange(selectedDevices.filter((deviceId) => !successfulDeviceIds.includes(deviceId)))
       }
       showBulkWorkflowActionResult(action, successfulCount, targetDeviceIds.length)
@@ -128,7 +137,9 @@ export default function DeviceMirrorControlCenter({
     setActionLoading('continue')
     try {
       const results = await Promise.all(targetDeviceIds.map((deviceId) => continueWorkflowAfterCycle(deviceId).unwrap()))
-      const continuedCount = results.filter((result) => result.success).length
+      const continuedDeviceIds = targetDeviceIds.filter((_, index) => results[index]?.success)
+      const continuedCount = continuedDeviceIds.length
+      setGracefulStopDeviceIds((current) => current.filter((deviceId) => !continuedDeviceIds.includes(deviceId)))
       message.success(`Đã gửi thao tác tới ${continuedCount}/${targetDeviceIds.length} thiết bị`)
     } catch (error) {
       notiError(error, 'Tiếp tục luồng thất bại')
@@ -170,6 +181,7 @@ export default function DeviceMirrorControlCenter({
             devices={devices}
             selectedDevices={selectedDevices}
             runningWorkflowDeviceIds={runningWorkflowDeviceIds}
+            gracefulStopDeviceIds={activeGracefulStopDeviceIds}
             actionsOpen={actionsOpen}
             actionLoading={actionLoading}
             onSelectedDevicesChange={onSelectedDevicesChange}

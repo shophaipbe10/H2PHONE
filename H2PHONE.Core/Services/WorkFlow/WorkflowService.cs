@@ -1177,33 +1177,13 @@ namespace H2PHONE.Core.Services.WorkFlow
                 checkOnlineValue is true &&
                 !IsDeviceReady(deviceId))
             {
-                await StatusNotifier.NotifyAsync(
-                    onStatusChanged,
-                    $"{actionText} - thiết bị offline, đang chờ kết nối lại"
-                );
-                await TrySendConnectionNotificationAsync(
+                await WaitForDeviceReadyAsync(
                     deviceId,
                     node,
-                    false,
+                    actionText,
+                    adbInterrupted: false,
                     onError,
-                    cancellationToken
-                );
-
-                while (!IsDeviceReady(deviceId))
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    await Task.Delay(TimeSpan.FromSeconds(5), cancellationToken);
-                }
-
-                await StatusNotifier.NotifyAsync(
                     onStatusChanged,
-                    $"{actionText} - thiết bị đã online, tiếp tục chạy node hiện tại"
-                );
-                await TrySendConnectionNotificationAsync(
-                    deviceId,
-                    node,
-                    true,
-                    onError,
                     cancellationToken
                 );
             }
@@ -1261,6 +1241,20 @@ namespace H2PHONE.Core.Services.WorkFlow
                 {
                     if (finishBeforeStopping && cancellationToken.IsCancellationRequested)
                         throw new OperationCanceledException(cancellationToken);
+
+                    if (IsAdbConnectionFailure(exception))
+                    {
+                        await WaitForDeviceReadyAsync(
+                            deviceId,
+                            node,
+                            actionText,
+                            adbInterrupted: true,
+                            onError,
+                            onStatusChanged,
+                            cancellationToken
+                        );
+                        continue;
+                    }
 
                     onError?.Invoke(
                         exception,
@@ -1353,6 +1347,70 @@ namespace H2PHONE.Core.Services.WorkFlow
             }
         }
 
+        private async Task WaitForDeviceReadyAsync(
+            string deviceId,
+            WorkflowNodeRequest node,
+            string actionText,
+            bool adbInterrupted,
+            Action<Exception, string>? onError,
+            Func<string, string?, Task>? onStatusChanged,
+            CancellationToken cancellationToken
+        )
+        {
+            string waitingStatus = adbInterrupted
+                ? $"{actionText} - ADB bị reset hoặc mất tạm thời, đang giữ node và chờ kết nối lại"
+                : $"{actionText} - thiết bị offline, đang chờ kết nối lại";
+            await StatusNotifier.NotifyAsync(onStatusChanged, waitingStatus);
+            await TrySendConnectionNotificationAsync(
+                deviceId,
+                node,
+                online: false,
+                adbInterrupted,
+                onError,
+                cancellationToken
+            );
+
+            while (!IsDeviceReady(deviceId))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                await Task.Delay(TimeSpan.FromSeconds(5), cancellationToken);
+            }
+
+            string resumedStatus = adbInterrupted
+                ? $"{actionText} - ADB đã hoạt động lại, tiếp tục chạy lại node hiện tại"
+                : $"{actionText} - thiết bị đã online, tiếp tục chạy node hiện tại";
+            await StatusNotifier.NotifyAsync(onStatusChanged, resumedStatus);
+            await TrySendConnectionNotificationAsync(
+                deviceId,
+                node,
+                online: true,
+                adbInterrupted,
+                onError,
+                cancellationToken
+            );
+        }
+
+        private static bool IsAdbConnectionFailure(Exception exception)
+        {
+            string message = exception.ToString();
+            string[] connectionErrors =
+            [
+                "protocol fault",
+                "connection reset",
+                "daemon not running",
+                "daemon started successfully",
+                "device not found",
+                "device offline",
+                "no devices/emulators found",
+                "cannot connect to daemon",
+                "failed to start daemon",
+                "server version doesn't match"
+            ];
+
+            return connectionErrors.Any(error =>
+                message.Contains(error, StringComparison.OrdinalIgnoreCase));
+        }
+
         private static bool IsDeviceReady(string deviceId)
         {
             try
@@ -1367,18 +1425,31 @@ namespace H2PHONE.Core.Services.WorkFlow
             string deviceId,
             WorkflowNodeRequest node,
             bool online,
+            bool adbInterrupted,
             Action<Exception, string>? onError,
             CancellationToken cancellationToken
         )
         {
             try
             {
-                await _telegramNotificationService.SendDeviceConnectionChangedAsync(
-                    deviceId,
-                    node,
-                    online,
-                    cancellationToken
-                );
+                if (adbInterrupted)
+                {
+                    await _telegramNotificationService.SendAdbConnectionChangedAsync(
+                        deviceId,
+                        node,
+                        online,
+                        cancellationToken
+                    );
+                }
+                else
+                {
+                    await _telegramNotificationService.SendDeviceConnectionChangedAsync(
+                        deviceId,
+                        node,
+                        online,
+                        cancellationToken
+                    );
+                }
             }
             catch (OperationCanceledException)
             {
