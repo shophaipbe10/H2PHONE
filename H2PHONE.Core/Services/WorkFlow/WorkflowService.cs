@@ -541,6 +541,7 @@ namespace H2PHONE.Core.Services.WorkFlow
 
             int consecutiveErrors = 0;
             int maxErrors = Math.Max(1, config.MaxConsecutiveErrors);
+            List<string> consecutiveErrorDetails = new();
             Dictionary<string, string> reportedNodeErrors =
                 new(StringComparer.OrdinalIgnoreCase);
             CancellationToken cancellationToken = _workflowCancellationService.GetToken(deviceId);
@@ -815,10 +816,26 @@ namespace H2PHONE.Core.Services.WorkFlow
                     await _linkQuotaService.ReleaseAsync(reservation.Token);
                     childVariables.Remove("linkQuotaToken");
                     consecutiveErrors++;
+                    string failedNode = childVariables.TryGetValue("lastFailedNodeAction", out object? failedAction)
+                        ? failedAction?.ToString() ?? "Không xác định"
+                        : "Không xác định";
+                    string failedNodeType = childVariables.TryGetValue("lastFailedNodeType", out object? failedType)
+                        ? failedType?.ToString() ?? "không xác định"
+                        : "không xác định";
+                    string failedMessage = childVariables.TryGetValue("lastWorkflowNodeError", out object? lastError)
+                        ? lastError?.ToString() ?? "Workflow chưa đi tới node chốt lượt"
+                        : "Workflow chưa đi tới node chốt lượt";
+                    consecutiveErrorDetails.Add(
+                        $"Lượt lỗi {consecutiveErrors}: {failedNode} ({failedNodeType}) - {failedMessage}"
+                    );
                     if (consecutiveErrors >= maxErrors)
                     {
+                        string errorDetails = string.Join(Environment.NewLine, consecutiveErrorDetails);
                         Exception cycleException = new(
-                            $"Dừng vòng lặp sau {maxErrors} lượt lỗi liên tiếp trên device {deviceId}"
+                            $"Dừng vòng lặp sau {maxErrors} lượt lỗi liên tiếp trên device {deviceId}." +
+                            Environment.NewLine +
+                            "Chi tiết các lượt lỗi:" + Environment.NewLine +
+                            errorDetails
                         );
 
                         if (configWrapper?.NotifyTelegramOnError == true)
@@ -867,6 +884,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                         }
 
                         consecutiveErrors = 0;
+                        consecutiveErrorDetails.Clear();
                         reportedNodeErrors.Clear();
                         await StatusNotifier.NotifyAsync(
                             onStatusChanged,
@@ -928,6 +946,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 }
 
                 consecutiveErrors = 0;
+                consecutiveErrorDetails.Clear();
 
                 // Without an explicit trigger node, run the configured child workflow after
                 // the parent workflow has fully ended.
@@ -1341,6 +1360,11 @@ namespace H2PHONE.Core.Services.WorkFlow
                         actionText,
                         message = exception.Message
                     });
+
+                    variables["lastWorkflowNodeError"] = exception.Message;
+                    variables["lastFailedNodeAction"] = actionText;
+                    variables["lastFailedNodeType"] = node.Type;
+                    variables["lastFailedNodeId"] = node.Id;
 
                     return false;
                 }
