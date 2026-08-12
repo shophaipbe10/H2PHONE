@@ -6,12 +6,14 @@ import Badge from '@/components/Badge'
 import FloatingField from '@/components/FloatingField'
 import HiddenFormField from '@/components/FloatingField/components/HiddenFormField'
 import { STYLES } from '@/components/FloatingField/floating-presets'
-import type { ProviderConfig, ProviderConfigTabKey } from '@/types/providerConfig.type'
+import type { ProviderApiKey, ProviderConfig, ProviderConfigTabKey } from '@/types/providerConfig.type'
 import { DeleteOutlined, DownOutlined, PlusOutlined, SettingOutlined } from '@ant-design/icons'
 import { Button, Card, Divider, Form, Switch } from 'antd'
 import { createProviderApiKey, createProviderByType } from '../../providerConfig.factory'
 import { ConfigSection, GmailProviderFields, PhoneProviderFields, ProviderGetMeFields, ProxyProviderFields } from './ProviderTypeFields'
 import { useDeleteConfirmAction } from '@/hooks/useDeleteConfirmAction'
+import { useGetDevicesQuery } from '@/services/devices.service'
+import { getDeviceKey } from '@/utils/device'
 
 type Props = {
   title: string
@@ -226,6 +228,14 @@ function ProviderFields({ type, fieldName, index, onRemove }: ProviderFieldsProp
 
 function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fieldName: number }) {
   const { confirmDelete } = useDeleteConfirmAction()
+  const form = Form.useFormInstance<ProviderConfig>()
+  const { data: devices = [], isFetching: devicesLoading } = useGetDevicesQuery()
+  const apiKeys: ProviderApiKey[] = Form.useWatch([type, 'providers', fieldName, 'apiKeys'], form) ?? []
+  const selectedDeviceIds = new Set(apiKeys.map((item) => item?.deviceId).filter(Boolean))
+  const deviceOptions = devices
+    .map((device) => getDeviceKey(device))
+    .filter((deviceId): deviceId is string => Boolean(deviceId))
+    .map((deviceId) => ({ label: deviceId, value: deviceId }))
   const handleRemoveKey = (keyFieldName: number, remove: RemoveListItem) => {
     remove(keyFieldName)
   }
@@ -239,7 +249,7 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
               {fields.map((field, index) => (
                 <div
                   key={field.key}
-                  className="grid grid-cols-1 gap-4 rounded-xl border border-[#AAD6FF] bg-slate-50/60 p-4 md:grid-cols-[1fr_1.4fr_32px] md:items-center"
+                  className="grid grid-cols-1 gap-4 rounded-xl border border-[#AAD6FF] bg-slate-50/60 p-4 md:grid-cols-[1fr_1.4fr_1.2fr_32px] md:items-center"
                 >
                   <HiddenFormField name={[field.name, 'id']} />
 
@@ -258,6 +268,19 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
                     type="password"
                     required
                     style={STYLES.DEFAULT}
+                  />
+
+                  <FloatingField
+                    name={[field.name, 'deviceId']}
+                    watchName={[type, 'providers', fieldName, 'apiKeys', field.name, 'deviceId']}
+                    label="Thiết bị"
+                    type="select"
+                    required
+                    options={deviceOptions.filter(
+                      (option) => option.value === apiKeys[field.name]?.deviceId || !selectedDeviceIds.has(option.value),
+                    )}
+                    style={STYLES.DEFAULT}
+                    config={{ loading: devicesLoading, select: { showSearch: true } }}
                   />
 
                   <Button

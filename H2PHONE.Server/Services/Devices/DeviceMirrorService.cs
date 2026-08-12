@@ -7,6 +7,7 @@ using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using H2PHONE.Core.Services.Android;
 
 namespace H2PHONE.Server.Services.Devices;
 
@@ -20,6 +21,7 @@ public sealed class DeviceMirrorService
         "KEYCODE_DPAD_UP", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_RIGHT"
     };
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _active = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, ScrcpyControlChannel> _controlChannels = new(StringComparer.OrdinalIgnoreCase);
 
     public async Task StreamAsync(string serial, WebSocket webSocket, int maxSize, int maxFps, CancellationToken cancellationToken)
     {
@@ -48,7 +50,7 @@ public sealed class DeviceMirrorService
             await RunAdbAsync(serial, ["forward", $"tcp:{port}", $"localabstract:scrcpy_{scid}"], sessionToken);
             server = StartServer(serial, scid, maxSize, maxFps, serverLog);
             await Task.Delay(500, sessionToken);
-            await ConnectAndForwardAsync(port, webSocket, sessionToken);
+            await ConnectAndForwardAsync(serial, port, webSocket, sessionToken);
         }
         catch (Exception error) when (!sessionToken.IsCancellationRequested)
         {
@@ -81,20 +83,89 @@ public sealed class DeviceMirrorService
             "double_tap" => RunDoubleTapAsync(serial, x, y, cancellationToken),
             "swipe" => RunAdbAsync(serial, ["shell", "input", "swipe", x.ToString(), y.ToString(), x2.ToString(), y2.ToString(), Math.Clamp(duration, 50, 5000).ToString()], cancellationToken),
             "key" when AllowedKeyCodes.Contains(keyCode) => RunAdbAsync(serial, ["shell", "input", "keyevent", keyCode], cancellationToken),
-            "typing_key" when IsAsciiLetter(text) => RunTypingKeyAsync(serial, text[0], cancellationToken),
-            "text" when !string.IsNullOrEmpty(text) && text.Length <= 64 => RunAdbAsync(serial, ["shell", "input", "text", EscapeInputText(text)], cancellationToken),
+            "typing_key" when IsAsciiLetter(text) => SendTypingKeyAsync(serial, text[0], cancellationToken),
+            "text" when !string.IsNullOrEmpty(text) && text.Length <= 64 => SendTextAsync(serial, text, cancellationToken),
             _ => throw new ArgumentException("Thao tác điều khiển không hợp lệ.")
         };
 
     private static bool IsAsciiLetter(string text) =>
         text.Length == 1 && ((text[0] >= 'a' && text[0] <= 'z') || (text[0] >= 'A' && text[0] <= 'Z'));
 
-    private static Task RunTypingKeyAsync(string serial, char character, CancellationToken cancellationToken)
+    private async Task SendTypingKeyAsync(string serial, char character, CancellationToken cancellationToken)
     {
-        string keyCode = $"KEYCODE_{char.ToUpperInvariant(character)}";
-        return char.IsUpper(character)
-            ? RunAdbAsync(serial, ["shell", "input", "keycombination", "KEYCODE_SHIFT_LEFT", keyCode], cancellationToken)
-            : RunAdbAsync(serial, ["shell", "input", "keyevent", keyCode], cancellationToken);
+        if (!_controlChannels.TryGetValue(serial, out ScrcpyControlChannel? channel))
+            throw new InvalidOperationException("Kênh điều khiển màn hình chưa sẵn sàng.");
+
+        int androidKeyCode = char.ToUpperInvariant(character) - 'A' + 29;
+        uint metaState = char.IsUpper(character) ? 1u : 0u; // META_SHIFT_ON
+        byte[] message = new byte[14];
+        message[0] = 0; // TYPE_INJECT_KEYCODE
+        BinaryPrimitives.WriteInt32BigEndian(message.AsSpan(2, 4), androidKeyCode);
+        BinaryPrimitives.WriteUInt32BigEndian(message.AsSpan(10, 4), metaState);
+
+        await channel.WriteLock.WaitAsync(cancellationToken);
+        try
+        {
+            message[1] = 0; // ACTION_DOWN
+            await channel.Stream.WriteAsync(message, cancellationToken);
+            message[1] = 1; // ACTION_UP
+            await channel.Stream.WriteAsync(message, cancellationToken);
+            await channel.Stream.FlushAsync(cancellationToken);
+        }
+        finally
+        {
+            channel.WriteLock.Release();
+        }
+    }
+
+    private async Task SendTextAsync(string serial, string text, CancellationToken cancellationToken)
+    {
+        if (!_controlChannels.TryGetValue(serial, out ScrcpyControlChannel? channel))
+        {
+            await RunTextAsync(serial, text, cancellationToken);
+            return;
+        }
+
+        byte[] utf8Text = Encoding.UTF8.GetBytes(text);
+        bool requiresUnicodePaste = text.Any(character => character > 127);
+        byte[] message;
+        if (requiresUnicodePaste)
+        {
+            message = new byte[14 + utf8Text.Length];
+            message[0] = 9; // TYPE_SET_CLIPBOARD
+            BinaryPrimitives.WriteUInt64BigEndian(message.AsSpan(1, 8), 0);
+            message[9] = 1; // paste immediately
+            BinaryPrimitives.WriteInt32BigEndian(message.AsSpan(10, 4), utf8Text.Length);
+            utf8Text.CopyTo(message.AsSpan(14));
+        }
+        else
+        {
+            message = new byte[5 + utf8Text.Length];
+            message[0] = 1; // TYPE_INJECT_TEXT
+            BinaryPrimitives.WriteInt32BigEndian(message.AsSpan(1, 4), utf8Text.Length);
+            utf8Text.CopyTo(message.AsSpan(5));
+        }
+
+        await channel.WriteLock.WaitAsync(cancellationToken);
+        try
+        {
+            await channel.Stream.WriteAsync(message, cancellationToken);
+            await channel.Stream.FlushAsync(cancellationToken);
+        }
+        finally
+        {
+            channel.WriteLock.Release();
+        }
+    }
+
+    private static Task RunTextAsync(string serial, string text, CancellationToken cancellationToken)
+    {
+        if (text.All(character => character <= 127))
+        {
+            return RunAdbAsync(serial, ["shell", "input", "text", EscapeInputText(text)], cancellationToken);
+        }
+
+        return Task.Run(() => ADBService.TypeUnicodeText(serial, text), cancellationToken);
     }
 
     private static async Task RunDoubleTapAsync(string serial, int x, int y, CancellationToken cancellationToken)
@@ -144,7 +215,7 @@ public sealed class DeviceMirrorService
     {
         Process process = new() { StartInfo = new ProcessStartInfo { FileName = AdbPath, WorkingDirectory = Path.GetDirectoryName(AdbPath)!, UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true } };
         int bitRate = Math.Clamp(maxSize * maxFps * 80, 1_000_000, 8_000_000);
-        foreach (string arg in new[] { "-s", serial, "shell", "CLASSPATH=/data/local/tmp/h2phone-scrcpy-4.1.jar", "app_process", "/", "com.genymobile.scrcpy.Server", Version, $"scid={scid}", "tunnel_forward=true", "audio=false", "control=false", "cleanup=true", "send_device_meta=false", "send_dummy_byte=false", "send_stream_meta=true", $"max_size={maxSize}", $"max_fps={maxFps}", $"video_bit_rate={bitRate}", "log_level=warn" }) process.StartInfo.ArgumentList.Add(arg);
+        foreach (string arg in new[] { "-s", serial, "shell", "CLASSPATH=/data/local/tmp/h2phone-scrcpy-4.1.jar", "app_process", "/", "com.genymobile.scrcpy.Server", Version, $"scid={scid}", "tunnel_forward=true", "audio=false", "control=true", "cleanup=true", "send_device_meta=false", "send_dummy_byte=false", "send_stream_meta=true", $"max_size={maxSize}", $"max_fps={maxFps}", $"video_bit_rate={bitRate}", "log_level=warn" }) process.StartInfo.ArgumentList.Add(arg);
         process.ErrorDataReceived += (_, eventArgs) => { if (!string.IsNullOrWhiteSpace(eventArgs.Data)) lock (log) log.AppendLine(eventArgs.Data); };
         process.OutputDataReceived += (_, eventArgs) => { if (!string.IsNullOrWhiteSpace(eventArgs.Data)) lock (log) log.AppendLine(eventArgs.Data); };
         process.Start();
@@ -184,21 +255,29 @@ public sealed class DeviceMirrorService
         throw new IOException("Không kết nối được scrcpy 4.1.");
     }
 
-    private static async Task ConnectAndForwardAsync(int port, WebSocket webSocket, CancellationToken cancellationToken)
+    private async Task ConnectAndForwardAsync(string serial, int port, WebSocket webSocket, CancellationToken cancellationToken)
     {
         Exception? lastError = null;
         for (int attempt = 0; attempt < 12; attempt++)
         {
-            using TcpClient tcp = await ConnectAsync(port, cancellationToken);
+            using TcpClient videoClient = await ConnectAsync(port, cancellationToken);
+            using TcpClient controlClient = await ConnectAsync(port, cancellationToken);
+            ScrcpyControlChannel channel = new(controlClient.GetStream());
+            _controlChannels[serial] = channel;
             try
             {
-                await ForwardAsync(tcp.GetStream(), webSocket, cancellationToken);
+                await ForwardAsync(videoClient.GetStream(), webSocket, cancellationToken);
                 return;
             }
             catch (EndOfStreamException error) when (attempt < 11 && webSocket.State == WebSocketState.Open)
             {
                 lastError = error;
                 await Task.Delay(250, cancellationToken);
+            }
+            finally
+            {
+                ((ICollection<KeyValuePair<string, ScrcpyControlChannel>>)_controlChannels)
+                    .Remove(new KeyValuePair<string, ScrcpyControlChannel>(serial, channel));
             }
         }
 
@@ -210,4 +289,9 @@ public sealed class DeviceMirrorService
     private static int GetFreePort() { TcpListener listener = new(IPAddress.Loopback, 0); listener.Start(); int port = ((IPEndPoint)listener.LocalEndpoint).Port; listener.Stop(); return port; }
     private static string AdbPath => Path.Combine(AppContext.BaseDirectory, "Resources", "scrcpy", "adb.exe");
     private static string ServerPath => Path.Combine(AppContext.BaseDirectory, "Resources", "scrcpy", "scrcpy-server");
+
+    private sealed record ScrcpyControlChannel(NetworkStream Stream)
+    {
+        public SemaphoreSlim WriteLock { get; } = new(1, 1);
+    }
 }

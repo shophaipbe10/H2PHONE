@@ -42,11 +42,6 @@ namespace H2PHONE.Core.Database
                         transaction
                     );
 
-                    CreateProxyDeviceConfigsTable(
-                        connection,
-                        transaction
-                    );
-
                     EnsureWorkflowColumns(
                         connection,
                         transaction
@@ -62,15 +57,7 @@ namespace H2PHONE.Core.Database
                         transaction
                     );
 
-                    EnsureProxyDeviceConfigColumns(
-                        connection,
-                        transaction
-                    );
-
-                    MigrateLegacyProxyDeviceConfigs(
-                        connection,
-                        transaction
-                    );
+                    DropLegacyProxyTables(connection, transaction);
 
                     CreateWorkflowIndexes(
                         connection,
@@ -78,11 +65,6 @@ namespace H2PHONE.Core.Database
                     );
 
                     CreateProviderConfigIndexes(
-                        connection,
-                        transaction
-                    );
-
-                    CreateProxyDeviceConfigIndexes(
                         connection,
                         transaction
                     );
@@ -98,6 +80,15 @@ namespace H2PHONE.Core.Database
                     throw;
                 }
             }
+        }
+
+        private static void DropLegacyProxyTables(
+            SQLiteConnection connection,
+            SQLiteTransaction transaction
+        )
+        {
+            Execute(connection, transaction, "DROP TABLE IF EXISTS proxy;");
+            Execute(connection, transaction, "DROP TABLE IF EXISTS proxy_device_configs;");
         }
 
         private static void CreateWorkflowTable(

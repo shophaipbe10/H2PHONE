@@ -54,6 +54,8 @@ function DeviceMirrorCard({
   const pointerStart = useRef<MirrorControlPoint | null>(null)
   const tapTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const keyboardQueue = useRef<Promise<void>>(Promise.resolve())
+  const keyboardInputRef = useRef<HTMLTextAreaElement | null>(null)
+  const keyboardValueRef = useRef('')
   const apkInputRef = useRef<HTMLInputElement | null>(null)
   const initialScreenWakeSentRef = useRef(false)
   const [screenPowerOff, setScreenPowerOff] = useState(false)
@@ -220,6 +222,44 @@ function DeviceMirrorCard({
     }
   }
 
+  const handleKeyboardInput = (nextValue: string) => {
+    const previousValue = keyboardValueRef.current
+    let commonPrefixLength = 0
+    while (
+      commonPrefixLength < previousValue.length &&
+      commonPrefixLength < nextValue.length &&
+      previousValue[commonPrefixLength] === nextValue[commonPrefixLength]
+    ) {
+      commonPrefixLength += 1
+    }
+
+    const removedText = Array.from(previousValue.slice(commonPrefixLength))
+    const insertedText = nextValue.slice(commonPrefixLength)
+    for (let index = 0; index < removedText.length; index += 1) {
+      enqueueControl({ action: 'key', keyCode: 'KEYCODE_DEL' })
+    }
+    if (insertedText) enqueueControl({ action: 'text', text: insertedText })
+    keyboardValueRef.current = nextValue
+  }
+
+  const handleHiddenKeyboardKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.nativeEvent.isComposing || event.ctrlKey || event.metaKey || event.altKey) return
+    const keyCodes: Record<string, string> = {
+      Enter: 'KEYCODE_ENTER',
+      Delete: 'KEYCODE_FORWARD_DEL',
+      Tab: 'KEYCODE_TAB',
+      Escape: 'KEYCODE_ESCAPE',
+      ArrowUp: 'KEYCODE_DPAD_UP',
+      ArrowDown: 'KEYCODE_DPAD_DOWN',
+      ArrowLeft: 'KEYCODE_DPAD_LEFT',
+      ArrowRight: 'KEYCODE_DPAD_RIGHT',
+    }
+    const keyCode = keyCodes[event.key]
+    if (!keyCode) return
+    event.preventDefault()
+    enqueueControl({ action: 'key', keyCode })
+  }
+
   const handleAction = (key: DeviceMirrorActionKey) => {
     if (!active) return
     if (key === 'refresh') retry()
@@ -334,7 +374,7 @@ function DeviceMirrorCard({
               className={`absolute inset-0 h-full w-full touch-none focus:outline-none ${active ? 'cursor-default' : 'cursor-pointer'}`}
               style={canvasStyle}
               onPointerDown={(event) => {
-                if (active) event.currentTarget.focus()
+                if (active) keyboardInputRef.current?.focus({ preventScroll: true })
                 event.currentTarget.setPointerCapture(event.pointerId)
                 pointerStart.current = getPoint(event)
               }}
@@ -345,7 +385,7 @@ function DeviceMirrorCard({
                 if (tapTimer.current) clearTimeout(tapTimer.current)
                 tapTimer.current = null
                 onActiveChange(serial, true)
-                event.currentTarget.focus()
+                keyboardInputRef.current?.focus({ preventScroll: true })
                 const point = getPoint(event)
                 if (point) {
                   void control({ action: 'double_tap', x: point.x, y: point.y })
@@ -378,6 +418,14 @@ function DeviceMirrorCard({
 
       {active && (
         <>
+          <textarea
+            ref={keyboardInputRef}
+            defaultValue=""
+            aria-label={`Bàn phím điều khiển ${deviceName}`}
+            className="pointer-events-none absolute h-px w-px opacity-0"
+            onChange={(event) => handleKeyboardInput(event.target.value)}
+            onKeyDown={handleHiddenKeyboardKeyDown}
+          />
           <input
             ref={apkInputRef}
             type="file"

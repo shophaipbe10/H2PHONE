@@ -41,6 +41,12 @@ namespace H2PHONE.Server.Controllers
             return Ok(_workFlowManagerService.GetRunningDeviceIds());
         }
 
+        [HttpGet("stop-after-cycle/pending")]
+        public IActionResult GetPendingStopAfterCurrentCycle()
+        {
+            return Ok(_workFlowManagerService.GetStopAfterCurrentCycleDeviceIds());
+        }
+
         [HttpDelete("logs")]
         public IActionResult ClearLogs()
         {

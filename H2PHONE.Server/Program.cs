@@ -5,7 +5,6 @@ using H2PHONE.Core.Services.WorkFlow;
 using H2PHONE.Server.Hubs;
 using H2PHONE.Server.Services.ProviderConfig;
 using H2PHONE.Server.Services.Devices;
-using H2PHONE.Server.Services.Proxy;
 using H2PHONE.Server.Services.WorkFlow;
 
 using CoreProviderConfigService = H2PHONE.Core.Services.ProviderConfig.ProviderConfigService;
@@ -17,8 +16,6 @@ using CoreLocalDeviceService = H2PHONE.Core.Services.Devices.LocalDeviceService;
 using CoreDevicePropertyService = H2PHONE.Core.Services.Devices.DevicePropertyService;
 using CoreDeviceRandomService = H2PHONE.Core.Services.Devices.DeviceRandomService;
 using CoreDeviceSqliteService = H2PHONE.Core.Services.Devices.DeviceSqliteService;
-using CoreProxyService = H2PHONE.Core.Services.Proxy.ProxyService;
-using CoreProxySqliteService = H2PHONE.Core.Services.Proxy.ProxySqliteService;
 using CoreWorkflowEngineService = H2PHONE.Core.Services.WorkFlow.WorkflowService;
 using CoreWorkflowSqliteService = H2PHONE.Core.Services.WorkFlow.WorkflowSqliteService;
 using CoreAppStoragePathService = H2PHONE.Core.Services.Files.AppStoragePathService;
@@ -68,9 +65,6 @@ builder.Services.AddSingleton<H2PHONE.Core.Services.ProviderConfig.ProviderBalan
 // PROXY THEO THIẾT BỊ
 // ================================
 
-builder.Services.AddSingleton<CoreProxySqliteService>();
-builder.Services.AddSingleton<CoreProxyService>();
-builder.Services.AddSingleton<ProxyManagerService>();
 
 
 // ProviderConfigManagerService cần CoreProviderConfigService
@@ -85,7 +79,6 @@ builder.Services.AddSingleton<ProviderConfigManagerService>();
 
 // WorkflowVariableService cần:
 // - CoreProviderConfigService
-// - CoreProxyService
 builder.Services.AddSingleton<WorkflowVariableService>();
 builder.Services.AddSingleton<LinkQuotaService>();
 builder.Services.AddSingleton<WorkflowCancellationService>();

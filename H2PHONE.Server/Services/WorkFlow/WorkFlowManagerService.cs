@@ -180,6 +180,11 @@ namespace H2PHONE.Server.Services.WorkFlow
             return _workflowCancellationService.GetRunningDeviceIds();
         }
 
+        public IReadOnlyList<string> GetStopAfterCurrentCycleDeviceIds()
+        {
+            return _workflowCancellationService.GetStopAfterCurrentCycleDeviceIds();
+        }
+
         public IReadOnlyList<WorkflowLogItem> GetLogs()
         {
             return _workflowLogService.GetRecent();

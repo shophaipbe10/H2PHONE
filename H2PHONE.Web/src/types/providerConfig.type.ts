@@ -16,6 +16,7 @@ export type ProviderApiKey = {
   id: string
   name: string
   apiKey: string
+  deviceId: string
 }
 
 export type BaseProvider = {

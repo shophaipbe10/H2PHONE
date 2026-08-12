@@ -76,6 +76,8 @@ namespace H2PHONE.Core.Models.ProviderConfig
         public string Name { get; set; } = string.Empty;
 
         public string ApiKey { get; set; } = string.Empty;
+
+        public string DeviceId { get; set; } = string.Empty;
     }
 
     public abstract class BaseProvider

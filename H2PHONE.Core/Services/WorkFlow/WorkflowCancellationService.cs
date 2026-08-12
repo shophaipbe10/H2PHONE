@@ -74,6 +74,16 @@ namespace H2PHONE.Core.Services.WorkFlow
                 .ToList();
         }
 
+        public IReadOnlyList<string> GetStopAfterCurrentCycleDeviceIds()
+        {
+            return _stopAfterCycleRequests
+                .Where(item => _sources.TryGetValue(item.Key, out CancellationTokenSource? source) &&
+                    ReferenceEquals(source, item.Value))
+                .Select(item => item.Key)
+                .OrderBy(deviceId => deviceId, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
         public void Complete(string deviceId, CancellationTokenSource source)
         {
             ((ICollection<KeyValuePair<string, CancellationTokenSource>>)_sources)

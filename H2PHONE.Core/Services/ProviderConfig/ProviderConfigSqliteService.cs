@@ -766,6 +766,7 @@ namespace H2PHONE.Core.Services.ProviderConfig
                 apiKey.Id = NormalizeId(apiKey.Id);
                 apiKey.Name = apiKey.Name?.Trim() ?? string.Empty;
                 apiKey.ApiKey = apiKey.ApiKey?.Trim() ?? string.Empty;
+                apiKey.DeviceId = apiKey.DeviceId?.Trim() ?? string.Empty;
             }
 
             provider.GetProxyUrl =
@@ -1062,11 +1063,26 @@ namespace H2PHONE.Core.Services.ProviderConfig
                 );
             }
 
+            bool duplicatedDeviceIds = provider.ApiKeys
+                .Where(item => !string.IsNullOrWhiteSpace(item.DeviceId))
+                .GroupBy(item => item.DeviceId, StringComparer.OrdinalIgnoreCase)
+                .Any(group => group.Count() > 1);
+
+            if (duplicatedDeviceIds)
+            {
+                throw new Exception($"Provider {provider.Name} có thiết bị được gán cho nhiều API key");
+            }
+
             foreach (
                 ProviderApiKey apiKey
                 in provider.ApiKeys
             )
             {
+                if (string.IsNullOrWhiteSpace(apiKey.DeviceId))
+                {
+                    throw new Exception($"API key {apiKey.Name} của Provider {provider.Name} chưa được gán thiết bị");
+                }
+
                 if (string.IsNullOrWhiteSpace(apiKey.Name))
                 {
                     throw new Exception(

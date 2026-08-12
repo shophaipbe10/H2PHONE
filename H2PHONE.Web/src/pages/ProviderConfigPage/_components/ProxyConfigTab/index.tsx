@@ -6,7 +6,7 @@ export default function ProxyConfigTab() {
   return (
     <ProviderList
       title="Danh sách nhà cung cấp Proxy"
-      description="Quản lý provider, danh sách API key và API lấy proxy. Việc gán provider theo thiết bị được quản lý tại page Proxy."
+      description="Gán một thiết bị cho mỗi API key. Khi provider lỗi, hệ thống tự tìm key của cùng thiết bị ở provider tiếp theo."
       type="proxy"
     />
   )

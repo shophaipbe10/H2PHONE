@@ -13,6 +13,7 @@ export const createProviderApiKey = (name = ''): ProviderApiKey => ({
   id: crypto.randomUUID(),
   name,
   apiKey: '',
+  deviceId: '',
 })
 
 export const createBaseProvider = (name = ''): BaseProvider => ({
@@ -134,6 +135,7 @@ export const normalizeProviderConfig = (config?: ProviderConfig): ProviderConfig
   proxy: {
     providers: (config?.proxy?.providers ?? []).map((provider) => normalizeBaseProvider({
       ...provider,
+      apiKeys: (provider.apiKeys ?? []).map((apiKey) => ({ ...apiKey, deviceId: apiKey.deviceId ?? '' })),
       getProxyMethod: provider.getProxyMethod ?? 'GET',
     })),
   },

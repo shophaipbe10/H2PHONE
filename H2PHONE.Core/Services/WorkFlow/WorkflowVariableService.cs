@@ -1,9 +1,7 @@
 using H2PHONE.Core.Models.ProviderConfig;
-using H2PHONE.Core.Models.Proxy;
 using H2PHONE.Core.Models.WorkFlow;
 using H2PHONE.Core.Requests.WorkFlow;
 using H2PHONE.Core.Services.ProviderConfig;
-using H2PHONE.Core.Services.Proxy;
 using H2PHONE.Core.Services.WorkFlow.Helpers;
 using System.Collections.Concurrent;
 using System.Net.Http;
@@ -20,17 +18,14 @@ namespace H2PHONE.Core.Services.WorkFlow
             new(StringComparer.OrdinalIgnoreCase);
 
         private readonly ProviderConfigService _providerConfigService;
-        private readonly ProxyService _proxyService;
         private readonly WorkflowCancellationService _workflowCancellationService;
 
         public WorkflowVariableService(
             ProviderConfigService providerConfigService,
-            ProxyService proxyService,
             WorkflowCancellationService workflowCancellationService
         )
         {
             _providerConfigService = providerConfigService;
-            _proxyService = proxyService;
             _workflowCancellationService = workflowCancellationService;
         }
 
@@ -147,45 +142,9 @@ namespace H2PHONE.Core.Services.WorkFlow
             bool notifyTelegramOnError = false
         )
         {
-            ProxyDeviceConfig? deviceConfig =
-                await _proxyService
-                    .GetByDeviceIdAsync(deviceId);
-
-            if (deviceConfig?.Enabled != true)
-            {
-                deviceConfig = null;
-            }
-
-            if (
-                deviceConfig != null &&
-                !string.IsNullOrWhiteSpace(
-                    deviceConfig.Proxy
-                )
-            )
-            {
-                variables["proxy"] =
-                    deviceConfig.Proxy.Trim();
-
-                variables["proxyDeviceConfigId"] =
-                    deviceConfig.Id;
-
-                variables["proxyProviderId"] =
-                    deviceConfig.ProviderId;
-
-                variables["proxyProviderApiKeyId"] =
-                    deviceConfig.ProviderApiKeyId;
-
-                return;
-            }
-
             List<ProxyProvider> providers =
                 await _providerConfigService
                     .GetEnabledProxyProvidersAsync();
-
-            providers = PrioritizeProvider(
-                providers,
-                deviceConfig?.ProviderId
-            );
 
             (
                 ProxyResult result,
@@ -194,20 +153,10 @@ namespace H2PHONE.Core.Services.WorkFlow
                 providers,
                 async currentProvider =>
                 {
-                    string? preferredApiKeyId =
-                        deviceConfig != null &&
-                        string.Equals(
-                            currentProvider.Id,
-                            deviceConfig.ProviderId,
-                            StringComparison.OrdinalIgnoreCase
-                        )
-                            ? deviceConfig.ProviderApiKeyId
-                            : null;
-
                     ProviderApiKey providerApiKey =
                         ResolveProviderApiKey(
                             currentProvider,
-                            preferredApiKeyId
+                            deviceId
                         );
 
                     string url = BuildUrl(
@@ -269,11 +218,6 @@ namespace H2PHONE.Core.Services.WorkFlow
             variables["proxyProviderApiKeyName"] =
                 result.ProviderApiKey.Name;
 
-            if (deviceConfig != null)
-            {
-                variables["proxyDeviceConfigId"] =
-                    deviceConfig.Id;
-            }
         }
 
         private async Task GetPhoneAsync(
@@ -705,68 +649,30 @@ namespace H2PHONE.Core.Services.WorkFlow
 
         private static ProviderApiKey ResolveProviderApiKey(
             ProxyProvider provider,
-            string? preferredApiKeyId = null
+            string deviceId
         )
         {
             provider.ApiKeys ??=
                 new List<ProviderApiKey>();
 
-            if (
-                !string.IsNullOrWhiteSpace(
-                    preferredApiKeyId
-                )
-            )
-            {
-                ProviderApiKey? preferredApiKey =
-                    provider.ApiKeys.FirstOrDefault(
-                        item =>
-                            string.Equals(
-                                item.Id,
-                                preferredApiKeyId.Trim(),
-                                StringComparison.OrdinalIgnoreCase
-                            )
-                    );
-
-                if (preferredApiKey == null)
-                {
-                    throw new Exception(
-                        $"API key {preferredApiKeyId} không tồn tại " +
-                        $"trong Provider {provider.Name}"
-                    );
-                }
-
-                if (
-                    string.IsNullOrWhiteSpace(
-                        preferredApiKey.ApiKey
-                    )
-                )
-                {
-                    throw new Exception(
-                        $"API key {preferredApiKey.Name} của " +
-                        $"Provider {provider.Name} đang trống"
-                    );
-                }
-
-                return preferredApiKey;
-            }
-
-            ProviderApiKey? defaultApiKey =
+            ProviderApiKey? deviceApiKey =
                 provider.ApiKeys.FirstOrDefault(
                     item =>
-                        !string.IsNullOrWhiteSpace(
-                            item.ApiKey
+                        string.Equals(
+                            item.DeviceId,
+                            deviceId.Trim(),
+                            StringComparison.OrdinalIgnoreCase
                         )
                 );
 
-            if (defaultApiKey == null)
+            if (deviceApiKey == null)
             {
                 throw new Exception(
-                    $"Provider {provider.Name} " +
-                    $"chưa có API key hợp lệ"
+                    $"Thiết bị {deviceId} chưa có API key trong Provider {provider.Name}"
                 );
             }
 
-            return defaultApiKey;
+            return deviceApiKey;
         }
 
         private static List<TProvider> PrioritizeProvider<TProvider>(

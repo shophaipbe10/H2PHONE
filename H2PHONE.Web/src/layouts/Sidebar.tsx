@@ -1,6 +1,6 @@
 import { ROUTES } from '@/constants/routes'
 import { IMAGES } from '@/constants/IMAGES'
-import { AppstoreOutlined, BarChartOutlined, CloudServerOutlined, PlayCircleOutlined, SettingOutlined } from '@ant-design/icons'
+import { AppstoreOutlined, BarChartOutlined, PlayCircleOutlined, SettingOutlined } from '@ant-design/icons'
 import { Drawer, Image, Layout, Menu } from 'antd'
 import { MdOutlinePhoneIphone } from 'react-icons/md'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
@@ -46,11 +46,6 @@ const menuItems = [
     key: ROUTES.WORKFLOW,
     icon: <PlayCircleOutlined />,
     label: <Link to={ROUTES.WORKFLOW}>Luồng chạy</Link>,
-  },
-  {
-    key: ROUTES.PROXY,
-    icon: <CloudServerOutlined />,
-    label: <Link to={ROUTES.PROXY}>Proxy</Link>,
   },
   {
     key: ROUTES.PROVIDER_CONFIG,

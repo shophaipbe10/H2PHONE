@@ -1,5 +1,4 @@
 using H2PHONE.Core.Models.ProviderConfig;
-using H2PHONE.Core.Services.Proxy;
 
 using CoreProviderConfigService =
     H2PHONE.Core.Services.ProviderConfig.ProviderConfigService;
@@ -10,17 +9,14 @@ namespace H2PHONE.Server.Services.ProviderConfig
     {
         private readonly CoreProviderConfigService _providerConfigService;
         private readonly H2PHONE.Core.Services.ProviderConfig.ProviderBalanceService _providerBalanceService;
-        private readonly ProxyService _proxyService;
 
         public ProviderConfigManagerService(
             CoreProviderConfigService providerConfigService,
-            H2PHONE.Core.Services.ProviderConfig.ProviderBalanceService providerBalanceService,
-            ProxyService proxyService
+            H2PHONE.Core.Services.ProviderConfig.ProviderBalanceService providerBalanceService
         )
         {
             _providerConfigService = providerConfigService;
             _providerBalanceService = providerBalanceService;
-            _proxyService = proxyService;
         }
 
         public Task<global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig> GetProviderConfigAsync()
@@ -71,29 +67,8 @@ namespace H2PHONE.Server.Services.ProviderConfig
             string providerId
         )
         {
-            bool deleted =
-                await _providerConfigService
-                    .DeleteProviderAsync(
-                        configType,
-                        providerId
-                    );
-
-            if (
-                deleted &&
-                string.Equals(
-                    configType,
-                    "proxy",
-                    StringComparison.OrdinalIgnoreCase
-                )
-            )
-            {
-                await _proxyService
-                    .DeleteByProviderIdAsync(
-                        providerId
-                    );
-            }
-
-            return deleted;
+            return await _providerConfigService
+                .DeleteProviderAsync(configType, providerId);
         }
 
         public Task<List<ProxyProvider>>

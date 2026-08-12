@@ -939,6 +939,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 cancellationToken: cancellationToken
             );
 
+            Exception? lastInternetError = null;
             for (int retry = 0; retry < 15; retry++)
             {
                 await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
@@ -954,16 +955,38 @@ namespace H2PHONE.Core.Services.WorkFlow
                     cancellationToken
                 ))
                 {
-                    await VerifyDeviceDirectInternetConnectivityAsync(
-                        deviceId,
-                        cancellationToken
-                    );
-                    await StatusNotifier.NotifyAsync(
-                        onStatusChanged,
-                        $"Đã kết nối Wi-Fi {ssid} và truy cập được Internet"
-                    );
-                    return;
+                    try
+                    {
+                        await VerifyDeviceDirectInternetConnectivityAsync(
+                            deviceId,
+                            cancellationToken
+                        );
+                        await StatusNotifier.NotifyAsync(
+                            onStatusChanged,
+                            $"Đã kết nối Wi-Fi {ssid} và truy cập được Internet"
+                        );
+                        return;
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        throw;
+                    }
+                    catch (Exception ex)
+                    {
+                        // Android may need a few seconds after association to
+                        // validate the network. Keep retrying instead of ending
+                        // the workflow on the first unvalidated status.
+                        lastInternetError = ex;
+                    }
                 }
+            }
+
+            if (lastInternetError is not null)
+            {
+                throw new Exception(
+                    $"Đã đăng nhập lại Wi-Fi {ssid} nhưng mạng vẫn không có Internet",
+                    lastInternetError
+                );
             }
 
             throw new Exception(
@@ -1004,6 +1027,15 @@ namespace H2PHONE.Core.Services.WorkFlow
             CancellationToken cancellationToken
         )
         {
+            // Android only removes the "no Internet" warning after the active
+            // Wi-Fi network has been validated by ConnectivityService. A ping
+            // alone is not sufficient because ICMP may still work while the
+            // network is captive, partially routed, or otherwise unvalidated.
+            await VerifyDeviceInternetConnectivityAsync(
+                deviceId,
+                cancellationToken
+            );
+
             string[] pingTargets = ["1.1.1.1", "8.8.8.8"];
             foreach (string target in pingTargets)
             {
@@ -1323,7 +1355,6 @@ namespace H2PHONE.Core.Services.WorkFlow
             variables.Remove("proxyProviderName");
             variables.Remove("proxyProviderApiKeyId");
             variables.Remove("proxyProviderApiKeyName");
-            variables.Remove("proxyDeviceConfigId");
         }
 
         private static async Task<string> VerifyProxyConnectivityAsync(

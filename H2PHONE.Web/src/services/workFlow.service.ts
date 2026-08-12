@@ -129,6 +129,14 @@ export const workFlowApi = baseApi.injectEndpoints({
       providesTags: ['RunningWorkflows'],
     }),
 
+    getPendingStopAfterCycleWorkflows: builder.query<string[], void>({
+      query: () => ({
+        url: '/workflows/stop-after-cycle/pending',
+        method: 'GET',
+      }),
+      providesTags: ['RunningWorkflows'],
+    }),
+
     clearWorkflowLogs: builder.mutation<{ message: string }, void>({
       query: () => ({
         url: '/workflows/logs',
@@ -150,6 +158,7 @@ export const workFlowApi = baseApi.injectEndpoints({
         url: `/workflows/stop-after-cycle/${encodeURIComponent(deviceId)}`,
         method: 'POST',
       }),
+      invalidatesTags: ['RunningWorkflows'],
     }),
 
     continueWorkflowAfterCycle: builder.mutation<{ success: boolean; message: string }, string>({
@@ -157,6 +166,7 @@ export const workFlowApi = baseApi.injectEndpoints({
         url: `/workflows/continue-after-cycle/${encodeURIComponent(deviceId)}`,
         method: 'POST',
       }),
+      invalidatesTags: ['RunningWorkflows'],
     }),
 
     runWorkflowPayload: builder.mutation<
@@ -182,6 +192,7 @@ export const {
   useGetWorkflowsQuery,
   useGetWorkflowLogsQuery,
   useGetRunningWorkflowsQuery,
+  useGetPendingStopAfterCycleWorkflowsQuery,
   useClearWorkflowLogsMutation,
   useGetWorkflowByIdQuery,
   useSaveWorkflowMutation,

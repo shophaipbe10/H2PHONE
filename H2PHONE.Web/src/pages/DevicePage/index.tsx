@@ -21,6 +21,7 @@ import { useGetCarriersQuery, useGetCountriesQuery } from '@/services/options.se
 import { useDeleteOfflineDeviceMutation, useGetDeviceConfigQuery, useGetDevicesQuery } from '@/services/devices.service'
 import {
   useGetRunningWorkflowsQuery,
+  useGetPendingStopAfterCycleWorkflowsQuery,
   useGetWorkflowsQuery,
   useRunWorkflowMutation,
   useStopWorkflowAfterCycleMutation,
@@ -49,7 +50,6 @@ export default function DevicePage() {
   const [randomLoading, setRandomLoading] = useState(false)
   const [changeLoading, setChangeLoading] = useState(false)
   const [startingWorkflowDeviceIds, setStartingWorkflowDeviceIds] = useState<string[]>([])
-  const [gracefulStopDeviceIds, setGracefulStopDeviceIds] = useState<string[]>([])
   const [logDeviceId, setLogDeviceId] = useState('')
 
   const [randomInfo, setRandomInfo] = useState<DeviceModel | null>(null)
@@ -66,6 +66,10 @@ export default function DevicePage() {
   const { data: countries = [], isLoading: isLoadingCountries } = useGetCountriesQuery(undefined, { skip: !open })
   const { data: workflows = [], isLoading: isLoadingWorkflows } = useGetWorkflowsQuery(undefined, { skip: !workflowModalOpen })
   const { data: serverRunningDeviceIds = [], refetch: refetchRunningWorkflows } = useGetRunningWorkflowsQuery(undefined, {
+    pollingInterval: 2000,
+    skipPollingIfUnfocused: true,
+  })
+  const { data: gracefulStopDeviceIds = [] } = useGetPendingStopAfterCycleWorkflowsQuery(undefined, {
     pollingInterval: 2000,
     skipPollingIfUnfocused: true,
   })
@@ -164,7 +168,6 @@ export default function DevicePage() {
     const workflowId = selectedWorkflowId
     const targetDeviceIds = [...workflowTargetDeviceIds]
 
-    setGracefulStopDeviceIds((current) => current.filter((id) => !targetDeviceIds.includes(id)))
     setStartingWorkflowDeviceIds((current) => [...new Set([...current, ...targetDeviceIds])])
 
     // Đóng modal chọn workflow ngay khi người dùng bấm Chạy.
@@ -213,7 +216,6 @@ export default function DevicePage() {
     try {
       const result = await stopWorkflowAfterCycle(deviceId).unwrap()
       if (result.success) {
-        setGracefulStopDeviceIds((current) => [...new Set([...current, deviceId])])
         message.info(result.message)
       } else message.warning(result.message)
     } catch (error: any) {
@@ -228,7 +230,6 @@ export default function DevicePage() {
     try {
       const result = await continueWorkflowAfterCycle(deviceId).unwrap()
       if (result.success) {
-        setGracefulStopDeviceIds((current) => current.filter((id) => id !== deviceId))
         message.success(result.message)
       } else message.warning(result.message)
     } catch (error: any) {
@@ -273,11 +274,7 @@ export default function DevicePage() {
 
       const successfulIds = targetDeviceIds.filter((_, index) => results[index]?.success)
 
-      if (action === 'stop-after') {
-        setGracefulStopDeviceIds((current) => [...new Set([...current, ...successfulIds])])
-      } else if (action === 'continue') {
-        setGracefulStopDeviceIds((current) => current.filter((id) => !successfulIds.includes(id)))
-      } else if (action === 'stop') {
+      if (action === 'stop') {
         setSelectedDeviceIds((current) => current.filter((id) => !successfulIds.includes(id)))
       }
 
