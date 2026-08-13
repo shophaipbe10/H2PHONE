@@ -46,6 +46,7 @@ export default function DeviceMirrorPage() {
   const [commandDevices, setCommandDevices] = useState<string[]>([])
   const [logDevices, setLogDevices] = useState<string[]>([])
   const [workflowDeviceIds, setWorkflowDeviceIds] = useState<string[]>([])
+  const [runningWorkflowDeviceIds, setRunningWorkflowDeviceIds] = useState<string[]>([])
   const [selectedWorkflowId, setSelectedWorkflowId] = useState<string | undefined>()
   const [displaySettings, setDisplaySettings] = useState(defaultDisplaySettings)
   const columnWidth = displaySettings.inactiveWidth + 6
@@ -62,7 +63,8 @@ export default function DeviceMirrorPage() {
   const streamOptions = useDebouncedValue(requestedStreamOptions, 300)
   const workflowModalOpen = workflowDeviceIds.length > 0
   const { data: workflows = [], isLoading: isLoadingWorkflows } = useGetWorkflowsQuery(undefined, { skip: !workflowModalOpen })
-  const [runWorkflow, { isLoading: isRunningWorkflow }] = useRunWorkflowMutation()
+  const [runWorkflow] = useRunWorkflowMutation()
+  const isRunningSelectedWorkflow = workflowDeviceIds.some((deviceId) => runningWorkflowDeviceIds.includes(deviceId))
   const workflowOptions = useMemo(
     () => workflows.map((workflow) => ({ label: workflow.name, value: workflow.id })),
     [workflows],
@@ -99,12 +101,17 @@ export default function DeviceMirrorPage() {
       await workflowForm.validateFields()
       const workflowId = selectedWorkflowId
       const deviceIds = [...workflowDeviceIds]
+      setRunningWorkflowDeviceIds((current) => [...new Set([...current, ...deviceIds])])
       handleCloseWorkflow()
-      await runWorkflow({
-        deviceIds,
-        workflowId,
-        runMode: 'sequential',
-      }).unwrap()
+      try {
+        await runWorkflow({
+          deviceIds,
+          workflowId,
+          runMode: 'sequential',
+        }).unwrap()
+      } finally {
+        setRunningWorkflowDeviceIds((current) => current.filter((deviceId) => !deviceIds.includes(deviceId)))
+      }
       message.success('Đã bắt đầu chạy nhiệm vụ')
     } catch (error: any) {
       if (error?.errorFields) return
@@ -271,7 +278,7 @@ export default function DeviceMirrorPage() {
             workflowId={selectedWorkflowId}
             workflowOptions={workflowOptions}
             loading={isLoadingWorkflows}
-            running={isRunningWorkflow}
+            running={isRunningSelectedWorkflow}
             onWorkflowChange={setSelectedWorkflowId}
             onRun={() => void handleRunWorkflow()}
             onClose={handleCloseWorkflow}
