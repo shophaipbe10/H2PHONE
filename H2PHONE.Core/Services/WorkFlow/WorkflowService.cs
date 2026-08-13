@@ -912,6 +912,9 @@ namespace H2PHONE.Core.Services.WorkFlow
                 {
                     activeLinkSavedCount = current;
                 }
+                bool noRegLinkTargetCompleted =
+                    reservation.RunType == "no_reg" &&
+                    activeLinkSavedCount >= reservation.Target;
 
                 int telegramProgressInterval = Math.Max(0, config.TelegramProgressInterval);
                 if (
@@ -1001,7 +1004,10 @@ namespace H2PHONE.Core.Services.WorkFlow
                 // workflow triggered by onNodeSucceeded have completed. Keep the inter-cycle
                 // delay here so the next reservation cannot start while child work is pending.
                 double delayBetweenCyclesSeconds = Math.Max(0, config.DelayBetweenCyclesSeconds);
-                if (delayBetweenCyclesSeconds > 0)
+                // Once a No Reg link reaches its target, re-check the schedule immediately.
+                // This lets the final cycle publish the next-day waiting status without being
+                // hidden behind the normal delay between cycles.
+                if (delayBetweenCyclesSeconds > 0 && !noRegLinkTargetCompleted)
                     await Task.Delay(TimeSpan.FromSeconds(delayBetweenCyclesSeconds), cancellationToken);
 
             }
