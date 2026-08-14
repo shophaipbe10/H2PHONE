@@ -1351,11 +1351,10 @@ namespace H2PHONE.Core.Services.WorkFlow
                         );
                         await Task.Delay(TimeSpan.FromSeconds(10), cancellationToken);
 
-                        // Execute the whole node again. Any retry counter owned by the
-                        // node/provider is local to ExecuteAsync, so the new run starts
-                        // from its first configured attempt. The next exhausted retry
-                        // cycle must also be allowed to send its own Telegram alert.
-                        reportedErrors.Remove(node.Id);
+                        // Execute the whole node again. Keep the reported error so an
+                        // unchanged failure does not spam Telegram every retry. A
+                        // successful run clears it above; a changed message is still
+                        // reported because duplicate detection compares the message.
                         continue;
                     }
 

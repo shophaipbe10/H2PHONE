@@ -10,6 +10,7 @@ using H2PHONE.Core.Services.WorkFlow.Helpers;
 using H2PHONE.Core.Helpers;
 using System.Net;
 using System.Net.Http;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using Constants = H2PHONE.Core.Enums.Constants;
@@ -29,6 +30,10 @@ namespace H2PHONE.Core.Services.WorkFlow
         private readonly DeviceConfigService _deviceConfigService;
         private readonly WorkflowVariableService _workflowVariableService;
         private readonly LinkQuotaService _linkQuotaService;
+        private readonly ConditionalWeakTable<
+            Dictionary<string, object?>,
+            WifiReconnectContextHolder
+        > _wifiReconnectContexts = new();
 
         public WorkflowNodeExecutor(
             DeviceConfigService deviceConfigService,
@@ -185,6 +190,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                     await RunConnectWifiNodeAsync(
                         deviceId,
                         node,
+                        variables,
                         onStatusChanged,
                         cancellationToken
                     );
@@ -856,9 +862,10 @@ namespace H2PHONE.Core.Services.WorkFlow
             );
         }
 
-        private static async Task RunConnectWifiNodeAsync(
+        private async Task RunConnectWifiNodeAsync(
             string deviceId,
             WorkflowNodeRequest node,
+            Dictionary<string, object?> variables,
             Func<string, string?, Task>? onStatusChanged,
             CancellationToken cancellationToken
         )
@@ -873,6 +880,30 @@ namespace H2PHONE.Core.Services.WorkFlow
             if (string.IsNullOrWhiteSpace(password))
                 throw new Exception("Kết nối Wi-Fi cần nhập mật khẩu");
 
+            // Keep the credentials only in process and scoped to this workflow's
+            // variables dictionary. They must not be exposed in workflow output.
+            _wifiReconnectContexts.GetOrCreateValue(variables).Context = new(
+                ssid,
+                password
+            );
+
+            await ConnectWifiAsync(
+                deviceId,
+                ssid,
+                password,
+                onStatusChanged,
+                cancellationToken
+            );
+        }
+
+        private static async Task ConnectWifiAsync(
+            string deviceId,
+            string ssid,
+            string password,
+            Func<string, string?, Task>? onStatusChanged,
+            CancellationToken cancellationToken
+        )
+        {
             string wifiStatus = await ADBService.ExecuteAdbAsync(
                 deviceId,
                 ["shell", "cmd", "wifi", "status"],
@@ -1254,10 +1285,34 @@ namespace H2PHONE.Core.Services.WorkFlow
             string normalizedProxy =
                 NormalizeProxyEndpoint(proxy);
 
-            await EnsureDeviceWifiConnectedAsync(
-                deviceId,
-                cancellationToken
-            );
+            try
+            {
+                await EnsureDeviceWifiConnectedAsync(
+                    deviceId,
+                    cancellationToken
+                );
+            }
+            catch (WifiNotConnectedException)
+                when (
+                    _wifiReconnectContexts.TryGetValue(
+                        variables,
+                        out WifiReconnectContextHolder? holder
+                    ) && holder.Context is not null
+                )
+            {
+                WifiReconnectContext reconnectContext = holder.Context;
+                await StatusNotifier.NotifyAsync(
+                    onStatusChanged,
+                    $"Wi-Fi bị ngắt, đang kết nối lại {reconnectContext.Ssid}"
+                );
+                await ConnectWifiAsync(
+                    deviceId,
+                    reconnectContext.Ssid,
+                    reconnectContext.Password,
+                    onStatusChanged,
+                    cancellationToken
+                );
+            }
 
             ADBService.ChangeHttpProxy(
                 normalizedProxy,
@@ -1548,9 +1603,27 @@ namespace H2PHONE.Core.Services.WorkFlow
 
             if (!isConnected)
             {
-                throw new Exception(
+                throw new WifiNotConnectedException(
                     $"Thiết bị {deviceId}: Wi-Fi đang bật nhưng chưa kết nối mạng nào"
                 );
+            }
+        }
+
+        private sealed record WifiReconnectContext(
+            string Ssid,
+            string Password
+        );
+
+        private sealed class WifiReconnectContextHolder
+        {
+            public WifiReconnectContext? Context { get; set; }
+        }
+
+        private sealed class WifiNotConnectedException : Exception
+        {
+            public WifiNotConnectedException(string message)
+                : base(message)
+            {
             }
         }
 
