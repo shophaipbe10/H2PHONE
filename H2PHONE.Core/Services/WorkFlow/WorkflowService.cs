@@ -1311,7 +1311,19 @@ namespace H2PHONE.Core.Services.WorkFlow
                         reportedErrors.TryGetValue(node.Id, out string? reportedMessage) &&
                         string.Equals(reportedMessage, exception.Message, StringComparison.Ordinal);
 
-                    if (config?.NotifyTelegramOnError == true && !isDuplicateNotification)
+                    // A missing per-device Provider API key requires operator action.
+                    // Report every occurrence even when the node has already emitted
+                    // the same error, and do not depend on the node notification flag.
+                    bool isMissingProviderApiKey =
+                        IsMissingProviderApiKeyFailure(exception);
+                    bool shouldNotifyTelegram =
+                        config?.NotifyTelegramOnError == true ||
+                        isMissingProviderApiKey;
+
+                    if (
+                        shouldNotifyTelegram &&
+                        (!isDuplicateNotification || isMissingProviderApiKey)
+                    )
                     {
                         try
                         {
@@ -1438,6 +1450,15 @@ namespace H2PHONE.Core.Services.WorkFlow
 
             return connectionErrors.Any(error =>
                 message.Contains(error, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static bool IsMissingProviderApiKeyFailure(Exception exception)
+        {
+            string message = exception.ToString();
+
+            return
+                message.Contains("API key trong Provider", StringComparison.OrdinalIgnoreCase) &&
+                message.Contains("chưa có", StringComparison.OrdinalIgnoreCase);
         }
 
         private static bool IsDeviceReady(string deviceId)

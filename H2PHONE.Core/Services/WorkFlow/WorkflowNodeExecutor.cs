@@ -909,7 +909,12 @@ namespace H2PHONE.Core.Services.WorkFlow
                 ["shell", "cmd", "wifi", "status"],
                 cancellationToken: cancellationToken
             );
-            if (IsConnectedToAnyWifi(wifiStatus))
+            if (await IsConnectedToWifiAsync(
+                deviceId,
+                wifiStatus,
+                ssid,
+                cancellationToken
+            ))
             {
                 try
                 {
@@ -919,7 +924,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                     );
                     await StatusNotifier.NotifyAsync(
                         onStatusChanged,
-                        "Thiết bị đã kết nối Wi-Fi và truy cập được Internet"
+                        $"Thiết bị đã kết nối đúng Wi-Fi {ssid} và truy cập được Internet"
                     );
                     return;
                 }
@@ -931,7 +936,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 {
                     await StatusNotifier.NotifyAsync(
                         onStatusChanged,
-                        "Wi-Fi hiện tại không truy cập được Internet, đang kết nối lại"
+                        $"Wi-Fi {ssid} không truy cập được Internet, đang kết nối lại"
                     );
                 }
             }
@@ -1159,12 +1164,6 @@ namespace H2PHONE.Core.Services.WorkFlow
 
         private static string QuoteAndroidShellArgument(string value) =>
             $"'{value.Replace("'", "'\\''", StringComparison.Ordinal)}'";
-
-        private static bool IsConnectedToAnyWifi(string status) =>
-            status.Contains("Supplicant state: COMPLETED", StringComparison.OrdinalIgnoreCase) &&
-            status.Contains("SSID:", StringComparison.OrdinalIgnoreCase) &&
-            !status.Contains("<unknown ssid>", StringComparison.OrdinalIgnoreCase) &&
-            !status.Contains("SSID: <none>", StringComparison.OrdinalIgnoreCase);
 
         private async Task RunSetProxyNodeAsync(
             string deviceId,
