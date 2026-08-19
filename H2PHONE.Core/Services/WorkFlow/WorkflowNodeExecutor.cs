@@ -980,92 +980,99 @@ namespace H2PHONE.Core.Services.WorkFlow
                 }
             }
 
-            await StatusNotifier.NotifyAsync(
-                onStatusChanged,
-                $"Đang kết nối Wi-Fi {ssid}"
-            );
-            await ADBCommandService.ExecuteAdbAsync(
-                deviceId,
-                ["shell", "svc", "wifi", "enable"],
-                cancellationToken: cancellationToken
-            );
-            await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
-
-            await StatusNotifier.NotifyAsync(
-                onStatusChanged,
-                "Đang xoá các mạng Wi-Fi đã lưu"
-            );
-            await ForgetSavedWifiNetworksAsync(
-                deviceId,
-                cancellationToken
-            );
-
-            string connectOutput = await ADBCommandService.ExecuteAdbAsync(
-                deviceId,
-                [
-                    "shell",
-                    "cmd",
-                    "wifi",
-                    "connect-network",
-                    QuoteAndroidShellArgument(ssid),
-                    "wpa2",
-                    QuoteAndroidShellArgument(password)
-                ],
-                cancellationToken: cancellationToken
-            );
-
             Exception? lastInternetError = null;
-            for (int retry = 0; retry < 15; retry++)
+            const int internetCheckAttempts = 3;
+            const int wifiReconnectAttempts = 3;
+            string connectOutput = string.Empty;
+
+            for (
+                int reconnectAttempt = 1;
+                reconnectAttempt <= wifiReconnectAttempts;
+                reconnectAttempt++
+            )
             {
-                await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
-                wifiStatus = await ADBCommandService.ExecuteAdbAsync(
+                await StatusNotifier.NotifyAsync(
+                    onStatusChanged,
+                    $"Đang xoá mạng đã lưu và kết nối lại Wi-Fi {ssid} " +
+                    $"lần {reconnectAttempt}/{wifiReconnectAttempts}"
+                );
+                await ADBCommandService.ExecuteAdbAsync(
                     deviceId,
-                    ["shell", "cmd", "wifi", "status"],
+                    ["shell", "svc", "wifi", "enable"],
                     cancellationToken: cancellationToken
                 );
-                if (await IsConnectedToWifiAsync(
+                await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
+                await ForgetSavedWifiNetworksAsync(
                     deviceId,
-                    wifiStatus,
-                    ssid,
                     cancellationToken
-                ))
+                );
+
+                connectOutput = await ADBCommandService.ExecuteAdbAsync(
+                    deviceId,
+                    [
+                        "shell",
+                        "cmd",
+                        "wifi",
+                        "connect-network",
+                        QuoteAndroidShellArgument(ssid),
+                        "wpa2",
+                        QuoteAndroidShellArgument(password)
+                    ],
+                    cancellationToken: cancellationToken
+                );
+
+                for (int internetAttempt = 1; internetAttempt <= internetCheckAttempts; internetAttempt++)
                 {
-                    try
+                    await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
+                    wifiStatus = await ADBCommandService.ExecuteAdbAsync(
+                        deviceId,
+                        ["shell", "cmd", "wifi", "status"],
+                        cancellationToken: cancellationToken
+                    );
+                    if (await IsConnectedToWifiAsync(
+                        deviceId,
+                        wifiStatus,
+                        ssid,
+                        cancellationToken
+                    ))
                     {
-                        await VerifyDeviceDirectInternetConnectivityAsync(
-                            deviceId,
-                            cancellationToken
-                        );
-                        await StatusNotifier.NotifyAsync(
-                            onStatusChanged,
-                            $"Đã kết nối Wi-Fi {ssid} và truy cập được Internet"
-                        );
-                        return;
+                        try
+                        {
+                            await VerifyDeviceDirectInternetConnectivityAsync(
+                                deviceId,
+                                cancellationToken
+                            );
+                            await StatusNotifier.NotifyAsync(
+                                onStatusChanged,
+                                $"Đã kết nối Wi-Fi {ssid} và truy cập được Internet"
+                            );
+                            return;
+                        }
+                        catch (OperationCanceledException)
+                        {
+                            throw;
+                        }
+                        catch (Exception ex)
+                        {
+                            lastInternetError = ex;
+                        }
                     }
-                    catch (OperationCanceledException)
-                    {
-                        throw;
-                    }
-                    catch (Exception ex)
-                    {
-                        // Android may need a few seconds after association to
-                        // validate the network. Keep retrying instead of ending
-                        // the workflow on the first unvalidated status.
-                        lastInternetError = ex;
-                    }
+
+                    await StatusNotifier.NotifyAsync(
+                        onStatusChanged,
+                        $"Wi-Fi {ssid} chưa có Internet: lượt kết nối " +
+                        $"{reconnectAttempt}/{wifiReconnectAttempts}, kiểm tra " +
+                        $"{internetAttempt}/{internetCheckAttempts}"
+                    );
                 }
             }
 
-            if (lastInternetError is not null)
-            {
-                throw new Exception(
-                    $"Đã đăng nhập lại Wi-Fi {ssid} nhưng mạng vẫn không có Internet",
-                    lastInternetError
-                );
-            }
-
-            throw new Exception(
-                $"Không thể kết nối Wi-Fi {ssid}. Kết quả: {connectOutput.Trim()}"
+            throw new WifiInternetUnavailableException(
+                $"Wi-Fi {ssid} vẫn không có Internet sau 3 lượt xoá và kết nối lại; " +
+                "sẽ chạy vòng lặp mới từ đầu",
+                lastInternetError ?? new Exception(
+                    $"Không thể kết nối Wi-Fi. Kết quả: {connectOutput.Trim()}"
+                )
             );
         }
 
@@ -1352,6 +1359,19 @@ namespace H2PHONE.Core.Services.WorkFlow
                 );
             }
 
+            // Do not attach a proxy to a Wi-Fi network that has not actually
+            // reached the Internet. This also protects workflows where the
+            // connect_wifi node was skipped or Android lost validation between
+            // the Wi-Fi and proxy nodes.
+            await StatusNotifier.NotifyAsync(
+                onStatusChanged,
+                "Đang kiểm tra Internet của Wi-Fi trước khi gắn proxy"
+            );
+            await VerifyDeviceDirectInternetConnectivityAsync(
+                deviceId,
+                cancellationToken
+            );
+
             ADBService.ChangeHttpProxy(
                 normalizedProxy,
                 deviceId
@@ -1420,6 +1440,12 @@ namespace H2PHONE.Core.Services.WorkFlow
             }
             catch
             {
+                // A failed proxy must not remain configured on Android, or the
+                // device will keep reporting that the Wi-Fi has no Internet.
+                ADBService.ChangeHttpProxy(
+                    ":0",
+                    deviceId
+                );
                 ClearProxyVariables(variables);
                 throw;
             }
@@ -2107,6 +2133,16 @@ namespace H2PHONE.Core.Services.WorkFlow
             }
 
             return $"{uri.Host}:{uri.Port}";
+        }
+    }
+
+    internal sealed class WifiInternetUnavailableException : Exception
+    {
+        public WifiInternetUnavailableException(
+            string message,
+            Exception innerException
+        ) : base(message, innerException)
+        {
         }
     }
 }
