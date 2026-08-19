@@ -904,7 +904,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             CancellationToken cancellationToken
         )
         {
-            string wifiStatus = await ADBService.ExecuteAdbAsync(
+            string wifiStatus = await ADBCommandService.ExecuteAdbAsync(
                 deviceId,
                 ["shell", "cmd", "wifi", "status"],
                 cancellationToken: cancellationToken
@@ -945,7 +945,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 onStatusChanged,
                 $"Đang kết nối Wi-Fi {ssid}"
             );
-            await ADBService.ExecuteAdbAsync(
+            await ADBCommandService.ExecuteAdbAsync(
                 deviceId,
                 ["shell", "svc", "wifi", "enable"],
                 cancellationToken: cancellationToken
@@ -961,7 +961,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 cancellationToken
             );
 
-            string connectOutput = await ADBService.ExecuteAdbAsync(
+            string connectOutput = await ADBCommandService.ExecuteAdbAsync(
                 deviceId,
                 [
                     "shell",
@@ -979,7 +979,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             for (int retry = 0; retry < 15; retry++)
             {
                 await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
-                wifiStatus = await ADBService.ExecuteAdbAsync(
+                wifiStatus = await ADBCommandService.ExecuteAdbAsync(
                     deviceId,
                     ["shell", "cmd", "wifi", "status"],
                     cancellationToken: cancellationToken
@@ -1035,7 +1035,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             CancellationToken cancellationToken
         )
         {
-            string savedNetworks = await ADBService.ExecuteAdbAsync(
+            string savedNetworks = await ADBCommandService.ExecuteAdbAsync(
                 deviceId,
                 ["shell", "cmd", "wifi", "list-networks"],
                 cancellationToken: cancellationToken
@@ -1050,7 +1050,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                await ADBService.ExecuteAdbAsync(
+                await ADBCommandService.ExecuteAdbAsync(
                     deviceId,
                     ["shell", "cmd", "wifi", "forget-network", match.Groups[1].Value],
                     cancellationToken: cancellationToken
@@ -1079,7 +1079,7 @@ namespace H2PHONE.Core.Services.WorkFlow
 
                 try
                 {
-                    string output = await ADBService.ExecuteAdbAsync(
+                    string output = await ADBCommandService.ExecuteAdbAsync(
                         deviceId,
                         [
                             "shell",
@@ -1135,7 +1135,7 @@ namespace H2PHONE.Core.Services.WorkFlow
 
             // Một số máy fake WifiInfo/SSID hiển thị. ConnectivityService vẫn giữ
             // SSID cấu hình thật trong active Wi-Fi NetworkAgentInfo.
-            string connectivity = await ADBService.ExecuteAdbAsync(
+            string connectivity = await ADBCommandService.ExecuteAdbAsync(
                 deviceId,
                 ["shell", "dumpsys", "connectivity"],
                 cancellationToken: cancellationToken
@@ -1503,7 +1503,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             CancellationToken cancellationToken
         )
         {
-            string connectivity = await ADBService.ExecuteAdbAsync(
+            string connectivity = await ADBCommandService.ExecuteAdbAsync(
                 deviceId,
                 ["shell", "dumpsys", "connectivity"],
                 cancellationToken: cancellationToken
@@ -1542,7 +1542,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             // versions. wifi_on is the authoritative persisted state and also
             // lets us distinguish Wi-Fi being off from Wi-Fi being on but idle.
             string wifiState = (
-                await ADBService.ExecuteAdbAsync(
+                await ADBCommandService.ExecuteAdbAsync(
                     deviceId,
                     ["shell", "settings", "get", "global", "wifi_on"],
                     cancellationToken: cancellationToken
@@ -1562,7 +1562,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 throw new Exception($"Thiết bị {deviceId}: Wi-Fi chưa bật");
             }
 
-            string wifiStatus = await ADBService.ExecuteAdbAsync(
+            string wifiStatus = await ADBCommandService.ExecuteAdbAsync(
                 deviceId,
                 ["shell", "cmd", "wifi", "status"],
                 cancellationToken: cancellationToken
@@ -1585,7 +1585,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             bool isConnected = reportsConnected || (hasConnectedSupplicant && hasValidSsid);
             if (!isConnected)
             {
-                string connectivity = await ADBService.ExecuteAdbAsync(
+                string connectivity = await ADBCommandService.ExecuteAdbAsync(
                     deviceId,
                     ["shell", "dumpsys", "connectivity"],
                     cancellationToken: cancellationToken

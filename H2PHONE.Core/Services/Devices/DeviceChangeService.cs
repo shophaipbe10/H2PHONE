@@ -312,8 +312,7 @@ namespace H2PHONE.Core.Services.Devices
                     tempInfo,
                     deviceConfigModel.IsFakeSim,
                     deviceConfigModel.IsFakeWifiMacAddress,
-                    deviceConfigModel.IsFakeDeviceMacAddress,
-                    deviceConfigModel.IsChangeTimeZone
+                    deviceConfigModel.IsFakeDeviceMacAddress
                 );
             }
             else if (ADBService.IsPixelDevice(deviceModel))
@@ -356,6 +355,7 @@ namespace H2PHONE.Core.Services.Devices
                     deviceConfigModel.IsFakeDeviceMacAddress
                 );
             }
+
         }
 
         private async Task InstallApkIfNeeded(

@@ -683,6 +683,25 @@ public static class RandomService
         };
     }
 
+    public static string GetSocManufacturer(string platform, string fallbackManufacturer)
+    {
+        if (string.IsNullOrWhiteSpace(platform)) return fallbackManufacturer;
+
+        string value = platform.Trim().ToLowerInvariant();
+        if (value.StartsWith("mt") || value.Contains("mediatek")) return "MediaTek";
+        if (value.StartsWith("sm") || value.StartsWith("sdm") ||
+            value.StartsWith("msm") || value.StartsWith("qcom") ||
+            value is "kona" or "lahaina" or "taro" or "kalama" or "pineapple")
+            return "Qualcomm";
+        if (value.StartsWith("exynos") || value.StartsWith("samsungexynos") ||
+            value.StartsWith("universal"))
+            return "Samsung";
+        if (value.StartsWith("gs")) return "Google";
+        if (value.StartsWith("kirin") || value.StartsWith("hi")) return "HiSilicon";
+
+        return fallbackManufacturer;
+    }
+
     private static string GetHuaweiPlatformFromBoard(string board)
     {
         string code = board.StartsWith("hw", StringComparison.OrdinalIgnoreCase)

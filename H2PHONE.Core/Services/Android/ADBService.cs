@@ -1,4 +1,4 @@
-﻿using Microsoft.VisualBasic;
+using Microsoft.VisualBasic;
 using H2PHONE.BuildProp;
 using H2PHONE.Core.BuildProp;
 using H2PHONE.Core.Enums;
@@ -18,47 +18,18 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Constants = H2PHONE.Core.Enums.Constants;
 using H2PHONE.Core.Models.Proxy;
+using static H2PHONE.Core.Services.Android.ADBCommandService;
 
 namespace H2PHONE.Core.Services.Android
 {
     public static class ADBService
     {
         private const string AdbKeyboardInputMethod = "com.android.adbkeyboard/.AdbIME";
-        public static string GetAdbPath()
+        private static readonly string[] SocPropertyKeys =
         {
-            string adbPath = AppStoragePathService.Default.GetPath("Resources", "adb.exe");
-
-            if (!File.Exists(adbPath))
-            {
-                throw new FileNotFoundException("Không tìm thấy adb.exe tại: " + adbPath);
-            }
-
-            return adbPath;
-        }
-
-        private static string BuildAdbCommand(string commandline, string deviceId = "")
-        {
-            string adbPath = GetAdbPath();
-
-            if (!string.IsNullOrWhiteSpace(deviceId))
-            {
-                return string.Format("/C \"\"{0}\" -s {1} {2}\"", adbPath, deviceId, commandline);
-            }
-
-            return string.Format("/C \"\"{0}\" {1}\"", adbPath, commandline);
-        }
-
-        private static void LogAdbCommand(string commandline, string deviceId = "")
-        {
-            if (!string.IsNullOrWhiteSpace(deviceId))
-            {
-                Console.WriteLine("/C adb -s " + deviceId + " " + commandline);
-                return;
-            }
-
-            Console.WriteLine("/C adb " + commandline);
-        }
-
+            BuildKeys.Common.SOC_MODEL,
+            BuildKeys.Common.SOC_MANUFACTURER
+        };
         private static void WriteMiInfo(
             string deviceId,
             string folderPath,
@@ -152,95 +123,6 @@ namespace H2PHONE.Core.Services.Android
             return string.Empty;
         }
 
-
-
-        public static string RunAdbCommand(string commandline, int timeout = 0)
-        {
-            LogAdbCommand(commandline);
-
-            return CMDProcess.ExecuteCommand(
-                BuildAdbCommand(commandline),
-                timeout
-            );
-        }
-
-        public static string RunDeviceCommand(string commandline, string deviceId)
-        {
-            LogAdbCommand(commandline, deviceId);
-
-            return CMDProcess.ExecuteCommand(
-                BuildAdbCommand(commandline, deviceId),
-                0
-            );
-        }
-
-        public static void RunDeviceCommandNoReturn(string commandline, string deviceId, int timeout = 5000)
-        {
-            LogAdbCommand(commandline, deviceId);
-
-            CMDProcess.ExecuteCommandNoReturn(
-                BuildAdbCommand(commandline, deviceId),
-                timeout
-            );
-        }
-        public static async Task<string> ExecuteAdbAsync(
-            string deviceId,
-            IEnumerable<string> commandArguments,
-            int timeoutMilliseconds = 30000,
-            CancellationToken cancellationToken = default)
-        {
-            if (string.IsNullOrWhiteSpace(deviceId))
-                throw new ArgumentException("Thiếu deviceId.", nameof(deviceId));
-            if (timeoutMilliseconds <= 0)
-                throw new ArgumentOutOfRangeException(
-                    nameof(timeoutMilliseconds),
-                    "Timeout phải lớn hơn 0."
-                );
-
-            List<string> arguments = commandArguments
-                .Where(argument => !string.IsNullOrWhiteSpace(argument))
-                .ToList();
-            if (arguments.Count == 0)
-                throw new ArgumentException("Lệnh ADB không được để trống.", nameof(commandArguments));
-
-            List<string> processArguments =
-            [
-                "-s",
-                deviceId,
-                .. arguments
-            ];
-
-            CommandProcessResult processResult = await CMDProcess.ExecuteAsync(
-                GetAdbPath(),
-                processArguments,
-                timeoutMilliseconds,
-                cancellationToken: cancellationToken
-            );
-            if (processResult.TimedOut)
-            {
-                throw new TimeoutException(
-                    $"Lệnh ADB chạy quá {timeoutMilliseconds / 1000.0:0.###} giây và đã bị dừng."
-                );
-            }
-
-            string output = processResult.Output.Trim();
-            string error = processResult.Error.Trim();
-            string result = string.Join(
-                Environment.NewLine,
-                new[] { output, error }.Where(value => value.Length > 0)
-            );
-
-            if (processResult.ExitCode != 0)
-            {
-                throw new InvalidOperationException(
-                    result.Length > 0
-                        ? result
-                        : $"ADB kết thúc với mã lỗi {processResult.ExitCode}."
-                );
-            }
-
-            return result;
-        }
 
 
         public static List<DeviceModel> GetAllSerials()
@@ -578,8 +460,8 @@ namespace H2PHONE.Core.Services.Android
             WriteMiInfo(deviceId, miInfoPath, "model", device.Model);
             WriteMiInfo(deviceId, miInfoPath, "model_test", device.Model, false);
             WriteMiInfo(deviceId, miInfoPath, "manufacturer", device.Manufacturer);
-            WriteMiInfo(deviceId, miInfoPath, "brand", device.Manufacturer);
-            WriteMiInfo(deviceId, miInfoPath, "brand_test", device.Manufacturer, false);
+            WriteMiInfo(deviceId, miInfoPath, "brand", device.Brand);
+            WriteMiInfo(deviceId, miInfoPath, "brand_test", device.Brand, false);
             WriteMiInfo(deviceId, miInfoPath, "hardware", device.Hardware);
             WriteMiInfo(deviceId, miInfoPath, "hardware_test", device.Hardware, false);
             WriteMiInfo(deviceId, miInfoPath, "baseband", device.Baseband);
@@ -606,6 +488,37 @@ namespace H2PHONE.Core.Services.Android
             WriteMiInfo(deviceId, miInfoPath, "sdk", device.SDK);
             WriteMiInfo(deviceId, miInfoPath, "timezone", device.Timezone);
 
+            // Thông tin bổ sung mới
+            WriteMiInfo(deviceId, miInfoPath, "device_name", device.Name);
+            WriteMiInfo(deviceId, miInfoPath, "radio_version", device.RadioVersion);
+            WriteMiInfo(deviceId, miInfoPath, "altitude", device.Altitude);
+            WriteMiInfo(deviceId, miInfoPath, "country_code", device.CountryCode);
+            WriteMiInfo(deviceId, miInfoPath, "language", device.Language);
+            WriteMiInfo(deviceId, miInfoPath, "locale_language", device.LocaleLanguage);
+            WriteMiInfo(deviceId, miInfoPath, "locale_country", device.LocaleCountry);
+            WriteMiInfo(deviceId, miInfoPath, "gaid", device.Gaid);
+            WriteMiInfo(deviceId, miInfoPath, "gsf", device.Gsf);
+            WriteMiInfo(deviceId, miInfoPath, "gpu", device.Gpu);
+            WriteMiInfo(deviceId, miInfoPath, "safety_net", device.Safety_net);
+            WriteMiInfo(deviceId, miInfoPath, "tags", device.Tags);
+            WriteMiInfo(deviceId, miInfoPath, "soc_model", device.Platform);
+            WriteMiInfo(
+                deviceId,
+                miInfoPath,
+                "soc_manufacturer",
+                RandomService.GetSocManufacturer(device.Platform, device.Manufacturer)
+            );
+
+            if (isFakeWifiMacAddr)
+            {
+                WriteMiInfo(deviceId, miInfoPath, "bluetooth_mac_address", device.BlueToothMacAddress);
+            }
+
+            if (isFakeSIM)
+            {
+                WriteMiInfo(deviceId, miInfoPath, "eid", device.EID);
+            }
+            //
             if (isFakeDeviceMacAddr && isFakeWifiMacAddr)
             {
                 WriteMiInfo(deviceId, miInfoPath, "mac_address", device.PhoneMacAddress);
@@ -638,6 +551,91 @@ namespace H2PHONE.Core.Services.Android
                 WriteMiInfo(deviceId, miInfoPath, "iccid", device.ICCID);
                 WriteMiInfo(deviceId, miInfoPath, "network_name", device.SimOperatorName);
                 WriteMiInfo(deviceId, miInfoPath, "network_numeric", device.SimOperatorNumeric);
+            }
+        }
+
+        public static void ChangeTimezoneInTWRP(string deviceId, string newTimezone)
+        {
+            string input = (from x in RunDeviceCommand("shell cat /data/property/persistent_properties", deviceId).Split(new char[]
+            {
+                '\n'
+            }).ToList<string>()
+                            where x.Contains("persist.sys.timezone")
+                            select x).FirstOrDefault<string>()?.Replace("persist.sys.timezone", string.Empty) ?? string.Empty;
+            RunDeviceCommandNoReturn(string.Format("shell \"sed -i 's|{0}|{1}|g' {2}\" ", new Regex("[^a-zA-Z0-9/_]").Replace(input, ""), newTimezone, "/data/property/persistent_properties"), deviceId, 5000);
+            RunDeviceCommand("shell cat /data/property/persistent_properties", deviceId);
+            RunDeviceCommandNoReturn("shell chmod 600 /data/property/persistent_properties", deviceId, 5000);
+        }
+
+        public static void ChangeLocaleInTWRP(string deviceId, string language, string localeLanguage, string localeCountry)
+        {
+            if (!TryResolveLocale(
+                    language,
+                    localeLanguage,
+                    localeCountry,
+                    out string resolvedLanguage,
+                    out string resolvedCountry,
+                    out string finalLocale))
+            {
+                return;
+            }
+
+            string filePath = "/data/property/persistent_properties";
+
+            SetPersistentPropertyInTWRP(
+                deviceId,
+                filePath,
+                "persist.sys.language",
+                resolvedLanguage
+            );
+
+            if (!string.IsNullOrWhiteSpace(resolvedCountry))
+            {
+                SetPersistentPropertyInTWRP(
+                    deviceId,
+                    filePath,
+                    "persist.sys.country",
+                    resolvedCountry
+                );
+            }
+
+            SetPersistentPropertyInTWRP(
+                deviceId,
+                filePath,
+                "persist.sys.locale",
+                finalLocale
+            );
+
+            RunDeviceCommandNoReturn("shell chmod 600 " + filePath, deviceId, 5000);
+        }
+
+        private static void SetPersistentPropertyInTWRP(
+            string deviceId,
+            string filePath,
+            string propertyName,
+            string propertyValue)
+        {
+            string currentLine = RunDeviceCommand("shell cat " + filePath, deviceId)
+                .Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                .FirstOrDefault(line => line.StartsWith(propertyName + "=", StringComparison.Ordinal))?
+                .Trim() ?? string.Empty;
+
+            if (string.IsNullOrEmpty(currentLine))
+            {
+                RunDeviceCommandNoReturn(
+                    $"shell \"echo '{propertyName}={propertyValue}' >> {filePath}\"",
+                    deviceId,
+                    5000
+                );
+            }
+            else
+            {
+                RunDeviceCommandNoReturn(
+                    $"shell \"sed -i 's|{Regex.Escape(currentLine)}|" +
+                    $"{propertyName}={propertyValue}|g' {filePath}\"",
+                    deviceId,
+                    5000
+                );
             }
         }
 
@@ -1061,6 +1059,8 @@ namespace H2PHONE.Core.Services.Android
                 }
             }
 
+            AddMissingSocPropertiesToLocalFile(androidBuildPropPath, props, buildInfo);
+
             if (props.Count == 0 || props.Last<string>() != "")
             {
                 props.Add("");
@@ -1075,6 +1075,69 @@ namespace H2PHONE.Core.Services.Android
             File.Delete(localBuildPropPath);
 
             return true;
+        }
+
+
+        private static void AddMissingSocPropertiesToLocalFile(
+            string androidBuildPropPath,
+            List<string> props,
+            IReadOnlyDictionary<string, string> buildInfo)
+        {
+            if (!IsVendorBuildProp(androidBuildPropPath))
+            {
+                return;
+            }
+
+            foreach (string key in SocPropertyKeys)
+            {
+                bool keyExists = props.Any(line =>
+                    line.StartsWith(key + "=", StringComparison.Ordinal));
+
+                if (!keyExists &&
+                    buildInfo.TryGetValue(key, out string? value) &&
+                    !string.IsNullOrWhiteSpace(value))
+                {
+                    props.Add(key + "=" + value);
+                }
+            }
+        }
+
+        private static void AddMissingSocPropertiesViaShell(
+            string androidBuildPropPath,
+            IReadOnlyDictionary<string, string> buildInfo,
+            string deviceId)
+        {
+            if (!IsVendorBuildProp(androidBuildPropPath))
+            {
+                return;
+            }
+
+            foreach (string key in SocPropertyKeys)
+            {
+                if (!buildInfo.TryGetValue(key, out string? value) ||
+                    string.IsNullOrWhiteSpace(value))
+                {
+                    continue;
+                }
+
+                string escapedValue = value.Replace("'", "'\\''");
+
+                RunDeviceCommandNoReturn(
+                    $"shell \"grep -q '^{key}=' {androidBuildPropPath} || " +
+                    $"printf '\\n{key}={escapedValue}\\n' >> {androidBuildPropPath}\"",
+                    deviceId,
+                    5000
+                );
+            }
+        }
+
+        private static bool IsVendorBuildProp(string path)
+        {
+            string normalizedPath = path.Replace('\\', '/').TrimStart('/');
+            return normalizedPath.EndsWith(
+                "vendor/build.prop",
+                StringComparison.OrdinalIgnoreCase
+            );
         }
 
         public static bool ChangeDefaultBuildPropInTWRP(string deviceSerial, Dictionary<string, string> buildInfo)
@@ -1131,6 +1194,8 @@ namespace H2PHONE.Core.Services.Android
                     }
                 }
             }
+
+            AddMissingSocPropertiesViaShell(androidFilePath, newSettingValues, deviceId);
         }
 
         private static void RemoveBuildProp(string androidFilePath, List<string> keys, string deviceId)
@@ -1731,6 +1796,15 @@ namespace H2PHONE.Core.Services.Android
                 SetS9DeviceMAC(deviceId, isFakeWifiMacAddr && isFakeDeviceMacAddr);
                 RemoveLockScreenAndroid10Only(deviceId);
                 FakeInfoROM(deviceId, deviceModel, isFakeSim, isFakeWifiMacAddr, isFakeDeviceMacAddr);
+                if (!string.IsNullOrWhiteSpace(deviceModel.Timezone))
+                {
+                    ChangeTimezoneInTWRP(deviceId, deviceModel.Timezone);
+                }
+
+                if (!string.IsNullOrWhiteSpace(deviceModel.Language))
+                {
+                    ChangeLocaleInTWRP(deviceId, deviceModel.Language, deviceModel.LocaleLanguage, deviceModel.LocaleCountry);
+                }
             }
             catch (Exception)
             {
@@ -1765,6 +1839,15 @@ namespace H2PHONE.Core.Services.Android
                     FakeWifiMacAddress(deviceModel.PhoneMacAddress, deviceId);
                 }
                 FakeInfoROM(deviceId, deviceModel, isFakeSim, isFakeWifiMacAddr, isFakeDeviceMacAddr);
+                if (!string.IsNullOrWhiteSpace(deviceModel.Timezone))
+                {
+                    ChangeTimezoneInTWRP(deviceId, deviceModel.Timezone);
+                }
+
+                if (!string.IsNullOrWhiteSpace(deviceModel.Language))
+                {
+                    ChangeLocaleInTWRP(deviceId, deviceModel.Language, deviceModel.LocaleLanguage, deviceModel.LocaleCountry);
+                }
                 RemoveLockScreenAndroid10Only(deviceId);
             }
             catch (Exception)
@@ -1795,6 +1878,15 @@ namespace H2PHONE.Core.Services.Android
                     ResetSEContext(buildPropPath, deviceId);
                 }
                 FakeInfoROM(deviceId, deviceModel, isFakeSim, isFakeWifiMacAddr, isFakeDeviceMacAddr);
+                if (!string.IsNullOrWhiteSpace(deviceModel.Timezone))
+                {
+                    ChangeTimezoneInTWRP(deviceId, deviceModel.Timezone);
+                }
+
+                if (!string.IsNullOrWhiteSpace(deviceModel.Language))
+                {
+                    ChangeLocaleInTWRP(deviceId, deviceModel.Language, deviceModel.LocaleLanguage, deviceModel.LocaleCountry);
+                }
             }
             catch (Exception)
             {
@@ -1803,7 +1895,7 @@ namespace H2PHONE.Core.Services.Android
             return true;
         }
 
-        public static bool SaveS9NewAndroid12DeviceInfo(string deviceId, DeviceModel deviceModel, bool isFakeSim = false, bool isFakeWifiMacAddr = false, bool isFakeDeviceMacAddr = false, bool isChangeTimezone = false)
+        public static bool SaveS9NewAndroid12DeviceInfo(string deviceId, DeviceModel deviceModel, bool isFakeSim = false, bool isFakeWifiMacAddr = false, bool isFakeDeviceMacAddr = false)
         {
             try
             {
@@ -1829,12 +1921,15 @@ namespace H2PHONE.Core.Services.Android
                     ResetSEContext(buildPropPath, deviceId);
                 }
                 FakeInfoROM(deviceId, deviceModel, isFakeSim, isFakeWifiMacAddr, isFakeDeviceMacAddr);
-                if (isChangeTimezone && !string.IsNullOrEmpty(deviceModel.Timezone))
+                if (!string.IsNullOrWhiteSpace(deviceModel.Timezone))
                 {
                     ChangeTimezoneInTWRP(deviceId, deviceModel.Timezone);
-
                 }
-                //ChangeLocaleInTWRP(deviceId, "vi-VN");
+
+                if (!string.IsNullOrWhiteSpace(deviceModel.Language))
+                {
+                    ChangeLocaleInTWRP(deviceId, deviceModel.Language, deviceModel.LocaleLanguage, deviceModel.LocaleCountry);
+                }
                 RemoveLockScreenAndroid10Only(deviceId);
             }
             catch (Exception)
@@ -1848,55 +1943,6 @@ namespace H2PHONE.Core.Services.Android
         {
             PullOrPushFile(FileTransferAction.PUSH, AppStoragePathService.Default.GetPath("Resources", "settings"), "/data/property/persistent_properties", deviceId);
             RunDeviceCommandNoReturn("shell chmod 600 /data/property/persistent_properties", deviceId, 5000);
-        }
-
-        public static void ChangeTimezoneInTWRP(string deviceId, string newTimezone)
-        {
-            string input = (from x in RunDeviceCommand("shell cat /data/property/persistent_properties", deviceId).Split(new char[]
-            {
-                '\n'
-            }).ToList<string>()
-                            where x.Contains("persist.sys.timezone")
-                            select x).FirstOrDefault<string>()?.Replace("persist.sys.timezone", string.Empty) ?? string.Empty;
-            RunDeviceCommandNoReturn(string.Format("shell \"sed -i 's|{0}|{1}|g' {2}\" ", new Regex("[^a-zA-Z0-9/_]").Replace(input, ""), newTimezone, "/data/property/persistent_properties"), deviceId, 5000);
-            RunDeviceCommand("shell cat /data/property/persistent_properties", deviceId);
-            RunDeviceCommandNoReturn("shell chmod 600 /data/property/persistent_properties", deviceId, 5000);
-        }
-        public static void ChangeLocaleInTWRP(string deviceId, string locale)
-        {
-            string filePath = "/data/property/persistent_properties";
-
-            string input = (from x in RunDeviceCommand("shell cat " + filePath, deviceId).Split(new char[]
-            {
-        '\n'
-            }).ToList<string>()
-                            where x.Contains("persist.sys.locale")
-                            select x).FirstOrDefault<string>() ?? string.Empty;
-
-            if (string.IsNullOrEmpty(input))
-            {
-                RunDeviceCommandNoReturn(
-                    string.Format("shell \"echo 'persist.sys.locale={0}' >> {1}\" ", locale, filePath),
-                    deviceId,
-                    5000
-                );
-            }
-            else
-            {
-                RunDeviceCommandNoReturn(
-                    string.Format(
-                        "shell \"sed -i 's|{0}|persist.sys.locale={1}|g' {2}\" ",
-                        new Regex("[^a-zA-Z0-9/_=.:+-]").Replace(input.Trim(), ""),
-                        locale,
-                        filePath
-                    ),
-                    deviceId,
-                    5000
-                );
-            }
-
-            RunDeviceCommand("shell cat " + filePath, deviceId);
-            RunDeviceCommandNoReturn("shell chmod 600 " + filePath, deviceId, 5000);
         }
 
         public static void SetS9DeviceMAC(string deviceId, bool isFakeDeviceMac)
@@ -1944,6 +1990,15 @@ namespace H2PHONE.Core.Services.Android
                     ReplaceBuildProp(buildPropPaths[i], buildProp.info, deviceId);
                 }
                 FakeInfoROM(deviceId, deviceModel, isFakeSim, isFakeWifiMacAddr, isFakeDeviceMacAddr);
+                if (!string.IsNullOrWhiteSpace(deviceModel.Timezone))
+                {
+                    ChangeTimezoneInTWRP(deviceId, deviceModel.Timezone);
+                }
+
+                if (!string.IsNullOrWhiteSpace(deviceModel.Language))
+                {
+                    ChangeLocaleInTWRP(deviceId, deviceModel.Language, deviceModel.LocaleLanguage, deviceModel.LocaleCountry);
+                }
             }
             catch (Exception)
             {
@@ -1973,6 +2028,15 @@ namespace H2PHONE.Core.Services.Android
                     ReplaceBuildProp(buildPropPaths[i], buildProp.info, deviceId);
                 }
                 FakeInfoROM(deviceId, deviceModel, isFakeSim, isFakeWifiMacAddr, isFakeDeviceMacAddr);
+                if (!string.IsNullOrWhiteSpace(deviceModel.Timezone))
+                {
+                    ChangeTimezoneInTWRP(deviceId, deviceModel.Timezone);
+                }
+
+                if (!string.IsNullOrWhiteSpace(deviceModel.Language))
+                {
+                    ChangeLocaleInTWRP(deviceId, deviceModel.Language, deviceModel.LocaleLanguage, deviceModel.LocaleCountry);
+                }
             }
             catch (Exception)
             {
@@ -2005,6 +2069,15 @@ namespace H2PHONE.Core.Services.Android
                     }
                 }
                 FakeInfoROM(deviceId, deviceModel, isFakeSim, isFakeWifiMacAddr, isFakeDeviceMacAddr);
+                if (!string.IsNullOrWhiteSpace(deviceModel.Timezone))
+                {
+                    ChangeTimezoneInTWRP(deviceId, deviceModel.Timezone);
+                }
+
+                if (!string.IsNullOrWhiteSpace(deviceModel.Language))
+                {
+                    ChangeLocaleInTWRP(deviceId, deviceModel.Language, deviceModel.LocaleLanguage, deviceModel.LocaleCountry);
+                }
                 if (isFakeWifiMacAddr)
                 {
                     FakeWifiMacAddress(deviceModel.PhoneMacAddress, deviceId);
@@ -2235,50 +2308,25 @@ namespace H2PHONE.Core.Services.Android
                 return;
             }
 
-            language = language?.Trim() ?? string.Empty;
-            localeLanguage = localeLanguage?.Trim().ToLower() ?? string.Empty;
-            localeCountry = localeCountry?.Trim().ToUpper() ?? string.Empty;
-
-            if (string.IsNullOrWhiteSpace(language))
+            if (!TryResolveLocale(
+                    language,
+                    localeLanguage,
+                    localeCountry,
+                    out string resolvedLanguage,
+                    out string resolvedCountry,
+                    out string finalLocale))
             {
                 return;
             }
-
-            if (string.IsNullOrWhiteSpace(localeLanguage) || string.IsNullOrWhiteSpace(localeCountry))
-            {
-                string[] parts = language.Split(
-                    new[] { '-', '_' },
-                    StringSplitOptions.RemoveEmptyEntries
-                );
-
-                if (string.IsNullOrWhiteSpace(localeLanguage) && parts.Length > 0)
-                {
-                    localeLanguage = parts[0].Trim().ToLower();
-                }
-
-                if (string.IsNullOrWhiteSpace(localeCountry) && parts.Length > 1)
-                {
-                    localeCountry = parts[1].Trim().ToUpper();
-                }
-            }
-
-            if (string.IsNullOrWhiteSpace(localeLanguage))
-            {
-                return;
-            }
-
-            string finalLocale = string.IsNullOrWhiteSpace(localeCountry)
-                ? localeLanguage
-                : $"{localeLanguage}-{localeCountry}";
 
             RunDeviceCommandNoReturn($"shell settings put system system_locales {finalLocale}", deviceId, 5000);
             RunDeviceCommandNoReturn($"shell settings put system system_locale {finalLocale}", deviceId, 5000);
 
-            RunDeviceCommandNoReturn($"shell setprop persist.sys.language {localeLanguage}", deviceId, 5000);
+            RunDeviceCommandNoReturn($"shell setprop persist.sys.language {resolvedLanguage}", deviceId, 5000);
 
-            if (!string.IsNullOrWhiteSpace(localeCountry))
+            if (!string.IsNullOrWhiteSpace(resolvedCountry))
             {
-                RunDeviceCommandNoReturn($"shell setprop persist.sys.country {localeCountry}", deviceId, 5000);
+                RunDeviceCommandNoReturn($"shell setprop persist.sys.country {resolvedCountry}", deviceId, 5000);
             }
 
 
@@ -2287,6 +2335,54 @@ namespace H2PHONE.Core.Services.Android
             //thông báo hệ thống locale đã thay đổi, để một số app / service reload lại language
             RunDeviceCommandNoReturn("shell am broadcast -a android.intent.action.LOCALE_CHANGED", deviceId, 5000);
             RunDeviceCommandNoReturn("shell setprop ctl.restart zygote", deviceId, 5000);
+        }
+
+        private static bool TryResolveLocale(
+            string language,
+            string localeLanguage,
+            string localeCountry,
+            out string resolvedLanguage,
+            out string resolvedCountry,
+            out string finalLocale)
+        {
+            language = language?.Trim() ?? string.Empty;
+            resolvedLanguage = localeLanguage?.Trim().ToLowerInvariant() ?? string.Empty;
+            resolvedCountry = localeCountry?.Trim().ToUpperInvariant() ?? string.Empty;
+            finalLocale = string.Empty;
+
+            if (string.IsNullOrWhiteSpace(language))
+            {
+                return false;
+            }
+
+            if (string.IsNullOrWhiteSpace(resolvedLanguage) ||
+                string.IsNullOrWhiteSpace(resolvedCountry))
+            {
+                string[] parts = language.Split(
+                    new[] { '-', '_' },
+                    StringSplitOptions.RemoveEmptyEntries
+                );
+
+                if (string.IsNullOrWhiteSpace(resolvedLanguage) && parts.Length > 0)
+                {
+                    resolvedLanguage = parts[0].Trim().ToLowerInvariant();
+                }
+
+                if (string.IsNullOrWhiteSpace(resolvedCountry) && parts.Length > 1)
+                {
+                    resolvedCountry = parts[1].Trim().ToUpperInvariant();
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(resolvedLanguage))
+            {
+                return false;
+            }
+
+            finalLocale = string.IsNullOrWhiteSpace(resolvedCountry)
+                ? resolvedLanguage
+                : $"{resolvedLanguage}-{resolvedCountry}";
+            return true;
         }
 
         public static void SetScreenLock(string deviceId, bool unLock)
@@ -3498,6 +3594,25 @@ namespace H2PHONE.Core.Services.Android
                     deviceModel.Latitude = GetDecryptInfoFromMiInfo(miInfoPath + "/latitude", deviceId);
                     deviceModel.Longitude = GetDecryptInfoFromMiInfo(miInfoPath + "/longitude", deviceId);
                     deviceModel.Timezone = GetDecryptInfoFromMiInfo(miInfoPath + "/timezone", deviceId);
+
+                    // Thông tin bổ sung mới
+                    deviceModel.Name = GetDecryptInfoFromMiInfo(miInfoPath + "/device_name", deviceId);
+                    deviceModel.RadioVersion = GetDecryptInfoFromMiInfo(miInfoPath + "/radio_version", deviceId);
+                    deviceModel.Altitude = GetDecryptInfoFromMiInfo(miInfoPath + "/altitude", deviceId);
+                    deviceModel.CountryCode = GetDecryptInfoFromMiInfo(miInfoPath + "/country_code", deviceId);
+                    deviceModel.Language = GetDecryptInfoFromMiInfo(miInfoPath + "/language", deviceId);
+                    deviceModel.LocaleLanguage = GetDecryptInfoFromMiInfo(miInfoPath + "/locale_language", deviceId);
+                    deviceModel.LocaleCountry = GetDecryptInfoFromMiInfo(miInfoPath + "/locale_country", deviceId);
+                    deviceModel.BlueToothMacAddress = GetDecryptInfoFromMiInfo(miInfoPath + "/bluetooth_mac_address", deviceId);
+                    deviceModel.EID = GetDecryptInfoFromMiInfo(miInfoPath + "/eid", deviceId);
+                    deviceModel.Gaid = GetDecryptInfoFromMiInfo(miInfoPath + "/gaid", deviceId);
+                    deviceModel.Gsf = GetDecryptInfoFromMiInfo(miInfoPath + "/gsf", deviceId);
+                    deviceModel.Gpu = GetDecryptInfoFromMiInfo(miInfoPath + "/gpu", deviceId);
+                    deviceModel.Safety_net = GetDecryptInfoFromMiInfo(miInfoPath + "/safety_net", deviceId);
+                    deviceModel.Tags = GetDecryptInfoFromMiInfo(miInfoPath + "/tags", deviceId);
+                    deviceModel.GLVendor = GetDecryptInfoFromMiInfo(miInfoPath + "/gl_vendor", deviceId);
+                    deviceModel.GLRenderer = GetDecryptInfoFromMiInfo(miInfoPath + "/gl_renderer", deviceId);
+                    deviceModel.SDK = GetDecryptInfoFromMiInfo(miInfoPath + "/sdk", deviceId);
                 }
                 catch (Exception)
                 {

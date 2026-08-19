@@ -143,8 +143,8 @@ namespace H2PHONE.Core.Services.Devices
 
         private static void FillRecoveryDeviceInfo(DeviceModel deviceModel)
         {
-            ADBService.RunDeviceCommand("shell twrp mount /system", deviceModel.DeviceId);
-            ADBService.RunDeviceCommand("shell twrp mount /data", deviceModel.DeviceId);
+            ADBCommandService.RunDeviceCommand("shell twrp mount /system", deviceModel.DeviceId);
+            ADBCommandService.RunDeviceCommand("shell twrp mount /data", deviceModel.DeviceId);
 
             DeviceModel? deviceInfo = ADBService.GetDeviceModelFromMiInfoFolder(deviceModel.DeviceId);
 

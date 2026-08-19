@@ -63,6 +63,7 @@
             public const string RIL_ICC_TYPE0 = "ril.ICC_TYPE0";
             public const string SERIALNO = "ro.serialno";
             public const string SOC_MANUFACTURER = "ro.soc.manufacturer";
+            public const string SOC_MODEL = "ro.soc.model";
         }
 
         public static class BootImage

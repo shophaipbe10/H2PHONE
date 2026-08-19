@@ -613,7 +613,7 @@ namespace H2PHONE.Core.Services.WorkFlow
 
                     try
                     {
-                        await ADBService.ExecuteAdbAsync(
+                        await ADBCommandService.ExecuteAdbAsync(
                             deviceId,
                             ["shell", "input", "keyevent", "KEYCODE_HOME"],
                             cancellationToken: cancellationToken

@@ -1,4 +1,5 @@
-﻿using H2PHONE.Core.Models.Devices;
+using H2PHONE.Core.Services.RandomInfo;
+using H2PHONE.Core.Models.Devices;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -11,129 +12,132 @@ namespace H2PHONE.Core.BuildProp.V2
     {
         public BuildProp12V2(DeviceModel deviceModel)
         {
-            this.info = new Dictionary<string, string>();
-            this.info.Add("ro.debuggable", "0");
-            this.info.Add("ro.com.google.clientidbase", "android-" + deviceModel.Manufacturer);
-            this.info.Add("ro.product.brand", deviceModel.Manufacturer);
-            this.info.Add("ro.product.model", deviceModel.Model);
-            this.info.Add("ro.product.manufacturer", deviceModel.Manufacturer);
-            this.info.Add("ro.product.device", deviceModel.Code);
-            this.info.Add("ro.omni.device", deviceModel.Code);
-            this.info.Add("ro.omni.version", deviceModel.BuildDescription);
-            this.info.Add("ro.bootimage.build.date", deviceModel.BuildDate);
-            this.info.Add("ro.build.date", deviceModel.BuildDate);
-            this.info.Add("ro.bootimage.build.date.utc", deviceModel.BuildDateUtc);
-            this.info.Add("ro.build.date.utc", deviceModel.BuildDateUtc);
-            this.info.Add("ro.bootimage.build.fingerprint", deviceModel.Fingerprint);
-            this.info.Add("ro.build.fingerprint", deviceModel.Fingerprint);
-            this.info.Add("ro.build.id", deviceModel.BuildId);
-            this.info.Add("ro.build.display.id", deviceModel.BuildDisplayId);
-            this.info.Add("ro.modversion", deviceModel.BuildDescription);
-            this.info.Add("ro.build.tags", "release-keys");
-            this.info.Add("ro.build.type", "user");
-            this.info.Add("ro.build.version.incremental", deviceModel.BuildIncremental);
-            this.info.Add("ro.build.version.release", deviceModel.Release);
-            this.info.Add("ro.product.name", deviceModel.Product);
-            this.info.Add("ro.build.version.security_patch", deviceModel.SecurityPath);
-            this.info.Add("ro.build.user", "user");
-            this.info.Add("ro.build.host", deviceModel.BuildHost);
-            this.info.Add("ro.build.flavor", deviceModel.BuildFlavor);
-            this.info.Add("ro.build.product", deviceModel.Code);
-            this.info.Add("ro.build.description", deviceModel.BuildDescription);
-            this.info.Add("ro.boot.em.model", deviceModel.Model);
-            this.info.Add("ro.bootloader", deviceModel.Bootloader);
-            this.info.Add("ro.boot.bootloader", deviceModel.Bootloader);
-            this.info.Add("ro.baseband", deviceModel.Baseband);
-            this.info.Add("gsm.version.baseband", deviceModel.Baseband);
-            this.info.Add("ro.boot.hardware", deviceModel.Hardware);
-            this.info.Add("ro.hardware", deviceModel.Hardware);
-            this.info.Add("ro.product.odm.brand", deviceModel.Manufacturer);
-            this.info.Add("ro.product.odm.model", deviceModel.Model);
-            this.info.Add("ro.product.odm.manufacturer", deviceModel.Manufacturer);
-            this.info.Add("ro.product.odm.device", deviceModel.Code);
-            this.info.Add("ro.odm.build.date", deviceModel.BuildDate);
-            this.info.Add("ro.odm.build.date.utc", deviceModel.BuildDateUtc);
-            this.info.Add("ro.odm.build.fingerprint", deviceModel.Fingerprint);
-            this.info.Add("ro.odm.build.id", deviceModel.BuildId);
-            this.info.Add("ro.odm.build.tags", "release-keys");
-            this.info.Add("ro.odm.build.type", "user");
-            this.info.Add("ro.odm.build.version.incremental", deviceModel.BuildIncremental);
-            this.info.Add("ro.odm.build.version.release", deviceModel.Release);
-            this.info.Add("ro.product.odm.name", deviceModel.Product);
-            this.info.Add("ro.product.system.brand", deviceModel.Manufacturer);
-            this.info.Add("ro.product.system.model", deviceModel.Model);
-            this.info.Add("ro.product.system.manufacturer", deviceModel.Manufacturer);
-            this.info.Add("ro.product.system.device", deviceModel.Code);
-            this.info.Add("ro.system.build.date", deviceModel.BuildDate);
-            this.info.Add("ro.system.build.date.utc", deviceModel.BuildDateUtc);
-            this.info.Add("ro.system.build.fingerprint", deviceModel.Fingerprint);
-            this.info.Add("ro.system.build.id", deviceModel.BuildId);
-            this.info.Add("ro.system.build.tags", "release-keys");
-            this.info.Add("ro.system.build.type", "user");
-            this.info.Add("ro.system.build.version.incremental", deviceModel.BuildIncremental);
-            this.info.Add("ro.system.build.version.release", deviceModel.Release);
-            this.info.Add("ro.product.system.name", deviceModel.Product);
-            this.info.Add("ro.product.vendor.brand", deviceModel.Manufacturer);
-            this.info.Add("ro.product.vendor.model", deviceModel.Model);
-            this.info.Add("ro.product.vendor.manufacturer", deviceModel.Manufacturer);
-            this.info.Add("ro.product.vendor.device", deviceModel.Code);
-            this.info.Add("ro.vendor.build.date", deviceModel.BuildDate);
-            this.info.Add("ro.vendor.build.date.utc", deviceModel.BuildDateUtc);
-            this.info.Add("ro.vendor.build.fingerprint", deviceModel.Fingerprint);
-            this.info.Add("ro.vendor.build.id", deviceModel.BuildId);
-            this.info.Add("ro.vendor.build.tags", "release-keys");
-            this.info.Add("ro.vendor.build.type", "user");
-            this.info.Add("ro.vendor.build.version.incremental", deviceModel.BuildIncremental);
-            this.info.Add("ro.vendor.build.version.release", deviceModel.Release);
-            this.info.Add("ro.product.vendor.name", deviceModel.Product);
-            this.info.Add("ro.vendor.build.security_patch", deviceModel.SecurityPath);
-            this.info.Add("ro.board.platform", deviceModel.Platform);
-            this.info.Add("org.pixelexperience.device", deviceModel.Code);
-            this.info.Add("org.pixelexperience.version", deviceModel.BuildDisplayId);
-            this.info.Add("org.pixelexperience.version.display", deviceModel.BuildDisplayId);
-            this.info.Add("org.pixelexperience.build_type", "OFFICIAL");
-            this.info.Add("org.pixelexperience.build_date", deviceModel.BuildDate);
-            this.info.Add("org.pixelexperience.build_date_utc", deviceModel.BuildDateUtc);
-            this.info.Add("ro.product.system_ext.brand", deviceModel.Manufacturer);
-            this.info.Add("ro.product.vendor_dlkm.brand", deviceModel.Manufacturer);
-            this.info.Add("ro.product.odm_dlkm.brand", deviceModel.Manufacturer);
-            this.info.Add("ro.product.system_ext.model", deviceModel.Model);
-            this.info.Add("ro.product.vendor_dlkm.model", deviceModel.Model);
-            this.info.Add("ro.product.odm_dlkm.model", deviceModel.Model);
-            this.info.Add("ro.product.system_ext.manufacturer", deviceModel.Manufacturer);
-            this.info.Add("ro.product.vendor_dlkm.manufacturer", deviceModel.Manufacturer);
-            this.info.Add("ro.product.odm_dlkm.manufacturer", deviceModel.Manufacturer);
-            this.info.Add("ro.soc.manufacturer", deviceModel.Manufacturer);
-            this.info.Add("ro.product.system_ext.device", deviceModel.Code);
-            this.info.Add("ro.product.vendor_dlkm.device", deviceModel.Code);
-            this.info.Add("ro.product.odm_dlkm.device", deviceModel.Code);
-            this.info.Add("ro.product.system_ext.name", deviceModel.Product);
-            this.info.Add("ro.product.vendor_dlkm.name", deviceModel.Product);
-            this.info.Add("ro.product.odm_dlkm.name", deviceModel.Product);
-            this.info.Add("ro.system_ext.build.date", deviceModel.BuildDate);
-            this.info.Add("ro.vendor_dlkm.build.date", deviceModel.BuildDate);
-            this.info.Add("ro.odm_dlkm.build.date", deviceModel.BuildDate);
-            this.info.Add("ro.system_ext.build.date.utc", deviceModel.BuildDateUtc);
-            this.info.Add("ro.vendor_dlkm.build.date.utc", deviceModel.BuildDateUtc);
-            this.info.Add("ro.odm_dlkm.build.date.utc", deviceModel.BuildDateUtc);
-            this.info.Add("ro.system_ext.build.fingerprint", deviceModel.Fingerprint);
-            this.info.Add("ro.vendor_dlkm.build.fingerprint", deviceModel.Fingerprint);
-            this.info.Add("ro.odm_dlkm.build.fingerprint", deviceModel.Fingerprint);
-            this.info.Add("ro.system_ext.build.id", deviceModel.BuildId);
-            this.info.Add("ro.vendor_dlkm.build.id", deviceModel.BuildId);
-            this.info.Add("ro.odm_dlkm.build.id", deviceModel.BuildId);
-            this.info.Add("ro.system_ext.build.tags", "release-keys");
-            this.info.Add("ro.vendor_dlkm.build.tags", "release-keys");
-            this.info.Add("ro.odm_dlkm.build.tags", "release-keys");
-            this.info.Add("ro.system_ext.build.type", "user");
-            this.info.Add("ro.vendor_dlkm.build.type", "user");
-            this.info.Add("ro.odm_dlkm.build.type", "user");
-            this.info.Add("ro.system_ext.build.version.incremental", deviceModel.BuildIncremental);
-            this.info.Add("ro.vendor_dlkm.build.version.incremental", deviceModel.BuildIncremental);
-            this.info.Add("ro.odm_dlkm.build.version.incremental", deviceModel.BuildIncremental);
-            this.info.Add("ro.system_ext.build.version.release", deviceModel.Release);
-            this.info.Add("ro.vendor_dlkm.build.version.release", deviceModel.Release);
-            this.info.Add("ro.odm_dlkm.build.version.release", deviceModel.Release);
+            this.info = new Dictionary<string, string>
+            {
+                { "ro.debuggable", "0" },
+                { "ro.com.google.clientidbase", "android-" + deviceModel.Manufacturer },
+                { "ro.product.brand", deviceModel.Manufacturer },
+                { "ro.product.model", deviceModel.Model },
+                { "ro.product.manufacturer", deviceModel.Manufacturer },
+                { "ro.product.device", deviceModel.Code },
+                { "ro.omni.device", deviceModel.Code },
+                { "ro.omni.version", deviceModel.BuildDescription },
+                { "ro.bootimage.build.date", deviceModel.BuildDate },
+                { "ro.build.date", deviceModel.BuildDate },
+                { "ro.bootimage.build.date.utc", deviceModel.BuildDateUtc },
+                { "ro.build.date.utc", deviceModel.BuildDateUtc },
+                { "ro.bootimage.build.fingerprint", deviceModel.Fingerprint },
+                { "ro.build.fingerprint", deviceModel.Fingerprint },
+                { "ro.build.id", deviceModel.BuildId },
+                { "ro.build.display.id", deviceModel.BuildDisplayId },
+                { "ro.modversion", deviceModel.BuildDescription },
+                { "ro.build.tags", "release-keys" },
+                { "ro.build.type", "user" },
+                { "ro.build.version.incremental", deviceModel.BuildIncremental },
+                { "ro.build.version.release", deviceModel.Release },
+                { "ro.product.name", deviceModel.Product },
+                { "ro.build.version.security_patch", deviceModel.SecurityPath },
+                { "ro.build.user", "user" },
+                { "ro.build.host", deviceModel.BuildHost },
+                { "ro.build.flavor", deviceModel.BuildFlavor },
+                { "ro.build.product", deviceModel.Code },
+                { "ro.build.description", deviceModel.BuildDescription },
+                { "ro.boot.em.model", deviceModel.Model },
+                { "ro.bootloader", deviceModel.Bootloader },
+                { "ro.boot.bootloader", deviceModel.Bootloader },
+                { "ro.baseband", deviceModel.Baseband },
+                { "gsm.version.baseband", deviceModel.Baseband },
+                { "ro.boot.hardware", deviceModel.Hardware },
+                { "ro.hardware", deviceModel.Hardware },
+                { "ro.product.odm.brand", deviceModel.Manufacturer },
+                { "ro.product.odm.model", deviceModel.Model },
+                { "ro.product.odm.manufacturer", deviceModel.Manufacturer },
+                { "ro.product.odm.device", deviceModel.Code },
+                { "ro.odm.build.date", deviceModel.BuildDate },
+                { "ro.odm.build.date.utc", deviceModel.BuildDateUtc },
+                { "ro.odm.build.fingerprint", deviceModel.Fingerprint },
+                { "ro.odm.build.id", deviceModel.BuildId },
+                { "ro.odm.build.tags", "release-keys" },
+                { "ro.odm.build.type", "user" },
+                { "ro.odm.build.version.incremental", deviceModel.BuildIncremental },
+                { "ro.odm.build.version.release", deviceModel.Release },
+                { "ro.product.odm.name", deviceModel.Product },
+                { "ro.product.system.brand", deviceModel.Manufacturer },
+                { "ro.product.system.model", deviceModel.Model },
+                { "ro.product.system.manufacturer", deviceModel.Manufacturer },
+                { "ro.product.system.device", deviceModel.Code },
+                { "ro.system.build.date", deviceModel.BuildDate },
+                { "ro.system.build.date.utc", deviceModel.BuildDateUtc },
+                { "ro.system.build.fingerprint", deviceModel.Fingerprint },
+                { "ro.system.build.id", deviceModel.BuildId },
+                { "ro.system.build.tags", "release-keys" },
+                { "ro.system.build.type", "user" },
+                { "ro.system.build.version.incremental", deviceModel.BuildIncremental },
+                { "ro.system.build.version.release", deviceModel.Release },
+                { "ro.product.system.name", deviceModel.Product },
+                { "ro.product.vendor.brand", deviceModel.Manufacturer },
+                { "ro.product.vendor.model", deviceModel.Model },
+                { "ro.product.vendor.manufacturer", deviceModel.Manufacturer },
+                { "ro.product.vendor.device", deviceModel.Code },
+                { "ro.vendor.build.date", deviceModel.BuildDate },
+                { "ro.vendor.build.date.utc", deviceModel.BuildDateUtc },
+                { "ro.vendor.build.fingerprint", deviceModel.Fingerprint },
+                { "ro.vendor.build.id", deviceModel.BuildId },
+                { "ro.vendor.build.tags", "release-keys" },
+                { "ro.vendor.build.type", "user" },
+                { "ro.vendor.build.version.incremental", deviceModel.BuildIncremental },
+                { "ro.vendor.build.version.release", deviceModel.Release },
+                { "ro.product.vendor.name", deviceModel.Product },
+                { "ro.vendor.build.security_patch", deviceModel.SecurityPath },
+                { "ro.board.platform", deviceModel.Platform },
+                { "org.pixelexperience.device", deviceModel.Code },
+                { "org.pixelexperience.version", deviceModel.BuildDisplayId },
+                { "org.pixelexperience.version.display", deviceModel.BuildDisplayId },
+                { "org.pixelexperience.build_type", "OFFICIAL" },
+                { "org.pixelexperience.build_date", deviceModel.BuildDate },
+                { "org.pixelexperience.build_date_utc", deviceModel.BuildDateUtc },
+                { "ro.product.system_ext.brand", deviceModel.Manufacturer },
+                { "ro.product.vendor_dlkm.brand", deviceModel.Manufacturer },
+                { "ro.product.odm_dlkm.brand", deviceModel.Manufacturer },
+                { "ro.product.system_ext.model", deviceModel.Model },
+                { "ro.product.vendor_dlkm.model", deviceModel.Model },
+                { "ro.product.odm_dlkm.model", deviceModel.Model },
+                { "ro.product.system_ext.manufacturer", deviceModel.Manufacturer },
+                { "ro.product.vendor_dlkm.manufacturer", deviceModel.Manufacturer },
+                { "ro.product.odm_dlkm.manufacturer", deviceModel.Manufacturer },
+                { "ro.soc.manufacturer", RandomService.GetSocManufacturer(deviceModel.Platform, deviceModel.Manufacturer) },
+                { "ro.soc.model", deviceModel.Platform },
+                { "ro.product.system_ext.device", deviceModel.Code },
+                { "ro.product.vendor_dlkm.device", deviceModel.Code },
+                { "ro.product.odm_dlkm.device", deviceModel.Code },
+                { "ro.product.system_ext.name", deviceModel.Product },
+                { "ro.product.vendor_dlkm.name", deviceModel.Product },
+                { "ro.product.odm_dlkm.name", deviceModel.Product },
+                { "ro.system_ext.build.date", deviceModel.BuildDate },
+                { "ro.vendor_dlkm.build.date", deviceModel.BuildDate },
+                { "ro.odm_dlkm.build.date", deviceModel.BuildDate },
+                { "ro.system_ext.build.date.utc", deviceModel.BuildDateUtc },
+                { "ro.vendor_dlkm.build.date.utc", deviceModel.BuildDateUtc },
+                { "ro.odm_dlkm.build.date.utc", deviceModel.BuildDateUtc },
+                { "ro.system_ext.build.fingerprint", deviceModel.Fingerprint },
+                { "ro.vendor_dlkm.build.fingerprint", deviceModel.Fingerprint },
+                { "ro.odm_dlkm.build.fingerprint", deviceModel.Fingerprint },
+                { "ro.system_ext.build.id", deviceModel.BuildId },
+                { "ro.vendor_dlkm.build.id", deviceModel.BuildId },
+                { "ro.odm_dlkm.build.id", deviceModel.BuildId },
+                { "ro.system_ext.build.tags", "release-keys" },
+                { "ro.vendor_dlkm.build.tags", "release-keys" },
+                { "ro.odm_dlkm.build.tags", "release-keys" },
+                { "ro.system_ext.build.type", "user" },
+                { "ro.vendor_dlkm.build.type", "user" },
+                { "ro.odm_dlkm.build.type", "user" },
+                { "ro.system_ext.build.version.incremental", deviceModel.BuildIncremental },
+                { "ro.vendor_dlkm.build.version.incremental", deviceModel.BuildIncremental },
+                { "ro.odm_dlkm.build.version.incremental", deviceModel.BuildIncremental },
+                { "ro.system_ext.build.version.release", deviceModel.Release },
+                { "ro.vendor_dlkm.build.version.release", deviceModel.Release },
+                { "ro.odm_dlkm.build.version.release", deviceModel.Release },
+            };
         }
 
         public Dictionary<string, string> info;

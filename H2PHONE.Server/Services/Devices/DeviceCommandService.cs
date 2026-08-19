@@ -24,7 +24,7 @@ namespace H2PHONE.Server.Services.Devices
             if (normalizedArguments.Count == 0)
                 throw new ArgumentException("Vui lòng nhập lệnh ADB.");
 
-            string output = await ADBService.ExecuteAdbAsync(
+            string output = await ADBCommandService.ExecuteAdbAsync(
                 deviceId,
                 normalizedArguments,
                 timeoutMilliseconds: CommandTimeoutMilliseconds,
