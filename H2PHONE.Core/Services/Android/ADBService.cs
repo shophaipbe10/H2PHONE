@@ -226,6 +226,26 @@ namespace H2PHONE.Core.Services.Android
                 .Split(LineSeparators, StringSplitOptions.RemoveEmptyEntries);
         }
 
+        public static bool IsDeviceInRecovery(string deviceId)
+        {
+            if (string.IsNullOrWhiteSpace(deviceId))
+            {
+                return false;
+            }
+
+            return GetDeviceLines().Any(deviceLine =>
+            {
+                string[] columns = deviceLine.Split(
+                    new[] { ' ', '\t' },
+                    StringSplitOptions.RemoveEmptyEntries
+                );
+
+                return columns.Length >= 2 &&
+                    string.Equals(columns[0], deviceId, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(columns[1], "recovery", StringComparison.OrdinalIgnoreCase);
+            });
+        }
+
         private static bool IsUnauthorizedDeviceLine(string deviceLine)
         {
             string[] columns = deviceLine.Split(

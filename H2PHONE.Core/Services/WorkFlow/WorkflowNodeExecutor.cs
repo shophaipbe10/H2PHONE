@@ -67,6 +67,16 @@ namespace H2PHONE.Core.Services.WorkFlow
         )
         {
             cancellationToken.ThrowIfCancellationRequested();
+
+            if (!string.Equals(node.Type, "change_phone", StringComparison.OrdinalIgnoreCase))
+            {
+                await RebootRecoveryDeviceAsync(
+                    deviceId,
+                    onStatusChanged,
+                    cancellationToken
+                );
+            }
+
             switch (node.Type)
             {
                 case "start":
@@ -223,6 +233,35 @@ namespace H2PHONE.Core.Services.WorkFlow
                         $"Node type chưa xử lý: {node.Type}"
                     );
             }
+        }
+
+        private static async Task RebootRecoveryDeviceAsync(
+            string deviceId,
+            Func<string, string?, Task>? onStatusChanged,
+            CancellationToken cancellationToken
+        )
+        {
+            if (!ADBService.IsDeviceInRecovery(deviceId))
+            {
+                return;
+            }
+
+            await StatusNotifier.NotifyAsync(
+                onStatusChanged,
+                "Thiết bị đang ở Recovery, đang khởi động lại Android"
+            );
+            ADBService.RestartDevice(deviceId);
+
+            while (!ADBService.IsBootCompleted(deviceId) &&
+                !ADBService.IsBootAnimationStopped(deviceId))
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
+            }
+
+            await StatusNotifier.NotifyAsync(
+                onStatusChanged,
+                "Thiết bị đã khởi động lại Android, tiếp tục chạy node"
+            );
         }
 
         private static void RunStartAppNode(
