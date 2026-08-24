@@ -150,7 +150,7 @@ export const workFlowApi = baseApi.injectEndpoints({
         url: `/workflows/stop/${encodeURIComponent(deviceId)}`,
         method: 'POST',
       }),
-      invalidatesTags: ['RunningWorkflows', 'WorkflowLogs'],
+      invalidatesTags: ['WorkflowLogs'],
     }),
 
     stopWorkflowAfterCycle: builder.mutation<{ success: boolean; message: string }, string>({

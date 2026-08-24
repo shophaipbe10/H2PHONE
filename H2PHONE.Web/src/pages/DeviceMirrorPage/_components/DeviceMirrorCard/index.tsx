@@ -265,6 +265,7 @@ function DeviceMirrorCard({
     if (key === 'refresh') retry()
     else if (key === 'install') apkInputRef.current?.click()
     else if (key === 'settings') void executeCommand('shell am start -a android.settings.SETTINGS', 'Đã mở cài đặt Android')
+    else if (key === 'wifi-settings') void executeCommand('shell am start -a android.settings.WIFI_SETTINGS', 'Đã mở cài đặt Wi-Fi')
     else if (key === 'power') void toggleScreenPower()
     else if (key === 'rotate') setRotation((value) => ((value + 1) % 4) as 0 | 1 | 2 | 3)
     else if (key === 'adb') onOpenAdb(serial)

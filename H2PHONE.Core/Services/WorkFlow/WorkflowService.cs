@@ -1200,7 +1200,8 @@ namespace H2PHONE.Core.Services.WorkFlow
 
             if (variables.TryGetValue("checkDeviceOnline", out object? checkOnlineValue) &&
                 checkOnlineValue is true &&
-                !IsDeviceReady(deviceId))
+                !IsDeviceReady(deviceId) &&
+                !ShouldExecutorHandleRecovery(deviceId, node))
             {
                 await WaitForDeviceReadyAsync(
                     deviceId,
@@ -1414,6 +1415,15 @@ namespace H2PHONE.Core.Services.WorkFlow
             while (!IsDeviceReady(deviceId))
             {
                 cancellationToken.ThrowIfCancellationRequested();
+
+                // Recovery is still reachable through ADB. Let the node executor
+                // reboot it to Android instead of waiting forever for Android boot
+                // properties that do not exist while TWRP/recovery is running.
+                if (ShouldExecutorHandleRecovery(deviceId, node))
+                {
+                    return;
+                }
+
                 await Task.Delay(TimeSpan.FromSeconds(5), cancellationToken);
             }
 
@@ -1469,6 +1479,16 @@ namespace H2PHONE.Core.Services.WorkFlow
                     (ADBService.IsBootCompleted(deviceId) || ADBService.IsBootAnimationStopped(deviceId));
             }
             catch { return false; }
+        }
+
+        private static bool ShouldExecutorHandleRecovery(
+            string deviceId,
+            WorkflowNodeRequest node
+        )
+        {
+            return
+                !string.Equals(node.Type, "change_phone", StringComparison.OrdinalIgnoreCase) &&
+                ADBService.IsDeviceInRecovery(deviceId);
         }
 
         private async Task TrySendConnectionNotificationAsync(

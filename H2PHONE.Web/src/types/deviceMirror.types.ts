@@ -33,6 +33,7 @@ export type DeviceMirrorStreamOptions = {
 export type DeviceMirrorActionKey =
   | 'refresh'
   | 'settings'
+  | 'wifi-settings'
   | 'rename'
   | 'reboot'
   | 'install'

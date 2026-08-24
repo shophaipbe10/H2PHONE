@@ -274,10 +274,6 @@ export default function DevicePage() {
 
       const successfulIds = targetDeviceIds.filter((_, index) => results[index]?.success)
 
-      if (action === 'stop') {
-        setSelectedDeviceIds((current) => current.filter((id) => !successfulIds.includes(id)))
-      }
-
       showBulkWorkflowActionResult(action, successfulIds.length, targetDeviceIds.length)
       refetchRunningWorkflows()
     } catch (error: any) {

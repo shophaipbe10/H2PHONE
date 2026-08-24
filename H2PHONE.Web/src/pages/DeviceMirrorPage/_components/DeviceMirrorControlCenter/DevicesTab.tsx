@@ -13,7 +13,7 @@ import ActionButton from '@/components/ActionButton'
 import Badge from '@/components/Badge'
 import type { DeviceActionLoading, DeviceModelWithRealtime } from '@/types/devices.types'
 import { getDeviceKey } from '@/utils/device'
-import { getPhoneStatusColor } from '@/pages/DevicePage/helper'
+import { getPhoneStatusColor, getPhoneStatusText } from '@/pages/DevicePage/helper'
 
 type Props = {
   devices: DeviceModelWithRealtime[]
@@ -138,7 +138,8 @@ export default function DevicesTab({
       <div className="max-h-[min(430px,calc(100vh-280px))] space-y-1 overflow-y-auto pr-1">
         {devices.map((device, index) => {
           const serial = getDeviceKey(device)
-          const isOnline = getPhoneStatusColor(device) === 'success'
+          const phoneStatusColor = getPhoneStatusColor(device)
+          const phoneStatusText = getPhoneStatusText(device)
           const selected = selectedDeviceSet.has(serial)
           const workflowHasStopped = device.descriptionStatus?.trim().startsWith('Đã dừng') === true
           const isRunning = runningDeviceSet.has(serial) && !workflowHasStopped
@@ -168,8 +169,8 @@ export default function DevicesTab({
                 )}
               </span>
               <div className="flex shrink-0 items-center gap-1">
-                <Badge tone={isOnline ? 'success' : 'error'} className="!px-2.5 !py-1.5 !text-xs !font-semibold">
-                  {isOnline ? 'Online' : 'Offline'}
+                <Badge tone={phoneStatusColor} className="!px-2.5 !py-1.5 !text-xs !font-semibold">
+                  {phoneStatusText}
                 </Badge>
                 {isRunning && (
                   <Badge

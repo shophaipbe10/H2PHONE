@@ -12,6 +12,7 @@ import {
   SettingOutlined,
   ThunderboltOutlined,
   UploadOutlined,
+  WifiOutlined,
 } from '@ant-design/icons'
 import { useMemo, useState } from 'react'
 import type { DeviceMirrorActionKey, DeviceMirrorNavigationKey } from '@/types/deviceMirror.types'
@@ -29,6 +30,7 @@ type Props = {
 const actions: Array<{ key: DeviceMirrorActionKey; icon: React.ReactNode; label: string; danger?: boolean }> = [
   { key: 'refresh', icon: <ReloadOutlined />, label: 'Kết nối lại màn hình' },
   { key: 'settings', icon: <SettingOutlined />, label: 'Mở cài đặt Android' },
+  { key: 'wifi-settings', icon: <WifiOutlined />, label: 'Mở Wi-Fi' },
   { key: 'rename', icon: <EditOutlined />, label: 'Đổi tên' },
   { key: 'reboot', icon: <ReloadOutlined />, label: 'Khởi động lại', danger: true },
   { key: 'install', icon: <MobileOutlined />, label: 'Cài đặt APK' },

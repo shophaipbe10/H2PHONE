@@ -115,10 +115,6 @@ export default function DeviceMirrorControlCenter({
         (afterCurrentCycle ? stopWorkflowAfterCycle(deviceId) : stopWorkflow(deviceId)).unwrap(),
       ))
       const successfulCount = results.filter((result) => result.success).length
-      const successfulDeviceIds = targetDeviceIds.filter((_, index) => results[index]?.success)
-      if (!afterCurrentCycle && successfulDeviceIds.length > 0) {
-        onSelectedDevicesChange(selectedDevices.filter((deviceId) => !successfulDeviceIds.includes(deviceId)))
-      }
       showBulkWorkflowActionResult(action, successfulCount, targetDeviceIds.length)
     } catch (error) {
       notiError(error, afterCurrentCycle ? 'Không thể dừng sau lượt hiện tại' : 'Dừng luồng thất bại')
