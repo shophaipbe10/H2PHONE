@@ -118,6 +118,7 @@ namespace H2PHONE.Core.Services.Devices
                     await Task.Delay(4500);
                 }
 
+                DateTime mountTimeoutAt = DateTime.UtcNow.AddMinutes(5);
                 do
                 {
                     await Task.Delay(1500);
@@ -126,6 +127,11 @@ namespace H2PHONE.Core.Services.Devices
                         deviceId,
                         !ADBService.IsPixelDevice(deviceModel)
                     );
+
+                    if (DateTime.UtcNow >= mountTimeoutAt)
+                        throw new TimeoutException(
+                            $"Change Device bị kẹt quá 5 phút khi mount /system trong Recovery trên device {deviceId}."
+                        );
                 }
                 while (!ADBService.IsSystemMounted(deviceModel));
             }

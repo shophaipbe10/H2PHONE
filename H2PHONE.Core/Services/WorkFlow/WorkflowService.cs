@@ -1317,9 +1317,13 @@ namespace H2PHONE.Core.Services.WorkFlow
                     // the same error, and do not depend on the node notification flag.
                     bool isMissingProviderApiKey =
                         IsMissingProviderApiKeyFailure(exception);
+                    bool isChangeDeviceTimeout =
+                        exception is TimeoutException &&
+                        string.Equals(node.Type, "change_phone", StringComparison.OrdinalIgnoreCase);
                     bool shouldNotifyTelegram =
                         config?.NotifyTelegramOnError == true ||
-                        isMissingProviderApiKey;
+                        isMissingProviderApiKey ||
+                        isChangeDeviceTimeout;
 
                     if (
                         shouldNotifyTelegram &&
