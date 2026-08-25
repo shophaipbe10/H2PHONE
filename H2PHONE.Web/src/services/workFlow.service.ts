@@ -89,7 +89,10 @@ export const workFlowApi = baseApi.injectEndpoints({
           ...body,
         },
       }),
-      invalidatesTags: ['Devices', 'RunningWorkflows', 'WorkflowLogs', 'LinkQuota'],
+      // The per-device action status is maintained by SignalR. Refetching the
+      // complete device list here would erase that realtime-only state from
+      // other workflows which are still running.
+      invalidatesTags: ['RunningWorkflows', 'WorkflowLogs', 'LinkQuota'],
     }),
 
     getWorkflowLogs: builder.query<WorkflowLogItem[], void>({
@@ -183,7 +186,7 @@ export const workFlowApi = baseApi.injectEndpoints({
           runMode,
         },
       }),
-      invalidatesTags: ['Devices', 'RunningWorkflows', 'WorkflowLogs', 'LinkQuota'],
+      invalidatesTags: ['RunningWorkflows', 'WorkflowLogs', 'LinkQuota'],
     }),
   }),
 })

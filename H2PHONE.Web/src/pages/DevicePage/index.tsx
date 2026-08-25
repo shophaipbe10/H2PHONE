@@ -178,8 +178,11 @@ export default function DevicePage() {
         targetDeviceIds.map((deviceId) => runWorkflow({ deviceIds: [deviceId], workflowId, runMode: 'sequential' }).unwrap()),
       )
 
-      if (results.every((result) => result?.stopped)) message.info('Đã dừng luồng chạy trên các thiết bị đã chọn')
-      else message.success(`Đã chạy luồng trên ${targetDeviceIds.length} thiết bị`)
+      // The stop action already reports its result. Do not show a second
+      // notification when the original long-running request resolves.
+      if (!results.every((result) => result?.stopped)) {
+        message.success(`Đã chạy luồng trên ${targetDeviceIds.length} thiết bị`)
+      }
     } catch (error: any) {
       notiError(error, 'Chạy luồng thất bại')
     } finally {
