@@ -7,7 +7,7 @@ import {
   StopOutlined,
   UpOutlined,
 } from '@ant-design/icons'
-import { Checkbox } from 'antd'
+import { Checkbox, Tooltip } from 'antd'
 import { useMemo } from 'react'
 import ActionButton from '@/components/ActionButton'
 import Badge from '@/components/Badge'
@@ -19,6 +19,7 @@ type Props = {
   devices: DeviceModelWithRealtime[]
   selectedDevices: string[]
   runningWorkflowDeviceIds: string[]
+  runningWorkflowNames: Record<string, string>
   gracefulStopDeviceIds: string[]
   actionsOpen: boolean
   actionLoading: DeviceActionLoading
@@ -36,6 +37,7 @@ export default function DevicesTab({
   devices,
   selectedDevices,
   runningWorkflowDeviceIds,
+  runningWorkflowNames,
   gracefulStopDeviceIds,
   actionsOpen,
   actionLoading,
@@ -144,6 +146,9 @@ export default function DevicesTab({
           const workflowHasStopped = device.descriptionStatus?.trim().startsWith('Đã dừng') === true
           const isRunning = runningDeviceSet.has(serial) && !workflowHasStopped
           const isGracefulStopRequested = gracefulStopDeviceSet.has(serial)
+          const workflowName = runningWorkflowNames[serial.toLocaleLowerCase()]
+          const workflowStatusText = isGracefulStopRequested ? 'Chờ dừng' : 'Đang chạy'
+          const workflowBadgeText = workflowName ? `${workflowStatusText} - ${workflowName}` : workflowStatusText
           return (
             <label
               key={serial}
@@ -173,12 +178,18 @@ export default function DevicesTab({
                   {phoneStatusText}
                 </Badge>
                 {isRunning && (
-                  <Badge
-                    tone={isGracefulStopRequested ? 'warning' : 'processing'}
-                    className="!px-2.5 !py-1.5 !text-xs !font-semibold"
-                  >
-                    {isGracefulStopRequested ? 'Chờ dừng' : 'Đang chạy'}
-                  </Badge>
+                  <Tooltip title={workflowBadgeText} placement="top">
+                    <span className="min-w-0">
+                      <Badge
+                        tone={isGracefulStopRequested ? 'warning' : 'processing'}
+                        className="max-w-44 !px-2.5 !py-1.5 !text-xs !font-semibold"
+                      >
+                        <span className="block truncate">
+                          {workflowBadgeText}
+                        </span>
+                      </Badge>
+                    </span>
+                  </Tooltip>
                 )}
               </div>
             </label>

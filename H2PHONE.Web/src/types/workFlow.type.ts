@@ -360,6 +360,12 @@ export type WorkflowLogItem = {
   createdAt: string
 }
 
+export type RunningWorkflowInfo = {
+  deviceId: string
+  workflowId?: string | null
+  workflowName?: string | null
+}
+
 export type WorkflowFileItem = {
   id: string
   name: string

@@ -7,7 +7,7 @@ import type { DeviceMirrorDisplaySettings } from '@/types/deviceMirror.types'
 import type { DeviceActionLoading, DeviceModelWithRealtime } from '@/types/devices.types'
 import {
   useContinueWorkflowAfterCycleMutation,
-  useGetRunningWorkflowsQuery,
+  useGetRunningWorkflowDetailsQuery,
   useGetPendingStopAfterCycleWorkflowsQuery,
   useGetWorkflowsQuery,
   useRunWorkflowMutation,
@@ -56,15 +56,19 @@ export default function DeviceMirrorControlCenter({
   const [actionLoading, setActionLoading] = useState<DeviceActionLoading>(null)
 
   const { data: workflows = [], isLoading: workflowsLoading } = useGetWorkflowsQuery(undefined, { skip: !workflowOpen })
-  const { data: serverRunningDeviceIds = [] } = useGetRunningWorkflowsQuery(undefined, { pollingInterval: 2000, skipPollingIfUnfocused: true })
+  const { data: runningWorkflowDetails = [] } = useGetRunningWorkflowDetailsQuery(undefined, { pollingInterval: 2000, skipPollingIfUnfocused: true })
   const { data: gracefulStopDeviceIds = [] } = useGetPendingStopAfterCycleWorkflowsQuery(undefined, { pollingInterval: 2000, skipPollingIfUnfocused: true })
   const [runWorkflow] = useRunWorkflowMutation()
   const [stopWorkflow] = useStopWorkflowMutation()
   const [stopWorkflowAfterCycle] = useStopWorkflowAfterCycleMutation()
   const [continueWorkflowAfterCycle] = useContinueWorkflowAfterCycleMutation()
   const runningWorkflowDeviceIds = useMemo(
-    () => [...new Set([...serverRunningDeviceIds, ...startingWorkflowDeviceIds])],
-    [serverRunningDeviceIds, startingWorkflowDeviceIds],
+    () => [...new Set([...runningWorkflowDetails.map((item) => item.deviceId), ...startingWorkflowDeviceIds])],
+    [runningWorkflowDetails, startingWorkflowDeviceIds],
+  )
+  const runningWorkflowNames = useMemo(
+    () => Object.fromEntries(runningWorkflowDetails.map((item) => [item.deviceId.toLocaleLowerCase(), item.workflowName?.trim() || 'Luồng chưa lưu'])),
+    [runningWorkflowDetails],
   )
   const activeGracefulStopDeviceIds = useMemo(() => {
     const runningDeviceIdSet = new Set(runningWorkflowDeviceIds)
@@ -141,7 +145,7 @@ export default function DeviceMirrorControlCenter({
   }
 
   const content = (
-    <div className="max-h-[calc(100vh-32px)] w-[min(420px,calc(100vw-32px))] overflow-y-auto bg-white">
+    <div className="max-h-[calc(100vh-32px)] w-[min(480px,calc(100vw-32px))] overflow-y-auto bg-white">
       <div className="flex items-center gap-3 rounded-t-xl border-b border-[#AAD6FF] bg-[#EAF5FF] px-4 py-3">
         <img src={IMAGES.logo} alt="H2 PHONE" className="h-12 w-12 rounded-xl object-cover" />
         <div className="min-w-0 flex-1">
@@ -173,6 +177,7 @@ export default function DeviceMirrorControlCenter({
             devices={devices}
             selectedDevices={selectedDevices}
             runningWorkflowDeviceIds={runningWorkflowDeviceIds}
+            runningWorkflowNames={runningWorkflowNames}
             gracefulStopDeviceIds={activeGracefulStopDeviceIds}
             actionsOpen={actionsOpen}
             actionLoading={actionLoading}

@@ -4,12 +4,30 @@ namespace H2PHONE.Core.Services.WorkFlow
 {
     public sealed class WorkflowCancellationService
     {
+        public sealed record RunningWorkflowInfo(
+            string DeviceId,
+            string? WorkflowId,
+            string? WorkflowName
+        );
+
+        private sealed record RunningWorkflowRegistration(
+            CancellationTokenSource Source,
+            string? WorkflowId,
+            string? WorkflowName
+        );
+
         private readonly ConcurrentDictionary<string, CancellationTokenSource> _sources =
+            new(StringComparer.OrdinalIgnoreCase);
+        private readonly ConcurrentDictionary<string, RunningWorkflowRegistration> _runningWorkflows =
             new(StringComparer.OrdinalIgnoreCase);
         private readonly ConcurrentDictionary<string, CancellationTokenSource> _stopAfterCycleRequests =
             new(StringComparer.OrdinalIgnoreCase);
 
-        public CancellationTokenSource Start(string deviceId)
+        public CancellationTokenSource Start(
+            string deviceId,
+            string? workflowId = null,
+            string? workflowName = null
+        )
         {
             CancellationTokenSource source = new();
             _stopAfterCycleRequests.TryRemove(deviceId, out _);
@@ -18,6 +36,11 @@ namespace H2PHONE.Core.Services.WorkFlow
                 current.Cancel();
                 return source;
             });
+            _runningWorkflows[deviceId] = new RunningWorkflowRegistration(
+                source,
+                workflowId,
+                workflowName
+            );
             return source;
         }
 
@@ -74,6 +97,20 @@ namespace H2PHONE.Core.Services.WorkFlow
                 .ToList();
         }
 
+        public IReadOnlyList<RunningWorkflowInfo> GetRunningWorkflows()
+        {
+            return _runningWorkflows
+                .Where(item => _sources.TryGetValue(item.Key, out CancellationTokenSource? source) &&
+                    ReferenceEquals(source, item.Value.Source))
+                .Select(item => new RunningWorkflowInfo(
+                    item.Key,
+                    item.Value.WorkflowId,
+                    item.Value.WorkflowName
+                ))
+                .OrderBy(item => item.DeviceId, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
         public IReadOnlyList<string> GetStopAfterCurrentCycleDeviceIds()
         {
             return _stopAfterCycleRequests
@@ -90,6 +127,12 @@ namespace H2PHONE.Core.Services.WorkFlow
                 .Remove(new KeyValuePair<string, CancellationTokenSource>(deviceId, source));
             ((ICollection<KeyValuePair<string, CancellationTokenSource>>)_stopAfterCycleRequests)
                 .Remove(new KeyValuePair<string, CancellationTokenSource>(deviceId, source));
+            if (_runningWorkflows.TryGetValue(deviceId, out RunningWorkflowRegistration? registration) &&
+                ReferenceEquals(registration.Source, source))
+            {
+                ((ICollection<KeyValuePair<string, RunningWorkflowRegistration>>)_runningWorkflows)
+                    .Remove(new KeyValuePair<string, RunningWorkflowRegistration>(deviceId, registration));
+            }
             source.Dispose();
         }
     }

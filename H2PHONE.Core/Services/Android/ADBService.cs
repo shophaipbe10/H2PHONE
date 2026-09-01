@@ -274,12 +274,27 @@ namespace H2PHONE.Core.Services.Android
 
         public static bool IsBootCompleted(string deviceSerial)
         {
-            return RunDeviceCommand("shell getprop sys.boot_completed", deviceSerial).Replace("\r\n", "").Equals("1");
+            return IsBootPropertyValue(
+                RunDeviceCommand("shell getprop sys.boot_completed", deviceSerial),
+                "1"
+            );
         }
 
         public static bool IsBootAnimationStopped(string deviceSerial)
         {
-            return RunDeviceCommand("shell getprop init.svc.bootanim", deviceSerial).Replace("\r\n", "").Equals("stopped");
+            return IsBootPropertyValue(
+                RunDeviceCommand("shell getprop init.svc.bootanim", deviceSerial),
+                "stopped"
+            );
+        }
+
+        private static bool IsBootPropertyValue(string output, string expectedValue)
+        {
+            return string.Equals(
+                output.Trim(),
+                expectedValue,
+                StringComparison.OrdinalIgnoreCase
+            );
         }
 
         public static bool HasSimcardInserted(string deviceId)
@@ -1743,11 +1758,22 @@ namespace H2PHONE.Core.Services.Android
         }
         public static void ChangeToRecoveryMode(string deviceId)
         {
+            TimeSpan recoveryTimeout = TimeSpan.FromMinutes(6);
+            Stopwatch recoveryStopwatch = Stopwatch.StartNew();
+
             RunDeviceCommandNoReturn("reboot recovery", deviceId, 5000);
             RunDeviceCommandNoReturn("wait-for-recovery", deviceId, 90000);
+
             string twrpversion = GetTWRPVersion(deviceId);
             while (string.IsNullOrEmpty(twrpversion))
             {
+                if (recoveryStopwatch.Elapsed >= recoveryTimeout)
+                {
+                    throw new TimeoutException(
+                        $"Thiết bị {deviceId} không vào được TWRP sau 6 phút."
+                    );
+                }
+
                 Thread.Sleep(1000);
                 twrpversion = GetTWRPVersion(deviceId);
             }

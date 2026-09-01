@@ -7,6 +7,7 @@ import type {
   SaveWorkflowResponse,
   WorkflowFileItem,
   WorkflowLogItem,
+  RunningWorkflowInfo,
   WorkflowRunResult,
 } from '@/types/workFlow.type'
 import { startSignalRConnection } from '@/utils/signalRConnectionManager'
@@ -132,6 +133,14 @@ export const workFlowApi = baseApi.injectEndpoints({
       providesTags: ['RunningWorkflows'],
     }),
 
+    getRunningWorkflowDetails: builder.query<RunningWorkflowInfo[], void>({
+      query: () => ({
+        url: '/workflows/running/details',
+        method: 'GET',
+      }),
+      providesTags: ['RunningWorkflows'],
+    }),
+
     getPendingStopAfterCycleWorkflows: builder.query<string[], void>({
       query: () => ({
         url: '/workflows/stop-after-cycle/pending',
@@ -195,6 +204,7 @@ export const {
   useGetWorkflowsQuery,
   useGetWorkflowLogsQuery,
   useGetRunningWorkflowsQuery,
+  useGetRunningWorkflowDetailsQuery,
   useGetPendingStopAfterCycleWorkflowsQuery,
   useClearWorkflowLogsMutation,
   useGetWorkflowByIdQuery,

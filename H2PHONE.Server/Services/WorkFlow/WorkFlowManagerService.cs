@@ -77,7 +77,11 @@ namespace H2PHONE.Server.Services.WorkFlow
 
             Dictionary<string, CancellationTokenSource> cancellationSources = deviceIds.ToDictionary(
                 deviceId => deviceId,
-                deviceId => _workflowCancellationService.Start(deviceId),
+                deviceId => _workflowCancellationService.Start(
+                    deviceId,
+                    request.WorkflowId,
+                    workflowName
+                ),
                 StringComparer.OrdinalIgnoreCase
             );
 
@@ -178,6 +182,11 @@ namespace H2PHONE.Server.Services.WorkFlow
         public IReadOnlyList<string> GetRunningDeviceIds()
         {
             return _workflowCancellationService.GetRunningDeviceIds();
+        }
+
+        public IReadOnlyList<WorkflowCancellationService.RunningWorkflowInfo> GetRunningWorkflows()
+        {
+            return _workflowCancellationService.GetRunningWorkflows();
         }
 
         public IReadOnlyList<string> GetStopAfterCurrentCycleDeviceIds()
