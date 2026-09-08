@@ -130,6 +130,7 @@ export function DelayField() {
 export function NodeBehaviorOptions({ nodeType, children }: { nodeType: AdbNodeType; children?: ReactNode }) {
   const canCompleteCycle = nodeType !== 'start' && nodeType !== 'end' && nodeType !== 'workflow_cycle'
   const form = Form.useFormInstance()
+  const checkInternetAndReboot = Form.useWatch(['connectWifi', 'checkInternetAndReboot'], form)
 
   const selectExclusiveErrorBehavior = (selected: 'retryUntilSuccess' | 'restartCycleOnError', checked: boolean) => {
     if (!checked) return
@@ -152,6 +153,40 @@ export function NodeBehaviorOptions({ nodeType, children }: { nodeType: AdbNodeT
             </span>
           </Checkbox>
         </Form.Item>
+      )}
+
+      {nodeType === 'connect_wifi' && (
+        <>
+          <Form.Item
+            className="!mb-0"
+            name={['connectWifi', 'checkInternetAndReboot']}
+            valuePropName="checked"
+            initialValue={true}
+          >
+            <Checkbox>
+              <span className="inline-flex items-center gap-2">
+                Kiểm tra Internet và tự reboot modem khi lỗi
+                <Tooltip title="Kiểm tra Android VALIDATED, HTTP khi máy hỗ trợ curl và ping. Lỗi đủ số lượt liên tiếp sẽ reboot modem; một lượt thành công sẽ xoá bộ đếm.">
+                  <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
+                </Tooltip>
+              </span>
+            </Checkbox>
+          </Form.Item>
+
+          {checkInternetAndReboot && (
+            <FloatingField
+              name={['connectWifi', 'rebootAfterConsecutiveFailures']}
+              label="Số lượt lỗi liên tiếp trước khi reboot"
+              type="number"
+              required
+              rules={[
+                { required: true, message: 'Vui lòng nhập số lượt lỗi' },
+                { type: 'number', min: 1, max: 20, message: 'Số lượt lỗi phải từ 1 đến 20' },
+              ]}
+              style={STYLES.DEFAULT}
+            />
+          )}
+        </>
       )}
 
       {nodeType === 'workflow_cycle' && (
@@ -227,7 +262,9 @@ export function NodeBehaviorOptions({ nodeType, children }: { nodeType: AdbNodeT
           <Checkbox onChange={(event) => selectExclusiveErrorBehavior('restartCycleOnError', event.target.checked)}>
             <span className="inline-flex items-center gap-2">
               Lỗi thì chạy lại vòng lặp ngay
-              <Tooltip title="Sau khi node chạy hết retry mà vẫn lỗi, bỏ các node còn lại của lượt hiện tại và bắt đầu lượt workflow_cycle mới.">
+              <Tooltip
+                title="Sau khi node chạy hết retry mà vẫn lỗi, bỏ các node còn lại của lượt hiện tại và bắt đầu lượt workflow_cycle mới."
+              >
                 <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
               </Tooltip>
             </span>

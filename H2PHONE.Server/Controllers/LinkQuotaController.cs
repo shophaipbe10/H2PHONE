@@ -30,5 +30,30 @@ namespace H2PHONE.Server.Controllers
                 return BadRequest(new { message = exception.Message });
             }
         }
+
+        [HttpPut("target")]
+        public async Task<IActionResult> UpdateTarget([FromBody] UpdateLinkQuotaTargetRequest request)
+        {
+            try
+            {
+                return Ok(await _linkQuotaService.UpdateTargetAsync(
+                    request.Date,
+                    request.RunType,
+                    request.Url,
+                    request.Target
+                ));
+            }
+            catch (ArgumentException exception)
+            {
+                return BadRequest(new { message = exception.Message });
+            }
+        }
+
+        public sealed record UpdateLinkQuotaTargetRequest(
+            string Date,
+            string RunType,
+            string Url,
+            int Target
+        );
     }
 }

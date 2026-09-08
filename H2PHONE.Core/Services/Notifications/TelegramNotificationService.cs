@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using H2PHONE.Core.Requests.WorkFlow;
+using H2PHONE.Core.Services.Network;
 using H2PHONE.Core.Services.WorkFlow;
 
 namespace H2PHONE.Core.Services.Notifications
@@ -161,6 +162,44 @@ namespace H2PHONE.Core.Services.Notifications
                 connected
                     ? "Workflow tiếp tục chạy lại node đang dở."
                     : "Workflow đang giữ nguyên node và chờ ADB kết nối lại.",
+                $"Thời gian: {FormatTelegramTime()}"
+            ]);
+
+            return SendMessageAsync(message, SystemChatId, cancellationToken);
+        }
+
+        public Task SendModemRebootAsync(
+            string deviceId,
+            WorkflowNodeRequest node,
+            ModemRebootResult result,
+            int consecutiveFailureThreshold,
+            CancellationToken cancellationToken = default
+        )
+        {
+            string actionText = string.IsNullOrWhiteSpace(node.ActionText)
+                ? node.Type
+                : node.ActionText.Trim();
+            string title = result.Status switch
+            {
+                ModemRebootStatus.CooldownActive =>
+                    "⏳ H2 PHONE - Modem đã reboot gần đây",
+                ModemRebootStatus.AlreadyRebooting =>
+                    "⏳ H2 PHONE - Modem đang được reboot",
+                ModemRebootStatus.Disabled =>
+                    "⛔ H2 PHONE - Tự reboot modem đang tắt",
+                ModemRebootStatus.AuthenticationFailed or
+                ModemRebootStatus.ModemUnavailable =>
+                    "⚠️ H2 PHONE - Reboot modem thất bại",
+                _ => "🔄 H2 PHONE - Reboot modem"
+            };
+            string message = string.Join(Environment.NewLine,
+            [
+                title,
+                $"Device: {deviceId}",
+                $"Node: {actionText}",
+                $"Node ID: {node.Id}",
+                $"Lý do: Mất Internet Wi-Fi {consecutiveFailureThreshold} lượt liên tiếp",
+                $"Kết quả: {result.Message}",
                 $"Thời gian: {FormatTelegramTime()}"
             ]);
 

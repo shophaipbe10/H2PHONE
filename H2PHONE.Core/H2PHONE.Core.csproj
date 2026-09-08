@@ -25,4 +25,8 @@
 	<ItemGroup>
 	  <Folder Include="Models\Files\" />
 	</ItemGroup>
+
+	<ItemGroup>
+	  <InternalsVisibleTo Include="H2PHONE.Core.Tests" />
+	</ItemGroup>
 </Project>

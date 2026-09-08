@@ -303,6 +303,8 @@ export const DEFAULT_NODE_CONFIG: Record<AdbNodeType, any> = {
     connectWifi: {
       ssid: '',
       password: '',
+      checkInternetAndReboot: true,
+      rebootAfterConsecutiveFailures: 2,
     },
   },
 

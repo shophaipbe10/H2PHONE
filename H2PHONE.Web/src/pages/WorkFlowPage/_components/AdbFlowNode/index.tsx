@@ -67,7 +67,7 @@ const subTextMap: Record<AdbNodeType, string> = {
   change_phone: 'Thông tin máy',
   get_variable: 'Lấy proxy / phone / OTP',
   set_proxy: 'Gắn proxy cho máy',
-  connect_wifi: 'Kết nối mạng Wi-Fi',
+  connect_wifi: 'Kết nối và kiểm tra Internet Wi-Fi',
   api_request: 'HTTP request custom',
   set_variable: 'Lưu giá trị thủ công',
   random_text: 'Tạo mật khẩu ngẫu nhiên',

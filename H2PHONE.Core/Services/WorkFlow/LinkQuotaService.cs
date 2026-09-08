@@ -17,7 +17,17 @@ namespace H2PHONE.Core.Services.WorkFlow
         private readonly Dictionary<string, Reservation> _reservations = new();
         private readonly Dictionary<string, string> _lastRandomUrlByScope = new(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _completionNotifications = new(StringComparer.OrdinalIgnoreCase);
-        private readonly string _directoryPath = AppStoragePathService.Default.GetDirectoryPath("LinkQuota");
+        private readonly string _directoryPath;
+
+        public LinkQuotaService()
+            : this(AppStoragePathService.Default)
+        {
+        }
+
+        public LinkQuotaService(AppStoragePathService storagePathService)
+        {
+            _directoryPath = storagePathService.GetDirectoryPath("LinkQuota");
+        }
 
         public async Task<Reservation?> ReserveAsync(IReadOnlyCollection<QuotaLinkItem> configuredLinks, string mode)
         {
@@ -28,6 +38,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 LinkProgressFile progress = await ReadAsync(date);
                 List<(string Url, int Remaining, int NextSequence, int Completed, int Target)> available = new();
 
+                int configuredOrder = 0;
                 foreach (QuotaLinkItem configured in configuredLinks)
                 {
                     string url = configured.Url?.Trim() ?? string.Empty;
@@ -38,7 +49,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                         link = new LinkProgress();
                         progress[url] = link;
                     }
-                    if (link.Target <= 0)
+                    link.DisplayOrder = configuredOrder++;
+                    if (link.Target <= 0 && !link.TargetOverridden)
                     {
                         link.Target = Random.Shared.Next(minimumTarget, maximumTarget + 1);
                     }
@@ -173,6 +185,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 LinkProgressFile selectedProgress = runType == "no_reg" ? noRegProgress : regProgress;
                 List<(string Url, int Remaining, int Completed, int Target)> available = new();
 
+                int configuredOrder = 0;
                 foreach (QuotaLinkItem configured in selectedPlan.ConfiguredLinks)
                 {
                     string url = configured.Url?.Trim() ?? string.Empty;
@@ -183,7 +196,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                         link = new LinkProgress();
                         selectedProgress[url] = link;
                     }
-                    if (link.Target <= 0)
+                    link.DisplayOrder = configuredOrder++;
+                    if (link.Target <= 0 && !link.TargetOverridden)
                         link.Target = Random.Shared.Next(minimumTarget, maximumTarget + 1);
 
                     int linkReserved = _reservations.Values.Count(item =>
@@ -476,7 +490,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                             savedData
                         );
                     })
-                    .OrderBy(item => item.Url, StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(item => progress[item.Url].DisplayOrder ?? int.MaxValue)
                     .ToList();
 
                 return new DailyStatistics(
@@ -488,6 +502,61 @@ namespace H2PHONE.Core.Services.WorkFlow
                     links.Sum(item => item.Reserved),
                     links.Sum(item => item.Remaining),
                     links
+                );
+            }
+            finally { _lock.Release(); }
+        }
+
+        public async Task<LinkStatistics> UpdateTargetAsync(
+            string requestedDate,
+            string requestedRunType,
+            string url,
+            int target
+        )
+        {
+            string date = requestedDate?.Trim() ?? string.Empty;
+            if (!DateTime.TryParseExact(
+                date,
+                "yyyy-MM-dd",
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out _
+            ))
+                throw new ArgumentException("Ngày phải có định dạng yyyy-MM-dd");
+            if (target < 0)
+                throw new ArgumentException("Mục tiêu phải là số nguyên từ 0 trở lên");
+
+            string normalizedUrl = url?.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(normalizedUrl))
+                throw new ArgumentException("Thiếu link cần cập nhật mục tiêu");
+
+            string runType = NormalizeRunType(requestedRunType);
+            await _lock.WaitAsync();
+            try
+            {
+                LinkProgressFile progress = runType == "no_reg"
+                    ? await ReadNoRegAsync(date)
+                    : await ReadAsync(date);
+                if (!progress.TryGetValue(normalizedUrl, out LinkProgress? link))
+                    throw new ArgumentException($"Không tìm thấy link trong dữ liệu ngày {date}");
+
+                link.Target = target;
+                link.TargetOverridden = true;
+                if (runType == "no_reg") await WriteNoRegAsync(date, progress);
+                else await WriteAsync(date, progress);
+
+                int reserved = _reservations.Values.Count(reservation =>
+                    reservation.Date == date &&
+                    reservation.RunType == runType &&
+                    reservation.Url.Equals(normalizedUrl, StringComparison.OrdinalIgnoreCase));
+                int completed = GetCompletedCount(link);
+                return new LinkStatistics(
+                    normalizedUrl,
+                    target,
+                    completed,
+                    reserved,
+                    Math.Max(0, target - completed - reserved),
+                    []
                 );
             }
             finally { _lock.Release(); }
@@ -636,6 +705,8 @@ namespace H2PHONE.Core.Services.WorkFlow
         private sealed class LinkProgress
         {
             public int Target { get; set; }
+            public bool TargetOverridden { get; set; }
+            public int? DisplayOrder { get; set; }
             public int CompletedCycles { get; set; }
             public List<SavedDataRecord> SavedData { get; set; } = new();
         }

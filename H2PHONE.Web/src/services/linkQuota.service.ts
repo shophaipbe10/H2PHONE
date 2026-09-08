@@ -1,5 +1,5 @@
 import { baseApi } from './baseApi'
-import type { LinkQuotaDailyStatistics } from '@/types/linkQuota.type'
+import type { LinkQuotaDailyStatistics, LinkQuotaStatistics } from '@/types/linkQuota.type'
 
 export const linkQuotaApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
@@ -14,7 +14,18 @@ export const linkQuotaApi = baseApi.injectEndpoints({
       }),
       providesTags: ['LinkQuota'],
     }),
+    updateLinkQuotaTarget: builder.mutation<
+      LinkQuotaStatistics,
+      { date: string; runType: 'reg' | 'no_reg'; url: string; target: number }
+    >({
+      query: (body) => ({
+        url: '/link-quota/target',
+        method: 'PUT',
+        data: body,
+      }),
+      invalidatesTags: ['LinkQuota'],
+    }),
   }),
 })
 
-export const { useGetLinkQuotaStatisticsQuery } = linkQuotaApi
+export const { useGetLinkQuotaStatisticsQuery, useUpdateLinkQuotaTargetMutation } = linkQuotaApi

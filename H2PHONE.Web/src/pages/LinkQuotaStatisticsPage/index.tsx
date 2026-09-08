@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import dayjs from 'dayjs'
-import { BarChartOutlined, ReloadOutlined } from '@ant-design/icons'
-import { Empty, Form } from 'antd'
+import { BarChartOutlined, CloseOutlined, DownOutlined, EditOutlined, PlusOutlined, ReloadOutlined, SaveOutlined } from '@ant-design/icons'
+import { Button, Empty, Form, message, Modal, Tooltip } from 'antd'
 import Badge from '@/components/Badge'
 import FloatingField from '@/components/FloatingField'
 import { STYLES } from '@/components/FloatingField/floating-presets'
@@ -9,12 +9,13 @@ import ActionButton from '@/components/ActionButton'
 import type { ListCardColumn } from '@/components/ListCardTable'
 import PageSectionHeader from '@/components/PageSectionHeader'
 import StatisticCard, { type StatisticCardTone } from '@/components/StatisticCard'
-import { useGetLinkQuotaStatisticsQuery } from '@/services/linkQuota.service'
+import { useGetLinkQuotaStatisticsQuery, useUpdateLinkQuotaTargetMutation } from '@/services/linkQuota.service'
 import type { LinkQuotaSavedData } from '@/types/linkQuota.type'
 import { formatDate } from '@/utils/formatDate'
 import { useDeferredRenderValue } from '@/hooks/useDeferredRenderValue'
 import PageSkeleton from '@/components/PageSkeleton'
 import { getProgressStatus, ProgressBar, ProgressPercentBadge } from '@/components/ProgressIndicator'
+import { notiError } from '@/utils/notiError'
 import LinkQuotaSavedDataTable from './_components/LinkQuotaSavedDataTable'
 import './statistics.css'
 
@@ -22,9 +23,13 @@ const getToday = () => dayjs().format('YYYY-MM-DD')
 
 export default function LinkQuotaStatisticsPage() {
   const [dateForm] = Form.useForm()
+  const [targetForm] = Form.useForm<{ target: number }>()
   const [selectedDate, setSelectedDate] = useState(getToday)
   const [selectedMode, setSelectedMode] = useState<'all' | 'auto' | 'manual'>('all')
   const [selectedRunType, setSelectedRunType] = useState<'reg' | 'no_reg'>('reg')
+  const [expandedLinkUrl, setExpandedLinkUrl] = useState<string | null>(null)
+  const [editingTarget, setEditingTarget] = useState<{ url: string; target: number } | null>(null)
+  const [updateTarget, { isLoading: isUpdatingTarget }] = useUpdateLinkQuotaTargetMutation()
   const { data, isLoading, isFetching, refetch } = useGetLinkQuotaStatisticsQuery({
     date: selectedDate,
     mode: selectedRunType === 'no_reg' ? 'auto' : selectedMode,
@@ -32,6 +37,62 @@ export default function LinkQuotaStatisticsPage() {
   })
   const resolvedData = useDeferredRenderValue(data)
   const isPreparingData = isLoading || (Boolean(data) && !resolvedData)
+
+  const toggleLink = (url: string) => {
+    setExpandedLinkUrl((currentUrl) => (currentUrl === url ? null : url))
+  }
+
+  const handleLinkHeaderKeyDown = (event: React.KeyboardEvent<HTMLDivElement>, url: string) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return
+    event.preventDefault()
+    toggleLink(url)
+  }
+
+  const openTargetEditor = (url: string, target: number) => {
+    setEditingTarget({ url, target })
+    targetForm.setFieldsValue({ target })
+  }
+
+  const closeTargetEditor = () => {
+    if (isUpdatingTarget) return
+    setEditingTarget(null)
+    targetForm.resetFields()
+  }
+
+  const saveTarget = async () => {
+    try {
+      if (!editingTarget) return
+      const { target } = await targetForm.validateFields()
+      await updateTarget({
+        date: selectedDate,
+        runType: selectedRunType,
+        url: editingTarget.url,
+        target,
+      }).unwrap()
+      message.success(`Đã đổi mục tiêu thành ${target}`)
+      setEditingTarget(null)
+      targetForm.resetFields()
+    } catch (error) {
+      if (typeof error === 'object' && error && 'errorFields' in error) return
+      notiError(error, 'Không thể cập nhật mục tiêu LinkQuota')
+    }
+  }
+
+  const targetEditButton = (url: string, target: number) => (
+    <Tooltip title="Chỉnh sửa mục tiêu">
+      <Button
+        type="primary"
+        shape="circle"
+        size="small"
+        icon={<PlusOutlined />}
+        aria-label={`Chỉnh sửa mục tiêu ${url}`}
+        onClick={(event) => {
+          event.stopPropagation()
+          openTargetEditor(url, target)
+        }}
+      />
+    </Tooltip>
+  )
 
   useEffect(() => {
     let currentDate = getToday()
@@ -42,6 +103,7 @@ export default function LinkQuotaStatisticsPage() {
       setSelectedDate((value) => {
         if (value !== currentDate) return value
         dateForm.setFieldValue('date', dayjs(nextDate))
+        setExpandedLinkUrl(null)
         return nextDate
       })
       currentDate = nextDate
@@ -133,7 +195,10 @@ export default function LinkQuotaStatisticsPage() {
                 type="date"
                 style={STYLES.DEFAULT}
                 config={{ allowClear: false, date: { format: 'DD/MM/YYYY' } }}
-                onChange={(value) => setSelectedDate(formatDate(value, 'ymd-dash') || getToday())}
+                onChange={(value) => {
+                  setExpandedLinkUrl(null)
+                  setSelectedDate(formatDate(value, 'ymd-dash') || getToday())
+                }}
               />
             </Form>
             <Form initialValues={{ runType: 'reg' }} className="w-full sm:min-w-[180px] lg:w-[200px] [&_.ant-form-item]:!mb-0">
@@ -146,7 +211,10 @@ export default function LinkQuotaStatisticsPage() {
                   { label: 'REG', value: 'reg' },
                   { label: 'NO REG', value: 'no_reg' },
                 ]}
-                onChange={(value) => setSelectedRunType(value === 'no_reg' ? 'no_reg' : 'reg')}
+                onChange={(value) => {
+                  setExpandedLinkUrl(null)
+                  setSelectedRunType(value === 'no_reg' ? 'no_reg' : 'reg')
+                }}
               />
             </Form>
             {selectedRunType === 'reg' && (
@@ -161,7 +229,10 @@ export default function LinkQuotaStatisticsPage() {
                     { label: 'Auto', value: 'auto' },
                     { label: 'Bằng tay', value: 'manual' },
                   ]}
-                  onChange={(value) => setSelectedMode((value as 'all' | 'auto' | 'manual') || 'all')}
+                  onChange={(value) => {
+                    setExpandedLinkUrl(null)
+                    setSelectedMode((value as 'all' | 'auto' | 'manual') || 'all')
+                  }}
                 />
               </Form>
             )}
@@ -189,34 +260,54 @@ export default function LinkQuotaStatisticsPage() {
       ) : selectedRunType === 'no_reg' ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {resolvedData.links.map((link, linkIndex) => {
+            const isExpanded = expandedLinkUrl === link.url
             return (
               <section
                 key={link.url}
-                className="flex min-w-0 flex-col gap-4 rounded-2xl border border-[#AAD6FF] bg-white p-4 shadow-[0px_4px_4px_0px_#ACC9FF99]"
+                className="min-w-0 overflow-hidden rounded-2xl border border-[#AAD6FF] bg-white shadow-[0px_4px_4px_0px_#ACC9FF99]"
               >
-                <div className="flex min-w-0 items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold uppercase tracking-wide text-blue-600">Link {linkIndex + 1}</div>
-                    <div className="mt-1 break-all font-mono text-sm font-semibold text-[var(--text-primary)]">{link.url}</div>
-                  </div>
-                  <ProgressPercentBadge completed={link.completed} target={link.target} />
-                </div>
-
-                <ProgressBar completed={link.completed} target={link.target} />
-
-                <div className="grid grid-cols-2 gap-3 min-[420px]:grid-cols-4 md:grid-cols-2 xl:grid-cols-4">
-                  {[
-                    { label: 'Mục tiêu', value: link.target, className: 'border-violet-200 bg-violet-50 text-violet-950' },
-                    { label: 'Hoàn thành', value: link.completed, className: 'border-emerald-200 bg-emerald-50 text-emerald-950' },
-                    { label: 'Giữ chỗ', value: link.reserved, className: 'border-amber-200 bg-amber-50 text-amber-950' },
-                    { label: 'Còn lại', value: link.remaining, className: 'border-blue-200 bg-blue-50 text-blue-950' },
-                  ].map((item) => (
-                    <div key={item.label} className={`rounded-xl border p-3 text-center ${item.className}`}>
-                      <div className="text-xs text-[var(--text-tertiary)]">{item.label}</div>
-                      <div className="mt-1 text-lg font-bold tabular-nums">{item.value}</div>
+                <div
+                  role="button"
+                  tabIndex={0}
+                  aria-expanded={isExpanded}
+                  onClick={() => toggleLink(link.url)}
+                  onKeyDown={(event) => handleLinkHeaderKeyDown(event, link.url)}
+                  className="cursor-pointer p-4 outline-none transition hover:bg-blue-50/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500"
+                >
+                  <div className="flex min-w-0 items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold uppercase tracking-wide text-blue-600">Link {linkIndex + 1}</div>
+                      <div className="mt-1 break-all font-mono text-sm font-semibold text-[var(--text-primary)]">{link.url}</div>
                     </div>
-                  ))}
+                    <div className="flex shrink-0 items-center gap-2">
+                      <ProgressPercentBadge completed={link.completed} target={link.target} />
+                      <DownOutlined className={`text-sm text-blue-600 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`} />
+                    </div>
+                  </div>
+
+                  <ProgressBar completed={link.completed} target={link.target} className="mt-3" />
                 </div>
+
+                {isExpanded && (
+                  <div className="border-t border-[#AAD6FF] p-4">
+                    <div className="grid grid-cols-2 gap-3 min-[420px]:grid-cols-4 md:grid-cols-2 xl:grid-cols-4">
+                      {[
+                        { label: 'Mục tiêu', value: link.target, className: 'border-violet-200 bg-violet-50 text-violet-950', editable: true },
+                        { label: 'Hoàn thành', value: link.completed, className: 'border-emerald-200 bg-emerald-50 text-emerald-950' },
+                        { label: 'Giữ chỗ', value: link.reserved, className: 'border-amber-200 bg-amber-50 text-amber-950' },
+                        { label: 'Còn lại', value: link.remaining, className: 'border-blue-200 bg-blue-50 text-blue-950' },
+                      ].map((item) => (
+                        <div key={item.label} className={`rounded-xl border p-3 text-center ${item.className}`}>
+                          <div className="flex items-center justify-center gap-1.5 text-xs text-[var(--text-tertiary)]">
+                            <span>{item.label}</span>
+                            {item.editable && targetEditButton(link.url, link.target)}
+                          </div>
+                          <div className="mt-1 text-lg font-bold tabular-nums">{item.value}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </section>
             )
           })}
@@ -225,31 +316,43 @@ export default function LinkQuotaStatisticsPage() {
         <div className="flex flex-col gap-5">
           {resolvedData.links.map((link, linkIndex) => {
             const progress = getProgressStatus(link.completed, link.target)
+            const isExpanded = expandedLinkUrl === link.url
 
             return (
               <section
                 key={link.url}
                 className="overflow-hidden rounded-2xl border border-[#AAD6FF] bg-white shadow-[0px_4px_4px_0px_#ACC9FF99]"
               >
-                <div className={`border-b border-[#AAD6FF] p-4 ${progress.surfaceClassName}`}>
+                <div
+                  role="button"
+                  tabIndex={0}
+                  aria-expanded={isExpanded}
+                  onClick={() => toggleLink(link.url)}
+                  onKeyDown={(event) => handleLinkHeaderKeyDown(event, link.url)}
+                  className={`cursor-pointer p-4 outline-none transition hover:brightness-[0.98] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 ${isExpanded ? 'border-b border-[#AAD6FF]' : ''} ${progress.surfaceClassName}`}
+                >
                   <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                     <div className="min-w-0">
                       <div className="text-xs font-semibold uppercase tracking-wide text-blue-600">Link {linkIndex + 1}</div>
                       <div className="mt-1 break-all font-mono text-sm font-semibold text-[var(--text-primary)]">{link.url}</div>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      <Badge tone="default">Mục tiêu: {link.target}</Badge>
+                      <div className="flex items-center gap-1.5">
+                        <Badge tone="default">Mục tiêu: {link.target}</Badge>
+                        {selectedMode !== 'manual' && targetEditButton(link.url, link.target)}
+                      </div>
                       <Badge tone="success">Hoàn thành: {link.completed}</Badge>
                       <Badge tone="warning">Giữ chỗ: {link.reserved}</Badge>
                       <Badge tone="processing">Còn: {link.remaining}</Badge>
                       <ProgressPercentBadge completed={link.completed} target={link.target} />
+                      <DownOutlined className={`self-center text-sm text-blue-600 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`} />
                     </div>
                   </div>
 
                   <ProgressBar completed={link.completed} target={link.target} className="mt-3" />
                 </div>
 
-                {link.savedData.length === 0 ? (
+                {isExpanded && (link.savedData.length === 0 ? (
                   <div className="p-8">
                     <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Liên kết chưa có dữ liệu đã lưu" />
                   </div>
@@ -259,12 +362,98 @@ export default function LinkQuotaStatisticsPage() {
                     columns={columns}
                     dataSource={link.savedData}
                   />
-                )}
+                ))}
               </section>
             )
           })}
         </div>
       )}
+
+      <Modal
+        rootClassName="link-quota-target-modal"
+        open={Boolean(editingTarget)}
+        onCancel={closeTargetEditor}
+        width={560}
+        centered
+        destroyOnClose
+        closable={false}
+        title={
+          <div className="border-b border-[#AAD6FF] bg-gradient-to-r from-blue-50 via-sky-50 to-indigo-50 px-5 py-4">
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-blue-500 text-xl text-white shadow-lg shadow-blue-100">
+                  <EditOutlined />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="m-0 truncate text-lg font-bold text-[var(--text-primary)]">Chỉnh sửa mục tiêu LinkQuota</h3>
+                  <div className="mt-1 text-sm font-normal text-slate-500">Cập nhật mục tiêu riêng cho link trong ngày đã chọn.</div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={closeTargetEditor}
+                disabled={isUpdatingTarget}
+                aria-label="Đóng modal"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#FEE4E2] text-[#D92D20] transition hover:bg-[#FECDCA] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <CloseOutlined className="text-sm" />
+              </button>
+            </div>
+          </div>
+        }
+        footer={
+          <div className="flex justify-end gap-2 border-t border-[#AAD6FF] bg-white px-5 py-4 shadow-[0px_-2px_4px_0px_#C0E0FF]">
+            <ActionButton
+              variant="neutral"
+              onClick={closeTargetEditor}
+              disabled={isUpdatingTarget}
+              className="border border-[#AAD6FF] hover:border-[#2350DB]"
+            >
+              Huỷ
+            </ActionButton>
+            <ActionButton variant="primary" icon={<SaveOutlined />} loading={isUpdatingTarget} onClick={saveTarget}>
+              Lưu mục tiêu
+            </ActionButton>
+          </div>
+        }
+        styles={{
+          header: { padding: 0, marginBottom: 0, borderBottom: 'none', background: 'transparent' },
+          content: { padding: 0, overflow: 'hidden', borderRadius: 20, background: '#fff' },
+          body: { padding: 0 },
+          footer: { padding: 0, marginTop: 0, borderTop: 'none' },
+        }}
+      >
+        <div className="bg-slate-50 px-5 py-5">
+          <Form form={targetForm} layout="vertical" className="link-quota-target-form [&_.ant-form-item]:!mb-0">
+            <section className="flex flex-col gap-4 rounded-2xl border border-[#AAD6FF] bg-white p-4 shadow-[0px_4px_4px_0px_#ACC9FF99]">
+              <div className="rounded-xl border border-[#AAD6FF] bg-blue-50/50 px-4 py-3">
+                <div className="text-xs text-[var(--text-tertiary)]">Link đang chỉnh sửa</div>
+                <div className="mt-1 break-all font-mono text-sm font-semibold text-[var(--text-primary)]">{editingTarget?.url}</div>
+              </div>
+              <FloatingField
+                name="target"
+                label="Mục tiêu mới"
+                type="number"
+                required
+                rules={[
+                  { type: 'number', min: 0, message: 'Mục tiêu phải từ 0 trở lên' },
+                  {
+                    validator: (_, value) =>
+                      Number.isInteger(value) ? Promise.resolve() : Promise.reject(new Error('Mục tiêu phải là số nguyên')),
+                  },
+                ]}
+                style={STYLES.DEFAULT}
+                config={{ number: { min: 0 } }}
+              />
+              <div className="flex flex-wrap gap-2 text-xs text-[var(--text-tertiary)]">
+                <Badge tone="default">Hiện tại: {editingTarget?.target ?? 0}</Badge>
+                <Badge tone="processing">Ngày: {formatDate(selectedDate, 'dmy')}</Badge>
+                <Badge tone="blue">{selectedRunType === 'no_reg' ? 'NO REG' : 'REG'}</Badge>
+              </div>
+            </section>
+          </Form>
+        </div>
+      </Modal>
     </div>
   )
 }

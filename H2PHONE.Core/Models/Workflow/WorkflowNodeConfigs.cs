@@ -71,6 +71,8 @@
     {
         public string? Ssid { get; set; }
         public string? Password { get; set; }
+        public bool CheckInternetAndReboot { get; set; } = true;
+        public int RebootAfterConsecutiveFailures { get; set; } = 2;
     }
 
     public class TouchConfig : NodeBaseConfig

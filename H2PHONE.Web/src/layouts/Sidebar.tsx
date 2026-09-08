@@ -1,7 +1,7 @@
 import { ROUTES } from '@/constants/routes'
 import { IMAGES } from '@/constants/IMAGES'
 import { AppstoreOutlined, BarChartOutlined, PlayCircleOutlined, SettingOutlined } from '@ant-design/icons'
-import { Drawer, Image, Layout, Menu } from 'antd'
+import { Drawer, Image, Layout, Menu, Switch, Tooltip } from 'antd'
 import { MdOutlinePhoneIphone } from 'react-icons/md'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { HUBS } from '@/constants/hubs'
@@ -10,6 +10,8 @@ import { useDeviceMirrorWebSocketStatus } from '@/hooks/useDeviceMirrorWebSocket
 import { useGetProviderBalancesQuery } from '@/services/providerConfig.service'
 import Badge, { type BadgeTone } from '@/components/Badge'
 import ProviderBalanceCard from './_components/ProviderBalanceCard'
+import { useGetModemAutoRebootQuery, useSetModemAutoRebootMutation } from '@/services/options.service'
+import { notiError } from '@/utils/notiError'
 
 const { Sider: AntSider } = Layout
 
@@ -67,6 +69,8 @@ export default function Sidebar({ collapsed, mobileOpen, onMobileClose }: Sideba
   const navigate = useNavigate()
   const realtimeStatus = useSignalRStatus(HUBS.devices)
   const mirrorWebSocketStatus = useDeviceMirrorWebSocketStatus()
+  const { data: modemAutoReboot, isLoading: modemAutoRebootLoading } = useGetModemAutoRebootQuery()
+  const [setModemAutoReboot, { isLoading: modemAutoRebootUpdating }] = useSetModemAutoRebootMutation()
   const signalRStatusMeta = connectionStatusMeta[realtimeStatus]
   const mirrorStatusMeta = {
     ...connectionStatusMeta[mirrorWebSocketStatus.status],
@@ -101,11 +105,27 @@ export default function Sidebar({ collapsed, mobileOpen, onMobileClose }: Sideba
       </div>
       <div className={`flex min-h-0 flex-1 flex-col overflow-y-auto ${isCollapsed ? 'px-2 py-4' : 'px-3 py-4'}`}>
         {!isCollapsed && (
-          <div className="mb-4 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-card)] p-3">
+          <div className="mb-4 cursor-default rounded-2xl border border-[var(--border-default)] bg-[var(--bg-card)] p-3">
             <div className="mb-2 text-xs font-medium text-[var(--text-tertiary)]">Trạng thái hệ thống</div>
             <div className="flex flex-col gap-2">
               <SystemStatusRow label="Device" meta={mirrorStatusMeta} />
               <SystemStatusRow label="Notify" meta={signalRStatusMeta} />
+              <div className="flex items-center justify-between gap-3">
+                <Tooltip title="Tắt để node Wi-Fi vẫn báo lỗi nhưng không được tự reboot modem.">
+                  <span className="text-sm font-semibold text-[var(--text-primary)]">Reboot WF</span>
+                </Tooltip>
+                <Switch
+                  size="small"
+                  aria-label="Bật hoặc tắt tự reboot modem"
+                  checked={modemAutoReboot?.enabled ?? true}
+                  loading={modemAutoRebootLoading || modemAutoRebootUpdating}
+                  onChange={(enabled) => {
+                    void setModemAutoReboot(enabled)
+                      .unwrap()
+                      .catch((error) => notiError(error, 'Không thể cập nhật tự reboot modem'))
+                  }}
+                />
+              </div>
             </div>
           </div>
         )}

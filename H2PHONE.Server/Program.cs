@@ -6,6 +6,8 @@ using H2PHONE.Server.Hubs;
 using H2PHONE.Server.Services.ProviderConfig;
 using H2PHONE.Server.Services.Devices;
 using H2PHONE.Server.Services.WorkFlow;
+using H2PHONE.Server.Services.Network;
+using H2PHONE.Core.Services.Network;
 
 using CoreProviderConfigService = H2PHONE.Core.Services.ProviderConfig.ProviderConfigService;
 using CoreProviderConfigSqliteService = H2PHONE.Core.Services.ProviderConfig.ProviderConfigSqliteService;
@@ -76,6 +78,16 @@ builder.Services.AddSingleton<ProviderConfigManagerService>();
 // ================================
 // WORKFLOW
 // ================================
+
+builder.Services.AddSingleton<Ac1000FModemRebootService>();
+builder.Services.AddSingleton<IModemRebootService>(services =>
+    services.GetRequiredService<Ac1000FModemRebootService>()
+);
+builder.Services.AddSingleton<ModemAutoRebootSettingsService>();
+builder.Services.AddSingleton<IModemAutoRebootSettings>(services =>
+    services.GetRequiredService<ModemAutoRebootSettingsService>()
+);
+builder.Services.AddSingleton<WifiInternetWatchdog>();
 
 // WorkflowVariableService cần:
 // - CoreProviderConfigService

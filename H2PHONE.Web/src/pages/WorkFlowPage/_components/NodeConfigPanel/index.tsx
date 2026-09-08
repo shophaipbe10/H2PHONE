@@ -85,9 +85,19 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
       return
     }
 
+    const storedConfig = selectedNode.data.config || {}
     form.setFieldsValue({
       actionText: selectedNode.data.actionText || selectedNode.data.label,
-      ...(selectedNode.data.config || {}),
+      ...storedConfig,
+      ...(selectedNode.data.type === 'connect_wifi'
+        ? {
+            connectWifi: {
+              checkInternetAndReboot: true,
+              rebootAfterConsecutiveFailures: 2,
+              ...storedConfig.connectWifi,
+            },
+          }
+        : {}),
     })
     loadedNodeIdRef.current = selectedNode.id
 
@@ -921,8 +931,8 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
             {nodeType === 'connect_wifi' && (
               <div className="flex flex-col gap-4">
                 <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
-                  Nếu thiết bị đang kết nối Wi-Fi thì node bỏ qua. Nếu chưa kết nối mạng nào, hệ thống tự bật Wi-Fi và kết nối bằng SSID/mật
-                  khẩu đã nhập.
+                  Node xác nhận đúng SSID. Khi bật kiểm tra Internet, hệ thống kiểm tra trạng thái Android, HTTP thực tế và ping; lỗi liên
+                  tiếp đủ ngưỡng sẽ reboot modem. Một lượt thành công sẽ xoá bộ đếm lỗi của thiết bị.
                 </div>
                 <FloatingField name={['connectWifi', 'ssid']} label="Tên Wi-Fi (SSID)" required style={STYLES.DEFAULT} />
                 <FloatingField name={['connectWifi', 'password']} label="Mật khẩu Wi-Fi" required style={STYLES.DEFAULT} />

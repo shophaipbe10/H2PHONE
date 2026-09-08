@@ -115,6 +115,8 @@ export type SetProxyConfig = {
 export type ConnectWifiConfig = {
   ssid?: string
   password?: string
+  checkInternetAndReboot?: boolean
+  rebootAfterConsecutiveFailures?: number
 }
 
 export type OpenWebConfig = {

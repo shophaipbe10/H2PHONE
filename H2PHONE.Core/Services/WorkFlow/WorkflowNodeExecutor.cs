@@ -6,6 +6,8 @@ using H2PHONE.Core.Requests.WorkFlow;
 using H2PHONE.Core.Services.Android;
 using H2PHONE.Core.Services.Devices;
 using H2PHONE.Core.Services.RandomInfo;
+using H2PHONE.Core.Services.Network;
+using H2PHONE.Core.Services.Notifications;
 using H2PHONE.Core.Services.WorkFlow.Helpers;
 using H2PHONE.Core.Helpers;
 using System.Net;
@@ -30,6 +32,8 @@ namespace H2PHONE.Core.Services.WorkFlow
         private readonly DeviceConfigService _deviceConfigService;
         private readonly WorkflowVariableService _workflowVariableService;
         private readonly LinkQuotaService _linkQuotaService;
+        private readonly WifiInternetWatchdog _wifiInternetWatchdog;
+        private readonly TelegramNotificationService _telegramNotificationService;
         private readonly ConditionalWeakTable<
             Dictionary<string, object?>,
             WifiReconnectContextHolder
@@ -38,12 +42,16 @@ namespace H2PHONE.Core.Services.WorkFlow
         public WorkflowNodeExecutor(
             DeviceConfigService deviceConfigService,
             WorkflowVariableService workflowVariableService,
-            LinkQuotaService linkQuotaService
+            LinkQuotaService linkQuotaService,
+            WifiInternetWatchdog wifiInternetWatchdog,
+            TelegramNotificationService telegramNotificationService
         )
         {
             _deviceConfigService = deviceConfigService;
             _workflowVariableService = workflowVariableService;
             _linkQuotaService = linkQuotaService;
+            _wifiInternetWatchdog = wifiInternetWatchdog;
+            _telegramNotificationService = telegramNotificationService;
         }
 
         public async Task ExecuteAsync(
@@ -201,6 +209,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                         deviceId,
                         node,
                         variables,
+                        onWarning,
                         onStatusChanged,
                         cancellationToken
                     );
@@ -905,15 +914,16 @@ namespace H2PHONE.Core.Services.WorkFlow
             string deviceId,
             WorkflowNodeRequest node,
             Dictionary<string, object?> variables,
+            Action<string>? onWarning,
             Func<string, string?, Task>? onStatusChanged,
             CancellationToken cancellationToken
         )
         {
-            ConnectWifiConfig? config = WorkflowNodeConfigParser
+            ConnectWifiConfig config = WorkflowNodeConfigParser
                 .Parse<ConnectWifiConfigWrapper>(node)?
-                .ConnectWifi;
-            string ssid = config?.Ssid ?? string.Empty;
-            string password = config?.Password ?? string.Empty;
+                .ConnectWifi ?? throw new Exception("Kết nối Wi-Fi thiếu config");
+            string ssid = config.Ssid ?? string.Empty;
+            string password = config.Password ?? string.Empty;
             if (string.IsNullOrWhiteSpace(ssid))
                 throw new Exception("Kết nối Wi-Fi cần nhập SSID");
             if (string.IsNullOrWhiteSpace(password))
@@ -926,19 +936,91 @@ namespace H2PHONE.Core.Services.WorkFlow
                 password
             );
 
-            await ConnectWifiAsync(
-                deviceId,
-                ssid,
-                password,
-                onStatusChanged,
-                cancellationToken
+            int rebootThreshold = Math.Clamp(
+                config.RebootAfterConsecutiveFailures,
+                1,
+                20
             );
+
+            try
+            {
+                await ConnectWifiAsync(
+                    deviceId,
+                    ssid,
+                    password,
+                    config.CheckInternetAndReboot,
+                    onStatusChanged,
+                    cancellationToken
+                );
+
+                if (config.CheckInternetAndReboot)
+                {
+                    _wifiInternetWatchdog.RecordSuccess(deviceId);
+                }
+            }
+            catch (WifiInternetUnavailableException exception)
+                when (config.CheckInternetAndReboot)
+            {
+                bool modemNotificationSent = false;
+                WifiInternetFailureResult failure =
+                    await _wifiInternetWatchdog.RecordFailureAsync(
+                        deviceId,
+                        rebootThreshold,
+                        cancellationToken
+                    );
+
+                variables["restartWorkflowCycle"] = true;
+                await StatusNotifier.NotifyAsync(
+                    onStatusChanged,
+                    $"Wi-Fi mất Internet " +
+                    $"({failure.ConsecutiveFailures}/{rebootThreshold})"
+                );
+
+                if (failure.RebootRequested && failure.RebootResult != null)
+                {
+                    await StatusNotifier.NotifyAsync(
+                        onStatusChanged,
+                        failure.RebootResult.Message
+                    );
+
+                    try
+                    {
+                        await _telegramNotificationService.SendModemRebootAsync(
+                            deviceId,
+                            node,
+                            failure.RebootResult,
+                            rebootThreshold,
+                            cancellationToken
+                        );
+                        modemNotificationSent = true;
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        throw;
+                    }
+                    catch (Exception telegramException)
+                    {
+                        onWarning?.Invoke(
+                            $"Gửi thông báo Telegram về kết quả reboot modem thất bại: " +
+                            telegramException.Message
+                        );
+                    }
+                }
+
+                throw new WifiInternetUnavailableException(
+                    $"Wi-Fi {ssid} không truy cập được Internet " +
+                    $"({failure.ConsecutiveFailures}/{rebootThreshold})",
+                    exception,
+                    modemNotificationSent
+                );
+            }
         }
 
         private static async Task ConnectWifiAsync(
             string deviceId,
             string ssid,
             string password,
+            bool verifyInternet,
             Func<string, string?, Task>? onStatusChanged,
             CancellationToken cancellationToken
         )
@@ -955,6 +1037,15 @@ namespace H2PHONE.Core.Services.WorkFlow
                 cancellationToken
             ))
             {
+                if (!verifyInternet)
+                {
+                    await StatusNotifier.NotifyAsync(
+                        onStatusChanged,
+                        $"Thiết bị đã kết nối đúng Wi-Fi {ssid}"
+                    );
+                    return;
+                }
+
                 try
                 {
                     await VerifyDeviceDirectInternetConnectivityAsync(
@@ -1036,6 +1127,15 @@ namespace H2PHONE.Core.Services.WorkFlow
                         cancellationToken
                     ))
                     {
+                        if (!verifyInternet)
+                        {
+                            await StatusNotifier.NotifyAsync(
+                                onStatusChanged,
+                                $"Đã kết nối Wi-Fi {ssid}"
+                            );
+                            return;
+                        }
+
                         try
                         {
                             await VerifyDeviceDirectInternetConnectivityAsync(
@@ -1067,12 +1167,17 @@ namespace H2PHONE.Core.Services.WorkFlow
                 }
             }
 
-            throw new WifiInternetUnavailableException(
-                $"Wi-Fi {ssid} vẫn không có Internet sau 3 lượt xoá và kết nối lại; " +
-                "sẽ chạy vòng lặp mới từ đầu",
-                lastInternetError ?? new Exception(
-                    $"Không thể kết nối Wi-Fi. Kết quả: {connectOutput.Trim()}"
-                )
+            if (lastInternetError != null)
+            {
+                throw new WifiInternetUnavailableException(
+                    $"Wi-Fi {ssid} vẫn không có Internet sau 3 lượt xoá và kết nối lại",
+                    lastInternetError
+                );
+            }
+
+            throw new Exception(
+                $"Không thể kết nối đúng Wi-Fi {ssid}. " +
+                $"Kết quả: {connectOutput.Trim()}"
             );
         }
 
@@ -1113,10 +1218,39 @@ namespace H2PHONE.Core.Services.WorkFlow
             // Wi-Fi network has been validated by ConnectivityService. A ping
             // alone is not sufficient because ICMP may still work while the
             // network is captive, partially routed, or otherwise unvalidated.
-            await VerifyDeviceInternetConnectivityAsync(
-                deviceId,
-                cancellationToken
-            );
+            bool androidValidated = false;
+            try
+            {
+                await VerifyDeviceInternetConnectivityAsync(
+                    deviceId,
+                    cancellationToken
+                );
+                androidValidated = true;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch
+            {
+                // HTTP can still prove the direct Wi-Fi path on ROMs where
+                // Android's validation state is stale because of a bad proxy.
+            }
+
+            bool hasCurl = await HasDeviceCurlAsync(deviceId, cancellationToken);
+            if (hasCurl)
+            {
+                await VerifyDeviceHttpConnectivityAsync(
+                    deviceId,
+                    cancellationToken
+                );
+            }
+            else if (!androidValidated)
+            {
+                throw new Exception(
+                    $"Thiết bị {deviceId} không có curl và Android chưa xác nhận Internet"
+                );
+            }
 
             string[] pingTargets = ["1.1.1.1", "8.8.8.8"];
             foreach (string target in pingTargets)
@@ -1161,6 +1295,92 @@ namespace H2PHONE.Core.Services.WorkFlow
             throw new Exception(
                 $"Thiết bị {deviceId} đã kết nối Wi-Fi nhưng không truy cập được Internet"
             );
+        }
+
+        private static async Task VerifyDeviceHttpConnectivityAsync(
+            string deviceId,
+            CancellationToken cancellationToken
+        )
+        {
+            string[] endpoints =
+            [
+                "https://connectivitycheck.gstatic.com/generate_204",
+                "https://www.google.com/generate_204"
+            ];
+
+            foreach (string endpoint in endpoints)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                try
+                {
+                    string statusCode = (
+                        await ADBCommandService.ExecuteAdbAsync(
+                            deviceId,
+                            [
+                                "shell",
+                                "curl",
+                                "-sS",
+                                "-o",
+                                "/dev/null",
+                                "-w",
+                                "%{http_code}",
+                                "--connect-timeout",
+                                "5",
+                                "--max-time",
+                                "10",
+                                "--noproxy",
+                                "'*'",
+                                endpoint
+                            ],
+                            cancellationToken: cancellationToken
+                        )
+                    ).Trim();
+
+                    if (statusCode == "204")
+                    {
+                        return;
+                    }
+                }
+                catch (OperationCanceledException)
+                    when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch
+                {
+                    // Thử endpoint HTTP kế tiếp trực tiếp từ thiết bị.
+                }
+            }
+
+            throw new Exception(
+                $"Thiết bị {deviceId} không truy cập được HTTP qua Wi-Fi"
+            );
+        }
+
+        private static async Task<bool> HasDeviceCurlAsync(
+            string deviceId,
+            CancellationToken cancellationToken
+        )
+        {
+            try
+            {
+                string curlPath = await ADBCommandService.ExecuteAdbAsync(
+                    deviceId,
+                    ["shell", "command", "-v", "curl"],
+                    cancellationToken: cancellationToken
+                );
+                return !string.IsNullOrWhiteSpace(curlPath);
+            }
+            catch (OperationCanceledException)
+                when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         private static async Task<bool> IsConnectedToWifiAsync(
@@ -1330,48 +1550,6 @@ namespace H2PHONE.Core.Services.WorkFlow
             string normalizedProxy =
                 NormalizeProxyEndpoint(proxy);
 
-            try
-            {
-                await EnsureDeviceWifiConnectedAsync(
-                    deviceId,
-                    cancellationToken
-                );
-            }
-            catch (WifiNotConnectedException)
-                when (
-                    _wifiReconnectContexts.TryGetValue(
-                        variables,
-                        out WifiReconnectContextHolder? holder
-                    ) && holder.Context is not null
-                )
-            {
-                WifiReconnectContext reconnectContext = holder.Context;
-                await StatusNotifier.NotifyAsync(
-                    onStatusChanged,
-                    $"Wi-Fi bị ngắt, đang kết nối lại {reconnectContext.Ssid}"
-                );
-                await ConnectWifiAsync(
-                    deviceId,
-                    reconnectContext.Ssid,
-                    reconnectContext.Password,
-                    onStatusChanged,
-                    cancellationToken
-                );
-            }
-
-            // Do not attach a proxy to a Wi-Fi network that has not actually
-            // reached the Internet. This also protects workflows where the
-            // connect_wifi node was skipped or Android lost validation between
-            // the Wi-Fi and proxy nodes.
-            await StatusNotifier.NotifyAsync(
-                onStatusChanged,
-                "Đang kiểm tra Internet của Wi-Fi trước khi gắn proxy"
-            );
-            await VerifyDeviceDirectInternetConnectivityAsync(
-                deviceId,
-                cancellationToken
-            );
-
             ADBService.ChangeHttpProxy(
                 normalizedProxy,
                 deviceId
@@ -1417,39 +1595,6 @@ namespace H2PHONE.Core.Services.WorkFlow
                 );
             }
 
-            await StatusNotifier.NotifyAsync(
-                onStatusChanged,
-                "Đang kiểm tra proxy"
-            );
-
-            string proxyPublicIp;
-            try
-            {
-                proxyPublicIp = await VerifyProxyConnectivityAsync(
-                    normalizedProxy,
-                    cancellationToken
-                );
-                await VerifyDeviceInternetConnectivityAsync(
-                    deviceId,
-                    cancellationToken
-                );
-            }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch
-            {
-                // A failed proxy must not remain configured on Android, or the
-                // device will keep reporting that the Wi-Fi has no Internet.
-                ADBService.ChangeHttpProxy(
-                    ":0",
-                    deviceId
-                );
-                ClearProxyVariables(variables);
-                throw;
-            }
-
             variables["proxy"] =
                 normalizedProxy;
 
@@ -1459,8 +1604,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             variables["lastProxyOutput"] =
                 currentProxyValue;
 
-            variables["proxyPublicIp"] =
-                proxyPublicIp;
+            variables.Remove("proxyPublicIp");
         }
 
         private static void ClearProxyVariables(
@@ -2140,9 +2284,13 @@ namespace H2PHONE.Core.Services.WorkFlow
     {
         public WifiInternetUnavailableException(
             string message,
-            Exception innerException
+            Exception innerException,
+            bool modemNotificationSent = false
         ) : base(message, innerException)
         {
+            ModemNotificationSent = modemNotificationSent;
         }
+
+        public bool ModemNotificationSent { get; }
     }
 }

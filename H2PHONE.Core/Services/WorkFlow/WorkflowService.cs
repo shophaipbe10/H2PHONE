@@ -776,6 +776,18 @@ namespace H2PHONE.Core.Services.WorkFlow
                         }
                     }
                 );
+
+                if (childVariables.Remove("restartWorkflowCycleRequested"))
+                {
+                    await _linkQuotaService.ReleaseAsync(reservation.Token);
+                    childVariables.Remove("linkQuotaToken");
+                    await StatusNotifier.NotifyAsync(
+                        onStatusChanged,
+                        "Phát hiện lỗi mạng, bắt đầu lượt vòng lặp mới"
+                    );
+                    continue;
+                }
+
                 completionNodeReached =
                     childVariables.TryGetValue("cycleCompleted", out object? completedValue) &&
                     completedValue is true;
@@ -1321,7 +1333,10 @@ namespace H2PHONE.Core.Services.WorkFlow
                         exception is TimeoutException &&
                         string.Equals(node.Type, "change_phone", StringComparison.OrdinalIgnoreCase);
                     bool shouldNotifyTelegram =
-                        config?.NotifyTelegramOnError == true ||
+                        WorkflowTelegramNotificationPolicy.ShouldSendNodeError(
+                            config?.NotifyTelegramOnError == true,
+                            exception
+                        ) ||
                         isMissingProviderApiKey ||
                         isChangeDeviceTimeout;
 
