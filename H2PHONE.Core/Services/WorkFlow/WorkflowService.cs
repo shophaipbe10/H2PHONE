@@ -355,6 +355,9 @@ namespace H2PHONE.Core.Services.WorkFlow
                     if (nodeSucceeded && onNodeSucceeded != null)
                         await onNodeSucceeded(currentNode);
 
+                    if (variables.ContainsKey("stopWorkflowImmediately"))
+                        break;
+
                     if (variables.ContainsKey("restartWorkflowCycleRequested"))
                         break;
 
@@ -1090,6 +1093,10 @@ namespace H2PHONE.Core.Services.WorkFlow
                 changeDeviceInfoAsync, onError, onWarning, onStatusChanged, variables,
                 HandleNodeSucceededAsync
             );
+            if (variables.Remove("stopWorkflowImmediately", out object? stopReason))
+                throw new InvalidOperationException(
+                    stopReason?.ToString() ?? "Workflow đã dừng do thiết bị ADB offline"
+                );
             bool workflowRunSucceeded =
                 variables.TryGetValue("workflowRunSucceeded", out object? succeededValue) &&
                 succeededValue is true;
@@ -1206,12 +1213,14 @@ namespace H2PHONE.Core.Services.WorkFlow
                 "change_phone",
                 StringComparison.OrdinalIgnoreCase
             );
+            int changePhoneOfflineFailures = 0;
 
-            if (config?.CheckOnlineFromThisNode == true)
+            if (!finishBeforeStopping && config?.CheckOnlineFromThisNode == true)
                 variables["checkDeviceOnline"] = true;
 
             if (variables.TryGetValue("checkDeviceOnline", out object? checkOnlineValue) &&
                 checkOnlineValue is true &&
+                !finishBeforeStopping &&
                 !IsDeviceReady(deviceId) &&
                 !ShouldExecutorHandleRecovery(deviceId, node))
             {
@@ -1228,6 +1237,75 @@ namespace H2PHONE.Core.Services.WorkFlow
 
             while (true)
             {
+                bool adbOffline = ADBService.IsDeviceAdbOffline(deviceId);
+                ChangePhoneOfflineRetryDecision offlineDecision =
+                    ChangePhoneOfflineRetryPolicy.Evaluate(
+                        node.Type,
+                        config?.RetryUntilSuccess == true,
+                        adbOffline,
+                        changePhoneOfflineFailures + 1
+                    );
+                if (offlineDecision.Applies)
+                {
+                    changePhoneOfflineFailures++;
+                    Exception offlineException = new(offlineDecision.Message);
+                    onError?.Invoke(
+                        offlineException,
+                        $"Change phone ADB offline: deviceId={deviceId}, attempt={changePhoneOfflineFailures}/3"
+                    );
+                    await StatusNotifier.NotifyAsync(
+                        onStatusChanged,
+                        $"{actionText} - ADB offline ({changePhoneOfflineFailures}/3)",
+                        offlineDecision.Message
+                    );
+
+                    if (config?.NotifyTelegramOnError == true)
+                    {
+                        try
+                        {
+                            await _telegramNotificationService.SendNodeErrorAsync(
+                                deviceId,
+                                node,
+                                offlineException,
+                                variables,
+                                cancellationToken
+                            );
+                        }
+                        catch (OperationCanceledException)
+                        {
+                            throw;
+                        }
+                        catch (Exception telegramException)
+                        {
+                            onError?.Invoke(
+                                telegramException,
+                                $"Send change phone offline Telegram notification failed: deviceId={deviceId}, nodeId={node.Id}"
+                            );
+                        }
+                    }
+
+                    if (offlineDecision.ShouldRetry)
+                    {
+                        await Task.Delay(TimeSpan.FromSeconds(10), cancellationToken);
+                        continue;
+                    }
+
+                    errors.Add(new
+                    {
+                        nodeId = node.Id,
+                        nodeType = node.Type,
+                        actionText,
+                        message = offlineDecision.Message
+                    });
+                    variables["lastWorkflowNodeError"] = offlineDecision.Message;
+                    variables["lastFailedNodeAction"] = actionText;
+                    variables["lastFailedNodeType"] = node.Type;
+                    variables["lastFailedNodeId"] = node.Id;
+                    variables["stopWorkflowImmediately"] = offlineDecision.Message;
+                    return false;
+                }
+
+                changePhoneOfflineFailures = 0;
                 try
                 {
                     await StatusNotifier.NotifyAsync(
@@ -1279,6 +1357,15 @@ namespace H2PHONE.Core.Services.WorkFlow
                 {
                     if (finishBeforeStopping && cancellationToken.IsCancellationRequested)
                         throw new OperationCanceledException(cancellationToken);
+
+                    if (
+                        finishBeforeStopping &&
+                        exception.Message.Contains("Không xác định được thiết bị", StringComparison.OrdinalIgnoreCase) &&
+                        ADBService.IsDeviceAdbOffline(deviceId)
+                    )
+                    {
+                        continue;
+                    }
 
                     if (IsAdbConnectionFailure(exception))
                     {

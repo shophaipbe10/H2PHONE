@@ -246,6 +246,25 @@ namespace H2PHONE.Core.Services.Android
             });
         }
 
+        public static bool IsDeviceAdbOffline(string deviceId)
+        {
+            if (string.IsNullOrWhiteSpace(deviceId)) return false;
+            return GetDeviceLines().Any(deviceLine =>
+                IsExplicitOfflineLine(deviceLine, deviceId));
+        }
+
+        private static bool IsExplicitOfflineLine(string deviceLine, string deviceId)
+        {
+            string[] columns = deviceLine.Split(
+                new[] { ' ', '\t' },
+                StringSplitOptions.RemoveEmptyEntries
+            );
+
+            return columns.Length >= 2 &&
+                string.Equals(columns[0], deviceId, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(columns[1], "offline", StringComparison.OrdinalIgnoreCase);
+        }
+
         private static bool IsUnauthorizedDeviceLine(string deviceLine)
         {
             string[] columns = deviceLine.Split(

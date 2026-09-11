@@ -142,7 +142,7 @@ export function NodeBehaviorOptions({ nodeType, children }: { nodeType: AdbNodeT
     <section className="space-y-4 rounded-2xl border border-[#AAD6FF] bg-white p-4">
       {children}
 
-      {nodeType !== 'workflow_cycle' && (
+      {nodeType !== 'workflow_cycle' && nodeType !== 'change_phone' && (
         <Form.Item className="!mb-0" name="checkOnlineFromThisNode" valuePropName="checked" initialValue={false}>
           <Checkbox>
             <span className="inline-flex items-center gap-2">

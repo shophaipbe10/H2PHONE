@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import dayjs from 'dayjs'
-import { BarChartOutlined, CloseOutlined, DownOutlined, EditOutlined, PlusOutlined, ReloadOutlined, SaveOutlined } from '@ant-design/icons'
+import { BarChartOutlined, CloseOutlined, CopyOutlined, DownOutlined, EditOutlined, PlusOutlined, ReloadOutlined, SaveOutlined } from '@ant-design/icons'
 import { Button, Empty, Form, message, Modal, Tooltip } from 'antd'
 import Badge from '@/components/Badge'
 import FloatingField from '@/components/FloatingField'
@@ -90,6 +90,37 @@ export default function LinkQuotaStatisticsPage() {
           event.stopPropagation()
           openTargetEditor(url, target)
         }}
+      />
+    </Tooltip>
+  )
+
+  const copyLinkData = async (event: React.MouseEvent<HTMLElement>, savedData: LinkQuotaSavedData[]) => {
+    event.stopPropagation()
+    const ids = savedData
+      .map((item) => item.data.trim())
+      .filter((id) => id && id.toUpperCase() !== 'ID NULL')
+
+    if (!ids.length) {
+      message.warning('Không có ID để copy')
+      return
+    }
+
+    try {
+      await navigator.clipboard.writeText(ids.join('\n'))
+      message.success(`Đã copy ${ids.length} ID`)
+    } catch (error) {
+      notiError(error, 'Không thể copy ID')
+    }
+  }
+
+  const copyLinkDataButton = (savedData: LinkQuotaSavedData[]) => (
+    <Tooltip title="Copy toàn bộ ID">
+      <Button
+        shape="circle"
+        size="small"
+        icon={<CopyOutlined />}
+        aria-label="Copy toàn bộ ID trong cột Dữ liệu"
+        onClick={(event) => copyLinkData(event, savedData)}
       />
     </Tooltip>
   )
@@ -340,6 +371,7 @@ export default function LinkQuotaStatisticsPage() {
                       <div className="flex items-center gap-1.5">
                         <Badge tone="default">Mục tiêu: {link.target}</Badge>
                         {selectedMode !== 'manual' && targetEditButton(link.url, link.target)}
+                        {copyLinkDataButton(link.savedData)}
                       </div>
                       <Badge tone="success">Hoàn thành: {link.completed}</Badge>
                       <Badge tone="warning">Giữ chỗ: {link.reserved}</Badge>
