@@ -591,6 +591,13 @@ namespace H2PHONE.Core.Services.WorkFlow
                 if (reservation == null)
                 {
                     _workflowCancellationService.SetNamedCycleRuleActive(deviceId, false);
+                    WorkflowFileItem? waitingWorkflow = null;
+                    if (config.AutoContinueNextDay && !string.IsNullOrWhiteSpace(config.WaitingWorkflowId))
+                    {
+                        waitingWorkflow = await _workflowSqliteService.GetByIdAsync(config.WaitingWorkflowId.Trim());
+                        if (waitingWorkflow == null)
+                            throw new Exception("Không tìm thấy workflow chạy trong lúc chờ ngày mới");
+                    }
                     LinkQuotaService.CompletionNotificationClaim? completionClaim =
                         await _linkQuotaService.TryClaimCompletionNotificationAsync(
                             defaultPlan,
@@ -604,6 +611,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                                 deviceId,
                                 node,
                                 completionClaim.Progress,
+                                waitingWorkflow?.Name,
                                 cancellationToken
                             );
                         }
@@ -658,12 +666,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                     }
 
                     DateTime completedDate = DateTime.Now.Date;
-                    if (!string.IsNullOrWhiteSpace(config.WaitingWorkflowId))
+                    if (waitingWorkflow != null)
                     {
-                        WorkflowFileItem? waitingWorkflow = await _workflowSqliteService.GetByIdAsync(config.WaitingWorkflowId.Trim());
-                        if (waitingWorkflow == null)
-                            throw new Exception("Không tìm thấy workflow chạy trong lúc chờ ngày mới");
-
                         Dictionary<string, object?> waitingVariables = new()
                         {
                             ["waitingWorkflowStopAfterDate"] = DateOnly.FromDateTime(completedDate).ToString("yyyy-MM-dd"),
@@ -675,7 +679,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                             await RunSavedWorkflowAsync(
                                 waitingWorkflow.Id, deviceId, waitingVariables,
                                 randomDeviceInfoAsync, changeDeviceInfoAsync, onError,
-                                onWarning, onStatusChanged, requireCompletionNode: false
+                                onWarning, onStatusChanged, requireCompletionNode: false,
+                                allowWorkflowCycle: true
                             );
                         }
                         finally
@@ -1117,12 +1122,13 @@ namespace H2PHONE.Core.Services.WorkFlow
             Action<string>? onWarning,
             Func<string, string?, Task>? onStatusChanged,
             bool requireCompletionNode = true,
-            Func<WorkflowNodeRequest, Task>? onNodeSucceeded = null
+            Func<WorkflowNodeRequest, Task>? onNodeSucceeded = null,
+            bool allowWorkflowCycle = false
         )
         {
             WorkflowFileItem? workflow = await _workflowSqliteService.GetByIdAsync(workflowId);
             if (workflow == null) throw new Exception($"Không tìm thấy workflow con: {workflowId}");
-            if (workflow.Nodes.Any(item =>
+            if (!allowWorkflowCycle && workflow.Nodes.Any(item =>
                 item.Type.Equals("workflow_cycle", StringComparison.OrdinalIgnoreCase)))
                 throw new Exception("Workflow con không được chứa node vòng lặp");
             int childWorkflowTriggerNodeCount = workflow.Nodes.Count(item =>

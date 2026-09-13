@@ -210,6 +210,7 @@ namespace H2PHONE.Core.Services.Notifications
             string deviceId,
             WorkflowNodeRequest node,
             IReadOnlyCollection<LinkQuotaService.CompletionProgressSnapshot> quotaProgress,
+            string? waitingWorkflowName = null,
             CancellationToken cancellationToken = default
         )
         {
@@ -233,6 +234,11 @@ namespace H2PHONE.Core.Services.Notifications
                 $"Tổng tất cả link: {quotaProgress.Sum(item => item.Current)} / {quotaProgress.Sum(item => item.Target)} quota",
                 $"Thời gian: {FormatTelegramTime()}"
             ]);
+            if (!string.IsNullOrWhiteSpace(waitingWorkflowName))
+            {
+                messageLines.Insert(3, $"Workflow chạy trong lúc chờ: {waitingWorkflowName.Trim()}");
+                messageLines.Insert(4, "Trạng thái: Bắt đầu chạy trong lúc chờ ngày mới");
+            }
 
             string endpoint =
                 $"https://api.telegram.org/bot{BotToken.Trim()}/sendMessage";

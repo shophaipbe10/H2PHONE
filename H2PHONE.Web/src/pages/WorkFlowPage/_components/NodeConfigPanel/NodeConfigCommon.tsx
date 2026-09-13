@@ -166,12 +166,7 @@ export function NodeBehaviorOptions({
 
       {nodeType === 'connect_wifi' && (
         <>
-          <Form.Item
-            className="!mb-0"
-            name={['connectWifi', 'checkInternetAndReboot']}
-            valuePropName="checked"
-            initialValue={true}
-          >
+          <Form.Item className="!mb-0" name={['connectWifi', 'checkInternetAndReboot']} valuePropName="checked" initialValue={true}>
             <Checkbox>
               <span className="inline-flex items-center gap-2">
                 Kiểm tra Internet và tự reboot modem khi lỗi
@@ -214,7 +209,7 @@ export function NodeBehaviorOptions({
             <div className="rounded-xl border border-blue-100 bg-blue-50/60 p-3">
               <FloatingField
                 name={['workflowCycle', 'waitingWorkflowId']}
-                label="Workflow chạy trong lúc chờ ngày mới"
+                label="Workflow chạy tiếp"
                 type="select"
                 options={workflowOptions}
                 style={STYLES.DEFAULT}
@@ -284,9 +279,7 @@ export function NodeBehaviorOptions({
           <Checkbox onChange={(event) => selectExclusiveErrorBehavior('restartCycleOnError', event.target.checked)}>
             <span className="inline-flex items-center gap-2">
               Lỗi thì chạy lại vòng lặp ngay
-              <Tooltip
-                title="Sau khi node chạy hết retry mà vẫn lỗi, bỏ các node còn lại của lượt hiện tại và bắt đầu lượt workflow_cycle mới."
-              >
+              <Tooltip title="Sau khi node chạy hết retry mà vẫn lỗi, bỏ các node còn lại của lượt hiện tại và bắt đầu lượt workflow_cycle mới.">
                 <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
               </Tooltip>
             </span>
