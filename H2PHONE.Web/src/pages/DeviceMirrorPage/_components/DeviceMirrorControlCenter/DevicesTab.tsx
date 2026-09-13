@@ -20,6 +20,7 @@ type Props = {
   selectedDevices: string[]
   runningWorkflowDeviceIds: string[]
   runningWorkflowNames: Record<string, string>
+  namedCycleRuleDeviceIds: string[]
   gracefulStopDeviceIds: string[]
   actionsOpen: boolean
   actionLoading: DeviceActionLoading
@@ -38,6 +39,7 @@ export default function DevicesTab({
   selectedDevices,
   runningWorkflowDeviceIds,
   runningWorkflowNames,
+  namedCycleRuleDeviceIds,
   gracefulStopDeviceIds,
   actionsOpen,
   actionLoading,
@@ -54,6 +56,7 @@ export default function DevicesTab({
   const selectedDeviceSet = useMemo(() => new Set(selectedDevices), [selectedDevices])
   const runningDeviceSet = useMemo(() => new Set(runningWorkflowDeviceIds), [runningWorkflowDeviceIds])
   const gracefulStopDeviceSet = useMemo(() => new Set(gracefulStopDeviceIds), [gracefulStopDeviceIds])
+  const namedCycleRuleDeviceSet = useMemo(() => new Set(namedCycleRuleDeviceIds), [namedCycleRuleDeviceIds])
   const allSelected = deviceIds.length > 0 && deviceIds.every((deviceId) => selectedDeviceSet.has(deviceId))
 
   return (
@@ -146,6 +149,7 @@ export default function DevicesTab({
           const workflowHasStopped = device.descriptionStatus?.trim().startsWith('Đã dừng') === true
           const isRunning = runningDeviceSet.has(serial) && !workflowHasStopped
           const isGracefulStopRequested = gracefulStopDeviceSet.has(serial)
+          const isNamedCycleRuleActive = namedCycleRuleDeviceSet.has(serial)
           const workflowName = runningWorkflowNames[serial.toLocaleLowerCase()]
           const workflowStatusText = isGracefulStopRequested ? 'Chờ dừng' : 'Đang chạy'
           const workflowBadgeText = workflowName ? `${workflowStatusText} - ${workflowName}` : workflowStatusText
@@ -181,7 +185,7 @@ export default function DevicesTab({
                   <Tooltip title={workflowBadgeText} placement="top">
                     <span className="min-w-0">
                       <Badge
-                        tone={isGracefulStopRequested ? 'warning' : 'processing'}
+                        tone={isGracefulStopRequested ? 'warning' : isNamedCycleRuleActive ? 'purple' : 'processing'}
                         className="max-w-44 !px-2.5 !py-1.5 !text-xs !font-semibold"
                       >
                         <span className="block truncate">

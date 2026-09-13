@@ -7,13 +7,15 @@ namespace H2PHONE.Core.Services.WorkFlow
         public sealed record RunningWorkflowInfo(
             string DeviceId,
             string? WorkflowId,
-            string? WorkflowName
+            string? WorkflowName,
+            bool IsNamedCycleRuleActive
         );
 
         private sealed record RunningWorkflowRegistration(
             CancellationTokenSource Source,
             string? WorkflowId,
-            string? WorkflowName
+            string? WorkflowName,
+            bool IsNamedCycleRuleActive
         );
 
         private readonly ConcurrentDictionary<string, CancellationTokenSource> _sources =
@@ -39,7 +41,8 @@ namespace H2PHONE.Core.Services.WorkFlow
             _runningWorkflows[deviceId] = new RunningWorkflowRegistration(
                 source,
                 workflowId,
-                workflowName
+                workflowName,
+                false
             );
             return source;
         }
@@ -105,10 +108,30 @@ namespace H2PHONE.Core.Services.WorkFlow
                 .Select(item => new RunningWorkflowInfo(
                     item.Key,
                     item.Value.WorkflowId,
-                    item.Value.WorkflowName
+                    item.Value.WorkflowName,
+                    item.Value.IsNamedCycleRuleActive
                 ))
                 .OrderBy(item => item.DeviceId, StringComparer.OrdinalIgnoreCase)
                 .ToList();
+        }
+
+        public bool SetNamedCycleRuleActive(string deviceId, bool isActive)
+        {
+            while (_runningWorkflows.TryGetValue(deviceId, out RunningWorkflowRegistration? current))
+            {
+                if (!_sources.TryGetValue(deviceId, out CancellationTokenSource? source) ||
+                    !ReferenceEquals(source, current.Source))
+                    return false;
+
+                if (_runningWorkflows.TryUpdate(
+                    deviceId,
+                    current with { IsNamedCycleRuleActive = isActive },
+                    current
+                ))
+                    return true;
+            }
+
+            return false;
         }
 
         public IReadOnlyList<string> GetStopAfterCurrentCycleDeviceIds()

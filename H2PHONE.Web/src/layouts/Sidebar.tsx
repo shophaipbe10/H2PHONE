@@ -140,7 +140,7 @@ export default function Sidebar({ collapsed, mobileOpen, onMobileClose }: Sideba
                 <Switch
                   size="small"
                   aria-label="Bật hoặc tắt chạy luồng theo tên lượt"
-                  checked={regPhone?.enabled ?? true}
+                  checked={regPhone?.enabled ?? false}
                   loading={regPhoneLoading || regPhoneUpdating}
                   onChange={(enabled) => {
                     void setRegPhone(enabled)

@@ -579,6 +579,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                     );
                 if (reservation == null)
                 {
+                    _workflowCancellationService.SetNamedCycleRuleActive(deviceId, false);
                     LinkQuotaService.CompletionNotificationClaim? completionClaim =
                         await _linkQuotaService.TryClaimCompletionNotificationAsync(
                             defaultPlan,
@@ -678,6 +679,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 string workflowId;
                 string childWorkflowId;
                 bool childWorkflowEnabled;
+                bool isNamedCycleRuleActive = false;
                 LinkQuotaService.ScheduledQuotaPlan activePlan;
                 WorkflowCycleRule? activeTriggerRule;
                 if (useLegacyConfig)
@@ -709,6 +711,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                     WorkflowCycleRule? matchedRule = rules.FirstOrDefault(rule =>
                         WorkflowCycleRuntimePolicy.UseNamedRule(useNamedRules) &&
                         ParsePositions(rule.Positions).Contains(position));
+                    isNamedCycleRuleActive = matchedRule != null;
                     workflowId = matchedRule?.WorkflowId?.Trim()
                         ?? config.DefaultWorkflowId?.Trim()
                         ?? string.Empty;
@@ -721,6 +724,10 @@ namespace H2PHONE.Core.Services.WorkFlow
                         : defaultPlan;
                     activeTriggerRule = config.EnableChildWorkflowTrigger ? triggerRule : null;
                 }
+                _workflowCancellationService.SetNamedCycleRuleActive(
+                    deviceId,
+                    isNamedCycleRuleActive
+                );
                 if (string.IsNullOrWhiteSpace(workflowId))
                 {
                     await _linkQuotaService.ReleaseAsync(reservation.Token);
@@ -999,6 +1006,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                         break;
                     }
                 }
+
+                _workflowCancellationService.SetNamedCycleRuleActive(deviceId, false);
 
                 string cycleActionText = string.IsNullOrWhiteSpace(node.ActionText)
                     ? "Vòng lặp"

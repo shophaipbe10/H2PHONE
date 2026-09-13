@@ -46,17 +46,17 @@ namespace H2PHONE.Core.Services.WorkFlow
         {
             try
             {
-                if (!File.Exists(_settingsPath)) return true;
+                if (!File.Exists(_settingsPath)) return false;
 
                 SettingsFile? settings = JsonSerializer.Deserialize<SettingsFile>(
                     File.ReadAllText(_settingsPath),
                     new JsonSerializerOptions { PropertyNameCaseInsensitive = true }
                 );
-                return settings?.Enabled ?? true;
+                return settings?.Enabled ?? false;
             }
             catch
             {
-                return true;
+                return false;
             }
         }
 

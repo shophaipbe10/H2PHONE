@@ -70,6 +70,10 @@ export default function DeviceMirrorControlCenter({
     () => Object.fromEntries(runningWorkflowDetails.map((item) => [item.deviceId.toLocaleLowerCase(), item.workflowName?.trim() || 'Luồng chưa lưu'])),
     [runningWorkflowDetails],
   )
+  const namedCycleRuleDeviceIds = useMemo(
+    () => runningWorkflowDetails.filter((item) => item.isNamedCycleRuleActive).map((item) => item.deviceId),
+    [runningWorkflowDetails],
+  )
   const activeGracefulStopDeviceIds = useMemo(() => {
     const runningDeviceIdSet = new Set(runningWorkflowDeviceIds)
     return gracefulStopDeviceIds.filter((deviceId) => runningDeviceIdSet.has(deviceId))
@@ -178,6 +182,7 @@ export default function DeviceMirrorControlCenter({
             selectedDevices={selectedDevices}
             runningWorkflowDeviceIds={runningWorkflowDeviceIds}
             runningWorkflowNames={runningWorkflowNames}
+            namedCycleRuleDeviceIds={namedCycleRuleDeviceIds}
             gracefulStopDeviceIds={activeGracefulStopDeviceIds}
             actionsOpen={actionsOpen}
             actionLoading={actionLoading}
