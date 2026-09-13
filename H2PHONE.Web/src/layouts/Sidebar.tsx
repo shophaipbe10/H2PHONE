@@ -10,7 +10,12 @@ import { useDeviceMirrorWebSocketStatus } from '@/hooks/useDeviceMirrorWebSocket
 import { useGetProviderBalancesQuery } from '@/services/providerConfig.service'
 import Badge, { type BadgeTone } from '@/components/Badge'
 import ProviderBalanceCard from './_components/ProviderBalanceCard'
-import { useGetModemAutoRebootQuery, useSetModemAutoRebootMutation } from '@/services/options.service'
+import {
+  useGetModemAutoRebootQuery,
+  useGetRegPhoneQuery,
+  useSetModemAutoRebootMutation,
+  useSetRegPhoneMutation,
+} from '@/services/options.service'
 import { notiError } from '@/utils/notiError'
 
 const { Sider: AntSider } = Layout
@@ -71,6 +76,8 @@ export default function Sidebar({ collapsed, mobileOpen, onMobileClose }: Sideba
   const mirrorWebSocketStatus = useDeviceMirrorWebSocketStatus()
   const { data: modemAutoReboot, isLoading: modemAutoRebootLoading } = useGetModemAutoRebootQuery()
   const [setModemAutoReboot, { isLoading: modemAutoRebootUpdating }] = useSetModemAutoRebootMutation()
+  const { data: regPhone, isLoading: regPhoneLoading } = useGetRegPhoneQuery()
+  const [setRegPhone, { isLoading: regPhoneUpdating }] = useSetRegPhoneMutation()
   const signalRStatusMeta = connectionStatusMeta[realtimeStatus]
   const mirrorStatusMeta = {
     ...connectionStatusMeta[mirrorWebSocketStatus.status],
@@ -123,6 +130,22 @@ export default function Sidebar({ collapsed, mobileOpen, onMobileClose }: Sideba
                     void setModemAutoReboot(enabled)
                       .unwrap()
                       .catch((error) => notiError(error, 'Không thể cập nhật tự reboot modem'))
+                  }}
+                />
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <Tooltip title="Tắt để vòng lặp dùng luồng mặc định thay vì luồng được gán theo tên lượt. Có hiệu lực từ lượt kế tiếp.">
+                  <span className="text-sm font-semibold text-[var(--text-primary)]">Reg Phone</span>
+                </Tooltip>
+                <Switch
+                  size="small"
+                  aria-label="Bật hoặc tắt chạy luồng theo tên lượt"
+                  checked={regPhone?.enabled ?? true}
+                  loading={regPhoneLoading || regPhoneUpdating}
+                  onChange={(enabled) => {
+                    void setRegPhone(enabled)
+                      .unwrap()
+                      .catch((error) => notiError(error, 'Không thể cập nhật Reg Phone'))
                   }}
                 />
               </div>

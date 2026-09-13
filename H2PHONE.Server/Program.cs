@@ -88,6 +88,10 @@ builder.Services.AddSingleton<IModemAutoRebootSettings>(services =>
     services.GetRequiredService<ModemAutoRebootSettingsService>()
 );
 builder.Services.AddSingleton<WifiInternetWatchdog>();
+builder.Services.AddSingleton<RegPhoneSettingsService>();
+builder.Services.AddSingleton<IRegPhoneSettings>(services =>
+    services.GetRequiredService<RegPhoneSettingsService>()
+);
 
 // WorkflowVariableService cần:
 // - CoreProviderConfigService

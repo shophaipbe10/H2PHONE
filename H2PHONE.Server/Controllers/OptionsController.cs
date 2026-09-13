@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using H2PHONE.Core.Services.RandomInfo;
 using H2PHONE.Core.Services.Network;
+using H2PHONE.Core.Services.WorkFlow;
 
 namespace H2PHONE.Server.Controllers
 {
@@ -9,12 +10,36 @@ namespace H2PHONE.Server.Controllers
     public class OptionsController : ControllerBase
     {
         private readonly IModemAutoRebootSettings _modemAutoRebootSettings;
+        private readonly IRegPhoneSettings _regPhoneSettings;
 
         public OptionsController(
-            IModemAutoRebootSettings modemAutoRebootSettings
+            IModemAutoRebootSettings modemAutoRebootSettings,
+            IRegPhoneSettings regPhoneSettings
         )
         {
             _modemAutoRebootSettings = modemAutoRebootSettings;
+            _regPhoneSettings = regPhoneSettings;
+        }
+
+        [HttpGet("reg-phone")]
+        public IActionResult GetRegPhone()
+        {
+            return Ok(new
+            {
+                success = true,
+                data = new { enabled = _regPhoneSettings.IsEnabled }
+            });
+        }
+
+        [HttpPut("reg-phone")]
+        public IActionResult SetRegPhone([FromBody] SetRegPhoneRequest request)
+        {
+            _regPhoneSettings.SetEnabled(request.Enabled);
+            return Ok(new
+            {
+                success = true,
+                data = new { enabled = _regPhoneSettings.IsEnabled }
+            });
         }
 
         [HttpGet("modem-auto-reboot")]
@@ -93,4 +118,5 @@ namespace H2PHONE.Server.Controllers
     }
 
     public sealed record SetModemAutoRebootRequest(bool Enabled);
+    public sealed record SetRegPhoneRequest(bool Enabled);
 }

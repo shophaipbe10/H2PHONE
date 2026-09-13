@@ -578,9 +578,6 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                       <div className="flex flex-col gap-3">
                         {ruleFields.map((ruleField) => (
                           <div key={ruleField.key} className="flex flex-col gap-3 rounded-xl bg-[var(--bg-layout)] p-3">
-                            <Form.Item name={[ruleField.name, 'enabled']} valuePropName="checked" initialValue={true} className="!mb-0">
-                              <Checkbox>Chạy luồng theo tên lượt này</Checkbox>
-                            </Form.Item>
                             <FloatingField
                               name={[ruleField.name, 'scheduleGroupId']}
                               watchName={['workflowCycle', 'rules', ruleField.name, 'scheduleGroupId']}
@@ -636,7 +633,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                           <ActionButton
                             variant="secondary"
                             disabled={!selectedSchedule}
-                            onClick={() => add({ enabled: true, scheduleGroupId: '', runType: 'reg', workflowId: '', childWorkflowId: '' })}
+                            onClick={() => add({ scheduleGroupId: '', runType: 'reg', workflowId: '', childWorkflowId: '' })}
                           >
                             + Gán luồng cho tên lượt
                           </ActionButton>

@@ -2,7 +2,7 @@ import { baseApi } from './baseApi'
 import type { CarrierOption, CountryOption } from '@/types/countryOption.type'
 import type { ApiResponse } from '@/types/apiResponse.type'
 import { getResponseData } from '@/utils/apiResponse'
-import type { ModemAutoRebootSettings } from '@/types/systemSettings.type'
+import type { ModemAutoRebootSettings, RegPhoneSettings } from '@/types/systemSettings.type'
 
 export const optionsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
@@ -31,6 +31,33 @@ export const optionsApi = baseApi.injectEndpoints({
         }
       },
       invalidatesTags: [{ type: 'Options', id: 'modem-auto-reboot' }],
+    }),
+
+    getRegPhone: builder.query<RegPhoneSettings, void>({
+      query: () => ({
+        url: '/options/reg-phone',
+        method: 'GET',
+      }),
+      transformResponse: (response: ApiResponse<RegPhoneSettings>) => getResponseData(response),
+      providesTags: [{ type: 'Options', id: 'reg-phone' }],
+    }),
+
+    setRegPhone: builder.mutation<RegPhoneSettings, boolean>({
+      query: (enabled) => ({
+        url: '/options/reg-phone',
+        method: 'PUT',
+        data: { enabled },
+      }),
+      transformResponse: (response: ApiResponse<RegPhoneSettings>) => getResponseData(response),
+      async onQueryStarted(enabled, { dispatch, queryFulfilled }) {
+        const patch = dispatch(optionsApi.util.updateQueryData('getRegPhone', undefined, () => ({ enabled })))
+        try {
+          await queryFulfilled
+        } catch {
+          patch.undo()
+        }
+      },
+      invalidatesTags: [{ type: 'Options', id: 'reg-phone' }],
     }),
 
     getCountries: builder.query<CountryOption[], void>({
@@ -70,4 +97,6 @@ export const {
   useGetCarriersQuery,
   useGetModemAutoRebootQuery,
   useSetModemAutoRebootMutation,
+  useGetRegPhoneQuery,
+  useSetRegPhoneMutation,
 } = optionsApi

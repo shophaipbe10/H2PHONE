@@ -19,6 +19,7 @@ namespace H2PHONE.Core.Services.WorkFlow
         private readonly ProviderConfigService _providerConfigService;
         private readonly WorkflowCancellationService _workflowCancellationService;
         private readonly TelegramNotificationService _telegramNotificationService;
+        private readonly IRegPhoneSettings _regPhoneSettings;
 
         public WorkflowService(
             WorkflowSqliteService workflowSqliteService,
@@ -26,7 +27,8 @@ namespace H2PHONE.Core.Services.WorkFlow
             LinkQuotaService linkQuotaService,
             ProviderConfigService providerConfigService,
             WorkflowCancellationService workflowCancellationService,
-            TelegramNotificationService telegramNotificationService
+            TelegramNotificationService telegramNotificationService,
+            IRegPhoneSettings regPhoneSettings
         )
         {
             _workflowSqliteService = workflowSqliteService;
@@ -35,6 +37,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             _providerConfigService = providerConfigService;
             _workflowCancellationService = workflowCancellationService;
             _telegramNotificationService = telegramNotificationService;
+            _regPhoneSettings = regPhoneSettings;
         }
 
         public async Task<List<WorkflowFileItem>> GetAllAsync()
@@ -524,7 +527,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 if (defaultCodeSet == null) throw new Exception("Không tìm thấy bộ code mặc định đã chọn");
                 if (schedule == null) throw new Exception("Không tìm thấy mẫu lượt đã chọn trong Cấu hình lượt");
 
-                rules = ResolveScheduleRules(config.Rules.Where(rule => rule.Enabled), schedule);
+                rules = ResolveScheduleRules(config.Rules, schedule);
                 triggerRule = config.EnableChildWorkflowTrigger
                     ? ResolveScheduleRule(config.TriggerRule, schedule)
                     : null;
@@ -560,11 +563,17 @@ namespace H2PHONE.Core.Services.WorkFlow
                     return;
                 }
 
+                bool useNamedRules = !useLegacyConfig && _regPhoneSettings.IsEnabled;
+                IReadOnlyDictionary<int, LinkQuotaService.ScheduledQuotaPlan> activePlansByPosition =
+                    useNamedRules
+                        ? plansByPosition
+                        : new Dictionary<int, LinkQuotaService.ScheduledQuotaPlan>();
+
                 LinkQuotaService.Reservation? reservation = useLegacyConfig
                     ? await _linkQuotaService.ReserveAsync(config.Links, config.Mode ?? "random")
                     : await _linkQuotaService.ReserveScheduledAsync(
                         defaultPlan,
-                        plansByPosition,
+                        activePlansByPosition,
                         schedule!.CycleLength,
                         config.Mode ?? "random"
                     );
@@ -698,6 +707,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                     position = ((reservation.Sequence - 1) % cycleLength) + 1;
                     childWorkflowPosition = ((reservation.LinkSequence - 1) % cycleLength) + 1;
                     WorkflowCycleRule? matchedRule = rules.FirstOrDefault(rule =>
+                        WorkflowCycleRuntimePolicy.UseNamedRule(useNamedRules) &&
                         ParsePositions(rule.Positions).Contains(position));
                     workflowId = matchedRule?.WorkflowId?.Trim()
                         ?? config.DefaultWorkflowId?.Trim()
@@ -1115,7 +1125,7 @@ namespace H2PHONE.Core.Services.WorkFlow
         )
         {
             WorkflowCycleRule? matched = link.Rules.FirstOrDefault(rule =>
-                rule.Enabled && ParsePositions(rule.Positions).Contains(position));
+                ParsePositions(rule.Positions).Contains(position));
 
             return (
                 matched?.WorkflowId?.Trim() ?? link.DefaultWorkflowId?.Trim() ?? string.Empty,
