@@ -13,8 +13,10 @@ import ProviderBalanceCard from './_components/ProviderBalanceCard'
 import {
   useGetModemAutoRebootQuery,
   useGetRegPhoneQuery,
+  useGetRegPhoneRunNowQuery,
   useSetModemAutoRebootMutation,
   useSetRegPhoneMutation,
+  useSetRegPhoneRunNowMutation,
 } from '@/services/options.service'
 import { notiError } from '@/utils/notiError'
 
@@ -78,6 +80,8 @@ export default function Sidebar({ collapsed, mobileOpen, onMobileClose }: Sideba
   const [setModemAutoReboot, { isLoading: modemAutoRebootUpdating }] = useSetModemAutoRebootMutation()
   const { data: regPhone, isLoading: regPhoneLoading } = useGetRegPhoneQuery()
   const [setRegPhone, { isLoading: regPhoneUpdating }] = useSetRegPhoneMutation()
+  const { data: regPhoneRunNow, isLoading: regPhoneRunNowLoading } = useGetRegPhoneRunNowQuery(undefined, { pollingInterval: 2000 })
+  const [setRegPhoneRunNow, { isLoading: regPhoneRunNowUpdating }] = useSetRegPhoneRunNowMutation()
   const signalRStatusMeta = connectionStatusMeta[realtimeStatus]
   const mirrorStatusMeta = {
     ...connectionStatusMeta[mirrorWebSocketStatus.status],
@@ -149,6 +153,19 @@ export default function Sidebar({ collapsed, mobileOpen, onMobileClose }: Sideba
                   }}
                 />
               </div>
+              {regPhone?.enabled && (
+                <div className="flex items-center justify-between gap-3">
+                  <Tooltip title="Các thiết bị đang chạy và có cấu hình theo tên lượt sẽ chạy quy tắc đó ở lượt kế tiếp, rồi công tắc tự tắt.">
+                    <span className="text-sm font-semibold text-[var(--text-primary)]">Chạy ngay</span>
+                  </Tooltip>
+                  <Switch
+                    size="small"
+                    checked={regPhoneRunNow?.enabled ?? false}
+                    loading={regPhoneRunNowLoading || regPhoneRunNowUpdating}
+                    onChange={(enabled) => void setRegPhoneRunNow(enabled).unwrap().catch((error) => notiError(error, 'Không thể cập nhật Chạy ngay'))}
+                  />
+                </div>
+              )}
             </div>
           </div>
         )}

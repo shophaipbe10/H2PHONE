@@ -20,6 +20,7 @@ namespace H2PHONE.Core.Services.WorkFlow
         private readonly WorkflowCancellationService _workflowCancellationService;
         private readonly TelegramNotificationService _telegramNotificationService;
         private readonly IRegPhoneSettings _regPhoneSettings;
+        private readonly NamedCycleRunNowService _namedCycleRunNow;
 
         public WorkflowService(
             WorkflowSqliteService workflowSqliteService,
@@ -28,7 +29,8 @@ namespace H2PHONE.Core.Services.WorkFlow
             ProviderConfigService providerConfigService,
             WorkflowCancellationService workflowCancellationService,
             TelegramNotificationService telegramNotificationService,
-            IRegPhoneSettings regPhoneSettings
+            IRegPhoneSettings regPhoneSettings,
+            NamedCycleRunNowService namedCycleRunNow
         )
         {
             _workflowSqliteService = workflowSqliteService;
@@ -38,6 +40,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             _workflowCancellationService = workflowCancellationService;
             _telegramNotificationService = telegramNotificationService;
             _regPhoneSettings = regPhoneSettings;
+            _namedCycleRunNow = namedCycleRunNow;
         }
 
         public async Task<List<WorkflowFileItem>> GetAllAsync()
@@ -338,7 +341,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                     {
                         await RunWorkflowCycleAsync(
                             deviceId, currentNode, randomDeviceInfoAsync, changeDeviceInfoAsync,
-                            onError, onWarning, onStatusChanged
+                            onError, onWarning, onStatusChanged, variables
                         );
                         break;
                     }
@@ -487,7 +490,8 @@ namespace H2PHONE.Core.Services.WorkFlow
             Func<string, DeviceModel, bool, Task> changeDeviceInfoAsync,
             Action<Exception, string>? onError,
             Action<string>? onWarning,
-            Func<string, string?, Task>? onStatusChanged
+            Func<string, string?, Task>? onStatusChanged,
+            Dictionary<string, object?> variables
         )
         {
             WorkflowCycleConfigWrapper? configWrapper = WorkflowNodeConfigParser
@@ -528,6 +532,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 if (schedule == null) throw new Exception("Không tìm thấy mẫu lượt đã chọn trong Cấu hình lượt");
 
                 rules = ResolveScheduleRules(config.Rules, schedule);
+                if (rules.Count == 0) _namedCycleRunNow.Complete(deviceId);
                 triggerRule = config.EnableChildWorkflowTrigger
                     ? ResolveScheduleRule(config.TriggerRule, schedule)
                     : null;
@@ -553,6 +558,10 @@ namespace H2PHONE.Core.Services.WorkFlow
             CancellationToken cancellationToken = _workflowCancellationService.GetToken(deviceId);
             while (consecutiveErrors < maxErrors)
             {
+                if (variables.TryGetValue("waitingWorkflowStopAfterDate", out object? stopDateValue) &&
+                    DateOnly.TryParse(stopDateValue?.ToString(), out DateOnly stopDate) &&
+                    DateOnly.FromDateTime(DateTime.Now) > stopDate)
+                    return;
                 cancellationToken.ThrowIfCancellationRequested();
                 if (_workflowCancellationService.ShouldStopAfterCurrentCycle(deviceId))
                 {
@@ -564,6 +573,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                 }
 
                 bool useNamedRules = !useLegacyConfig && _regPhoneSettings.IsEnabled;
+                bool forceNamedRule = useNamedRules && rules.Count > 0 &&
+                    _namedCycleRunNow.TryClaim(deviceId);
                 IReadOnlyDictionary<int, LinkQuotaService.ScheduledQuotaPlan> activePlansByPosition =
                     useNamedRules
                         ? plansByPosition
@@ -615,7 +626,9 @@ namespace H2PHONE.Core.Services.WorkFlow
                         "Đã hoàn thành toàn bộ quota trong ngày"
                     );
 
-                    if (!config.AutoContinueNextDay) return;
+                    if (!config.AutoContinueNextDay ||
+                        variables.TryGetValue("suppressWaitingWorkflowNextDay", out object? suppressValue) && suppressValue is true)
+                        return;
 
                     // Giữ trạng thái chờ ngay khi đã đủ quota. Việc đưa thiết bị về Home
                     // chỉ là thao tác chuẩn bị và không được che mất trạng thái chờ ngày mới.
@@ -645,6 +658,38 @@ namespace H2PHONE.Core.Services.WorkFlow
                     }
 
                     DateTime completedDate = DateTime.Now.Date;
+                    if (!string.IsNullOrWhiteSpace(config.WaitingWorkflowId))
+                    {
+                        WorkflowFileItem? waitingWorkflow = await _workflowSqliteService.GetByIdAsync(config.WaitingWorkflowId.Trim());
+                        if (waitingWorkflow == null)
+                            throw new Exception("Không tìm thấy workflow chạy trong lúc chờ ngày mới");
+
+                        Dictionary<string, object?> waitingVariables = new()
+                        {
+                            ["waitingWorkflowStopAfterDate"] = DateOnly.FromDateTime(completedDate).ToString("yyyy-MM-dd"),
+                            ["suppressWaitingWorkflowNextDay"] = true
+                        };
+                        _workflowCancellationService.SetWaitingWorkflow(deviceId, waitingWorkflow.Name);
+                        try
+                        {
+                            await RunSavedWorkflowAsync(
+                                waitingWorkflow.Id, deviceId, waitingVariables,
+                                randomDeviceInfoAsync, changeDeviceInfoAsync, onError,
+                                onWarning, onStatusChanged, requireCompletionNode: false
+                            );
+                        }
+                        finally
+                        {
+                            _workflowCancellationService.SetWaitingWorkflow(deviceId, null);
+                        }
+                        if (DateTime.Now.Date == completedDate)
+                        {
+                            await StatusNotifier.NotifyAsync(
+                                onStatusChanged,
+                                "Workflow chạy trong lúc chờ đã hoàn tất quota, tiếp tục chờ sang ngày mới"
+                            );
+                        }
+                    }
                     while (DateTime.Now.Date == completedDate)
                     {
                         cancellationToken.ThrowIfCancellationRequested();
@@ -711,6 +756,18 @@ namespace H2PHONE.Core.Services.WorkFlow
                     WorkflowCycleRule? matchedRule = rules.FirstOrDefault(rule =>
                         WorkflowCycleRuntimePolicy.UseNamedRule(useNamedRules) &&
                         ParsePositions(rule.Positions).Contains(position));
+                    if (forceNamedRule && matchedRule == null)
+                    {
+                        matchedRule = rules
+                            .SelectMany(rule => ParsePositions(rule.Positions).Select(rulePosition => new
+                            {
+                                Rule = rule,
+                                Distance = (rulePosition - position + cycleLength) % cycleLength
+                            }))
+                            .OrderBy(item => item.Distance)
+                            .Select(item => item.Rule)
+                            .FirstOrDefault();
+                    }
                     isNamedCycleRuleActive = matchedRule != null;
                     workflowId = matchedRule?.WorkflowId?.Trim()
                         ?? config.DefaultWorkflowId?.Trim()
@@ -1008,6 +1065,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 }
 
                 _workflowCancellationService.SetNamedCycleRuleActive(deviceId, false);
+                if (forceNamedRule) _namedCycleRunNow.Complete(deviceId);
 
                 string cycleActionText = string.IsNullOrWhiteSpace(node.ActionText)
                     ? "Vòng lặp"

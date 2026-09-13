@@ -15,6 +15,7 @@ import {
   useStopWorkflowMutation,
 } from '@/services/workFlow.service'
 import { notiError } from '@/utils/notiError'
+import { useRegisterRegPhoneRunNowDevicesMutation } from '@/services/options.service'
 import { useLocalStorageState } from '@/hooks/useLocalStorageState'
 import { beginBulkWorkflowAction, endBulkWorkflowAction, showBulkWorkflowActionResult } from '@/utils/bulkWorkflowAction'
 import WorkflowRunModal from '@/pages/DevicePage/_components/WorkflowRunModal'
@@ -59,6 +60,7 @@ export default function DeviceMirrorControlCenter({
   const { data: runningWorkflowDetails = [] } = useGetRunningWorkflowDetailsQuery(undefined, { pollingInterval: 2000, skipPollingIfUnfocused: true })
   const { data: gracefulStopDeviceIds = [] } = useGetPendingStopAfterCycleWorkflowsQuery(undefined, { pollingInterval: 2000, skipPollingIfUnfocused: true })
   const [runWorkflow] = useRunWorkflowMutation()
+  const [registerRegPhoneRunNowDevices] = useRegisterRegPhoneRunNowDevicesMutation()
   const [stopWorkflow] = useStopWorkflowMutation()
   const [stopWorkflowAfterCycle] = useStopWorkflowAfterCycleMutation()
   const [continueWorkflowAfterCycle] = useContinueWorkflowAfterCycleMutation()
@@ -72,6 +74,10 @@ export default function DeviceMirrorControlCenter({
   )
   const namedCycleRuleDeviceIds = useMemo(
     () => runningWorkflowDetails.filter((item) => item.isNamedCycleRuleActive).map((item) => item.deviceId),
+    [runningWorkflowDetails],
+  )
+  const waitingWorkflowNames = useMemo(
+    () => Object.fromEntries(runningWorkflowDetails.filter((item) => item.waitingWorkflowName).map((item) => [item.deviceId.toLocaleLowerCase(), item.waitingWorkflowName!])),
     [runningWorkflowDetails],
   )
   const activeGracefulStopDeviceIds = useMemo(() => {
@@ -98,6 +104,7 @@ export default function DeviceMirrorControlCenter({
     setSelectedWorkflowId(undefined)
     workflowForm.resetFields()
     try {
+      await registerRegPhoneRunNowDevices(targetDeviceIds).unwrap()
       const results = await Promise.all(targetDeviceIds.map((deviceId) =>
         runWorkflow({ deviceIds: [deviceId], workflowId, runMode: 'sequential' }).unwrap(),
       ))
@@ -183,6 +190,7 @@ export default function DeviceMirrorControlCenter({
             runningWorkflowDeviceIds={runningWorkflowDeviceIds}
             runningWorkflowNames={runningWorkflowNames}
             namedCycleRuleDeviceIds={namedCycleRuleDeviceIds}
+            waitingWorkflowNames={waitingWorkflowNames}
             gracefulStopDeviceIds={activeGracefulStopDeviceIds}
             actionsOpen={actionsOpen}
             actionLoading={actionLoading}

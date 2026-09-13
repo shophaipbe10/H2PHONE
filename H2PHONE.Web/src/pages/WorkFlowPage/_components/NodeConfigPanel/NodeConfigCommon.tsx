@@ -127,10 +127,19 @@ export function DelayField() {
   return <FloatingField name="delaySeconds" label="Độ trễ trước khi chạy (giây)" type="number" style={STYLES.DEFAULT} />
 }
 
-export function NodeBehaviorOptions({ nodeType, children }: { nodeType: AdbNodeType; children?: ReactNode }) {
+export function NodeBehaviorOptions({
+  nodeType,
+  children,
+  workflowOptions = [],
+}: {
+  nodeType: AdbNodeType
+  children?: ReactNode
+  workflowOptions?: { label: string; value: string }[]
+}) {
   const canCompleteCycle = nodeType !== 'start' && nodeType !== 'end' && nodeType !== 'workflow_cycle'
   const form = Form.useFormInstance()
   const checkInternetAndReboot = Form.useWatch(['connectWifi', 'checkInternetAndReboot'], form)
+  const autoContinueNextDay = Form.useWatch(['workflowCycle', 'autoContinueNextDay'], form)
 
   const selectExclusiveErrorBehavior = (selected: 'retryUntilSuccess' | 'restartCycleOnError', checked: boolean) => {
     if (!checked) return
@@ -190,16 +199,29 @@ export function NodeBehaviorOptions({ nodeType, children }: { nodeType: AdbNodeT
       )}
 
       {nodeType === 'workflow_cycle' && (
-        <Form.Item className="!mb-0" name={['workflowCycle', 'autoContinueNextDay']} valuePropName="checked" initialValue={false}>
-          <Checkbox>
-            <span className="inline-flex items-center gap-2">
-              Chạy tiếp sang ngày mới
-              <Tooltip title="Khi hoàn thành toàn bộ target trong ngày, thiết bị giữ trạng thái chờ và tự chạy lại sau 00:00. Khi sang ngày mới, tiến độ Reg và No Reg đều được tính lại từ đầu, kể cả ngày trước chưa đủ target. Bỏ chọn để kết thúc workflow như bình thường.">
-                <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
-              </Tooltip>
-            </span>
-          </Checkbox>
-        </Form.Item>
+        <div className="space-y-3">
+          <Form.Item className="!mb-0" name={['workflowCycle', 'autoContinueNextDay']} valuePropName="checked" initialValue={false}>
+            <Checkbox>
+              <span className="inline-flex items-center gap-2">
+                Chạy tiếp sang ngày mới
+                <Tooltip title="Khi hoàn thành toàn bộ target trong ngày, thiết bị giữ trạng thái chờ và tự chạy lại sau 00:00. Khi sang ngày mới, tiến độ Reg và No Reg đều được tính lại từ đầu, kể cả ngày trước chưa đủ target. Bỏ chọn để kết thúc workflow như bình thường.">
+                  <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
+                </Tooltip>
+              </span>
+            </Checkbox>
+          </Form.Item>
+          {autoContinueNextDay && (
+            <div className="rounded-xl border border-blue-100 bg-blue-50/60 p-3">
+              <FloatingField
+                name={['workflowCycle', 'waitingWorkflowId']}
+                label="Workflow chạy trong lúc chờ ngày mới"
+                type="select"
+                options={workflowOptions}
+                style={STYLES.DEFAULT}
+              />
+            </div>
+          )}
+        </div>
       )}
 
       {canCompleteCycle && (

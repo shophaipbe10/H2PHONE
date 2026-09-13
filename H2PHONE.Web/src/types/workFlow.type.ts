@@ -159,6 +159,7 @@ export type WorkflowCycleConfig = {
   codeConfigId?: string
   telegramProgressInterval?: number
   autoContinueNextDay?: boolean
+  waitingWorkflowId?: string
   enableChildWorkflowTrigger?: boolean
   scheduleConfigId?: string
   defaultRunType?: 'reg' | 'no_reg'
@@ -367,6 +368,7 @@ export type RunningWorkflowInfo = {
   workflowId?: string | null
   workflowName?: string | null
   isNamedCycleRuleActive: boolean
+  waitingWorkflowName?: string | null
 }
 
 export type WorkflowFileItem = {

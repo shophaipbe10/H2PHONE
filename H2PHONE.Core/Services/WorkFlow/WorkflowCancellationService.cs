@@ -8,14 +8,16 @@ namespace H2PHONE.Core.Services.WorkFlow
             string DeviceId,
             string? WorkflowId,
             string? WorkflowName,
-            bool IsNamedCycleRuleActive
+            bool IsNamedCycleRuleActive,
+            string? WaitingWorkflowName
         );
 
         private sealed record RunningWorkflowRegistration(
             CancellationTokenSource Source,
             string? WorkflowId,
             string? WorkflowName,
-            bool IsNamedCycleRuleActive
+            bool IsNamedCycleRuleActive,
+            string? WaitingWorkflowName
         );
 
         private readonly ConcurrentDictionary<string, CancellationTokenSource> _sources =
@@ -42,7 +44,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                 source,
                 workflowId,
                 workflowName,
-                false
+                false,
+                null
             );
             return source;
         }
@@ -109,10 +112,20 @@ namespace H2PHONE.Core.Services.WorkFlow
                     item.Key,
                     item.Value.WorkflowId,
                     item.Value.WorkflowName,
-                    item.Value.IsNamedCycleRuleActive
+                    item.Value.IsNamedCycleRuleActive,
+                    item.Value.WaitingWorkflowName
                 ))
                 .OrderBy(item => item.DeviceId, StringComparer.OrdinalIgnoreCase)
                 .ToList();
+        }
+
+        public void SetWaitingWorkflow(string deviceId, string? workflowName)
+        {
+            while (_runningWorkflows.TryGetValue(deviceId, out RunningWorkflowRegistration? current))
+            {
+                if (_runningWorkflows.TryUpdate(deviceId, current with { WaitingWorkflowName = workflowName }, current))
+                    return;
+            }
         }
 
         public bool SetNamedCycleRuleActive(string deviceId, bool isActive)

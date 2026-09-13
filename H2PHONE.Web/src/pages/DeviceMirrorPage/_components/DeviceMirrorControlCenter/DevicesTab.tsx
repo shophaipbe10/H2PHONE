@@ -21,6 +21,7 @@ type Props = {
   runningWorkflowDeviceIds: string[]
   runningWorkflowNames: Record<string, string>
   namedCycleRuleDeviceIds: string[]
+  waitingWorkflowNames: Record<string, string>
   gracefulStopDeviceIds: string[]
   actionsOpen: boolean
   actionLoading: DeviceActionLoading
@@ -40,6 +41,7 @@ export default function DevicesTab({
   runningWorkflowDeviceIds,
   runningWorkflowNames,
   namedCycleRuleDeviceIds,
+  waitingWorkflowNames,
   gracefulStopDeviceIds,
   actionsOpen,
   actionLoading,
@@ -150,9 +152,12 @@ export default function DevicesTab({
           const isRunning = runningDeviceSet.has(serial) && !workflowHasStopped
           const isGracefulStopRequested = gracefulStopDeviceSet.has(serial)
           const isNamedCycleRuleActive = namedCycleRuleDeviceSet.has(serial)
+          const waitingWorkflowName = waitingWorkflowNames[serial.toLocaleLowerCase()]
           const workflowName = runningWorkflowNames[serial.toLocaleLowerCase()]
           const workflowStatusText = isGracefulStopRequested ? 'Chờ dừng' : 'Đang chạy'
-          const workflowBadgeText = workflowName ? `${workflowStatusText} - ${workflowName}` : workflowStatusText
+          const workflowBadgeText = waitingWorkflowName
+            ? `Đang chờ ngày mới - ${waitingWorkflowName}`
+            : workflowName ? `${workflowStatusText} - ${workflowName}` : workflowStatusText
           return (
             <label
               key={serial}
@@ -185,7 +190,7 @@ export default function DevicesTab({
                   <Tooltip title={workflowBadgeText} placement="top">
                     <span className="min-w-0">
                       <Badge
-                        tone={isGracefulStopRequested ? 'warning' : isNamedCycleRuleActive ? 'purple' : 'processing'}
+                        tone={isGracefulStopRequested ? 'warning' : waitingWorkflowName ? 'cyan' : isNamedCycleRuleActive ? 'purple' : 'processing'}
                         className="max-w-44 !px-2.5 !py-1.5 !text-xs !font-semibold"
                       >
                         <span className="block truncate">

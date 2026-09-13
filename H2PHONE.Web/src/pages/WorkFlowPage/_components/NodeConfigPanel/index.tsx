@@ -494,7 +494,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                     <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
                   </Tooltip>
                 </div>
-                <NodeBehaviorOptions nodeType={nodeType}>
+                <NodeBehaviorOptions nodeType={nodeType} workflowOptions={workflowOptions}>
                   <div className="text-sm font-bold text-[var(--text-primary)]">Thông báo và tiếp tục</div>
                   <FloatingField
                     name={['workflowCycle', 'telegramProgressInterval']}

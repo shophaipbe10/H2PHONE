@@ -89,6 +89,7 @@ builder.Services.AddSingleton<IModemAutoRebootSettings>(services =>
 );
 builder.Services.AddSingleton<WifiInternetWatchdog>();
 builder.Services.AddSingleton<RegPhoneSettingsService>();
+builder.Services.AddSingleton<NamedCycleRunNowService>();
 builder.Services.AddSingleton<IRegPhoneSettings>(services =>
     services.GetRequiredService<RegPhoneSettingsService>()
 );

@@ -17,6 +17,7 @@ namespace H2PHONE.Server.Services.WorkFlow
         private readonly DeviceRealtimeService _deviceRealtimeService;
         private readonly WorkflowCancellationService _workflowCancellationService;
         private readonly WorkflowLogService _workflowLogService;
+        private readonly NamedCycleRunNowService _namedCycleRunNow;
 
         public WorkFlowManagerService(
             ILogger<WorkFlowManagerService> logger,
@@ -24,7 +25,8 @@ namespace H2PHONE.Server.Services.WorkFlow
             DeviceManagerService deviceManagerService,
             DeviceRealtimeService deviceRealtimeService,
             WorkflowCancellationService workflowCancellationService,
-            WorkflowLogService workflowLogService
+            WorkflowLogService workflowLogService,
+            NamedCycleRunNowService namedCycleRunNow
         )
         {
             _logger = logger;
@@ -33,6 +35,7 @@ namespace H2PHONE.Server.Services.WorkFlow
             _deviceRealtimeService = deviceRealtimeService;
             _workflowCancellationService = workflowCancellationService;
             _workflowLogService = workflowLogService;
+            _namedCycleRunNow = namedCycleRunNow;
         }
 
         public Task<List<WorkflowFileItem>> GetAllAsync()
@@ -74,6 +77,8 @@ namespace H2PHONE.Server.Services.WorkFlow
                 .Where(deviceId => !string.IsNullOrWhiteSpace(deviceId))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList() ?? new();
+
+            _namedCycleRunNow.RegisterStartedDevices(deviceIds);
 
             Dictionary<string, CancellationTokenSource> cancellationSources = deviceIds.ToDictionary(
                 deviceId => deviceId,
@@ -160,7 +165,10 @@ namespace H2PHONE.Server.Services.WorkFlow
             finally
             {
                 foreach ((string deviceId, CancellationTokenSource source) in cancellationSources)
+                {
+                    _namedCycleRunNow.Complete(deviceId);
                     _workflowCancellationService.Complete(deviceId, source);
+                }
             }
         }
 

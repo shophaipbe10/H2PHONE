@@ -5,3 +5,5 @@ export type ModemAutoRebootSettings = {
 export type RegPhoneSettings = {
   enabled: boolean
 }
+
+export type RegPhoneRunNowSettings = { enabled: boolean }

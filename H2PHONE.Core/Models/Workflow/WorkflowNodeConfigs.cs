@@ -133,6 +133,7 @@
         }
         public int TelegramProgressInterval { get; set; }
         public bool AutoContinueNextDay { get; set; }
+        public string? WaitingWorkflowId { get; set; }
         public bool EnableChildWorkflowTrigger { get; set; }
         public string? ScheduleConfigId { get; set; }
         public string DefaultRunType { get; set; } = "reg";

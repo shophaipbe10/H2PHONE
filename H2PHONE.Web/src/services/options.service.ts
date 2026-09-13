@@ -2,7 +2,7 @@ import { baseApi } from './baseApi'
 import type { CarrierOption, CountryOption } from '@/types/countryOption.type'
 import type { ApiResponse } from '@/types/apiResponse.type'
 import { getResponseData } from '@/utils/apiResponse'
-import type { ModemAutoRebootSettings, RegPhoneSettings } from '@/types/systemSettings.type'
+import type { ModemAutoRebootSettings, RegPhoneRunNowSettings, RegPhoneSettings } from '@/types/systemSettings.type'
 
 export const optionsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
@@ -59,6 +59,25 @@ export const optionsApi = baseApi.injectEndpoints({
       },
       invalidatesTags: [{ type: 'Options', id: 'reg-phone' }],
     }),
+    getRegPhoneRunNow: builder.query<RegPhoneRunNowSettings, void>({
+      query: () => ({ url: '/options/reg-phone-run-now', method: 'GET' }),
+      transformResponse: (response: ApiResponse<RegPhoneRunNowSettings>) => getResponseData(response),
+      providesTags: [{ type: 'Options', id: 'reg-phone-run-now' }],
+    }),
+    setRegPhoneRunNow: builder.mutation<RegPhoneRunNowSettings, boolean>({
+      query: (enabled) => ({ url: '/options/reg-phone-run-now', method: 'PUT', data: { enabled } }),
+      transformResponse: (response: ApiResponse<RegPhoneRunNowSettings>) => getResponseData(response),
+      invalidatesTags: [{ type: 'Options', id: 'reg-phone-run-now' }],
+    }),
+    registerRegPhoneRunNowDevices: builder.mutation<RegPhoneRunNowSettings, string[]>({
+      query: (deviceIds) => ({
+        url: '/options/reg-phone-run-now/devices',
+        method: 'PUT',
+        data: { deviceIds },
+      }),
+      transformResponse: (response: ApiResponse<RegPhoneRunNowSettings>) => getResponseData(response),
+      invalidatesTags: [{ type: 'Options', id: 'reg-phone-run-now' }],
+    }),
 
     getCountries: builder.query<CountryOption[], void>({
       query: () => ({
@@ -99,4 +118,7 @@ export const {
   useSetModemAutoRebootMutation,
   useGetRegPhoneQuery,
   useSetRegPhoneMutation,
+  useGetRegPhoneRunNowQuery,
+  useSetRegPhoneRunNowMutation,
+  useRegisterRegPhoneRunNowDevicesMutation,
 } = optionsApi
