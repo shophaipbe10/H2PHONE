@@ -10,6 +10,17 @@ import { DeleteConfirmContext } from '@/Providers/deleteConfirmContext'
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm'
 import { ROUTES } from '@/constants/routes'
 import DeviceMirrorPage from '@/pages/DeviceMirrorPage'
+import AppCloseConfirmModal from '@/components/AppCloseConfirmModal'
+
+type DesktopWebView = {
+  addEventListener: (type: 'message', listener: (event: MessageEvent) => void) => void
+  removeEventListener: (type: 'message', listener: (event: MessageEvent) => void) => void
+  postMessage: (message: unknown) => void
+}
+
+function getDesktopWebView() {
+  return (window as typeof window & { chrome?: { webview?: DesktopWebView } }).chrome?.webview
+}
 
 export default function MainLayout() {
   const [collapsed, setCollapsed] = useState(false)
@@ -17,6 +28,7 @@ export default function MainLayout() {
   const location = useLocation()
   const isDeviceMirrorRoute = location.pathname === ROUTES.DEVICE_MIRROR
   const [mirrorMounted, setMirrorMounted] = useState(isDeviceMirrorRoute)
+  const [closeConfirmCount, setCloseConfirmCount] = useState<number | null>(null)
   const { confirmDelete, deleteConfirmModalProps } = useDeleteConfirm()
 
   useGetDevicesQuery(undefined, {
@@ -38,6 +50,32 @@ export default function MainLayout() {
     const mountTimer = window.setTimeout(() => setMirrorMounted(true), 0)
     return () => window.clearTimeout(mountTimer)
   }, [isDeviceMirrorRoute, mirrorMounted])
+
+  useEffect(() => {
+    const desktopWebView = getDesktopWebView()
+    if (!desktopWebView) return
+
+    const handleDesktopMessage = (event: MessageEvent) => {
+      const message = event.data
+      if (
+        typeof message === 'object' &&
+        message !== null &&
+        'type' in message &&
+        message.type === 'confirm-app-close' &&
+        'runningWorkflowCount' in message &&
+        typeof message.runningWorkflowCount === 'number'
+      ) {
+        setCloseConfirmCount(message.runningWorkflowCount)
+      }
+    }
+
+    desktopWebView.addEventListener('message', handleDesktopMessage)
+    return () => desktopWebView.removeEventListener('message', handleDesktopMessage)
+  }, [])
+
+  const confirmAppClose = () => {
+    getDesktopWebView()?.postMessage({ type: 'app-close-confirmed' })
+  }
 
   return (
     <DeleteConfirmContext.Provider value={confirmDelete}>
@@ -69,6 +107,12 @@ export default function MainLayout() {
         </Layout>
       </Layout>
       {deleteConfirmModalProps.open && <DeleteConfirmModal {...deleteConfirmModalProps} />}
+      <AppCloseConfirmModal
+        open={closeConfirmCount !== null}
+        runningWorkflowCount={closeConfirmCount ?? 0}
+        onCancel={() => setCloseConfirmCount(null)}
+        onConfirm={confirmAppClose}
+      />
     </DeleteConfirmContext.Provider>
   )
 }

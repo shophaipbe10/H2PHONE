@@ -211,6 +211,12 @@ body {
     margin-inline: auto;
   }
 
+  .app-close-confirm-modal .ant-modal {
+    width: calc(100vw - 16px) !important;
+    max-width: calc(100vw - 16px);
+    margin-inline: auto;
+  }
+
   .mobile-sidebar-drawer .ant-drawer-content-wrapper {
     width: min(280px, calc(100vw - 36px)) !important;
   }

@@ -1,6 +1,7 @@
 using H2PHONE.Desktop.Services;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
+using System.Text.Json;
 
 
 namespace H2PHONE.Desktop;
@@ -15,6 +16,9 @@ public partial class Form1 : Form
     private readonly Panel _loadingPanel = new();
     private readonly Label _loadingStatusLabel = new();
     private readonly Image _loadingLogo;
+    private bool _closeConfirmed;
+    private bool _closeCheckInProgress;
+    private bool _resourcesDisposed;
 
     public Form1()
     {
@@ -237,6 +241,7 @@ public partial class Form1 : Form
             _webView.CoreWebView2.Settings.AreDevToolsEnabled = true;
             _webView.CoreWebView2.Settings.AreDefaultContextMenusEnabled = true;
             _webView.CoreWebView2.Settings.IsStatusBarEnabled = false;
+            _webView.CoreWebView2.WebMessageReceived += HandleWebMessageReceived;
 
             TaskCompletionSource<bool> navigationCompleted =
                 new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -296,11 +301,81 @@ public partial class Form1 : Form
         }
     }
 
-    private void Form1_FormClosing(
+    private async void Form1_FormClosing(
         object? sender,
         FormClosingEventArgs eventArgs)
     {
+        if (!_closeConfirmed && eventArgs.CloseReason == CloseReason.UserClosing)
+        {
+            eventArgs.Cancel = true;
+            if (_closeCheckInProgress) return;
+
+            _closeCheckInProgress = true;
+            try
+            {
+                int? runningWorkflowCount = await _serverService
+                    .GetRunningWorkflowCountAsync();
+
+                if (runningWorkflowCount > 0)
+                {
+                    string message = JsonSerializer.Serialize(new
+                    {
+                        type = "confirm-app-close",
+                        runningWorkflowCount
+                    });
+                    _webView.CoreWebView2?.PostWebMessageAsJson(message);
+                    return;
+                }
+
+                _closeConfirmed = true;
+                BeginInvoke(Close);
+            }
+            finally
+            {
+                _closeCheckInProgress = false;
+            }
+            return;
+        }
+
+        DisposeApplicationResources();
+    }
+
+    private void HandleWebMessageReceived(
+        object? sender,
+        CoreWebView2WebMessageReceivedEventArgs eventArgs)
+    {
+        try
+        {
+            using JsonDocument message = JsonDocument.Parse(
+                eventArgs.WebMessageAsJson
+            );
+
+            if (!message.RootElement.TryGetProperty("type", out JsonElement type) ||
+                type.GetString() != "app-close-confirmed")
+            {
+                return;
+            }
+
+            _closeConfirmed = true;
+            BeginInvoke(Close);
+        }
+        catch (JsonException)
+        {
+            // Bỏ qua message không đúng định dạng từ nội dung WebView.
+        }
+    }
+
+    private void DisposeApplicationResources()
+    {
+        if (_resourcesDisposed) return;
+        _resourcesDisposed = true;
+
         _shutdownCts.Cancel();
+
+        if (_webView.CoreWebView2 is not null)
+        {
+            _webView.CoreWebView2.WebMessageReceived -= HandleWebMessageReceived;
+        }
 
         _webService.Dispose();
         _serverService.Dispose();

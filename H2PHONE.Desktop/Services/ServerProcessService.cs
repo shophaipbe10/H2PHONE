@@ -14,6 +14,30 @@ public sealed class ServerProcessService : IDisposable
     private Process? _serverProcess;
     private bool _isOwnedProcess;
 
+    public async Task<int?> GetRunningWorkflowCountAsync(
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            string[]? deviceIds = await System.Net.Http.Json.HttpClientJsonExtensions
+                .GetFromJsonAsync<string[]>(
+                    _httpClient,
+                    $"{ServerUrl}/api/workflows/running",
+                    cancellationToken
+                );
+            return deviceIds?.Length ?? 0;
+        }
+        catch (HttpRequestException)
+        {
+            return null;
+        }
+        catch (TaskCanceledException)
+            when (!cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
+    }
+
     public async Task StartAsync(
         CancellationToken cancellationToken = default)
     {
