@@ -65,6 +65,20 @@ namespace H2PHONE.Core.Services.Android
             bool playAudioOnComputer = false
         )
         {
+            return RecordDeviceAudioAsync(
+                deviceId,
+                timeLimitSeconds,
+                playAudioOnComputer
+            ).GetAwaiter().GetResult();
+        }
+
+        public static async Task<string> RecordDeviceAudioAsync(
+            string deviceId,
+            int timeLimitSeconds = DefaultAudioTimeLimitSeconds,
+            bool playAudioOnComputer = false,
+            CancellationToken cancellationToken = default
+        )
+        {
             if (string.IsNullOrWhiteSpace(deviceId))
             {
                 throw new ArgumentException("Thiếu deviceId.", nameof(deviceId));
@@ -119,11 +133,48 @@ namespace H2PHONE.Core.Services.Android
             process.StartInfo.ArgumentList.Add("--record-format=wav");
             process.StartInfo.ArgumentList.Add($"--time-limit={timeLimitSeconds}");
 
-            process.Start();
+            if (!process.Start())
+            {
+                throw new InvalidOperationException(
+                    $"Không thể khởi động scrcpy để ghi âm thiết bị {deviceId}."
+                );
+            }
 
-            string standardOutput = process.StandardOutput.ReadToEnd();
-            string standardError = process.StandardError.ReadToEnd();
-            process.WaitForExit();
+            Task<string> standardOutputTask = process.StandardOutput.ReadToEndAsync();
+            Task<string> standardErrorTask = process.StandardError.ReadToEndAsync();
+            using CancellationTokenSource timeoutSource =
+                CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            // scrcpy records for exactly timeLimitSeconds. The short grace period
+            // only lets it finalize the WAV header and exit cleanly.
+            timeoutSource.CancelAfter(TimeSpan.FromSeconds(timeLimitSeconds + 3));
+
+            try
+            {
+                await process.WaitForExitAsync(timeoutSource.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                TryKillProcessTree(process);
+                try
+                {
+                    await Task.WhenAll(
+                        standardOutputTask,
+                        standardErrorTask
+                    ).WaitAsync(TimeSpan.FromSeconds(3));
+                }
+                catch
+                {
+                    // Không để việc thu nốt log giữ node lại sau khi process đã bị dừng.
+                }
+
+                cancellationToken.ThrowIfCancellationRequested();
+                throw new TimeoutException(
+                    $"Ghi âm CAPTCHA trên thiết bị {deviceId} quá thời gian cho phép."
+                );
+            }
+
+            string standardOutput = await standardOutputTask;
+            string standardError = await standardErrorTask;
 
             if (process.ExitCode != 0)
             {
@@ -144,6 +195,24 @@ namespace H2PHONE.Core.Services.Android
             return audioPath;
         }
 
+        private static void TryKillProcessTree(Process process)
+        {
+            if (process.HasExited)
+            {
+                return;
+            }
+
+            try
+            {
+                process.Kill(entireProcessTree: true);
+                process.WaitForExit(3000);
+            }
+            catch
+            {
+                // Process có thể đã tự thoát trong lúc thực hiện lệnh dừng.
+            }
+        }
+
         public static async Task<AudioTranscription> RecordAndTranscribeEnglishAsync(
             string deviceId,
             WhisperTranscriptionService transcriptionService,
@@ -156,8 +225,10 @@ namespace H2PHONE.Core.Services.Android
 
             cancellationToken.ThrowIfCancellationRequested();
 
-            string audioPath = await Task.Run(
-                () => RecordDeviceAudio(deviceId, timeLimitSeconds, playAudioOnComputer),
+            string audioPath = await RecordDeviceAudioAsync(
+                deviceId,
+                timeLimitSeconds,
+                playAudioOnComputer,
                 cancellationToken
             );
 

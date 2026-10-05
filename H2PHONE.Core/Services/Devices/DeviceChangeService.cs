@@ -238,6 +238,13 @@ namespace H2PHONE.Core.Services.Devices
 
             await Task.Delay(5000);
 
+            // Recovery can restore the old timezone during boot. Apply the
+            // requested timezone again once Android is running.
+            if (!string.IsNullOrWhiteSpace(tempInfo.Timezone))
+            {
+                ADBService.SetTimezone(deviceId, tempInfo.Timezone);
+            }
+
             await StatusNotifier.NotifyAsync(onStatusChanged, DeviceActionStatus.InstallApk);
 
             await InstallApkIfNeeded(deviceId, onStatusChanged);

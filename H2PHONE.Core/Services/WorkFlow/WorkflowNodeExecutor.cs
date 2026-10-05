@@ -1,5 +1,4 @@
 ﻿using H2PHONE.Core.Models.Devices;
-using H2PHONE.Core.Models.Audio;
 using H2PHONE.Core.Models.WorkFlow;
 using H2PHONE.Core.Requests.Devices;
 using H2PHONE.Core.Requests.WorkFlow;
@@ -134,6 +133,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                         deviceId,
                         node,
                         variables,
+                        onWarning,
+                        onStatusChanged,
                         cancellationToken
                     );
                     return;
@@ -2047,6 +2048,8 @@ namespace H2PHONE.Core.Services.WorkFlow
             string deviceId,
             WorkflowNodeRequest node,
             Dictionary<string, object?> variables,
+            Action<string>? onWarning,
+            Func<string, string?, Task>? onStatusChanged,
             CancellationToken cancellationToken
         )
         {
@@ -2066,16 +2069,41 @@ namespace H2PHONE.Core.Services.WorkFlow
                     ? config.TimeLimitSeconds
                     : 10;
 
-            AudioTranscription result =
-                await ScrcpyService.RecordAndTranscribeEnglishAsync(
-                    deviceId,
-                    timeLimitSeconds,
-                    config.PlayAudioOnComputer,
-                    cancellationToken
-                );
+            string audioPath = await ScrcpyService.RecordDeviceAudioAsync(
+                deviceId,
+                timeLimitSeconds,
+                config.PlayAudioOnComputer,
+                cancellationToken
+            );
+            variables[$"{variableName}AudioPath"] = audioPath;
 
-            variables[variableName] = result.Text;
-            variables[$"{variableName}AudioPath"] = result.AudioPath;
+            using WhisperTranscriptionService transcriptionService = new();
+            using CancellationTokenSource solveTimeoutSource =
+                CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            solveTimeoutSource.CancelAfter(TimeSpan.FromSeconds(timeLimitSeconds));
+
+            try
+            {
+                variables[variableName] =
+                    await transcriptionService.TranscribeEnglishAsync(
+                        audioPath,
+                        solveTimeoutSource.Token
+                    );
+            }
+            catch (OperationCanceledException)
+                when (!cancellationToken.IsCancellationRequested)
+            {
+                variables[variableName] = string.Empty;
+                string warning =
+                    $"Giải CAPTCHA quá {timeLimitSeconds} giây - đã bỏ qua";
+                onWarning?.Invoke(
+                    $"{warning}: deviceId={deviceId}, nodeId={node.Id}"
+                );
+                await StatusNotifier.NotifyAsync(
+                    onStatusChanged,
+                    $"{node.ActionText.Trim()} - {warning}"
+                );
+            }
         }
 
         private static RandomDeviceRequest
