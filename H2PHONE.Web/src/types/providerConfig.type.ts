@@ -105,6 +105,7 @@ export type PhoneProvider = BaseProvider & {
 }
 
 export type ProviderConfig = {
+  modem: { baseUrl: string; username: string; password: string }
   proxy: {
     providers: ProxyProvider[]
   }

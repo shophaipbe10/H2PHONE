@@ -598,6 +598,7 @@ namespace H2PHONE.Core.Services.ProviderConfig
             config.Proxy ??= new ProxySettings();
             config.Gmail ??= new GmailSettings();
             config.Phone ??= new PhoneSettings();
+            config.Modem ??= new ModemSettings();
             config.CodeConfigs ??= new List<CodeSetConfig>();
             if (
                 config.CodeConfigs.Count == 0 &&

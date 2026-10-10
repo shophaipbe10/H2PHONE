@@ -13,6 +13,7 @@ import {
   OrderedListOutlined,
   SaveOutlined,
   SettingOutlined,
+  WifiOutlined,
 } from '@ant-design/icons'
 import { Form, message } from 'antd'
 import { useCallback, useState } from 'react'
@@ -21,6 +22,7 @@ import PhoneConfigTab from './_components/PhoneConfigTab'
 import ProxyConfigTab from './_components/ProxyConfigTab'
 import CodeConfigTab from './_components/CodeConfigTab'
 import ScheduleConfigTab from './_components/ScheduleConfigTab'
+import ModemConfigTab from './_components/ModemConfigTab'
 import { createInitialProviderConfig, normalizeProviderConfig } from './providerConfig.factory'
 import { notiError } from '@/utils/notiError'
 import { isFormValidateError, scrollToFirstError } from '@/utils/formScrollToError'
@@ -30,7 +32,7 @@ import PageSkeleton from '@/components/PageSkeleton'
 import { isDeepEqual } from '@/utils/isDeepEqual'
 
 const initialProviderConfig = createInitialProviderConfig()
-type ProviderConfigPageTabKey = ProviderConfigTabKey | 'codes' | 'schedules'
+type ProviderConfigPageTabKey = ProviderConfigTabKey | 'codes' | 'schedules' | 'modem'
 
 export default function ProviderConfigPage() {
   const [form] = Form.useForm<ProviderConfig>()
@@ -78,6 +80,7 @@ export default function ProviderConfigPage() {
           firstFieldName === 'proxy' ||
           firstFieldName === 'gmail' ||
           firstFieldName === 'phone' ||
+          firstFieldName === 'modem' ||
           firstFieldName === 'codeConfigs' ||
           firstFieldName === 'scheduleConfigs'
         ) {
@@ -153,6 +156,12 @@ export default function ProviderConfigPage() {
                 icon: <OrderedListOutlined />,
                 count: scheduleConfigCount,
                 children: <ScheduleConfigTab />,
+              },
+              {
+                key: 'modem',
+                label: 'Cấu hình modem WF',
+                icon: <WifiOutlined />,
+                children: <ModemConfigTab />,
               },
             ]}
           />

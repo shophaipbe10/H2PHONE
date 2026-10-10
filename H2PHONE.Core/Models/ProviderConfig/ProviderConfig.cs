@@ -10,6 +10,8 @@ namespace H2PHONE.Core.Models.ProviderConfig
 
         public PhoneSettings Phone { get; set; } = new();
 
+        public ModemSettings Modem { get; set; } = new();
+
         public List<CodeSetConfig> CodeConfigs { get; set; } = new();
 
         [JsonPropertyName("linkConfigs")]
@@ -17,6 +19,13 @@ namespace H2PHONE.Core.Models.ProviderConfig
         public List<CodeSetConfig>? LegacyCodeConfigs { get; set; }
 
         public List<ScheduleConfig> ScheduleConfigs { get; set; } = new();
+    }
+
+    public sealed class ModemSettings
+    {
+        public string BaseUrl { get; set; } = string.Empty;
+        public string Username { get; set; } = string.Empty;
+        public string Password { get; set; } = string.Empty;
     }
 
     public sealed class CodeSetConfig

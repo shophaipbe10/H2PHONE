@@ -105,6 +105,7 @@ export const createProviderByType = (type: ProviderConfigTabKey, index: number) 
 }
 
 export const createInitialProviderConfig = (): ProviderConfig => ({
+  modem: { baseUrl: '', username: '', password: '' },
   proxy: {
     providers: [],
   },
@@ -132,6 +133,7 @@ const normalizeBaseProvider = <T extends BaseProvider>(provider: T): T => ({
 })
 
 export const normalizeProviderConfig = (config?: ProviderConfig): ProviderConfig => ({
+  modem: { baseUrl: config?.modem?.baseUrl ?? '', username: config?.modem?.username ?? '', password: config?.modem?.password ?? '' },
   proxy: {
     providers: (config?.proxy?.providers ?? []).map((provider) => normalizeBaseProvider({
       ...provider,

@@ -6,6 +6,14 @@ import type { ModemAutoRebootSettings, RegPhoneRunNowSettings, RegPhoneSettings 
 
 export const optionsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
+    testModemLogin: builder.mutation<{ status: string; message: string }, { baseUrl: string; username: string; password: string }>({
+      query: (data) => ({ url: '/options/modem-test-login', method: 'POST', data }),
+      transformResponse: (response: ApiResponse<{ status: string; message: string }>) => getResponseData(response),
+    }),
+    rebootModem: builder.mutation<{ status: string; message: string }, void>({
+      query: () => ({ url: '/options/modem-reboot', method: 'POST' }),
+      transformResponse: (response: ApiResponse<{ status: string; message: string }>) => getResponseData(response),
+    }),
     getModemAutoReboot: builder.query<ModemAutoRebootSettings, void>({
       query: () => ({
         url: '/options/modem-auto-reboot',
@@ -112,6 +120,8 @@ export const optionsApi = baseApi.injectEndpoints({
 })
 
 export const {
+  useTestModemLoginMutation,
+  useRebootModemMutation,
   useGetCountriesQuery,
   useGetCarriersQuery,
   useGetModemAutoRebootQuery,

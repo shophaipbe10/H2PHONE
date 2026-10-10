@@ -1,7 +1,9 @@
 import { ROUTES } from '@/constants/routes'
 import { IMAGES } from '@/constants/IMAGES'
 import { AppstoreOutlined, BarChartOutlined, PlayCircleOutlined, SettingOutlined } from '@ant-design/icons'
-import { Drawer, Image, Layout, Menu, Switch, Tooltip } from 'antd'
+import { Drawer, Image, Layout, Menu, Switch, Tooltip, message } from 'antd'
+import { useState } from 'react'
+import ModemRebootConfirmModal from '@/components/ModemRebootConfirmModal'
 import { MdOutlinePhoneIphone } from 'react-icons/md'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { HUBS } from '@/constants/hubs'
@@ -11,10 +13,9 @@ import { useGetProviderBalancesQuery } from '@/services/providerConfig.service'
 import Badge, { type BadgeTone } from '@/components/Badge'
 import ProviderBalanceCard from './_components/ProviderBalanceCard'
 import {
-  useGetModemAutoRebootQuery,
+  useRebootModemMutation,
   useGetRegPhoneQuery,
   useGetRegPhoneRunNowQuery,
-  useSetModemAutoRebootMutation,
   useSetRegPhoneMutation,
   useSetRegPhoneRunNowMutation,
 } from '@/services/options.service'
@@ -76,8 +77,19 @@ export default function Sidebar({ collapsed, mobileOpen, onMobileClose }: Sideba
   const navigate = useNavigate()
   const realtimeStatus = useSignalRStatus(HUBS.devices)
   const mirrorWebSocketStatus = useDeviceMirrorWebSocketStatus()
-  const { data: modemAutoReboot, isLoading: modemAutoRebootLoading } = useGetModemAutoRebootQuery()
-  const [setModemAutoReboot, { isLoading: modemAutoRebootUpdating }] = useSetModemAutoRebootMutation()
+  const [rebootModem, { isLoading: modemRebooting }] = useRebootModemMutation()
+  const [rebootConfirmOpen, setRebootConfirmOpen] = useState(false)
+
+  const confirmReboot = async () => {
+    try {
+      const result = await rebootModem().unwrap()
+      if (result.status !== 'Success') throw new Error(result.message)
+      setRebootConfirmOpen(false)
+      message.success(result.message)
+    } catch (error) {
+      notiError(error, 'Không thể reboot modem')
+    }
+  }
   const { data: regPhone, isLoading: regPhoneLoading } = useGetRegPhoneQuery()
   const [setRegPhone, { isLoading: regPhoneUpdating }] = useSetRegPhoneMutation()
   const { data: regPhoneRunNow, isLoading: regPhoneRunNowLoading } = useGetRegPhoneRunNowQuery(undefined, { pollingInterval: 2000 })
@@ -122,20 +134,15 @@ export default function Sidebar({ collapsed, mobileOpen, onMobileClose }: Sideba
               <SystemStatusRow label="Device" meta={mirrorStatusMeta} />
               <SystemStatusRow label="Notify" meta={signalRStatusMeta} />
               <div className="flex items-center justify-between gap-3">
-                <Tooltip title="Tắt để node Wi-Fi vẫn báo lỗi nhưng không được tự reboot modem.">
-                  <span className="text-sm font-semibold text-[var(--text-primary)]">Reboot WF</span>
-                </Tooltip>
-                <Switch
-                  size="small"
-                  aria-label="Bật hoặc tắt tự reboot modem"
-                  checked={modemAutoReboot?.enabled ?? true}
-                  loading={modemAutoRebootLoading || modemAutoRebootUpdating}
-                  onChange={(enabled) => {
-                    void setModemAutoReboot(enabled)
-                      .unwrap()
-                      .catch((error) => notiError(error, 'Không thể cập nhật tự reboot modem'))
-                  }}
-                />
+                <span className="text-sm font-semibold text-[var(--text-primary)]">Reboot WF</span>
+                <button
+                  type="button"
+                  disabled={modemRebooting}
+                  className="rounded-lg border border-[#AAD6FF] bg-white px-3 py-1 text-sm font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-50"
+                  onClick={() => setRebootConfirmOpen(true)}
+                >
+                  {modemRebooting ? 'Đang reboot...' : 'Reboot'}
+                </button>
               </div>
               <div className="flex items-center justify-between gap-3">
                 <Tooltip title="Tắt để vòng lặp dùng luồng mặc định thay vì luồng được gán theo tên lượt. Có hiệu lực từ lượt kế tiếp.">
@@ -195,6 +202,12 @@ export default function Sidebar({ collapsed, mobileOpen, onMobileClose }: Sideba
 
   return (
     <>
+      <ModemRebootConfirmModal
+        open={rebootConfirmOpen}
+        loading={modemRebooting}
+        onCancel={() => setRebootConfirmOpen(false)}
+        onConfirm={() => void confirmReboot()}
+      />
       <AntSider
         width={260}
         collapsedWidth={76}

@@ -2,6 +2,8 @@
 using H2PHONE.Core.Services.RandomInfo;
 using H2PHONE.Core.Services.Network;
 using H2PHONE.Core.Services.WorkFlow;
+using H2PHONE.Core.Models.ProviderConfig;
+using H2PHONE.Server.Services.Network;
 
 namespace H2PHONE.Server.Controllers
 {
@@ -10,18 +12,24 @@ namespace H2PHONE.Server.Controllers
     public class OptionsController : ControllerBase
     {
         private readonly IModemAutoRebootSettings _modemAutoRebootSettings;
+        private readonly IModemRebootService _modemRebootService;
+        private readonly Ac1000FModemRebootService _modemLoginService;
         private readonly IRegPhoneSettings _regPhoneSettings;
         private readonly NamedCycleRunNowService _namedCycleRunNow;
         private readonly WorkflowCancellationService _workflowCancellation;
 
         public OptionsController(
             IModemAutoRebootSettings modemAutoRebootSettings,
+            IModemRebootService modemRebootService,
+            Ac1000FModemRebootService modemLoginService,
             IRegPhoneSettings regPhoneSettings,
             NamedCycleRunNowService namedCycleRunNow,
             WorkflowCancellationService workflowCancellation
         )
         {
             _modemAutoRebootSettings = modemAutoRebootSettings;
+            _modemRebootService = modemRebootService;
+            _modemLoginService = modemLoginService;
             _regPhoneSettings = regPhoneSettings;
             _namedCycleRunNow = namedCycleRunNow;
             _workflowCancellation = workflowCancellation;
@@ -73,6 +81,20 @@ namespace H2PHONE.Server.Controllers
         {
             _namedCycleRunNow.RegisterStartedDevices(request.DeviceIds ?? []);
             return GetRegPhoneRunNow();
+        }
+
+        [HttpPost("modem-reboot")]
+        public async Task<IActionResult> RebootModem(CancellationToken cancellationToken)
+        {
+            ModemRebootResult result = await _modemRebootService.RebootAsync(cancellationToken);
+            return Ok(new { success = result.Success, data = new { status = result.Status.ToString(), message = result.Message } });
+        }
+
+        [HttpPost("modem-test-login")]
+        public async Task<IActionResult> TestModemLogin([FromBody] ModemSettings request, CancellationToken cancellationToken)
+        {
+            ModemRebootResult result = await _modemLoginService.TestLoginAsync(request, cancellationToken);
+            return Ok(new { success = result.Success, data = new { status = result.Status.ToString(), message = result.Message } });
         }
 
         [HttpGet("modem-auto-reboot")]

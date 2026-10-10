@@ -2,14 +2,13 @@ using System.Diagnostics;
 using System.Net;
 using System.Text;
 using H2PHONE.Core.Services.Network;
+using H2PHONE.Core.Services.ProviderConfig;
+using H2PHONE.Core.Models.ProviderConfig;
 
 namespace H2PHONE.Server.Services.Network
 {
     public sealed class Ac1000FModemRebootService : IModemRebootService, IDisposable
     {
-        private const string BaseUrl = "http://192.168.1.2";
-        private const string Username = "admin";
-        private const string Password = "BAEF575068";
         private const string SystemPath = "/cgi-bin/tools_system.asp";
         private const string LoginPath = "/cgi-bin/requestFromLoginPage";
         private const string CgiCookiePath = "/cgi-bin/";
@@ -19,20 +18,22 @@ namespace H2PHONE.Server.Services.Network
             "Click \"Reboot\" to restart system with current settings";
 
         private static readonly TimeSpan Cooldown = TimeSpan.FromMinutes(10);
-        private readonly Uri _baseUri = new(BaseUrl);
         private readonly CookieContainer _cookies = new();
         private readonly HttpClientHandler _handler;
         private readonly HttpClient _httpClient;
         private readonly IModemAutoRebootSettings _autoRebootSettings;
+        private readonly ProviderConfigService _providerConfigService;
         private readonly SemaphoreSlim _rebootLock = new(1, 1);
         private long _lastRebootSubmissionTimestamp;
         private bool _hasRecentRebootSubmission;
 
         public Ac1000FModemRebootService(
-            IModemAutoRebootSettings autoRebootSettings
+            IModemAutoRebootSettings autoRebootSettings,
+            ProviderConfigService providerConfigService
         )
         {
             _autoRebootSettings = autoRebootSettings;
+            _providerConfigService = providerConfigService;
             _handler = new HttpClientHandler
             {
                 CookieContainer = _cookies,
@@ -41,7 +42,6 @@ namespace H2PHONE.Server.Services.Network
             };
             _httpClient = new HttpClient(_handler)
             {
-                BaseAddress = _baseUri,
                 Timeout = TimeSpan.FromSeconds(15)
             };
         }
@@ -60,6 +60,15 @@ namespace H2PHONE.Server.Services.Network
 
             try
             {
+                var modem = (await _providerConfigService.GetProviderConfigAsync()).Modem;
+                if (!TryParseModemUri(modem?.BaseUrl, out Uri? baseUri) || baseUri is null)
+                {
+                    return Result(ModemRebootStatus.ModemUnavailable, "Vui lòng cấu hình địa chỉ modem WF hợp lệ");
+                }
+                if (string.IsNullOrWhiteSpace(modem?.Username) || string.IsNullOrWhiteSpace(modem.Password))
+                {
+                    return Result(ModemRebootStatus.AuthenticationFailed, "Vui lòng cấu hình tài khoản và mật khẩu modem WF");
+                }
                 if (_hasRecentRebootSubmission &&
                     Stopwatch.GetElapsedTime(_lastRebootSubmissionTimestamp) < Cooldown)
                 {
@@ -70,23 +79,23 @@ namespace H2PHONE.Server.Services.Network
                 }
 
                 AuthenticationStatus authentication =
-                    await AuthenticateWithRetryAsync(cancellationToken);
+                    await AuthenticateWithRetryAsync(baseUri, modem, _httpClient, _cookies, cancellationToken);
                 if (authentication != AuthenticationStatus.Success)
                 {
                     return AuthenticationResult(authentication);
                 }
 
                 RebootPostStatus postStatus =
-                    await PostRebootAsync(cancellationToken);
+                    await PostRebootAsync(baseUri, cancellationToken);
                 if (postStatus == RebootPostStatus.Unauthorized)
                 {
-                    authentication = await AuthenticateWithRetryAsync(cancellationToken);
+                    authentication = await AuthenticateWithRetryAsync(baseUri, modem, _httpClient, _cookies, cancellationToken);
                     if (authentication != AuthenticationStatus.Success)
                     {
                         return AuthenticationResult(authentication);
                     }
 
-                    postStatus = await PostRebootAsync(cancellationToken);
+                    postStatus = await PostRebootAsync(baseUri, cancellationToken);
                 }
 
                 if (postStatus == RebootPostStatus.Success)
@@ -149,15 +158,49 @@ namespace H2PHONE.Server.Services.Network
             }
         }
 
+        public async Task<ModemRebootResult> TestLoginAsync(ModemSettings modem, CancellationToken cancellationToken = default)
+        {
+            if (!TryParseModemUri(modem.BaseUrl, out Uri? baseUri) || baseUri is null)
+                return Result(ModemRebootStatus.ModemUnavailable, "Vui lòng nhập địa chỉ modem WF hợp lệ");
+            if (string.IsNullOrWhiteSpace(modem.Username) || string.IsNullOrWhiteSpace(modem.Password))
+                return Result(ModemRebootStatus.AuthenticationFailed, "Vui lòng nhập tài khoản và mật khẩu modem WF");
+
+            CookieContainer cookies = new();
+            using HttpClientHandler handler = new()
+            {
+                CookieContainer = cookies,
+                UseCookies = true,
+                AllowAutoRedirect = false
+            };
+            using HttpClient client = new(handler) { Timeout = TimeSpan.FromSeconds(15) };
+            try
+            {
+                AuthenticationStatus status = await AuthenticateWithRetryAsync(
+                    baseUri, modem, client, cookies, cancellationToken);
+                return status == AuthenticationStatus.Success
+                    ? Result(ModemRebootStatus.Success, "Đăng nhập modem WF thành công")
+                    : AuthenticationResult(status);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+            catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+            {
+                return Result(ModemRebootStatus.ModemUnavailable, "Không thể kết nối tới modem WF");
+            }
+        }
+
         private async Task<AuthenticationStatus> AuthenticateAsync(
+            Uri baseUri,
+            ModemSettings modem,
+            HttpClient client,
+            CookieContainer cookies,
             CancellationToken cancellationToken
         )
         {
             HttpResponseMessage initialResponse;
             try
             {
-                initialResponse = await _httpClient.GetAsync(
-                    SystemPath,
+                initialResponse = await client.GetAsync(
+                    new Uri(baseUri, SystemPath),
                     HttpCompletionOption.ResponseHeadersRead,
                     cancellationToken
                 );
@@ -191,8 +234,8 @@ namespace H2PHONE.Server.Services.Network
                 }
             }
 
-            Uri systemUri = new(_baseUri, SystemPath);
-            CookieCollection sessionCookies = _cookies.GetCookies(systemUri);
+            Uri systemUri = new(baseUri, SystemPath);
+            CookieCollection sessionCookies = cookies.GetCookies(systemUri);
             Cookie? sessionCookie = sessionCookies.Cast<Cookie>().FirstOrDefault(cookie =>
                 string.Equals(cookie.Name, "SESSIONID", StringComparison.OrdinalIgnoreCase) &&
                 !string.IsNullOrWhiteSpace(cookie.Value)
@@ -202,11 +245,11 @@ namespace H2PHONE.Server.Services.Network
                 return AuthenticationStatus.Failed;
             }
 
-            _cookies.Add(_baseUri, new Cookie("uid", Username, CgiCookiePath));
-            _cookies.Add(_baseUri, new Cookie("psw", Password, CgiCookiePath));
+            cookies.Add(baseUri, new Cookie("uid", modem.Username, CgiCookiePath));
+            cookies.Add(baseUri, new Cookie("psw", modem.Password, CgiCookiePath));
 
-            using HttpResponseMessage loginResponse = await _httpClient.GetAsync(
-                LoginPath,
+            using HttpResponseMessage loginResponse = await client.GetAsync(
+                new Uri(baseUri, LoginPath),
                 cancellationToken
             );
             if (loginResponse.StatusCode == HttpStatusCode.Unauthorized)
@@ -226,8 +269,8 @@ namespace H2PHONE.Server.Services.Network
                 return AuthenticationStatus.Failed;
             }
 
-            using HttpResponseMessage verificationResponse = await _httpClient.GetAsync(
-                SystemPath,
+            using HttpResponseMessage verificationResponse = await client.GetAsync(
+                new Uri(baseUri, SystemPath),
                 cancellationToken
             );
             if (verificationResponse.StatusCode == HttpStatusCode.Unauthorized)
@@ -248,30 +291,30 @@ namespace H2PHONE.Server.Services.Network
         }
 
         private async Task<AuthenticationStatus> AuthenticateWithRetryAsync(
+            Uri baseUri,
+            ModemSettings modem,
+            HttpClient client,
+            CookieContainer cookies,
             CancellationToken cancellationToken
         )
         {
-            AuthenticationStatus status = await AuthenticateAsync(cancellationToken);
+            AuthenticationStatus status = await AuthenticateAsync(baseUri, modem, client, cookies, cancellationToken);
             if (status != AuthenticationStatus.Unauthorized)
             {
                 return status;
             }
 
-            status = await AuthenticateAsync(cancellationToken);
+            status = await AuthenticateAsync(baseUri, modem, client, cookies, cancellationToken);
             return status == AuthenticationStatus.Unauthorized
                 ? AuthenticationStatus.Failed
                 : status;
         }
 
         private async Task<RebootPostStatus> PostRebootAsync(
+            Uri baseUri,
             CancellationToken cancellationToken
         )
         {
-            if (!_autoRebootSettings.IsEnabled)
-            {
-                return RebootPostStatus.Disabled;
-            }
-
             using FormUrlEncodedContent content = new(
                 new Dictionary<string, string>
                 {
@@ -288,7 +331,7 @@ namespace H2PHONE.Server.Services.Network
             try
             {
                 using HttpResponseMessage response = await _httpClient.PostAsync(
-                    SystemPath,
+                    new Uri(baseUri, SystemPath),
                     content,
                     cancellationToken
                 );
@@ -317,6 +360,22 @@ namespace H2PHONE.Server.Services.Network
         {
             _lastRebootSubmissionTimestamp = Stopwatch.GetTimestamp();
             _hasRecentRebootSubmission = true;
+        }
+
+        private static bool TryParseModemUri(string? input, out Uri? uri)
+        {
+            string value = input?.Trim() ?? string.Empty;
+            if (value.Length == 0)
+            {
+                uri = null;
+                return false;
+            }
+            if (!value.Contains("://", StringComparison.Ordinal)) value = "http://" + value;
+            return Uri.TryCreate(value, UriKind.Absolute, out uri) &&
+                (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps) &&
+                !string.IsNullOrWhiteSpace(uri.Host) &&
+                uri.UserInfo.Length == 0 && uri.AbsolutePath == "/" &&
+                uri.Query.Length == 0 && uri.Fragment.Length == 0;
         }
 
         private static async Task<string> ReadContentAsStringAsync(
