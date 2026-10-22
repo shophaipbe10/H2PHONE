@@ -23,7 +23,7 @@ const getToday = () => dayjs().format('YYYY-MM-DD')
 
 export default function LinkQuotaStatisticsPage() {
   const [dateForm] = Form.useForm()
-  const [targetForm] = Form.useForm<{ target: number }>()
+  const [targetForm] = Form.useForm<{ target: number; increase: number }>()
   const [selectedDate, setSelectedDate] = useState(getToday)
   const [selectedMode, setSelectedMode] = useState<'all' | 'auto' | 'manual'>('all')
   const [selectedRunType, setSelectedRunType] = useState<'reg' | 'no_reg'>('reg')
@@ -50,7 +50,7 @@ export default function LinkQuotaStatisticsPage() {
 
   const openTargetEditor = (url: string, target: number) => {
     setEditingTarget({ url, target })
-    targetForm.setFieldsValue({ target })
+    targetForm.setFieldsValue({ target, increase: 0 })
   }
 
   const closeTargetEditor = () => {
@@ -62,14 +62,15 @@ export default function LinkQuotaStatisticsPage() {
   const saveTarget = async () => {
     try {
       if (!editingTarget) return
-      const { target } = await targetForm.validateFields()
+      const { target, increase } = await targetForm.validateFields()
+      const totalTarget = target + increase
       await updateTarget({
         date: selectedDate,
         runType: selectedRunType,
         url: editingTarget.url,
-        target,
+        target: totalTarget,
       }).unwrap()
-      message.success(`Đã đổi mục tiêu thành ${target}`)
+      message.success(`Đã đổi mục tiêu thành ${totalTarget}`)
       setEditingTarget(null)
       targetForm.resetFields()
     } catch (error) {
@@ -464,7 +465,7 @@ export default function LinkQuotaStatisticsPage() {
               </div>
               <FloatingField
                 name="target"
-                label="Mục tiêu mới"
+                label="Mục tiêu gốc"
                 type="number"
                 required
                 rules={[
@@ -472,6 +473,21 @@ export default function LinkQuotaStatisticsPage() {
                   {
                     validator: (_, value) =>
                       Number.isInteger(value) ? Promise.resolve() : Promise.reject(new Error('Mục tiêu phải là số nguyên')),
+                  },
+                ]}
+                style={STYLES.DEFAULT}
+                config={{ number: { min: 0 } }}
+              />
+              <FloatingField
+                name="increase"
+                label="Số lượng cần tăng"
+                type="number"
+                required
+                rules={[
+                  { type: 'number', min: 0, message: 'Số lượng cần tăng phải từ 0 trở lên' },
+                  {
+                    validator: (_, value) =>
+                      Number.isInteger(value) ? Promise.resolve() : Promise.reject(new Error('Số lượng cần tăng phải là số nguyên')),
                   },
                 ]}
                 style={STYLES.DEFAULT}
