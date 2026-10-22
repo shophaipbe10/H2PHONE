@@ -24,6 +24,7 @@ const getToday = () => dayjs().format('YYYY-MM-DD')
 export default function LinkQuotaStatisticsPage() {
   const [dateForm] = Form.useForm()
   const [targetForm] = Form.useForm<{ target: number; increase: number }>()
+  const [targetIncrease, setTargetIncrease] = useState(0)
   const [selectedDate, setSelectedDate] = useState(getToday)
   const [selectedMode, setSelectedMode] = useState<'all' | 'auto' | 'manual'>('all')
   const [selectedRunType, setSelectedRunType] = useState<'reg' | 'no_reg'>('reg')
@@ -50,20 +51,22 @@ export default function LinkQuotaStatisticsPage() {
 
   const openTargetEditor = (url: string, target: number) => {
     setEditingTarget({ url, target })
+    setTargetIncrease(0)
     targetForm.setFieldsValue({ target, increase: 0 })
   }
 
   const closeTargetEditor = () => {
     if (isUpdatingTarget) return
     setEditingTarget(null)
+    setTargetIncrease(0)
     targetForm.resetFields()
   }
 
   const saveTarget = async () => {
     try {
       if (!editingTarget) return
-      const { target, increase } = await targetForm.validateFields()
-      const totalTarget = target + increase
+      const { increase } = await targetForm.validateFields()
+      const totalTarget = editingTarget.target + increase
       await updateTarget({
         date: selectedDate,
         runType: selectedRunType,
@@ -72,6 +75,7 @@ export default function LinkQuotaStatisticsPage() {
       }).unwrap()
       message.success(`Đã đổi mục tiêu thành ${totalTarget}`)
       setEditingTarget(null)
+      setTargetIncrease(0)
       targetForm.resetFields()
     } catch (error) {
       if (typeof error === 'object' && error && 'errorFields' in error) return
@@ -467,6 +471,7 @@ export default function LinkQuotaStatisticsPage() {
                 name="target"
                 label="Mục tiêu gốc"
                 type="number"
+                disabled
                 required
                 rules={[
                   { type: 'number', min: 0, message: 'Mục tiêu phải từ 0 trở lên' },
@@ -482,6 +487,7 @@ export default function LinkQuotaStatisticsPage() {
                 name="increase"
                 label="Số lượng cần tăng"
                 type="number"
+                onChange={(value) => setTargetIncrease(typeof value === 'number' && Number.isFinite(value) ? value : 0)}
                 required
                 rules={[
                   { type: 'number', min: 0, message: 'Số lượng cần tăng phải từ 0 trở lên' },
@@ -494,7 +500,7 @@ export default function LinkQuotaStatisticsPage() {
                 config={{ number: { min: 0 } }}
               />
               <div className="flex flex-wrap gap-2 text-xs text-[var(--text-tertiary)]">
-                <Badge tone="default">Hiện tại: {editingTarget?.target ?? 0}</Badge>
+                <Badge tone="default">Tổng mục tiêu mới: {(editingTarget?.target ?? 0) + targetIncrease}</Badge>
                 <Badge tone="processing">Ngày: {formatDate(selectedDate, 'dmy')}</Badge>
                 <Badge tone="blue">{selectedRunType === 'no_reg' ? 'NO REG' : 'REG'}</Badge>
               </div>
