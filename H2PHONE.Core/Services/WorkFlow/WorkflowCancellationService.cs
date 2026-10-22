@@ -9,7 +9,8 @@ namespace H2PHONE.Core.Services.WorkFlow
             string? WorkflowId,
             string? WorkflowName,
             bool IsNamedCycleRuleActive,
-            string? WaitingWorkflowName
+            string? WaitingWorkflowName,
+            bool IsStopRequested
         );
 
         private sealed record RunningWorkflowRegistration(
@@ -113,7 +114,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                     item.Value.WorkflowId,
                     item.Value.WorkflowName,
                     item.Value.IsNamedCycleRuleActive,
-                    item.Value.WaitingWorkflowName
+                    item.Value.WaitingWorkflowName,
+                    item.Value.Source.IsCancellationRequested
                 ))
                 .OrderBy(item => item.DeviceId, StringComparer.OrdinalIgnoreCase)
                 .ToList();

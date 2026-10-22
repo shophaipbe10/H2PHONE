@@ -369,6 +369,7 @@ export type RunningWorkflowInfo = {
   workflowName?: string | null
   isNamedCycleRuleActive: boolean
   waitingWorkflowName?: string | null
+  isStopRequested: boolean
 }
 
 export type WorkflowFileItem = {

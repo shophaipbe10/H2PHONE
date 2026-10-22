@@ -21,6 +21,7 @@ type Props = {
   runningWorkflowDeviceIds: string[]
   runningWorkflowNames: Record<string, string>
   namedCycleRuleDeviceIds: string[]
+  pendingImmediateStopDeviceIds: string[]
   waitingWorkflowNames: Record<string, string>
   gracefulStopDeviceIds: string[]
   actionsOpen: boolean
@@ -41,6 +42,7 @@ export default function DevicesTab({
   runningWorkflowDeviceIds,
   runningWorkflowNames,
   namedCycleRuleDeviceIds,
+  pendingImmediateStopDeviceIds,
   waitingWorkflowNames,
   gracefulStopDeviceIds,
   actionsOpen,
@@ -59,6 +61,7 @@ export default function DevicesTab({
   const runningDeviceSet = useMemo(() => new Set(runningWorkflowDeviceIds), [runningWorkflowDeviceIds])
   const gracefulStopDeviceSet = useMemo(() => new Set(gracefulStopDeviceIds), [gracefulStopDeviceIds])
   const namedCycleRuleDeviceSet = useMemo(() => new Set(namedCycleRuleDeviceIds), [namedCycleRuleDeviceIds])
+  const pendingImmediateStopDeviceSet = useMemo(() => new Set(pendingImmediateStopDeviceIds), [pendingImmediateStopDeviceIds])
   const allSelected = deviceIds.length > 0 && deviceIds.every((deviceId) => selectedDeviceSet.has(deviceId))
 
   return (
@@ -151,10 +154,11 @@ export default function DevicesTab({
           const workflowHasStopped = device.descriptionStatus?.trim().startsWith('Đã dừng') === true
           const isRunning = runningDeviceSet.has(serial) && !workflowHasStopped
           const isGracefulStopRequested = gracefulStopDeviceSet.has(serial)
+          const isImmediateStopRequested = pendingImmediateStopDeviceSet.has(serial)
           const isNamedCycleRuleActive = namedCycleRuleDeviceSet.has(serial)
           const waitingWorkflowName = waitingWorkflowNames[serial.toLocaleLowerCase()]
           const workflowName = runningWorkflowNames[serial.toLocaleLowerCase()]
-          const workflowStatusText = isGracefulStopRequested ? 'Chờ dừng' : 'Đang chạy'
+          const workflowStatusText = isImmediateStopRequested || isGracefulStopRequested ? 'Chờ dừng' : 'Đang chạy'
           const workflowBadgeText = waitingWorkflowName
             ? `Đang chờ ngày mới - ${waitingWorkflowName}`
             : workflowName ? `${workflowStatusText} - ${workflowName}` : workflowStatusText
@@ -190,7 +194,7 @@ export default function DevicesTab({
                   <Tooltip title={workflowBadgeText} placement="top">
                     <span className="min-w-0">
                       <Badge
-                        tone={isGracefulStopRequested ? 'warning' : waitingWorkflowName ? 'cyan' : isNamedCycleRuleActive ? 'purple' : 'processing'}
+                        tone={isImmediateStopRequested ? 'error' : isGracefulStopRequested ? 'warning' : waitingWorkflowName ? 'cyan' : isNamedCycleRuleActive ? 'purple' : 'processing'}
                         className="max-w-44 !px-2.5 !py-1.5 !text-xs !font-semibold"
                       >
                         <span className="block truncate">

@@ -8,7 +8,7 @@ import HiddenFormField from '@/components/FloatingField/components/HiddenFormFie
 import { STYLES } from '@/components/FloatingField/floating-presets'
 import type { ProviderApiKey, ProviderConfig, ProviderConfigTabKey } from '@/types/providerConfig.type'
 import { DeleteOutlined, DownOutlined, PlusOutlined, SettingOutlined } from '@ant-design/icons'
-import { Button, Card, Divider, Form, Switch } from 'antd'
+import { Button, Card, Divider, Form, Switch, Tooltip, message } from 'antd'
 import { createProviderApiKey, createProviderByType } from '../../providerConfig.factory'
 import { ConfigSection, GmailProviderFields, PhoneProviderFields, ProviderGetMeFields, ProxyProviderFields } from './ProviderTypeFields'
 import { useDeleteConfirmAction } from '@/hooks/useDeleteConfirmAction'
@@ -206,17 +206,27 @@ function ProviderFields({ type, fieldName, index, onRemove }: ProviderFieldsProp
           {expanded && (
             <div className="flex items-center gap-2 text-sm text-[var(--text-tertiary)]">
               <SettingOutlined />
-              <span>
-                {type === 'proxy' ? (
-                  <>
-                    Có thể dùng biến trong URL: {'{{baseUrl}}'}, {'{{apiKey}}'}, {'{{deviceId}}'}.
-                  </>
-                ) : (
-                  <>
-                    Có thể dùng biến trong URL: {'{{baseUrl}}'}, {'{{apiKey}}'}, {'{{serviceCode}}'}, {'{{deviceId}}'}, {'{{requestId}}'},{' '}
-                    {'{{account}}'}, {'{{otp}}'}.
-                  </>
-                )}
+              <span className="flex flex-wrap gap-x-1">
+                <span>Có thể dùng biến trong URL:</span>
+                {(type === 'proxy' ? ['baseUrl', 'apiKey', 'deviceId'] : ['baseUrl', 'apiKey', 'serviceCode', 'deviceId', 'requestId', 'account', 'otp']).map((name, index, names) => (
+                  <Tooltip key={name} title="Nhấn để sao chép" rootClassName="provider-variable-tooltip">
+                    <button
+                      type="button"
+                      className="cursor-pointer text-[var(--theme-primary)] hover:underline"
+                      aria-label={`Sao chép {{${name}}}`}
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(`{{${name}}}`)
+                          message.success(`Đã sao chép {{${name}}}`)
+                        } catch {
+                          message.error('Không thể sao chép biến')
+                        }
+                      }}
+                    >
+                      {`{{${name}}}${index < names.length - 1 ? ',' : '.'}`}
+                    </button>
+                  </Tooltip>
+                ))}
               </span>
             </div>
           )}

@@ -76,6 +76,10 @@ export default function DeviceMirrorControlCenter({
     () => runningWorkflowDetails.filter((item) => item.isNamedCycleRuleActive).map((item) => item.deviceId),
     [runningWorkflowDetails],
   )
+  const pendingImmediateStopDeviceIds = useMemo(
+    () => runningWorkflowDetails.filter((item) => item.isStopRequested).map((item) => item.deviceId),
+    [runningWorkflowDetails],
+  )
   const waitingWorkflowNames = useMemo(
     () => Object.fromEntries(runningWorkflowDetails.filter((item) => item.waitingWorkflowName).map((item) => [item.deviceId.toLocaleLowerCase(), item.waitingWorkflowName!])),
     [runningWorkflowDetails],
@@ -190,6 +194,7 @@ export default function DeviceMirrorControlCenter({
             runningWorkflowDeviceIds={runningWorkflowDeviceIds}
             runningWorkflowNames={runningWorkflowNames}
             namedCycleRuleDeviceIds={namedCycleRuleDeviceIds}
+            pendingImmediateStopDeviceIds={pendingImmediateStopDeviceIds}
             waitingWorkflowNames={waitingWorkflowNames}
             gracefulStopDeviceIds={activeGracefulStopDeviceIds}
             actionsOpen={actionsOpen}
