@@ -646,7 +646,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                 <section className="flex flex-col gap-4 rounded-2xl border border-[#AAD6FF] bg-white p-4">
                   <div className="inline-flex items-center gap-2">
                     <div className="text-sm font-bold">Luồng kích hoạt theo bước</div>
-                    <Tooltip title="Đánh dấu đúng một node 'Mốc chạy luồng con' trong flow cha. Khi node đó hoàn thành, luồng con chạy ngay rồi flow cha mới tiếp tục. Nếu không đánh dấu, luồng con chạy sau khi flow cha kết thúc.">
+                    <Tooltip title="Tên lượt được tính riêng cho từng link, không tính theo tổng lượt của vòng lặp. Đánh dấu đúng một node 'Mốc chạy luồng con' trong flow cha. Khi node đó hoàn thành, luồng con chạy ngay rồi flow cha mới tiếp tục. Nếu không đánh dấu, luồng con chạy sau khi flow cha kết thúc.">
                       <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
                     </Tooltip>
                   </div>

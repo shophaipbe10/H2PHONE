@@ -742,7 +742,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                         throw new Exception($"Không tìm thấy cấu hình cho code: {reservation.Url}");
                     }
                     cycleLength = Math.Max(1, legacyLink.CycleLength);
-                    position = ((reservation.Sequence - 1) % cycleLength) + 1;
+                    position = ((reservation.LinkSequence - 1) % cycleLength) + 1;
                     childWorkflowPosition = ((reservation.LinkSequence - 1) % cycleLength) + 1;
                     (workflowId, childWorkflowId) = ResolveScheduledWorkflowPair(legacyLink, position);
                     childWorkflowEnabled = legacyLink.EnableChildWorkflowTrigger;
@@ -756,7 +756,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 else
                 {
                     cycleLength = Math.Max(1, schedule!.CycleLength);
-                    position = ((reservation.Sequence - 1) % cycleLength) + 1;
+                    position = ((reservation.LinkSequence - 1) % cycleLength) + 1;
                     childWorkflowPosition = ((reservation.LinkSequence - 1) % cycleLength) + 1;
                     WorkflowCycleRule? matchedRule = rules.FirstOrDefault(rule =>
                         WorkflowCycleRuntimePolicy.UseNamedRule(useNamedRules) &&
@@ -805,11 +805,12 @@ namespace H2PHONE.Core.Services.WorkFlow
                 {
                     ["linkCode"] = reservation.Url,
                     ["linkQuotaToken"] = reservation.Token,
-                    ["linkRunNumber"] = reservation.Sequence,
+                    ["linkRunNumber"] = reservation.LinkSequence,
                     ["linkQuotaTarget"] = reservation.Target,
                     ["linkQuotaConfiguredLinks"] = activePlan.ConfiguredLinks,
                     ["runType"] = reservation.RunType,
                     ["cyclePosition"] = position,
+                    ["canFallbackToDefaultWorkflow"] = isNamedCycleRuleActive,
                     ["deferLinkQuotaRelease"] = true,
                     ["reportedNodeErrors"] = reportedNodeErrors
                 };
@@ -820,44 +821,99 @@ namespace H2PHONE.Core.Services.WorkFlow
                     Dictionary<string, object?> Variables
                 )> queuedAfterWorkflows = new();
                 bool completionNodeReached = false;
-                await RunSavedWorkflowAsync(
-                    workflowId, deviceId, childVariables, randomDeviceInfoAsync,
-                    changeDeviceInfoAsync, onError, onWarning, onStatusChanged,
-                    onNodeSucceeded: async completedNode =>
-                    {
-                        NodeBaseConfig? completedConfig =
-                            WorkflowNodeConfigParser.Parse<NodeBaseConfig>(completedNode);
-                        bool appliesToPosition =
-                            activeTriggerRule == null ||
-                            ParsePositions(activeTriggerRule.Positions).Contains(childWorkflowPosition);
-                        if (
-                            childWorkflowEnabled &&
-                            appliesToPosition &&
-                            completedConfig?.IsChildWorkflowTriggerNode == true
-                        )
+                async Task RunCurrentWorkflowAsync()
+                {
+                    await RunSavedWorkflowAsync(
+                        workflowId, deviceId, childVariables, randomDeviceInfoAsync,
+                        changeDeviceInfoAsync, onError, onWarning, onStatusChanged,
+                        onNodeSucceeded: async completedNode =>
                         {
-                            if (string.IsNullOrWhiteSpace(childWorkflowId)) return;
-
-                            string afterId = childWorkflowId;
-                            if (triggeredAfterWorkflows.Add(afterId))
+                            NodeBaseConfig? completedConfig =
+                                WorkflowNodeConfigParser.Parse<NodeBaseConfig>(completedNode);
+                            bool appliesToPosition =
+                                activeTriggerRule == null ||
+                                ParsePositions(activeTriggerRule.Positions).Contains(childWorkflowPosition);
+                            if (
+                                childWorkflowEnabled &&
+                                appliesToPosition &&
+                                completedConfig?.IsChildWorkflowTriggerNode == true
+                            )
                             {
-                                Dictionary<string, object?> triggerVariables =
-                                    new(childVariables, childVariables.Comparer);
-                                // The reservation belongs to the parent workflow and must not be
-                                // completed or released by the child workflow.
-                                triggerVariables.Remove("linkQuotaToken");
+                                if (string.IsNullOrWhiteSpace(childWorkflowId)) return;
 
-                                await RunSavedWorkflowAsync(
-                                    afterId, deviceId, triggerVariables,
-                                    randomDeviceInfoAsync, changeDeviceInfoAsync, onError,
-                                    onWarning, onStatusChanged, requireCompletionNode: false
-                                );
-                                if (triggerVariables.Remove("restartWorkflowCycleRequested"))
-                                    childVariables["restartWorkflowCycleRequested"] = true;
+                                string afterId = childWorkflowId;
+                                if (triggeredAfterWorkflows.Add(afterId))
+                                {
+                                    Dictionary<string, object?> triggerVariables =
+                                        new(childVariables, childVariables.Comparer);
+                                    // The reservation belongs to the parent workflow and must not be
+                                    // completed or released by the child workflow.
+                                    triggerVariables.Remove("linkQuotaToken");
+
+                                    await RunSavedWorkflowAsync(
+                                        afterId, deviceId, triggerVariables,
+                                        randomDeviceInfoAsync, changeDeviceInfoAsync, onError,
+                                        onWarning, onStatusChanged, requireCompletionNode: false
+                                    );
+                                    if (triggerVariables.Remove("restartWorkflowCycleRequested"))
+                                        childVariables["restartWorkflowCycleRequested"] = true;
+                                }
                             }
                         }
+                    );
+                }
+
+                await RunCurrentWorkflowAsync();
+
+                if (childVariables.Remove("runDefaultWorkflowOnNextCycle"))
+                {
+                    childVariables.Remove("restartWorkflowCycleRequested");
+                    string defaultWorkflowId = config.DefaultWorkflowId?.Trim() ?? string.Empty;
+                    string defaultChildWorkflowId = config.DefaultChildWorkflowId?.Trim() ?? string.Empty;
+                    if (string.IsNullOrWhiteSpace(defaultWorkflowId) ||
+                        childWorkflowEnabled && string.IsNullOrWhiteSpace(defaultChildWorkflowId))
+                    {
+                        await _linkQuotaService.ReleaseAsync(reservation.Token);
+                        throw new Exception("Thiếu flow mặc định để chạy sau khi lấy số lỗi");
                     }
-                );
+
+                    try
+                    {
+                        reservation = await _linkQuotaService.SwitchReservationToDefaultAsync(
+                            reservation.Token, defaultPlan);
+                    }
+                    catch
+                    {
+                        await _linkQuotaService.ReleaseAsync(reservation.Token);
+                        throw;
+                    }
+
+                    workflowId = defaultWorkflowId;
+                    childWorkflowId = defaultChildWorkflowId;
+                    activePlan = defaultPlan;
+                    isNamedCycleRuleActive = false;
+                    _workflowCancellationService.SetNamedCycleRuleActive(deviceId, false);
+                    triggeredAfterWorkflows.Clear();
+                    queuedAfterWorkflows.Clear();
+                    childVariables = new Dictionary<string, object?>
+                    {
+                        ["linkCode"] = reservation.Url,
+                        ["linkQuotaToken"] = reservation.Token,
+                        ["linkRunNumber"] = reservation.LinkSequence,
+                        ["linkQuotaTarget"] = reservation.Target,
+                        ["linkQuotaConfiguredLinks"] = defaultPlan.ConfiguredLinks,
+                        ["runType"] = reservation.RunType,
+                        ["cyclePosition"] = position,
+                        ["canFallbackToDefaultWorkflow"] = false,
+                        ["deferLinkQuotaRelease"] = true,
+                        ["reportedNodeErrors"] = reportedNodeErrors
+                    };
+                    await StatusNotifier.NotifyAsync(
+                        onStatusChanged,
+                        "Lấy số lỗi, chạy lại lượt từ đầu bằng flow mặc định"
+                    );
+                    await RunCurrentWorkflowAsync();
+                }
 
                 if (childVariables.Remove("restartWorkflowCycleRequested"))
                 {
@@ -1540,7 +1596,21 @@ namespace H2PHONE.Core.Services.WorkFlow
                         }
                     }
 
-                    if (config?.RestartCycleOnError == true)
+                    bool runDefaultOnError = config?.RunDefaultWorkflowOnError == true &&
+                        variables.TryGetValue("canFallbackToDefaultWorkflow", out object? canFallback) &&
+                        canFallback is true &&
+                        string.Equals(node.Type, "get_variable", StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(
+                            WorkflowNodeConfigParser.Parse<GetVariableConfigWrapper>(node)?.GetVariable?.VariableType,
+                            "phone",
+                            StringComparison.OrdinalIgnoreCase
+                        );
+                    if (runDefaultOnError)
+                    {
+                        variables["runDefaultWorkflowOnNextCycle"] = true;
+                        variables["restartWorkflowCycle"] = true;
+                    }
+                    else if (config?.RestartCycleOnError == true)
                     {
                         variables["restartWorkflowCycle"] = true;
                     }

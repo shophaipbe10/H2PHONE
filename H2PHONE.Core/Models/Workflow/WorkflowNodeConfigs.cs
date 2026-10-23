@@ -10,6 +10,8 @@
 
         public bool RestartCycleOnError { get; set; }
 
+        public bool RunDefaultWorkflowOnError { get; set; }
+
         public bool CheckOnlineFromThisNode { get; set; }
 
         public bool IsCycleCompletionNode { get; set; }

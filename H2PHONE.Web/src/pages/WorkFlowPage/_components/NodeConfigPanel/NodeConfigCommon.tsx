@@ -139,12 +139,14 @@ export function NodeBehaviorOptions({
   const canCompleteCycle = nodeType !== 'start' && nodeType !== 'end' && nodeType !== 'workflow_cycle'
   const form = Form.useFormInstance()
   const checkInternetAndReboot = Form.useWatch(['connectWifi', 'checkInternetAndReboot'], form)
+  const getVariableType = Form.useWatch(['getVariable', 'variableType'], form)
   const autoContinueNextDay = Form.useWatch(['workflowCycle', 'autoContinueNextDay'], form)
 
   const selectExclusiveErrorBehavior = (selected: 'retryUntilSuccess' | 'restartCycleOnError', checked: boolean) => {
     if (!checked) return
 
     form.setFieldValue(selected === 'retryUntilSuccess' ? 'restartCycleOnError' : 'retryUntilSuccess', false)
+    form.setFieldValue('runDefaultWorkflowOnError', false)
   }
 
   return (
@@ -267,6 +269,23 @@ export function NodeBehaviorOptions({
             <span className="inline-flex items-center gap-2">
               Tự thử lại khi lỗi
               <Tooltip title="Sau khi chạy hết một chu kỳ retry mà vẫn lỗi, chờ 10 giây, đặt lại bộ đếm và bắt đầu chu kỳ retry mới. Lặp tới khi thành công hoặc luồng bị dừng.">
+                <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
+              </Tooltip>
+            </span>
+          </Checkbox>
+        </Form.Item>
+      )}
+
+      {nodeType === 'get_variable' && getVariableType === 'phone' && (
+        <Form.Item className="!mb-0" name="runDefaultWorkflowOnError" valuePropName="checked" initialValue={false}>
+          <Checkbox onChange={(event) => {
+            if (!event.target.checked) return
+            form.setFieldValue('retryUntilSuccess', false)
+            form.setFieldValue('restartCycleOnError', false)
+          }}>
+            <span className="inline-flex items-center gap-2">
+              Lỗi thì chạy flow mặc định
+              <Tooltip title="Khi lấy số thất bại sau các lần thử của nhà cung cấp, dừng luồng hiện tại và chạy flow mặc định từ bước đầu tiên trên đúng lượt đang giữ của link đó. Chỉ áp dụng khi lượt đang chạy theo rule tên lượt; nếu REG PHONE đang tắt thì vòng lặp đã dùng flow mặc định.">
                 <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
               </Tooltip>
             </span>

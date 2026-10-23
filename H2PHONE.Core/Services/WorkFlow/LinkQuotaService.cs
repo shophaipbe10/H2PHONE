@@ -177,20 +177,30 @@ namespace H2PHONE.Core.Services.WorkFlow
                 int reserved = _reservations.Values.Count(item =>
                     item.Date == date && configuredKeys.Contains((item.RunType, item.Url)));
                 int sequence = completed + reserved + 1;
-                int position = ((sequence - 1) % Math.Max(1, cycleLength)) + 1;
-                ScheduledQuotaPlan selectedPlan = plansByPosition.TryGetValue(position, out ScheduledQuotaPlan? matched)
-                    ? matched
-                    : defaultPlan;
-                string runType = NormalizeRunType(selectedPlan.RunType);
-                LinkProgressFile selectedProgress = runType == "no_reg" ? noRegProgress : regProgress;
-                List<(string Url, int Remaining, int Completed, int Target)> available = new();
+                List<(string Url, int Remaining, int Completed, int Target, int LinkSequence, string RunType)> available = new();
 
                 int configuredOrder = 0;
-                foreach (QuotaLinkItem configured in selectedPlan.ConfiguredLinks)
+                foreach (QuotaLinkItem defaultLink in defaultPlan.ConfiguredLinks)
                 {
-                    string url = configured.Url?.Trim() ?? string.Empty;
+                    string url = defaultLink.Url?.Trim() ?? string.Empty;
+
+                    int linkCompletedAcrossTypes =
+                        (regProgress.TryGetValue(url, out LinkProgress? regLink) ? GetCompletedCount(regLink) : 0) +
+                        (noRegProgress.TryGetValue(url, out LinkProgress? noRegLink) ? GetCompletedCount(noRegLink) : 0);
+                    int linkReservedAcrossTypes = _reservations.Values.Count(item =>
+                        item.Date == date && item.Url.Equals(url, StringComparison.OrdinalIgnoreCase));
+                    int linkSequence = linkCompletedAcrossTypes + linkReservedAcrossTypes + 1;
+                    int position = ((linkSequence - 1) % Math.Max(1, cycleLength)) + 1;
+                    ScheduledQuotaPlan selectedPlan = plansByPosition.TryGetValue(position, out ScheduledQuotaPlan? matched)
+                        ? matched
+                        : defaultPlan;
+                    QuotaLinkItem? configured = selectedPlan.ConfiguredLinks.FirstOrDefault(item =>
+                        string.Equals(item.Url?.Trim(), url, StringComparison.OrdinalIgnoreCase));
+                    if (configured == null) continue;
                     (int minimumTarget, int maximumTarget) = ResolveTargetRange(configured);
                     if (string.IsNullOrWhiteSpace(url) || maximumTarget <= 0) continue;
+                    string runType = NormalizeRunType(selectedPlan.RunType);
+                    LinkProgressFile selectedProgress = runType == "no_reg" ? noRegProgress : regProgress;
                     if (!selectedProgress.TryGetValue(url, out LinkProgress? link))
                     {
                         link = new LinkProgress();
@@ -207,24 +217,24 @@ namespace H2PHONE.Core.Services.WorkFlow
                     int linkCompleted = GetCompletedCount(link);
                     int remaining = link.Target - linkCompleted - linkReserved;
                     if (remaining > 0)
-                        available.Add((url, remaining, linkCompleted + linkReserved, link.Target));
+                        available.Add((url, remaining, linkCompleted + linkReserved, link.Target, linkSequence, runType));
                 }
 
-                if (runType == "no_reg") await WriteNoRegAsync(date, noRegProgress);
-                else await WriteAsync(date, regProgress);
+                await WriteAsync(date, regProgress);
+                await WriteNoRegAsync(date, noRegProgress);
                 if (available.Count == 0) return null;
 
-                (string Url, int Remaining, int Completed, int Target) selected = available[0];
+                (string Url, int Remaining, int Completed, int Target, int LinkSequence, string RunType) selected = available[0];
                 if (!mode.Equals("sequential", StringComparison.OrdinalIgnoreCase))
                 {
-                    string randomScope = $"{runType}:{BuildRandomScope(date, selectedPlan.ConfiguredLinks)}";
-                    List<(string Url, int Remaining, int Completed, int Target)> candidates = available;
+                    string randomScope = $"scheduled:{BuildRandomScope(date, defaultPlan.ConfiguredLinks)}";
+                    List<(string Url, int Remaining, int Completed, int Target, int LinkSequence, string RunType)> candidates = available;
                     if (available.Count > 1 && _lastRandomUrlByScope.TryGetValue(randomScope, out string? lastUrl))
                         candidates = available.Where(item => !item.Url.Equals(lastUrl, StringComparison.OrdinalIgnoreCase)).ToList();
-                    (string Url, int Remaining, int Completed, int Target) leastComplete =
+                    (string Url, int Remaining, int Completed, int Target, int LinkSequence, string RunType) leastComplete =
                         candidates.Aggregate((best, item) =>
                             (long)item.Completed * best.Target < (long)best.Completed * item.Target ? item : best);
-                    List<(string Url, int Remaining, int Completed, int Target)> balanced = candidates
+                    List<(string Url, int Remaining, int Completed, int Target, int LinkSequence, string RunType)> balanced = candidates
                         .Where(item => (long)item.Completed * leastComplete.Target == (long)leastComplete.Completed * item.Target)
                         .ToList();
                     selected = balanced[Random.Shared.Next(balanced.Count)];
@@ -237,8 +247,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                     selected.Url,
                     sequence,
                     selected.Target,
-                    runType,
-                    selected.Completed + 1
+                    selected.RunType,
+                    selected.LinkSequence
                 );
                 _reservations[reservation.Token] = reservation;
                 return reservation;
@@ -297,6 +307,53 @@ namespace H2PHONE.Core.Services.WorkFlow
             if (string.IsNullOrWhiteSpace(token)) return;
             await _lock.WaitAsync();
             try { _reservations.Remove(token); }
+            finally { _lock.Release(); }
+        }
+
+        public async Task<Reservation> SwitchReservationToDefaultAsync(
+            string token,
+            ScheduledQuotaPlan defaultPlan
+        )
+        {
+            await _lock.WaitAsync();
+            try
+            {
+                if (!_reservations.TryGetValue(token, out Reservation? reservation))
+                    throw new Exception("Không tìm thấy lượt giữ quota để chuyển sang flow mặc định");
+
+                QuotaLinkItem? configured = defaultPlan.ConfiguredLinks.FirstOrDefault(item =>
+                    string.Equals(item.Url?.Trim(), reservation.Url, StringComparison.OrdinalIgnoreCase));
+                if (configured == null)
+                    throw new Exception($"Flow mặc định không có link {reservation.Url}");
+
+                string runType = NormalizeRunType(defaultPlan.RunType);
+                LinkProgressFile progress = runType == "no_reg"
+                    ? await ReadNoRegAsync(reservation.Date)
+                    : await ReadAsync(reservation.Date);
+                if (!progress.TryGetValue(reservation.Url, out LinkProgress? link))
+                {
+                    link = new LinkProgress();
+                    progress[reservation.Url] = link;
+                }
+                if (link.Target <= 0 && !link.TargetOverridden)
+                {
+                    (int minimum, int maximum) = ResolveTargetRange(configured);
+                    link.Target = Random.Shared.Next(minimum, maximum + 1);
+                }
+
+                int otherReservations = _reservations.Values.Count(item =>
+                    item.Token != token && item.Date == reservation.Date && item.RunType == runType &&
+                    item.Url.Equals(reservation.Url, StringComparison.OrdinalIgnoreCase));
+                if (GetCompletedCount(link) + otherReservations >= link.Target)
+                    throw new Exception($"Flow mặc định đã hết quota cho link {reservation.Url}");
+
+                if (runType == "no_reg") await WriteNoRegAsync(reservation.Date, progress);
+                else await WriteAsync(reservation.Date, progress);
+
+                Reservation switched = reservation with { RunType = runType, Target = link.Target };
+                _reservations[token] = switched;
+                return switched;
+            }
             finally { _lock.Release(); }
         }
 

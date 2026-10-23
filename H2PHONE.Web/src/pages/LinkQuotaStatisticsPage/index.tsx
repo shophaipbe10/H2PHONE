@@ -353,6 +353,11 @@ export default function LinkQuotaStatisticsPage() {
           {resolvedData.links.map((link, linkIndex) => {
             const progress = getProgressStatus(link.completed, link.target)
             const isExpanded = expandedLinkUrl === link.url
+            const gmailCount = link.savedData.filter(({ account }) => /@gmail\.com$/i.test(account.trim())).length
+            const phoneCount = link.savedData.filter(({ account }) => {
+              const value = account.trim()
+              return /^\+?[\d\s().-]+$/.test(value) && value.replace(/\D/g, '').length >= 8
+            }).length
 
             return (
               <section
@@ -379,6 +384,8 @@ export default function LinkQuotaStatisticsPage() {
                         {copyLinkDataButton(link.savedData)}
                       </div>
                       <Badge tone="success">Hoàn thành: {link.completed}</Badge>
+                      <Badge tone="blue">SĐT: {phoneCount}</Badge>
+                      <Badge tone="purple">Gmail: {gmailCount}</Badge>
                       <Badge tone="warning">Giữ chỗ: {link.reserved}</Badge>
                       <Badge tone="processing">Còn: {link.remaining}</Badge>
                       <ProgressPercentBadge completed={link.completed} target={link.target} />
