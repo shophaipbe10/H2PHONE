@@ -20,6 +20,11 @@ import LinkQuotaSavedDataTable from './_components/LinkQuotaSavedDataTable'
 import './statistics.css'
 
 const getToday = () => dayjs().format('YYYY-MM-DD')
+const isGmailAccount = (account: string) => /@gmail\.com$/i.test(account.trim())
+const isPhoneAccount = (account: string) => {
+  const value = account.trim()
+  return /^\+?[\d\s().-]+$/.test(value) && value.replace(/\D/g, '').length >= 8
+}
 
 export default function LinkQuotaStatisticsPage() {
   const [dateForm] = Form.useForm()
@@ -38,6 +43,16 @@ export default function LinkQuotaStatisticsPage() {
   })
   const resolvedData = useDeferredRenderValue(data)
   const isPreparingData = isLoading || (Boolean(data) && !resolvedData)
+  const accountTotals = useMemo(() => {
+    const totals = { gmail: 0, phone: 0 }
+    for (const link of resolvedData?.links ?? []) {
+      for (const { account } of link.savedData) {
+        if (isGmailAccount(account)) totals.gmail += 1
+        if (isPhoneAccount(account)) totals.phone += 1
+      }
+    }
+    return totals
+  }, [resolvedData])
 
   const toggleLink = (url: string) => {
     setExpandedLinkUrl((currentUrl) => (currentUrl === url ? null : url))
@@ -154,6 +169,8 @@ export default function LinkQuotaStatisticsPage() {
     { label: 'Đã hoàn thành', value: resolvedData?.totalCompleted ?? 0, tone: 'emerald' },
     { label: 'Đang giữ chỗ', value: resolvedData?.totalReserved ?? 0, tone: 'amber' },
     { label: 'Còn lại', value: resolvedData?.totalRemaining ?? 0, tone: 'cyan' },
+    { label: 'Tổng Gmail', value: accountTotals.gmail, tone: 'violet' },
+    { label: 'Tổng SĐT', value: accountTotals.phone, tone: 'blue' },
   ]
 
   const columns = useMemo<ListCardColumn<LinkQuotaSavedData>[]>(
@@ -280,9 +297,16 @@ export default function LinkQuotaStatisticsPage() {
       />
 
       {!isPreparingData && (
-        <section className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 md:grid-cols-3 2xl:grid-cols-5">
-          {summaryItems.map((item) => (
-            <StatisticCard key={item.label} label={item.label} value={item.value} tone={item.tone} badge="Quota" />
+        <section className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 md:grid-cols-3 2xl:grid-cols-10">
+          {summaryItems.map((item, index) => (
+            <StatisticCard
+              key={item.label}
+              label={item.label}
+              value={item.value}
+              tone={item.tone}
+              badge="Quota"
+              className={index < 5 ? '2xl:col-span-2' : '2xl:col-span-5'}
+            />
           ))}
         </section>
       )}
@@ -353,11 +377,8 @@ export default function LinkQuotaStatisticsPage() {
           {resolvedData.links.map((link, linkIndex) => {
             const progress = getProgressStatus(link.completed, link.target)
             const isExpanded = expandedLinkUrl === link.url
-            const gmailCount = link.savedData.filter(({ account }) => /@gmail\.com$/i.test(account.trim())).length
-            const phoneCount = link.savedData.filter(({ account }) => {
-              const value = account.trim()
-              return /^\+?[\d\s().-]+$/.test(value) && value.replace(/\D/g, '').length >= 8
-            }).length
+            const gmailCount = link.savedData.filter(({ account }) => isGmailAccount(account)).length
+            const phoneCount = link.savedData.filter(({ account }) => isPhoneAccount(account)).length
 
             return (
               <section
