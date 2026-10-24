@@ -1,6 +1,6 @@
 import { ROUTES } from '@/constants/routes'
 import { IMAGES } from '@/constants/IMAGES'
-import { AppstoreOutlined, BarChartOutlined, PlayCircleOutlined, SettingOutlined } from '@ant-design/icons'
+import { AppstoreOutlined, BarChartOutlined, PlayCircleOutlined, ReloadOutlined, SettingOutlined } from '@ant-design/icons'
 import { Drawer, Image, Layout, Menu, Switch, Tooltip, message } from 'antd'
 import { useState } from 'react'
 import ModemRebootConfirmModal from '@/components/ModemRebootConfirmModal'
@@ -13,9 +13,11 @@ import { useGetProviderBalancesQuery } from '@/services/providerConfig.service'
 import Badge, { type BadgeTone } from '@/components/Badge'
 import ProviderBalanceCard from './_components/ProviderBalanceCard'
 import {
+  useGetModemAutoRebootQuery,
   useRebootModemMutation,
   useGetRegPhoneQuery,
   useGetRegPhoneRunNowQuery,
+  useSetModemAutoRebootMutation,
   useSetRegPhoneMutation,
   useSetRegPhoneRunNowMutation,
 } from '@/services/options.service'
@@ -78,6 +80,8 @@ export default function Sidebar({ collapsed, mobileOpen, onMobileClose }: Sideba
   const realtimeStatus = useSignalRStatus(HUBS.devices)
   const mirrorWebSocketStatus = useDeviceMirrorWebSocketStatus()
   const [rebootModem, { isLoading: modemRebooting }] = useRebootModemMutation()
+  const { data: modemAutoReboot, isLoading: modemAutoRebootLoading } = useGetModemAutoRebootQuery()
+  const [setModemAutoReboot, { isLoading: modemAutoRebootUpdating }] = useSetModemAutoRebootMutation()
   const [rebootConfirmOpen, setRebootConfirmOpen] = useState(false)
 
   const confirmReboot = async () => {
@@ -134,15 +138,34 @@ export default function Sidebar({ collapsed, mobileOpen, onMobileClose }: Sideba
               <SystemStatusRow label="Device" meta={mirrorStatusMeta} />
               <SystemStatusRow label="Notify" meta={signalRStatusMeta} />
               <div className="flex items-center justify-between gap-3">
+                <Tooltip title="Tắt để node Wi-Fi vẫn báo lỗi nhưng không tự reboot modem.">
+                  <span className="text-sm font-semibold text-[var(--text-primary)]">Auto Reboot</span>
+                </Tooltip>
+                <Switch
+                  size="small"
+                  aria-label="Bật hoặc tắt tự reboot modem khi workflow gặp lỗi Wi-Fi"
+                  checked={modemAutoReboot?.enabled ?? true}
+                  loading={modemAutoRebootLoading || modemAutoRebootUpdating}
+                  onChange={(enabled) => {
+                    void setModemAutoReboot(enabled)
+                      .unwrap()
+                      .catch((error) => notiError(error, 'Không thể cập nhật tự reboot modem'))
+                  }}
+                />
+              </div>
+              <div className="flex items-center justify-between gap-3">
                 <span className="text-sm font-semibold text-[var(--text-primary)]">Reboot WF</span>
-                <button
-                  type="button"
-                  disabled={modemRebooting}
-                  className="rounded-lg border border-[#AAD6FF] bg-white px-3 py-1 text-sm font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-50"
-                  onClick={() => setRebootConfirmOpen(true)}
-                >
-                  {modemRebooting ? 'Đang reboot...' : 'Reboot'}
-                </button>
+                <Tooltip title="Reboot modem WF ngay">
+                  <button
+                    type="button"
+                    aria-label="Reboot modem WF ngay"
+                    disabled={modemRebooting}
+                    className="flex h-7 w-7 items-center justify-center text-blue-700 transition-transform duration-500 enabled:hover:rotate-180 disabled:opacity-50"
+                    onClick={() => setRebootConfirmOpen(true)}
+                  >
+                    <ReloadOutlined spin={modemRebooting} />
+                  </button>
+                </Tooltip>
               </div>
               <div className="flex items-center justify-between gap-3">
                 <Tooltip title="Tắt để vòng lặp dùng luồng mặc định thay vì luồng được gán theo tên lượt. Có hiệu lực từ lượt kế tiếp.">
