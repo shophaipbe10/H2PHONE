@@ -319,58 +319,43 @@ export default function LinkQuotaStatisticsPage() {
         </div>
       ) : selectedRunType === 'no_reg' ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {resolvedData.links.map((link, linkIndex) => {
-            const isExpanded = expandedLinkUrl === link.url
-            return (
-              <section
-                key={link.url}
-                className="min-w-0 overflow-hidden rounded-2xl border border-[#AAD6FF] bg-white shadow-[0px_4px_4px_0px_#ACC9FF99]"
-              >
-                <div
-                  role="button"
-                  tabIndex={0}
-                  aria-expanded={isExpanded}
-                  onClick={() => toggleLink(link.url)}
-                  onKeyDown={(event) => handleLinkHeaderKeyDown(event, link.url)}
-                  className="cursor-pointer p-4 outline-none transition hover:bg-blue-50/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500"
-                >
-                  <div className="flex min-w-0 items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="text-xs font-semibold uppercase tracking-wide text-blue-600">Link {linkIndex + 1}</div>
-                      <div className="mt-1 break-all font-mono text-sm font-semibold text-[var(--text-primary)]">{link.url}</div>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <ProgressPercentBadge completed={link.completed} target={link.target} />
-                      <DownOutlined className={`text-sm text-blue-600 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`} />
-                    </div>
+          {resolvedData.links.map((link, linkIndex) => (
+            <section
+              key={link.url}
+              className="min-w-0 overflow-hidden rounded-2xl border border-[#AAD6FF] bg-white shadow-[0px_4px_4px_0px_#ACC9FF99]"
+            >
+              <div className="p-4">
+                <div className="flex min-w-0 items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold uppercase tracking-wide text-blue-600">Link {linkIndex + 1}</div>
+                    <div className="mt-1 break-all font-mono text-sm font-semibold text-[var(--text-primary)]">{link.url}</div>
                   </div>
-
-                  <ProgressBar completed={link.completed} target={link.target} className="mt-3" />
+                  <div className="flex shrink-0 items-center gap-2">
+                    {targetEditButton(link.url, link.target)}
+                    <ProgressPercentBadge completed={link.completed} target={link.target} />
+                  </div>
                 </div>
 
-                {isExpanded && (
-                  <div className="border-t border-[#AAD6FF] p-4">
-                    <div className="grid grid-cols-2 gap-3 min-[420px]:grid-cols-4 md:grid-cols-2 xl:grid-cols-4">
-                      {[
-                        { label: 'Mục tiêu', value: link.target, className: 'border-violet-200 bg-violet-50 text-violet-950', editable: true },
-                        { label: 'Hoàn thành', value: link.completed, className: 'border-emerald-200 bg-emerald-50 text-emerald-950' },
-                        { label: 'Giữ chỗ', value: link.reserved, className: 'border-amber-200 bg-amber-50 text-amber-950' },
-                        { label: 'Còn lại', value: link.remaining, className: 'border-blue-200 bg-blue-50 text-blue-950' },
-                      ].map((item) => (
-                        <div key={item.label} className={`rounded-xl border p-3 text-center ${item.className}`}>
-                          <div className="flex items-center justify-center gap-1.5 text-xs text-[var(--text-tertiary)]">
-                            <span>{item.label}</span>
-                            {item.editable && targetEditButton(link.url, link.target)}
-                          </div>
-                          <div className="mt-1 text-lg font-bold tabular-nums">{item.value}</div>
-                        </div>
-                      ))}
+                <ProgressBar completed={link.completed} target={link.target} className="mt-3" />
+              </div>
+
+              <div className="border-t border-[#AAD6FF] p-4">
+                <div className="grid grid-cols-2 gap-3 min-[420px]:grid-cols-4 md:grid-cols-2 xl:grid-cols-4">
+                  {[
+                    { label: 'Mục tiêu', value: link.target, className: 'border-violet-200 bg-violet-50 text-violet-950' },
+                    { label: 'Hoàn thành', value: link.completed, className: 'border-emerald-200 bg-emerald-50 text-emerald-950' },
+                    { label: 'Giữ chỗ', value: link.reserved, className: 'border-amber-200 bg-amber-50 text-amber-950' },
+                    { label: 'Còn lại', value: link.remaining, className: 'border-blue-200 bg-blue-50 text-blue-950' },
+                  ].map((item) => (
+                    <div key={item.label} className={`rounded-xl border p-3 text-center ${item.className}`}>
+                      <div className="text-xs text-[var(--text-tertiary)]">{item.label}</div>
+                      <div className="mt-1 text-lg font-bold tabular-nums">{item.value}</div>
                     </div>
-                  </div>
-                )}
-              </section>
-            )
-          })}
+                  ))}
+                </div>
+              </div>
+            </section>
+          ))}
         </div>
       ) : (
         <div className="flex flex-col gap-5">
