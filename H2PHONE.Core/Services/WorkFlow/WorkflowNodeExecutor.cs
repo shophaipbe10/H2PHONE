@@ -113,6 +113,10 @@ namespace H2PHONE.Core.Services.WorkFlow
                     );
                     return;
 
+                case "check_apk_download":
+                    RunCheckApkDownloadNode(deviceId, node, variables);
+                    return;
+
                 case "touch":
                     RunTouchNode(
                         deviceId,
@@ -792,6 +796,33 @@ namespace H2PHONE.Core.Services.WorkFlow
                 deviceId,
                 config.KeyCode
             );
+        }
+
+        private static void RunCheckApkDownloadNode(
+            string deviceId,
+            WorkflowNodeRequest node,
+            Dictionary<string, object?> variables
+        )
+        {
+            CheckApkDownloadConfig? config = WorkflowNodeConfigParser
+                .Parse<CheckApkDownloadConfigWrapper>(node)?.CheckApkDownload;
+            string fileName = WorkflowVariableHelper
+                .ReplaceVariables(config?.FileName, variables).Trim();
+
+            if (string.IsNullOrWhiteSpace(fileName))
+                throw new InvalidOperationException("Chưa nhập tên file APK cần kiểm tra.");
+
+            string output = ADBService.GetNotificationDump(deviceId);
+            // Match the notification title, not a channel name or another notification's progress.
+            bool found = output.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None)
+                .Any(line => Regex.IsMatch(
+                    line,
+                    @"^\s*android\.title=String \(" + Regex.Escape(fileName) + @"\)\s*$",
+                    RegexOptions.IgnoreCase
+                ));
+
+            if (!found)
+                throw new InvalidOperationException($"Không thấy thông báo tải {fileName} trên thiết bị.");
         }
 
         private static void RunShellNode(

@@ -71,6 +71,11 @@ export const ADB_NODE_OPTIONS: {
     icon: <AppstoreAddOutlined />,
   },
   {
+    type: 'check_apk_download',
+    label: 'Kiểm tra tải APK',
+    icon: <DownloadOutlined />,
+  },
+  {
     type: 'touch',
     label: 'Chạm tọa độ',
     icon: <AimOutlined />,
@@ -199,6 +204,10 @@ export const DEFAULT_NODE_CONFIG: Record<AdbNodeType, any> = {
     installApp: {
       apkPath: '',
     },
+  },
+  check_apk_download: {
+    delaySeconds: 0,
+    checkApkDownload: { fileName: '' },
   },
 
   touch: {

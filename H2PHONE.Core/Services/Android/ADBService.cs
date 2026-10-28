@@ -2494,6 +2494,11 @@ namespace H2PHONE.Core.Services.Android
                 );
         }
 
+        public static string GetNotificationDump(string deviceId)
+        {
+            return RunDeviceCommand("shell dumpsys notification --noredact", deviceId);
+        }
+
         public static void UninstallPackageInTWRP(string package, string deviceId, int version = 10)
         {
             if (!string.IsNullOrEmpty(package))

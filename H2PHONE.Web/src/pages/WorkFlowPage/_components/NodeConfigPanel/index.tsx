@@ -904,6 +904,21 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
               </div>
             )}
 
+            {nodeType === 'check_apk_download' && (
+              <div className="flex flex-col gap-4">
+                <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
+                  Nếu thấy thông báo của file APK đang tải hoặc đã tải xong, workflow tiếp tục. Nếu không thấy, node báo lỗi; bật tùy chọn
+                  “Lỗi” để chạy lượt lặp mới.
+                </div>
+                <FloatingField
+                  name={['checkApkDownload', 'fileName']}
+                  label="Tên file APK (ví dụ ABC.apk)"
+                  required
+                  style={STYLES.DEFAULT}
+                />
+              </div>
+            )}
+
             {nodeType === 'set_proxy' && (
               <div className="flex flex-col gap-4">
                 <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">

@@ -6,6 +6,7 @@ export type AdbNodeType =
   | 'save_data'
   | 'workflow_cycle'
   | 'install_app'
+  | 'check_apk_download'
   | 'touch'
   | 'click_element'
   | 'extract_element'
@@ -174,6 +175,10 @@ export type InstallAppConfig = {
   apkPath?: string
 }
 
+export type CheckApkDownloadConfig = {
+  fileName?: string
+}
+
 export type AdbNodeConfig = {
   /** Node cụ thể dùng để xác nhận hoàn thành một lượt workflow con. */
   isCycleCompletionNode?: boolean
@@ -210,6 +215,7 @@ export type AdbNodeConfig = {
 
   /** Install App */
   installApp?: InstallAppConfig
+  checkApkDownload?: CheckApkDownloadConfig
 
   /** Touch */
   x?: number

@@ -50,6 +50,16 @@
         public string? ApkPath { get; set; }
     }
 
+    public class CheckApkDownloadConfigWrapper : NodeBaseConfig
+    {
+        public CheckApkDownloadConfig? CheckApkDownload { get; set; }
+    }
+
+    public class CheckApkDownloadConfig
+    {
+        public string? FileName { get; set; }
+    }
+
     public class SetProxyConfigWrapper : NodeBaseConfig
     {
         public SetProxyConfig? SetProxy { get; set; }
