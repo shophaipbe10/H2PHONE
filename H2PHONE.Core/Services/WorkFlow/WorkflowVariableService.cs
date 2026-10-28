@@ -13,6 +13,22 @@ namespace H2PHONE.Core.Services.WorkFlow
 {
     public sealed class WorkflowVariableService
     {
+        private static void TrackProvider(Dictionary<string, object?> variables, string name)
+        {
+            if (!variables.TryGetValue("cycleProviderNames", out object? value) ||
+                value is not List<string> names)
+            {
+                names = new List<string>();
+                variables["cycleProviderNames"] = names;
+            }
+
+            if (!string.IsNullOrWhiteSpace(name) &&
+                !names.Contains(name, StringComparer.OrdinalIgnoreCase))
+            {
+                names.Add(name);
+            }
+        }
+
         private static readonly HttpClient HttpClient = new();
         private readonly ConcurrentDictionary<string, int> _gmailOtpFailedCycles =
             new(StringComparer.OrdinalIgnoreCase);
@@ -211,6 +227,7 @@ namespace H2PHONE.Core.Services.WorkFlow
 
             variables["proxyProviderName"] =
                 provider.Name;
+            TrackProvider(variables, provider.Name);
 
             variables["proxyProviderApiKeyId"] =
                 result.ProviderApiKey.Id;
@@ -301,6 +318,7 @@ namespace H2PHONE.Core.Services.WorkFlow
 
             variables["providerName"] =
                 provider.Name;
+            TrackProvider(variables, provider.Name);
         }
 
         private async Task GetPhoneOtpAsync(
@@ -390,6 +408,7 @@ namespace H2PHONE.Core.Services.WorkFlow
 
             variables["providerName"] =
                 provider.Name;
+            TrackProvider(variables, provider.Name);
         }
 
         private async Task GetGmailAsync(
@@ -512,6 +531,7 @@ namespace H2PHONE.Core.Services.WorkFlow
 
             variables["providerName"] =
                 provider.Name;
+            TrackProvider(variables, provider.Name);
         }
 
         private async Task GetGmailOtpAsync(
@@ -639,6 +659,7 @@ namespace H2PHONE.Core.Services.WorkFlow
 
             variables["providerName"] =
                 provider.Name;
+            TrackProvider(variables, provider.Name);
         }
 
 

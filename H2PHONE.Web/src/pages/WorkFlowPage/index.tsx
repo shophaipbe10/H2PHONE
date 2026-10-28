@@ -485,10 +485,13 @@ export default function WorkFlowPage() {
 
     clipboard.pasteCount += 1
     const pasteOffset = clipboard.pasteCount * 40
-    const copyBatchId = Date.now().toString(36)
+    const usedNodeIds = new Set(nodesRef.current.map((node) => node.id))
+    let nextTimestamp = Date.now()
     const copiedNodeIds = new Map<string, string>()
-    const copiedNodes = clipboard.nodes.map((node, index) => {
-      const nextId = `${node.id}_copy_${copyBatchId}_${index}`
+    const copiedNodes = clipboard.nodes.map((node) => {
+      let nextId = `${node.data.type}_${nextTimestamp++}`
+      while (usedNodeIds.has(nextId)) nextId = `${node.data.type}_${nextTimestamp++}`
+      usedNodeIds.add(nextId)
       copiedNodeIds.set(node.id, nextId)
 
       return {

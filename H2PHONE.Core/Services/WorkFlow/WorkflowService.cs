@@ -1086,6 +1086,10 @@ namespace H2PHONE.Core.Services.WorkFlow
                             reservation.Url,
                             progress,
                             telegramProgressInterval,
+                            childVariables.TryGetValue("cycleProviderNames", out object? providerNamesValue) &&
+                                providerNamesValue is List<string> providerNames
+                                ? providerNames
+                                : Array.Empty<string>(),
                             cancellationToken
                         );
                     }

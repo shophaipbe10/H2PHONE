@@ -76,6 +76,7 @@ namespace H2PHONE.Core.Services.Notifications
             string activeLink,
             IReadOnlyCollection<LinkQuotaService.ProgressSnapshot> linkProgress,
             int completedCycleCount,
+            IReadOnlyCollection<string> providerNames,
             CancellationToken cancellationToken = default
         )
         {
@@ -92,6 +93,7 @@ namespace H2PHONE.Core.Services.Notifications
                 $"Device: {deviceId}",
                 $"Node: {node.ActionText.Trim()}",
                 $"Link vừa chạy: {activeLink}",
+                $"Provider: {(providerNames.Count == 0 ? "--" : string.Join(", ", providerNames))}",
                 "Thống kê toàn bộ link:"
             ];
             messageLines.AddRange(
