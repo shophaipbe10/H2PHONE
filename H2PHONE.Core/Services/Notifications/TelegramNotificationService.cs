@@ -42,6 +42,15 @@ namespace H2PHONE.Core.Services.Notifications
             string actionText = string.IsNullOrWhiteSpace(node.ActionText)
                 ? "(không có nội dung)"
                 : node.ActionText.Trim();
+            bool isApkDownloadNode = string.Equals(
+                node.Type, "check_apk_download", StringComparison.OrdinalIgnoreCase
+            );
+            if (isApkDownloadNode)
+                actionText = "Kiểm tra tải APK";
+            string errorText = isApkDownloadNode &&
+                exception.Message.StartsWith("Không thấy thông báo tải ", StringComparison.Ordinal)
+                ? "Không thấy thông báo tải APP"
+                : exception.Message;
             List<string> messageLines =
             [
                 "🚨 H2 PHONE - Node chạy lỗi",
@@ -49,7 +58,7 @@ namespace H2PHONE.Core.Services.Notifications
                 $"Node: {actionText}",
                 $"Loại: {node.Type}",
                 $"Node ID: {node.Id}",
-                $"Lỗi: {exception.Message}"
+                $"Lỗi: {errorText}"
             ];
 
             string? linkCode = GetVariableText(variables, "linkCode");
@@ -67,7 +76,7 @@ namespace H2PHONE.Core.Services.Notifications
                 endpoint,
                 new
                 {
-                    chat_id = string.Equals(node.Type, "check_apk_download", StringComparison.OrdinalIgnoreCase)
+                    chat_id = isApkDownloadNode
                         ? ApkChatId.Trim()
                         : SystemChatId.Trim(),
                     text = message
