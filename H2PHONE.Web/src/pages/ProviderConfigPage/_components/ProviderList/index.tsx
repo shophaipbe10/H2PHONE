@@ -79,7 +79,7 @@ export default function ProviderList({ title, description, type }: Props) {
 function ProviderFields({ type, fieldName, index, onRemove }: ProviderFieldsProps) {
   const form = Form.useFormInstance<ProviderConfig>()
   const { confirmDelete } = useDeleteConfirmAction()
-  const [expanded, setExpanded] = useState(index === 0)
+  const [expanded, setExpanded] = useState(false)
 
   const providerName = Form.useWatch([type, 'providers', fieldName, 'name'], form)
   const providerEnabled = Form.useWatch([type, 'providers', fieldName, 'enabled'], form)

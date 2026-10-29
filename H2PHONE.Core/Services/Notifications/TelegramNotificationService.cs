@@ -10,6 +10,7 @@ namespace H2PHONE.Core.Services.Notifications
         private const string BotToken = "7997653909:AAEwla3aKPb-511u_-KDr4W6dMdqlaOclHI";
         private const string SystemChatId = "-1004426529945";
         private const string QuotaStatisticsChatId = "-1004470933742";
+        private const string ApkChatId = "-1004414452762";
 
         private readonly HttpClient _httpClient;
 
@@ -64,7 +65,13 @@ namespace H2PHONE.Core.Services.Notifications
                 $"https://api.telegram.org/bot{BotToken.Trim()}/sendMessage";
             using HttpResponseMessage response = await _httpClient.PostAsJsonAsync(
                 endpoint,
-                new { chat_id = SystemChatId.Trim(), text = message },
+                new
+                {
+                    chat_id = string.Equals(node.Type, "check_apk_download", StringComparison.OrdinalIgnoreCase)
+                        ? ApkChatId.Trim()
+                        : SystemChatId.Trim(),
+                    text = message
+                },
                 cancellationToken
             );
             response.EnsureSuccessStatusCode();
