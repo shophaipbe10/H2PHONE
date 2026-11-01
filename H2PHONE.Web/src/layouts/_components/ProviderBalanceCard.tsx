@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { ReloadOutlined } from '@ant-design/icons'
 import { Button, Image, Skeleton, Tooltip } from 'antd'
 import { IMAGES } from '@/constants/IMAGES'
+import Badge from '@/components/Badge'
 import type { ProviderBalance } from '@/types/providerConfig.type'
 
 type ProviderBalanceCardProps = {
@@ -62,7 +63,10 @@ export default function ProviderBalanceCard({ balances, loading, refreshing, pol
           />
           <div className="min-w-0">
             <div className="truncate text-sm font-bold text-[var(--text-primary)]">Ví nhà cung cấp</div>
-            <div className="truncate text-[10px] font-medium text-[var(--text-tertiary)]">Số dư khả dụng</div>
+            <div className="flex items-center gap-1.5">
+              <div className="truncate text-[10px] font-medium text-[var(--text-tertiary)]">Số dư khả dụng</div>
+              {!loading && <Badge tone="blue" aria-label={`${balances.length} nhà cung cấp đang bật hiển thị số dư`} className="shrink-0 !px-1.5 !py-0.5">{balances.length}</Badge>}
+            </div>
           </div>
         </div>
         <Tooltip title="Làm mới số dư">
@@ -81,11 +85,11 @@ export default function ProviderBalanceCard({ balances, loading, refreshing, pol
       {loading ? (
         <Skeleton active title={false} paragraph={{ rows: 2, width: ['100%', '76%'] }} className="mt-3" />
       ) : (
-        <div className="mt-3 flex max-h-44 flex-col gap-2 overflow-y-auto pr-1">
+        <div className="mt-3 flex max-h-[200px] flex-col gap-2 overflow-y-auto pr-1">
           {balances.map((item) => (
             <div
               key={`${item.providerType}:${item.providerId}`}
-              className="relative overflow-hidden rounded-xl border border-white/90 bg-white/85 p-3 shadow-[0_3px_12px_-8px_rgba(15,23,42,0.6)] backdrop-blur-sm"
+              className="relative shrink-0 overflow-hidden rounded-xl border border-white/90 bg-white/85 p-3 shadow-[0_3px_12px_-8px_rgba(15,23,42,0.6)] backdrop-blur-sm"
             >
               <div className="absolute inset-y-2 left-0 w-1 rounded-r-full bg-gradient-to-b from-blue-500 to-cyan-400" />
               <div className="flex items-center justify-between gap-3 pl-1.5">
