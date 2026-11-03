@@ -60,19 +60,42 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
             for (int scrollAttempt = 0; scrollAttempt <= safeMaxScrollAttempts; scrollAttempt++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                DateTime viewportStartedAt = DateTime.UtcNow;
                 string lastXml = string.Empty;
                 string? lastDumpError = null;
-                bool receivedHierarchy = false;
+                bool receivedDumpHierarchy = false;
+                bool receivedActivityHierarchy = false;
 
-                // Retry tìm trong viewport hiện tại cho tới hết timeout. Chỉ sau
-                // đó mới cuộn, tránh mỗi lần dump UI lại trở thành một lần cuộn.
-                while ((DateTime.UtcNow - viewportStartedAt).TotalSeconds < safeTimeoutSeconds)
+                if (normalizedBy is "resourceId" or "resourceIdContains")
                 {
+                    DateTime activityStartedAt = DateTime.UtcNow;
+                    while ((DateTime.UtcNow - activityStartedAt).TotalSeconds < safeTimeoutSeconds)
+                    {
+                        (bool hierarchyAvailable, ElementBounds? activityBounds) = await FindResourceIdInActivityDumpAsync(
+                            deviceId,
+                            normalizedBy,
+                            normalizedValue,
+                            cancellationToken
+                        );
+                        if (activityBounds != null)
+                        {
+                            return activityBounds;
+                        }
+                        if (!hierarchyAvailable) break;
+                        receivedActivityHierarchy = true;
+                        await Task.Delay(FindRetryDelayMilliseconds, cancellationToken);
+                    }
+                }
+
+                // Cây View không có ID hoặc không đọc được: thử uiautomator dump
+                // thêm một lượt trước khi báo lỗi hoặc cuộn sang vị trí tiếp theo.
+                DateTime dumpDeadline = DateTime.UtcNow.AddSeconds(safeTimeoutSeconds);
+                while (DateTime.UtcNow < dumpDeadline)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
                     try
                     {
-                        lastXml = await DumpUiXmlAsync(deviceId, cancellationToken);
-                        receivedHierarchy = true;
+                        lastXml = await DumpUiXmlAsync(deviceId, cancellationToken, dumpDeadline);
+                        receivedDumpHierarchy = true;
                     }
                     catch (Exception ex) when (ex is InvalidOperationException or TimeoutException)
                     {
@@ -95,10 +118,13 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
                     await Task.Delay(FindRetryDelayMilliseconds, cancellationToken);
                 }
 
-                if (!receivedHierarchy)
+                if (!receivedDumpHierarchy)
                 {
                     throw new InvalidOperationException(
-                        $"Không lấy được UI hierarchy trên thiết bị {deviceId}: {lastDumpError}"
+                        receivedActivityHierarchy
+                            ? $"Không thấy {normalizedBy}={normalizedValue} trong cây View; " +
+                              $"uiautomator dump cũng thất bại trên thiết bị {deviceId}: {lastDumpError}"
+                            : $"Không lấy được UI hierarchy trên thiết bị {deviceId}: {lastDumpError}"
                     );
                 }
 
@@ -123,6 +149,103 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
             }
 
             return null;
+        }
+
+        private static async Task<(bool HierarchyAvailable, ElementBounds? Bounds)> FindResourceIdInActivityDumpAsync(
+            string deviceId,
+            string by,
+            string value,
+            CancellationToken cancellationToken
+        )
+        {
+            try
+            {
+                string window = await ADBCommandService.ExecuteAdbAsync(
+                    deviceId, ["shell", "dumpsys", "window"], 5000, cancellationToken
+                );
+                Match focus = Regex.Match(
+                    window,
+                    @"mCurrentFocus=Window\{[^\r\n]*?\s(?<package>[\w.]+)/"
+                );
+                if (!focus.Success) return (false, null);
+
+                string packageName = focus.Groups["package"].Value;
+                string output = await ADBCommandService.ExecuteAdbAsync(
+                    deviceId, ["shell", "dumpsys", "activity", "top"], 10000, cancellationToken
+                );
+                return FindResourceIdInActivityDump(output, packageName, by, value);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or TimeoutException)
+            {
+                return (false, null);
+            }
+        }
+
+        private static (bool HierarchyAvailable, ElementBounds? Bounds) FindResourceIdInActivityDump(
+            string output,
+            string packageName,
+            string by,
+            string value
+        )
+        {
+            string[] lines = output.Split('\n');
+            int activityStart = -1;
+            int activityEnd = lines.Length;
+            for (int index = 0; index < lines.Length; index++)
+            {
+                if (!lines[index].TrimStart().StartsWith("ACTIVITY ", StringComparison.Ordinal)) continue;
+                if (activityStart >= 0) activityEnd = index;
+                if (lines[index].Contains($"ACTIVITY {packageName}/", StringComparison.Ordinal))
+                {
+                    activityStart = index;
+                    activityEnd = lines.Length;
+                }
+            }
+            if (activityStart < 0) return (false, null);
+
+            int hierarchyStart = Array.FindIndex(
+                lines, activityStart, activityEnd - activityStart,
+                line => line.Trim().Equals("View Hierarchy:", StringComparison.Ordinal)
+            );
+            if (hierarchyStart < 0) return (false, null);
+
+            List<(int Indent, int X, int Y, bool Visible)> ancestors = [];
+            for (int index = hierarchyStart + 1; index < activityEnd; index++)
+            {
+                string line = lines[index];
+                if (!line.Contains('{')) continue;
+
+                int indent = line.Length - line.TrimStart().Length;
+                while (ancestors.Count > 0 && ancestors[^1].Indent >= indent)
+                    ancestors.RemoveAt(ancestors.Count - 1);
+
+                Match view = Regex.Match(
+                    line,
+                    @"\{[0-9a-fA-F]+\s+(?<visibility>[VIG])\S*\s+.*?\s+(?<x1>-?\d+),(?<y1>-?\d+)-(?<x2>-?\d+),(?<y2>-?\d+)"
+                );
+                if (!view.Success) continue;
+
+                int parentX = ancestors.Count > 0 ? ancestors[^1].X : 0;
+                int parentY = ancestors.Count > 0 ? ancestors[^1].Y : 0;
+                bool parentVisible = ancestors.Count == 0 || ancestors[^1].Visible;
+                int x1 = parentX + int.Parse(view.Groups["x1"].Value);
+                int y1 = parentY + int.Parse(view.Groups["y1"].Value);
+                int x2 = parentX + int.Parse(view.Groups["x2"].Value);
+                int y2 = parentY + int.Parse(view.Groups["y2"].Value);
+                bool visible = parentVisible && view.Groups["visibility"].Value == "V" && x2 > x1 && y2 > y1;
+                ancestors.Add((indent, x1, y1, visible));
+                if (!visible) continue;
+
+                Match resourceId = Regex.Match(line, @"\s(?<id>(?:app|android):id/[\w.]+)");
+                if (!resourceId.Success) continue;
+                string fullId = resourceId.Groups["id"].Value.Replace("app:id/", $"{packageName}:id/");
+                bool matched = by == "resourceId"
+                    ? fullId.Equals(value, StringComparison.OrdinalIgnoreCase)
+                    : fullId.Contains(value, StringComparison.OrdinalIgnoreCase);
+                if (matched) return (true, new ElementBounds { X1 = x1, Y1 = y1, X2 = x2, Y2 = y2 });
+            }
+
+            return (true, null);
         }
 
         private static ElementBounds? FindScrollBounds(string xml)
@@ -253,9 +376,18 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
                 .FirstOrDefault(item => IsElementEnabled(item) && IsElementMatched(item, by, value));
         }
 
+        private static int RemainingTimeoutMilliseconds(DateTime? deadlineUtc, int maxMilliseconds)
+        {
+            if (deadlineUtc == null) return maxMilliseconds;
+            int remaining = (int)(deadlineUtc.Value - DateTime.UtcNow).TotalMilliseconds;
+            if (remaining <= 0) throw new TimeoutException("Hết thời gian lấy UI hierarchy.");
+            return Math.Min(maxMilliseconds, remaining);
+        }
+
         private static async Task<string> DumpUiXmlAsync(
             string deviceId,
-            CancellationToken cancellationToken
+            CancellationToken cancellationToken,
+            DateTime? deadlineUtc = null
         )
         {
             const string dumpFilePath = "/sdcard/window_dump.xml";
@@ -275,7 +407,7 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
                             compressed
                                 ? ["shell", "uiautomator", "dump", "--compressed", dumpFilePath]
                                 : ["shell", "uiautomator", "dump", dumpFilePath],
-                            15000,
+                            RemainingTimeoutMilliseconds(deadlineUtc, 15000),
                             cancellationToken
                         );
 
@@ -312,7 +444,7 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
                     string output = await ADBCommandService.ExecuteAdbAsync(
                         deviceId,
                         ["shell", "cat", dumpFilePath],
-                        5000,
+                        RemainingTimeoutMilliseconds(deadlineUtc, 5000),
                         cancellationToken
                     );
 
