@@ -165,9 +165,11 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
                 );
                 Match focus = Regex.Match(
                     window,
-                    @"mCurrentFocus=Window\{[^\r\n]*?\s(?<package>[\w.]+)/"
+                    @"mCurrentFocus=Window\{(?<hash>[0-9a-fA-F]+)[^\r\n]*?\s(?<package>[\w.]+)/"
                 );
                 if (!focus.Success) return (false, null);
+                if (!IsFocusedBaseApplicationWindow(window, focus.Groups["hash"].Value))
+                    return (false, null);
 
                 string packageName = focus.Groups["package"].Value;
                 string output = await ADBCommandService.ExecuteAdbAsync(
@@ -179,6 +181,19 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
             {
                 return (false, null);
             }
+        }
+
+        private static bool IsFocusedBaseApplicationWindow(string windowDump, string windowHash)
+        {
+            Match windowBlock = Regex.Match(
+                windowDump,
+                $@"Window #\d+ Window\{{{Regex.Escape(windowHash)}\s[^\r\n]*\}}:[\s\S]*?(?=Window #\d+ Window\{{|$)"
+            );
+            if (!windowBlock.Success) return false;
+
+            Match windowType = Regex.Match(windowBlock.Value, @"\bmAttrs=\{[\s\S]*?\bty=(?<type>[A-Z_0-9]+)");
+            return windowType.Success &&
+                windowType.Groups["type"].Value.Equals("BASE_APPLICATION", StringComparison.Ordinal);
         }
 
         private static (bool HierarchyAvailable, ElementBounds? Bounds) FindResourceIdInActivityDump(
