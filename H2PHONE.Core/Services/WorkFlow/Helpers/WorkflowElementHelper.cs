@@ -1,6 +1,5 @@
 ﻿using H2PHONE.Core.Models.WorkFlow;
 using H2PHONE.Core.Services.Android;
-using H2PHONE.Core.Services.Files;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using System.Xml.XPath;
@@ -63,12 +62,24 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
                 cancellationToken.ThrowIfCancellationRequested();
                 DateTime viewportStartedAt = DateTime.UtcNow;
                 string lastXml = string.Empty;
+                string? lastDumpError = null;
+                bool receivedHierarchy = false;
 
                 // Retry tìm trong viewport hiện tại cho tới hết timeout. Chỉ sau
                 // đó mới cuộn, tránh mỗi lần dump UI lại trở thành một lần cuộn.
                 while ((DateTime.UtcNow - viewportStartedAt).TotalSeconds < safeTimeoutSeconds)
                 {
-                    lastXml = await DumpUiXmlAsync(deviceId, cancellationToken);
+                    try
+                    {
+                        lastXml = await DumpUiXmlAsync(deviceId, cancellationToken);
+                        receivedHierarchy = true;
+                    }
+                    catch (Exception ex) when (ex is InvalidOperationException or TimeoutException)
+                    {
+                        lastDumpError = ex.Message;
+                        await Task.Delay(FindRetryDelayMilliseconds, cancellationToken);
+                        continue;
+                    }
 
                     ElementBounds? bounds = FindElementBounds(
                         lastXml,
@@ -82,6 +93,13 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
                     }
 
                     await Task.Delay(FindRetryDelayMilliseconds, cancellationToken);
+                }
+
+                if (!receivedHierarchy)
+                {
+                    throw new InvalidOperationException(
+                        $"Không lấy được UI hierarchy trên thiết bị {deviceId}: {lastDumpError}"
+                    );
                 }
 
                 if (scrollAttempt < safeMaxScrollAttempts)
@@ -152,10 +170,25 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
 
             double safeTimeoutSeconds = timeoutSeconds > 0 ? timeoutSeconds : DefaultTimeoutSeconds;
             DateTime startedAt = DateTime.UtcNow;
+            string? lastDumpError = null;
+            bool receivedHierarchy = false;
             while ((DateTime.UtcNow - startedAt).TotalSeconds < safeTimeoutSeconds)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                XElement? element = FindElement(DumpDocument(await DumpUiXmlAsync(deviceId, cancellationToken)), normalizedBy, normalizedValue);
+                string xml;
+                try
+                {
+                    xml = await DumpUiXmlAsync(deviceId, cancellationToken);
+                    receivedHierarchy = true;
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or TimeoutException)
+                {
+                    lastDumpError = ex.Message;
+                    await Task.Delay(FindRetryDelayMilliseconds, cancellationToken);
+                    continue;
+                }
+
+                XElement? element = FindElement(DumpDocument(xml), normalizedBy, normalizedValue);
                 if (element != null)
                 {
                     string elementText = element.Attribute("text")?.Value ?? string.Empty;
@@ -165,6 +198,13 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
                 }
 
                 await Task.Delay(FindRetryDelayMilliseconds, cancellationToken);
+            }
+
+            if (!receivedHierarchy)
+            {
+                throw new InvalidOperationException(
+                    $"Không lấy được UI hierarchy trên thiết bị {deviceId}: {lastDumpError}"
+                );
             }
 
             return null;
@@ -218,25 +258,45 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
             CancellationToken cancellationToken
         )
         {
-            const string dumpFilePath =
-                "/sdcard/window_dump.xml";
-            ADBService.CreateTempFolder(deviceId);
-            string localDumpFilePath = AppStoragePathService.Default.GetPath(
-                deviceId,
-                "window_dump.xml"
-            );
+            const string dumpFilePath = "/sdcard/window_dump.xml";
 
             try
             {
-                ADBService.ShellNoReturn(
-                    deviceId,
-                    $"rm -f {dumpFilePath}"
-                );
+                ADBService.ShellNoReturn(deviceId, $"rm -f {dumpFilePath}");
 
-                ADBService.ShellNoReturn(
-                    deviceId,
-                    $"uiautomator dump {dumpFilePath}"
-                );
+                string? dumpError = null;
+                bool dumpSucceeded = false;
+                foreach (bool compressed in new[] { false, true })
+                {
+                    try
+                    {
+                        string dumpOutput = await ADBCommandService.ExecuteAdbAsync(
+                            deviceId,
+                            compressed
+                                ? ["shell", "uiautomator", "dump", "--compressed", dumpFilePath]
+                                : ["shell", "uiautomator", "dump", dumpFilePath],
+                            15000,
+                            cancellationToken
+                        );
+
+                        if (dumpOutput.Contains("dumped to:", StringComparison.OrdinalIgnoreCase))
+                        {
+                            dumpSucceeded = true;
+                            break;
+                        }
+
+                        dumpError = dumpOutput;
+                    }
+                    catch (Exception ex) when (ex is InvalidOperationException or TimeoutException)
+                    {
+                        dumpError = ex.Message;
+                    }
+                }
+
+                if (!dumpSucceeded)
+                {
+                    throw new InvalidOperationException($"uiautomator dump không hoàn tất: {dumpError}");
+                }
 
                 for (
                     int retry = 0;
@@ -249,9 +309,11 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
                         cancellationToken
                     );
 
-                    string output = ADBService.Shell(
+                    string output = await ADBCommandService.ExecuteAdbAsync(
                         deviceId,
-                        $"cat {dumpFilePath}"
+                        ["shell", "cat", dumpFilePath],
+                        5000,
+                        cancellationToken
                     );
 
                     string xml = ExtractHierarchyXml(
@@ -260,30 +322,17 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
 
                     if (!string.IsNullOrWhiteSpace(xml))
                     {
-                        await File.WriteAllTextAsync(
-                            localDumpFilePath,
-                            xml,
-                            cancellationToken
-                        );
-
-                        return await File.ReadAllTextAsync(
-                            localDumpFilePath,
-                            cancellationToken
-                        );
+                        return xml;
                     }
                 }
 
-                return string.Empty;
+                throw new InvalidOperationException("uiautomator dump đã chạy nhưng không đọc được XML hợp lệ.");
             }
             finally
             {
                 ADBService.ShellNoReturn(
                     deviceId,
                     $"rm -f {dumpFilePath}"
-                );
-                ADBService.DeleteTempFile(
-                    deviceId,
-                    "window_dump.xml"
                 );
             }
         }

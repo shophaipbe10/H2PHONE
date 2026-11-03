@@ -282,6 +282,21 @@ function DeviceMirrorCard({
     if (!active || !firstPoint || !lastPoint) return
 
     if (Math.hypot(lastPoint.x - firstPoint.x, lastPoint.y - firstPoint.y) < 12) {
+      const holdDuration = Math.round(lastPoint.time - firstPoint.time)
+      if (holdDuration >= 500) {
+        if (tapTimer.current) clearTimeout(tapTimer.current)
+        tapTimer.current = null
+        void control({
+          action: 'swipe',
+          x: firstPoint.x,
+          y: firstPoint.y,
+          x2: firstPoint.x,
+          y2: firstPoint.y,
+          duration: Math.min(holdDuration, 5000),
+        })
+        return
+      }
+
       if (tapTimer.current) clearTimeout(tapTimer.current)
       tapTimer.current = setTimeout(() => {
         void control({ action: 'tap', x: lastPoint.x, y: lastPoint.y })
@@ -380,6 +395,8 @@ function DeviceMirrorCard({
                 pointerStart.current = getPoint(event)
               }}
               onPointerUp={handlePointerUp}
+              onPointerCancel={() => { pointerStart.current = null }}
+              onContextMenu={(event) => event.preventDefault()}
               onKeyDown={handleKeyDown}
               onDoubleClick={(event) => {
                 event.preventDefault()
