@@ -378,12 +378,12 @@ export default function LinkQuotaStatisticsPage() {
                   onKeyDown={(event) => handleLinkHeaderKeyDown(event, link.url)}
                   className={`cursor-pointer p-4 outline-none transition hover:brightness-[0.98] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 ${isExpanded ? 'border-b border-[#AAD6FF]' : ''} ${progress.surfaceClassName}`}
                 >
-                  <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                  <div className="flex flex-col gap-3">
                     <div className="min-w-0">
                       <div className="text-xs font-semibold uppercase tracking-wide text-blue-600">Link {linkIndex + 1}</div>
                       <div className="mt-1 break-all font-mono text-sm font-semibold text-[var(--text-primary)]">{link.url}</div>
                     </div>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
                       <div className="flex items-center gap-1.5">
                         <Badge tone="default">Mục tiêu: {link.target}</Badge>
                         {selectedMode !== 'manual' && targetEditButton(link.url, link.target)}
