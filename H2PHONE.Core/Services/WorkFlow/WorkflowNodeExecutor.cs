@@ -533,9 +533,16 @@ namespace H2PHONE.Core.Services.WorkFlow
                 );
             }
 
-            ElementBounds? bounds =
-                await WorkflowElementHelper
-                    .FindElementAsync(
+            bool retryElementLookup = by.Equals("text", StringComparison.OrdinalIgnoreCase) ||
+                by.Equals("textContains", StringComparison.OrdinalIgnoreCase) ||
+                by.Equals("resourceId", StringComparison.OrdinalIgnoreCase) ||
+                by.Equals("resourceIdContains", StringComparison.OrdinalIgnoreCase);
+            ElementBounds? bounds = null;
+            for (int attempt = 0; attempt < (retryElementLookup ? 2 : 1); attempt++)
+            {
+                try
+                {
+                    bounds = await WorkflowElementHelper.FindElementAsync(
                         deviceId,
                         by,
                         value,
@@ -544,6 +551,17 @@ namespace H2PHONE.Core.Services.WorkFlow
                         config.MaxScrollAttempts,
                         cancellationToken
                     );
+                }
+                catch (Exception ex) when (retryElementLookup && attempt == 0 &&
+                    (ex is InvalidOperationException or TimeoutException))
+                {
+                    // Giao diện có thể chưa cung cấp hierarchy ở lần đọc đầu.
+                }
+
+                if (bounds != null) break;
+                if (attempt == 0 && retryElementLookup)
+                    await Task.Delay(500, cancellationToken);
+            }
 
             if (bounds == null)
             {
