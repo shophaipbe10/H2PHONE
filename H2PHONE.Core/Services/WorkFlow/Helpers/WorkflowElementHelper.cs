@@ -450,7 +450,7 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
             DateTime? deadlineUtc = null
         )
         {
-            const string dumpFilePath = "/sdcard/window_dump.xml";
+            string dumpFilePath = $"/sdcard/window_dump_{Guid.NewGuid():N}.xml";
 
             try
             {
