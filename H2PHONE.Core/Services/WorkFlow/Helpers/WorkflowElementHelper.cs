@@ -224,7 +224,10 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
             );
             if (hierarchyStart < 0) return (false, null);
 
+            Dictionary<string, int> activePagerPageOffsets = GetActivePagerPageOffsets(lines, hierarchyStart + 1, activityEnd);
             List<(int Indent, int X, int Y, bool Visible)> ancestors = [];
+            int screenWidth = 0;
+            int screenHeight = 0;
             for (int index = hierarchyStart + 1; index < activityEnd; index++)
             {
                 string line = lines[index];
@@ -247,7 +250,20 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
                 int y1 = parentY + int.Parse(view.Groups["y1"].Value);
                 int x2 = parentX + int.Parse(view.Groups["x2"].Value);
                 int y2 = parentY + int.Parse(view.Groups["y2"].Value);
+                Match viewHash = Regex.Match(line, @"\{(?<hash>[0-9a-fA-F]+)\s");
+                if (viewHash.Success && activePagerPageOffsets.TryGetValue(viewHash.Groups["hash"].Value, out int pageOffsetX))
+                {
+                    // ViewPager liệt kê trang đang chọn tại vị trí layout (ví dụ x=1440),
+                    // dù trang đó đã được cuộn về x=0 trên màn hình.
+                    x1 -= pageOffsetX;
+                    x2 -= pageOffsetX;
+                }
                 bool visible = parentVisible && view.Groups["visibility"].Value == "V" && x2 > x1 && y2 > y1;
+                if (ancestors.Count == 0)
+                {
+                    screenWidth = x2;
+                    screenHeight = y2;
+                }
                 ancestors.Add((indent, x1, y1, visible));
                 if (!visible) continue;
 
@@ -257,10 +273,39 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
                 bool matched = by == "resourceId"
                     ? fullId.Equals(value, StringComparison.OrdinalIgnoreCase)
                     : fullId.Contains(value, StringComparison.OrdinalIgnoreCase);
-                if (matched) return (true, new ElementBounds { X1 = x1, Y1 = y1, X2 = x2, Y2 = y2 });
+                if (matched && x1 < screenWidth && y1 < screenHeight && x2 > 0 && y2 > 0)
+                    return (true, new ElementBounds { X1 = x1, Y1 = y1, X2 = x2, Y2 = y2 });
             }
 
             return (true, null);
+        }
+
+        private static Dictionary<string, int> GetActivePagerPageOffsets(string[] lines, int start, int end)
+        {
+            Dictionary<string, int> offsets = new(StringComparer.OrdinalIgnoreCase);
+            bool resumedFragment = false;
+            bool pagerContainer = false;
+            for (int index = start; index < end; index++)
+            {
+                string line = lines[index].TrimStart();
+                if (line.StartsWith("mState=", StringComparison.Ordinal))
+                {
+                    resumedFragment = Regex.IsMatch(line, @"^mState=7\b");
+                    pagerContainer = false;
+                }
+                else if (line.StartsWith("mContainer=", StringComparison.Ordinal))
+                {
+                    pagerContainer = line.Contains("ViewPager{", StringComparison.Ordinal);
+                }
+                else if (line.StartsWith("mView=", StringComparison.Ordinal) && resumedFragment && pagerContainer)
+                {
+                    Match page = Regex.Match(line, @"\{(?<hash>[0-9a-fA-F]+)\s+\S+\s+\S+\s+(?<x>-?\d+),-?\d+-");
+                    if (page.Success)
+                        offsets[page.Groups["hash"].Value] = int.Parse(page.Groups["x"].Value);
+                    pagerContainer = false;
+                }
+            }
+            return offsets;
         }
 
         private static ElementBounds? FindScrollBounds(string xml)

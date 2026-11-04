@@ -368,7 +368,7 @@ export default function LinkQuotaStatisticsPage() {
             return (
               <section
                 key={link.url}
-                className="overflow-hidden rounded-2xl border border-[#AAD6FF] bg-white shadow-[0px_4px_4px_0px_#ACC9FF99]"
+                className="link-quota-stat-card overflow-hidden rounded-2xl border border-[#AAD6FF] bg-white shadow-[0px_4px_4px_0px_#ACC9FF99]"
               >
                 <div
                   role="button"
@@ -378,12 +378,12 @@ export default function LinkQuotaStatisticsPage() {
                   onKeyDown={(event) => handleLinkHeaderKeyDown(event, link.url)}
                   className={`cursor-pointer p-4 outline-none transition hover:brightness-[0.98] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 ${isExpanded ? 'border-b border-[#AAD6FF]' : ''} ${progress.surfaceClassName}`}
                 >
-                  <div className="flex flex-col gap-3">
-                    <div className="min-w-0">
+                  <div className="link-quota-stat-summary flex flex-col gap-3">
+                    <div className="link-quota-stat-title min-w-0">
                       <div className="text-xs font-semibold uppercase tracking-wide text-blue-600">Link {linkIndex + 1}</div>
                       <div className="mt-1 break-all font-mono text-sm font-semibold text-[var(--text-primary)]">{link.url}</div>
                     </div>
-                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    <div className="link-quota-stat-metrics flex min-w-0 flex-wrap items-center gap-2">
                       <div className="flex items-center gap-1.5">
                         <Badge tone="default">Mục tiêu: {link.target}</Badge>
                         {selectedMode !== 'manual' && targetEditButton(link.url, link.target)}
