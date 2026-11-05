@@ -1,7 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
 import dayjs from 'dayjs'
-import { BarChartOutlined, CloseOutlined, CopyOutlined, DownOutlined, EditOutlined, PlusOutlined, ReloadOutlined, SaveOutlined } from '@ant-design/icons'
-import { Button, Empty, Form, message, Modal, Tooltip } from 'antd'
+import {
+  BarChartOutlined,
+  CloseOutlined,
+  CopyOutlined,
+  DownOutlined,
+  EditOutlined,
+  PlusOutlined,
+  ReloadOutlined,
+  SaveOutlined,
+} from '@ant-design/icons'
+import { Button, Checkbox, Empty, Form, message, Modal, Tooltip } from 'antd'
 import Badge from '@/components/Badge'
 import FloatingField from '@/components/FloatingField'
 import { STYLES } from '@/components/FloatingField/floating-presets'
@@ -28,8 +37,9 @@ const isPhoneAccount = (account: string) => {
 
 export default function LinkQuotaStatisticsPage() {
   const [dateForm] = Form.useForm()
-  const [targetForm] = Form.useForm<{ target: number; increase: number }>()
-  const [targetIncrease, setTargetIncrease] = useState(0)
+  const [targetForm] = Form.useForm<{ target: number; adjustment: number }>()
+  const [targetAdjustment, setTargetAdjustment] = useState(0)
+  const [targetAdjustmentMode, setTargetAdjustmentMode] = useState<'increase' | 'decrease'>('increase')
   const [selectedDate, setSelectedDate] = useState(getToday)
   const [selectedMode, setSelectedMode] = useState<'all' | 'auto' | 'manual'>('all')
   const [selectedRunType, setSelectedRunType] = useState<'reg' | 'no_reg'>('reg')
@@ -66,22 +76,24 @@ export default function LinkQuotaStatisticsPage() {
 
   const openTargetEditor = (url: string, target: number) => {
     setEditingTarget({ url, target })
-    setTargetIncrease(0)
-    targetForm.setFieldsValue({ target, increase: 0 })
+    setTargetAdjustment(0)
+    setTargetAdjustmentMode('increase')
+    targetForm.setFieldsValue({ target, adjustment: 0 })
   }
 
   const closeTargetEditor = () => {
     if (isUpdatingTarget) return
     setEditingTarget(null)
-    setTargetIncrease(0)
+    setTargetAdjustment(0)
+    setTargetAdjustmentMode('increase')
     targetForm.resetFields()
   }
 
   const saveTarget = async () => {
     try {
       if (!editingTarget) return
-      const { increase } = await targetForm.validateFields()
-      const totalTarget = editingTarget.target + increase
+      const { adjustment } = await targetForm.validateFields()
+      const totalTarget = editingTarget.target + (targetAdjustmentMode === 'increase' ? adjustment : -adjustment)
       await updateTarget({
         date: selectedDate,
         runType: selectedRunType,
@@ -90,7 +102,8 @@ export default function LinkQuotaStatisticsPage() {
       }).unwrap()
       message.success(`Đã đổi mục tiêu thành ${totalTarget}`)
       setEditingTarget(null)
-      setTargetIncrease(0)
+      setTargetAdjustment(0)
+      setTargetAdjustmentMode('increase')
       targetForm.resetFields()
     } catch (error) {
       if (typeof error === 'object' && error && 'errorFields' in error) return
@@ -116,9 +129,7 @@ export default function LinkQuotaStatisticsPage() {
 
   const copyLinkData = async (event: React.MouseEvent<HTMLElement>, savedData: LinkQuotaSavedData[]) => {
     event.stopPropagation()
-    const ids = savedData
-      .map((item) => item.data.trim())
-      .filter((id) => id && id.toUpperCase() !== 'ID NULL')
+    const ids = savedData.map((item) => item.data.trim()).filter((id) => id && id.toUpperCase() !== 'ID NULL')
 
     if (!ids.length) {
       message.warning('Không có ID để copy')
@@ -241,7 +252,11 @@ export default function LinkQuotaStatisticsPage() {
         description="Hiển thị toàn bộ dữ liệu trong file LinkQuota theo ngày."
         actions={
           <>
-            <Form form={dateForm} initialValues={{ date: dayjs() }} className="w-full sm:min-w-[220px] lg:w-[240px] [&_.ant-form-item]:!mb-0">
+            <Form
+              form={dateForm}
+              initialValues={{ date: dayjs() }}
+              className="w-full sm:min-w-[220px] lg:w-[240px] [&_.ant-form-item]:!mb-0"
+            >
               <FloatingField
                 name="date"
                 label="Ngày thống kê"
@@ -395,24 +410,27 @@ export default function LinkQuotaStatisticsPage() {
                       <Badge tone="warning">Giữ chỗ: {link.reserved}</Badge>
                       <Badge tone="processing">Còn: {link.remaining}</Badge>
                       <ProgressPercentBadge completed={link.completed} target={link.target} />
-                      <DownOutlined className={`self-center text-sm text-blue-600 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`} />
+                      <DownOutlined
+                        className={`self-center text-sm text-blue-600 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}
+                      />
                     </div>
                   </div>
 
                   <ProgressBar completed={link.completed} target={link.target} className="mt-3" />
                 </div>
 
-                {isExpanded && (link.savedData.length === 0 ? (
-                  <div className="p-8">
-                    <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Liên kết chưa có dữ liệu đã lưu" />
-                  </div>
-                ) : (
-                  <LinkQuotaSavedDataTable
-                    key={`${selectedDate}:${selectedMode}:${selectedRunType}:${link.url}`}
-                    columns={columns}
-                    dataSource={link.savedData}
-                  />
-                ))}
+                {isExpanded &&
+                  (link.savedData.length === 0 ? (
+                    <div className="p-8">
+                      <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Liên kết chưa có dữ liệu đã lưu" />
+                    </div>
+                  ) : (
+                    <LinkQuotaSavedDataTable
+                      key={`${selectedDate}:${selectedMode}:${selectedRunType}:${link.url}`}
+                      columns={columns}
+                      dataSource={link.savedData}
+                    />
+                  ))}
               </section>
             )
           })}
@@ -496,24 +514,39 @@ export default function LinkQuotaStatisticsPage() {
                 style={STYLES.DEFAULT}
                 config={{ number: { min: 0 } }}
               />
+              <Checkbox
+                checked={targetAdjustmentMode === 'decrease'}
+                onChange={(event) => setTargetAdjustmentMode(event.target.checked ? 'decrease' : 'increase')}
+              >
+                Giảm mục tiêu
+              </Checkbox>
               <FloatingField
-                name="increase"
-                label="Số lượng cần tăng"
+                name="adjustment"
+                label="Số lượng cần điều chỉnh"
                 type="number"
-                onChange={(value) => setTargetIncrease(typeof value === 'number' && Number.isFinite(value) ? value : 0)}
+                onChange={(value) => setTargetAdjustment(typeof value === 'number' && Number.isFinite(value) ? value : 0)}
                 required
                 rules={[
-                  { type: 'number', min: 0, message: 'Số lượng cần tăng phải từ 0 trở lên' },
+                  { type: 'number', min: 0, message: 'Số lượng điều chỉnh phải từ 0 trở lên' },
                   {
                     validator: (_, value) =>
-                      Number.isInteger(value) ? Promise.resolve() : Promise.reject(new Error('Số lượng cần tăng phải là số nguyên')),
+                      Number.isInteger(value) ? Promise.resolve() : Promise.reject(new Error('Số lượng điều chỉnh phải là số nguyên')),
+                  },
+                  {
+                    validator: (_, value) =>
+                      typeof value !== 'number' || !editingTarget || targetAdjustmentMode === 'increase' || value <= editingTarget.target
+                        ? Promise.resolve()
+                        : Promise.reject(new Error('Tổng mục tiêu mới phải từ 0 trở lên')),
                   },
                 ]}
                 style={STYLES.DEFAULT}
                 config={{ number: { min: 0 } }}
               />
               <div className="flex flex-wrap gap-2 text-xs text-[var(--text-tertiary)]">
-                <Badge tone="default">Tổng mục tiêu mới: {(editingTarget?.target ?? 0) + targetIncrease}</Badge>
+                <Badge tone="default">
+                  Tổng mục tiêu mới:{' '}
+                  {(editingTarget?.target ?? 0) + (targetAdjustmentMode === 'increase' ? targetAdjustment : -targetAdjustment)}
+                </Badge>
                 <Badge tone="processing">Ngày: {formatDate(selectedDate, 'dmy')}</Badge>
                 <Badge tone="blue">{selectedRunType === 'no_reg' ? 'NO REG' : 'REG'}</Badge>
               </div>
