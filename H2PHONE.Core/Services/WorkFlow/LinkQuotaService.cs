@@ -1,4 +1,5 @@
 using H2PHONE.Core.Models.WorkFlow;
+using H2PHONE.Core.Models.ProviderConfig;
 using System.Globalization;
 using System.Text.Json;
 using H2PHONE.Core.Services.Files;
@@ -27,6 +28,46 @@ namespace H2PHONE.Core.Services.WorkFlow
         public LinkQuotaService(AppStoragePathService storagePathService)
         {
             _directoryPath = storagePathService.GetDirectoryPath("LinkQuota");
+        }
+
+        public async Task SyncNewConfiguredCodesAsync(IReadOnlyCollection<CodeSetConfig> codeSets)
+        {
+            await _lock.WaitAsync();
+            try
+            {
+                string date = DateTime.Now.ToString("yyyy-MM-dd");
+                LinkProgressFile regProgress = await ReadAsync(date);
+                LinkProgressFile noRegProgress = await ReadNoRegAsync(date);
+                foreach (LinkProgressFile progress in new[] { regProgress, noRegProgress })
+                {
+                    foreach (CodeSetConfig codeSet in codeSets)
+                    {
+                        List<CodeSetItem> codes = codeSet.Codes
+                            .Where(code => code.Enabled && !string.IsNullOrWhiteSpace(code.Value))
+                            .ToList();
+                        if (!codes.Any(code => progress.ContainsKey(code.Value.Trim()))) continue;
+                        int order = progress.Count;
+                        foreach (CodeSetItem code in codes)
+                        {
+                            string url = code.Value.Trim();
+                            if (progress.ContainsKey(url)) continue;
+                            (int minimum, int maximum) = ResolveTargetRange(new QuotaLinkItem
+                            {
+                                Url = url, Target = code.Quota,
+                                MinTarget = code.QuotaMin, MaxTarget = code.QuotaMax
+                            });
+                            progress[url] = new LinkProgress
+                            {
+                                Target = Random.Shared.Next(minimum, maximum + 1),
+                                DisplayOrder = order++
+                            };
+                        }
+                    }
+                }
+                await WriteAsync(date, regProgress);
+                await WriteNoRegAsync(date, noRegProgress);
+            }
+            finally { _lock.Release(); }
         }
 
         public async Task<Reservation?> ReserveAsync(IReadOnlyCollection<QuotaLinkItem> configuredLinks, string mode)

@@ -9,14 +9,17 @@ namespace H2PHONE.Server.Services.ProviderConfig
     {
         private readonly CoreProviderConfigService _providerConfigService;
         private readonly H2PHONE.Core.Services.ProviderConfig.ProviderBalanceService _providerBalanceService;
+        private readonly H2PHONE.Core.Services.WorkFlow.LinkQuotaService _linkQuotaService;
 
         public ProviderConfigManagerService(
             CoreProviderConfigService providerConfigService,
-            H2PHONE.Core.Services.ProviderConfig.ProviderBalanceService providerBalanceService
+            H2PHONE.Core.Services.ProviderConfig.ProviderBalanceService providerBalanceService,
+            H2PHONE.Core.Services.WorkFlow.LinkQuotaService linkQuotaService
         )
         {
             _providerConfigService = providerConfigService;
             _providerBalanceService = providerBalanceService;
+            _linkQuotaService = linkQuotaService;
         }
 
         public Task<global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig> GetProviderConfigAsync()
@@ -24,11 +27,13 @@ namespace H2PHONE.Server.Services.ProviderConfig
             return _providerConfigService.GetProviderConfigAsync();
         }
 
-        public Task<global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig> SaveProviderConfigAsync(
+        public async Task<global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig> SaveProviderConfigAsync(
             global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig request
         )
         {
-            return _providerConfigService.SaveProviderConfigAsync(request);
+            var saved = await _providerConfigService.SaveProviderConfigAsync(request);
+            await _linkQuotaService.SyncNewConfiguredCodesAsync(saved.CodeConfigs);
+            return saved;
         }
 
         public Task<List<ProviderBalance>> GetProviderBalancesAsync(

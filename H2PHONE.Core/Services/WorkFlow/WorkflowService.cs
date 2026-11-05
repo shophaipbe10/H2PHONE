@@ -563,6 +563,21 @@ namespace H2PHONE.Core.Services.WorkFlow
                     DateOnly.FromDateTime(DateTime.Now) > stopDate)
                     return;
                 cancellationToken.ThrowIfCancellationRequested();
+                if (!useLegacyConfig)
+                {
+                    global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig latestConfig =
+                        await _providerConfigService.GetProviderConfigAsync();
+                    CodeSetConfig? latestCodeSet = latestConfig.CodeConfigs.FirstOrDefault(item =>
+                        string.Equals(item.Id, config.CodeConfigId, StringComparison.OrdinalIgnoreCase));
+                    if (latestCodeSet != null)
+                    {
+                        IReadOnlyCollection<QuotaLinkItem> latestLinks = BuildQuotaLinks(latestCodeSet);
+                        defaultPlan = defaultPlan with { ConfiguredLinks = latestLinks };
+                        plansByPosition = plansByPosition.ToDictionary(
+                            item => item.Key,
+                            item => item.Value with { ConfiguredLinks = latestLinks });
+                    }
+                }
                 if (_workflowCancellationService.ShouldStopAfterCurrentCycle(deviceId))
                 {
                     await StatusNotifier.NotifyAsync(

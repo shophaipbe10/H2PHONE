@@ -29,7 +29,7 @@ export const providerConfigApi = baseApi.injectEndpoints({
         return getResponseData(response)
       },
 
-      invalidatesTags: ['ProviderConfig', 'ProviderBalances'],
+      invalidatesTags: ['ProviderConfig', 'ProviderBalances', 'LinkQuota'],
     }),
 
     getProviderBalances: builder.query<ProviderBalance[], void>({
