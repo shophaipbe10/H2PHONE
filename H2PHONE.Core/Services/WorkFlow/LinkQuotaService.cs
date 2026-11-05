@@ -466,7 +466,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                 LinkProgressFile noRegProgress = await ReadNoRegAsync(date);
                 Dictionary<string, (string RunType, string Url)> configuredLinks = new(StringComparer.OrdinalIgnoreCase);
 
-                foreach (ScheduledQuotaPlan plan in plansByPosition.Values.Append(defaultPlan))
+                foreach (ScheduledQuotaPlan plan in new[] { defaultPlan }.Concat(
+                    plansByPosition.OrderBy(item => item.Key).Select(item => item.Value)))
                 {
                     string runType = NormalizeRunType(plan.RunType);
                     foreach (QuotaLinkItem configuredLink in plan.ConfiguredLinks)
@@ -497,11 +498,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 );
                 if (!_completionNotifications.Add(notificationScope)) return null;
 
-                IReadOnlyList<CompletionProgressSnapshot> orderedProgress = progressSnapshots
-                    .OrderBy(item => item.RunType, StringComparer.OrdinalIgnoreCase)
-                    .ThenBy(item => item.Url, StringComparer.OrdinalIgnoreCase)
-                    .ToList();
-                return new CompletionNotificationClaim(notificationScope, orderedProgress);
+                return new CompletionNotificationClaim(notificationScope, progressSnapshots);
             }
             finally { _lock.Release(); }
         }
