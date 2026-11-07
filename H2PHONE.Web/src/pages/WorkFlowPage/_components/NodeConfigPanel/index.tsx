@@ -264,6 +264,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                     name="maxScrollAttempts"
                     label="Số lần cuộn tối đa"
                     type="number"
+                    required
                     rules={[{ type: 'number', min: 1, max: 20, message: 'Số lần cuộn phải từ 1 đến 20' }]}
                     style={STYLES.DEFAULT}
                   />
