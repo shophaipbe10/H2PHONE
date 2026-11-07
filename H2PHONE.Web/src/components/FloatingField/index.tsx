@@ -69,6 +69,7 @@ export default function FloatingField(props: FloatingFieldProps) {
     watchName,
     value: externalValue,
     onChange: externalOnChange,
+    tabFillValue,
     clearOnChange,
     clearOnChangeIf,
     config = {},
@@ -329,6 +330,11 @@ export default function FloatingField(props: FloatingFieldProps) {
         <Input.TextArea
           rootClassName={wrapCls}
           {...commonProps}
+          onKeyDown={(event) => {
+            if (event.key === 'Tab' && !event.shiftKey && tabFillValue && !String(currentVal ?? '').trim()) {
+              triggerChange(tabFillValue)
+            }
+          }}
           className={`w-full rounded-lg ${fieldClassName ?? ''}`}
           autoSize={{ minRows: 3, maxRows: 6 }}
         />

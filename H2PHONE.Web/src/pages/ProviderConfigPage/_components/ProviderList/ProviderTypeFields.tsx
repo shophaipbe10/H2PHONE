@@ -280,6 +280,7 @@ function RequestExtraFields({ providerType, fieldName, prefix }: ProviderFieldPr
         watchName={[providerType, 'providers', fieldName, `${prefix}Headers`]}
         label='Headers JSON, vd: {"X-API-Key":"{{apiKey}}"}'
         type="textarea"
+        tabFillValue='{"X-API-Key":"{{apiKey}}"}'
         style={STYLES.DEFAULT}
       />
       <div>
@@ -288,6 +289,7 @@ function RequestExtraFields({ providerType, fieldName, prefix }: ProviderFieldPr
           watchName={[providerType, 'providers', fieldName, `${prefix}Body`]}
           label='Body JSON/text, vd: {"service":"{{serviceCode}}"}'
           type="textarea"
+          tabFillValue='{"service":"{{serviceCode}}"}'
           style={STYLES.DEFAULT}
         />
       </div>

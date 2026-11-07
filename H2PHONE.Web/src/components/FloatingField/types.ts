@@ -78,6 +78,7 @@ export type FloatingFieldProps = {
   disabledDate?: any
   value?: any
   onChange?: (value: any) => void
+  tabFillValue?: string
   clearOnChange?: string | string[] | any[]
   clearOnChangeIf?: (value: any) => boolean
 }

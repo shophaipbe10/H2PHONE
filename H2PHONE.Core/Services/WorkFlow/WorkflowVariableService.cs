@@ -286,6 +286,11 @@ namespace H2PHONE.Core.Services.WorkFlow
                                         "số điện thoại"
                                     );
 
+                                if (phone.StartsWith('0'))
+                                {
+                                    phone = phone[1..];
+                                }
+
                                 string requestId =
                                     ExtractRequiredText(
                                         responseText,
