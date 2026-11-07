@@ -7,7 +7,7 @@ import FloatingField from '@/components/FloatingField'
 import HiddenFormField from '@/components/FloatingField/components/HiddenFormField'
 import { STYLES } from '@/components/FloatingField/floating-presets'
 import type { ProviderApiKey, ProviderConfig, ProviderConfigTabKey } from '@/types/providerConfig.type'
-import { DeleteOutlined, DownOutlined, PlusOutlined, SettingOutlined } from '@ant-design/icons'
+import { DeleteOutlined, DownOutlined, HolderOutlined, PlusOutlined, SettingOutlined } from '@ant-design/icons'
 import { Button, Card, Divider, Form, Switch, Tooltip, message } from 'antd'
 import { createProviderApiKey, createProviderByType } from '../../providerConfig.factory'
 import { ConfigSection, GmailProviderFields, PhoneProviderFields, ProviderGetMeFields, ProxyProviderFields } from './ProviderTypeFields'
@@ -26,20 +26,35 @@ type ProviderFieldsProps = {
   fieldName: number
   index: number
   onRemove: () => void
+  onDragStart: (event: React.DragEvent<HTMLButtonElement>) => void
+  onDragEnd: () => void
+  onMove: (direction: -1 | 1) => void
 }
 
 type RemoveListItem = (index: number | number[]) => void
 
 export default function ProviderList({ title, description, type }: Props) {
   const form = Form.useFormInstance<ProviderConfig>()
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
+  const [dropIndex, setDropIndex] = useState<number | null>(null)
   const handleRemoveProvider = (fieldName: number, remove: RemoveListItem) => {
     remove(fieldName)
+  }
+  const clearDrag = () => {
+    setDraggedIndex(null)
+    setDropIndex(null)
+  }
+  const reorderProviders = (from: number, to: number, move: (from: number, to: number) => void) => {
+    const providers = form.getFieldValue([type, 'providers']) as ProviderConfig[typeof type]['providers'] | undefined
+    if (!providers || from === to || from < 0 || to < 0 || from >= providers.length || to >= providers.length) return
+    move(from, to)
+    providers.forEach((_, index) => form.setFieldValue([type, 'providers', index, 'priority'], index))
   }
 
   return (
     <Card className="!rounded-2xl !border-[#AAD6FF] !bg-[var(--bg-card)] !shadow-[0px_4px_4px_0px_#ACC9FF99] [&_.ant-card-body]:!p-6">
       <Form.List name={[type, 'providers']}>
-        {(fields, { add, remove }) => (
+        {(fields, { add, remove, move }) => (
           <div className="flex flex-col gap-6">
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
               <div>
@@ -68,13 +83,34 @@ export default function ProviderList({ title, description, type }: Props) {
             ) : (
               <div className="flex flex-col gap-5">
                 {fields.map((field, index) => (
-                  <ProviderFields
+                  <div
                     key={field.key}
-                    type={type}
-                    fieldName={field.name}
-                    index={index}
-                    onRemove={() => handleRemoveProvider(field.name, remove)}
-                  />
+                    className={dropIndex === index && draggedIndex !== index ? 'rounded-2xl ring-2 ring-blue-500 ring-offset-2' : ''}
+                    onDragOver={(event) => {
+                      if (draggedIndex === null) return
+                      event.preventDefault()
+                      setDropIndex(index)
+                    }}
+                    onDrop={(event) => {
+                      event.preventDefault()
+                      if (draggedIndex !== null) reorderProviders(draggedIndex, index, move)
+                      clearDrag()
+                    }}
+                  >
+                    <ProviderFields
+                      type={type}
+                      fieldName={field.name}
+                      index={index}
+                      onRemove={() => handleRemoveProvider(field.name, remove)}
+                      onDragStart={(event) => {
+                        event.dataTransfer.effectAllowed = 'move'
+                        event.dataTransfer.setData('text/plain', String(index))
+                        setDraggedIndex(index)
+                      }}
+                      onDragEnd={clearDrag}
+                      onMove={(direction) => reorderProviders(index, index + direction, move)}
+                    />
+                  </div>
                 ))}
               </div>
             )}
@@ -85,7 +121,7 @@ export default function ProviderList({ title, description, type }: Props) {
   )
 }
 
-function ProviderFields({ type, fieldName, index, onRemove }: ProviderFieldsProps) {
+function ProviderFields({ type, fieldName, index, onRemove, onDragStart, onDragEnd, onMove }: ProviderFieldsProps) {
   const form = Form.useFormInstance<ProviderConfig>()
   const { confirmDelete } = useDeleteConfirmAction()
   const [expanded, setExpanded] = useState(false)
@@ -101,6 +137,23 @@ function ProviderFields({ type, fieldName, index, onRemove }: ProviderFieldsProp
 
         <div className="flex flex-col gap-5">
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <div className="flex min-w-0 items-center gap-2">
+            <button
+              type="button"
+              draggable
+              onDragStart={onDragStart}
+              onDragEnd={onDragEnd}
+              onKeyDown={(event) => {
+                if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+                event.preventDefault()
+                onMove(event.key === 'ArrowUp' ? -1 : 1)
+              }}
+              aria-label={`Kéo sắp xếp ${providerName || `${type.toUpperCase()} Provider ${index + 1}`}; dùng phím lên hoặc xuống`}
+              title="Kéo để sắp xếp ưu tiên"
+              className="flex h-8 w-8 shrink-0 cursor-grab items-center justify-center rounded-lg text-slate-500 hover:bg-blue-50 hover:text-blue-600 active:cursor-grabbing"
+            >
+              <HolderOutlined />
+            </button>
             <button
               type="button"
               aria-expanded={expanded}
@@ -117,6 +170,7 @@ function ProviderFields({ type, fieldName, index, onRemove }: ProviderFieldsProp
                 className={`shrink-0 text-xs text-[var(--theme-primary)] transition-transform ${expanded ? 'rotate-180' : ''}`}
               />
             </button>
+            </div>
 
             <div className="flex items-center gap-2">
               <Form.Item name={[fieldName, 'enabled']} valuePropName="checked" className="!mb-0">

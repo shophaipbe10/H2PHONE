@@ -188,7 +188,7 @@ export default function Sidebar({ collapsed, mobileOpen, onMobileClose }: Sideba
               </div>
               {regPhone?.enabled && (
                 <div className="flex items-center justify-between gap-3">
-                  <Tooltip title="Các thiết bị đang chạy và có cấu hình theo tên lượt sẽ chạy quy tắc đó ở lượt kế tiếp, rồi công tắc tự tắt.">
+                  <Tooltip title="Một thiết bị đang chạy có cấu hình theo tên lượt sẽ nhận yêu cầu ở lượt kế tiếp, rồi công tắc tự tắt.">
                     <span className="text-sm font-semibold text-[var(--text-primary)]">Chạy ngay</span>
                   </Tooltip>
                   <Switch
