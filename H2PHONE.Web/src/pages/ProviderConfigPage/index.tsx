@@ -23,6 +23,7 @@ import ProxyConfigTab from './_components/ProxyConfigTab'
 import CodeConfigTab from './_components/CodeConfigTab'
 import ScheduleConfigTab from './_components/ScheduleConfigTab'
 import ModemConfigTab from './_components/ModemConfigTab'
+import FallbackCodeTab from './_components/FallbackCodeTab'
 import { createInitialProviderConfig, normalizeProviderConfig } from './providerConfig.factory'
 import { notiError } from '@/utils/notiError'
 import { isFormValidateError, scrollToFirstError } from '@/utils/formScrollToError'
@@ -32,7 +33,7 @@ import PageSkeleton from '@/components/PageSkeleton'
 import { isDeepEqual } from '@/utils/isDeepEqual'
 
 const initialProviderConfig = createInitialProviderConfig()
-type ProviderConfigPageTabKey = ProviderConfigTabKey | 'codes' | 'schedules' | 'modem'
+type ProviderConfigPageTabKey = ProviderConfigTabKey | 'codes' | 'schedules' | 'modem' | 'fallbackCode'
 
 export default function ProviderConfigPage() {
   const [form] = Form.useForm<ProviderConfig>()
@@ -48,6 +49,7 @@ export default function ProviderConfigPage() {
   const gmailProviderCount = Form.useWatch((values) => values.gmail?.providers?.length ?? 0, watchOptions)
   const phoneProviderCount = Form.useWatch((values) => values.phone?.providers?.length ?? 0, watchOptions)
   const codeConfigCount = Form.useWatch((values) => values.codeConfigs?.length ?? 0, watchOptions)
+  const fallbackCodeCount = Form.useWatch((values) => values.fallbackCodes?.length ?? 0, watchOptions)
   const scheduleConfigCount = Form.useWatch((values) => values.scheduleConfigs?.length ?? 0, watchOptions)
 
   const prepareProviderConfig = useCallback(
@@ -81,10 +83,11 @@ export default function ProviderConfigPage() {
           firstFieldName === 'gmail' ||
           firstFieldName === 'phone' ||
           firstFieldName === 'modem' ||
+          firstFieldName === 'fallbackCodes' ||
           firstFieldName === 'codeConfigs' ||
           firstFieldName === 'scheduleConfigs'
         ) {
-          setActiveTab(firstFieldName === 'codeConfigs' ? 'codes' : firstFieldName === 'scheduleConfigs' ? 'schedules' : firstFieldName)
+          setActiveTab(firstFieldName === 'codeConfigs' ? 'codes' : firstFieldName === 'scheduleConfigs' ? 'schedules' : firstFieldName === 'fallbackCodes' ? 'fallbackCode' : firstFieldName)
         }
 
         scrollToFirstError({ error, form })
@@ -149,6 +152,13 @@ export default function ProviderConfigPage() {
                 icon: <CodeOutlined />,
                 count: codeConfigCount,
                 children: <CodeConfigTab />,
+              },
+              {
+                key: 'fallbackCode',
+                label: 'Code Fallback',
+                icon: <CodeOutlined />,
+                count: fallbackCodeCount,
+                children: <FallbackCodeTab />,
               },
               {
                 key: 'schedules',

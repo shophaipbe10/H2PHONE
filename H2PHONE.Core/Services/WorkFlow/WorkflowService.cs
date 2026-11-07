@@ -273,6 +273,13 @@ namespace H2PHONE.Core.Services.WorkFlow
         )
         {
             Dictionary<string, object?> variables = sharedVariables ?? new();
+            string fallbackCode = (await _providerConfigService.GetProviderConfigAsync())
+                .FallbackCodes.FirstOrDefault(item => item.Enabled)?.Value?.Trim()
+                ?? string.Empty;
+            if (!string.IsNullOrWhiteSpace(fallbackCode))
+            {
+                variables["fallbackCode"] = fallbackCode;
+            }
             List<object> errors = new();
             CancellationToken cancellationToken = _workflowCancellationService.GetToken(deviceId);
 

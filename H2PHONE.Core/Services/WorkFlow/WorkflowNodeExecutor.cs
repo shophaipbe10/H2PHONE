@@ -7,6 +7,7 @@ using H2PHONE.Core.Services.Devices;
 using H2PHONE.Core.Services.RandomInfo;
 using H2PHONE.Core.Services.Network;
 using H2PHONE.Core.Services.Notifications;
+using H2PHONE.Core.Services.ProviderConfig;
 using H2PHONE.Core.Services.WorkFlow.Helpers;
 using H2PHONE.Core.Helpers;
 using System.Net;
@@ -33,6 +34,7 @@ namespace H2PHONE.Core.Services.WorkFlow
         private readonly LinkQuotaService _linkQuotaService;
         private readonly WifiInternetWatchdog _wifiInternetWatchdog;
         private readonly TelegramNotificationService _telegramNotificationService;
+        private readonly ProviderConfigService _providerConfigService;
         private readonly ConditionalWeakTable<
             Dictionary<string, object?>,
             WifiReconnectContextHolder
@@ -43,7 +45,8 @@ namespace H2PHONE.Core.Services.WorkFlow
             WorkflowVariableService workflowVariableService,
             LinkQuotaService linkQuotaService,
             WifiInternetWatchdog wifiInternetWatchdog,
-            TelegramNotificationService telegramNotificationService
+            TelegramNotificationService telegramNotificationService,
+            ProviderConfigService providerConfigService
         )
         {
             _deviceConfigService = deviceConfigService;
@@ -51,6 +54,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             _linkQuotaService = linkQuotaService;
             _wifiInternetWatchdog = wifiInternetWatchdog;
             _telegramNotificationService = telegramNotificationService;
+            _providerConfigService = providerConfigService;
         }
 
         public async Task ExecuteAsync(
@@ -98,7 +102,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                     return;
 
                 case "open_web":
-                    RunOpenWebNode(
+                    await RunOpenWebNodeAsync(
                         deviceId,
                         node,
                         variables
@@ -154,6 +158,10 @@ namespace H2PHONE.Core.Services.WorkFlow
                         variables,
                         cancellationToken
                     );
+                    return;
+
+                case "check_invite_code":
+                    await RunCheckInviteCodeNodeAsync(deviceId, node, variables, cancellationToken);
                     return;
 
                 case "type_text":
@@ -310,7 +318,7 @@ namespace H2PHONE.Core.Services.WorkFlow
         }
 
 
-        private static void RunOpenWebNode(
+        private async Task RunOpenWebNodeAsync(
             string deviceId,
             WorkflowNodeRequest node,
             Dictionary<string, object?> variables
@@ -321,12 +329,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                     .Parse<OpenWebConfigWrapper>(node)?
                     .OpenWeb;
 
-            string fallbackCode = config?.FallbackCode?.Trim() ?? string.Empty;
-            if (!string.IsNullOrWhiteSpace(fallbackCode) &&
-                string.IsNullOrWhiteSpace(WorkflowVariableHelper.GetText(variables, "linkCode")))
-            {
-                variables["linkCode"] = fallbackCode;
-            }
+            await EnsureFallbackLinkCodeAsync(config?.FallbackCode, variables);
 
             string url =
                 WorkflowVariableHelper
@@ -653,6 +656,56 @@ namespace H2PHONE.Core.Services.WorkFlow
             variables.Remove("linkQuotaToken");
             variables.Remove(fallbackMarker);
             variables["savedData"] = data;
+        }
+
+        private async Task RunCheckInviteCodeNodeAsync(
+            string deviceId,
+            WorkflowNodeRequest node,
+            Dictionary<string, object?> variables,
+            CancellationToken cancellationToken
+        )
+        {
+            CheckInviteCodeConfig? config = WorkflowNodeConfigParser.Parse<CheckInviteCodeConfig>(node);
+            await EnsureFallbackLinkCodeAsync(config?.FallbackCode, variables);
+            string by = config?.By?.Trim() ?? string.Empty;
+            string value = config?.Value?.Trim() ?? string.Empty;
+            string expectedCodeTemplate = config?.ExpectedCode?.Trim() ?? string.Empty;
+            string expectedCode = WorkflowVariableHelper.ReplaceVariables(expectedCodeTemplate, variables).Trim();
+
+            if (string.IsNullOrWhiteSpace(by) || string.IsNullOrWhiteSpace(value))
+                throw new Exception("Kiểm tra mã mời thiếu cách tìm hoặc giá trị phần tử");
+            if (string.IsNullOrWhiteSpace(expectedCode) || expectedCode.Contains("{{", StringComparison.Ordinal))
+                throw new Exception("Kiểm tra mã mời thiếu code cần so sánh");
+
+            double timeoutSeconds = config?.TimeoutSeconds ?? 5;
+            string? text = await WorkflowElementHelper.FindElementTextAsync(
+                deviceId, by, value, timeoutSeconds, cancellationToken, maxScrollAttempts: config?.ScrollAttempts ?? 1);
+            if (text == null)
+                throw new Exception($"Không tìm thấy phần tử Mã mời: {by}={value}");
+
+            string? displayedCode = InviteCodeTextParser.Extract(text);
+            if (displayedCode == null)
+                throw new Exception($"Không đọc được mã mời từ: {text}");
+            if (!string.Equals(displayedCode, expectedCode, StringComparison.OrdinalIgnoreCase))
+                throw new Exception($"CODE trên app ({displayedCode}) khác CODE đang chạy ({expectedCode})");
+        }
+
+        private async Task EnsureFallbackLinkCodeAsync(string? legacyFallbackCode, Dictionary<string, object?> variables)
+        {
+            if (!string.IsNullOrWhiteSpace(WorkflowVariableHelper.GetText(variables, "linkCode")))
+                return;
+
+            string sharedFallback = (await _providerConfigService.GetProviderConfigAsync())
+                .FallbackCodes.FirstOrDefault(item => item.Enabled)?.Value?.Trim()
+                ?? string.Empty;
+            if (!string.IsNullOrWhiteSpace(sharedFallback))
+                variables["fallbackCode"] = sharedFallback;
+
+            string fallback = WorkflowVariableHelper.ReplaceVariables(legacyFallbackCode, variables).Trim();
+            if (string.IsNullOrWhiteSpace(fallback) || fallback.Contains("{{", StringComparison.Ordinal))
+                fallback = sharedFallback;
+            if (!string.IsNullOrWhiteSpace(fallback))
+                variables["linkCode"] = fallback;
         }
 
         private static async Task RunExtractElementNodeAsync(

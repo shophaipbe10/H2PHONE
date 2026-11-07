@@ -341,7 +341,8 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
             string by,
             string value,
             double timeoutSeconds,
-            CancellationToken cancellationToken = default
+            CancellationToken cancellationToken = default,
+            int maxScrollAttempts = 0
         )
         {
             string normalizedBy = NormalizeBy(by);
@@ -355,32 +356,63 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
             DateTime startedAt = DateTime.UtcNow;
             string? lastDumpError = null;
             bool receivedHierarchy = false;
-            while ((DateTime.UtcNow - startedAt).TotalSeconds < safeTimeoutSeconds)
+            List<ElementBounds> performedScrolls = new();
+            bool needsPostScrollCheck = false;
+            try
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                string xml;
-                try
+                while ((DateTime.UtcNow - startedAt).TotalSeconds < safeTimeoutSeconds || needsPostScrollCheck)
                 {
-                    xml = await DumpUiXmlAsync(deviceId, cancellationToken);
-                    receivedHierarchy = true;
-                }
-                catch (Exception ex) when (ex is InvalidOperationException or TimeoutException)
-                {
-                    lastDumpError = ex.Message;
+                    needsPostScrollCheck = false;
+                    cancellationToken.ThrowIfCancellationRequested();
+                    string xml;
+                    try
+                    {
+                        xml = await DumpUiXmlAsync(deviceId, cancellationToken);
+                        receivedHierarchy = true;
+                    }
+                    catch (Exception ex) when (ex is InvalidOperationException or TimeoutException)
+                    {
+                        lastDumpError = ex.Message;
+                        await Task.Delay(FindRetryDelayMilliseconds, cancellationToken);
+                        continue;
+                    }
+
+                    XElement? element = FindElement(DumpDocument(xml), normalizedBy, normalizedValue);
+                    if (element != null)
+                    {
+                        string elementText = element.Attribute("text")?.Value ?? string.Empty;
+                        return string.IsNullOrWhiteSpace(elementText)
+                            ? element.Attribute("content-desc")?.Value ?? string.Empty
+                            : elementText;
+                    }
+
+                    if (performedScrolls.Count < Math.Clamp(maxScrollAttempts, 0, 20))
+                    {
+                        ElementBounds? scrollBounds = FindScrollBounds(xml);
+                        if (scrollBounds != null)
+                        {
+                            int height = scrollBounds.Y2 - scrollBounds.Y1;
+                            ADBService.Swipe(deviceId, scrollBounds.CenterX,
+                                scrollBounds.Y1 + (int)(height * 0.8), scrollBounds.CenterX,
+                                scrollBounds.Y1 + (int)(height * 0.25), 400);
+                            performedScrolls.Add(scrollBounds);
+                            needsPostScrollCheck = true;
+                        }
+                    }
+
                     await Task.Delay(FindRetryDelayMilliseconds, cancellationToken);
-                    continue;
                 }
-
-                XElement? element = FindElement(DumpDocument(xml), normalizedBy, normalizedValue);
-                if (element != null)
+            }
+            finally
+            {
+                for (int index = performedScrolls.Count - 1; index >= 0; index--)
                 {
-                    string elementText = element.Attribute("text")?.Value ?? string.Empty;
-                    return string.IsNullOrWhiteSpace(elementText)
-                        ? element.Attribute("content-desc")?.Value ?? string.Empty
-                        : elementText;
+                    ElementBounds scrollBounds = performedScrolls[index];
+                    int height = scrollBounds.Y2 - scrollBounds.Y1;
+                    ADBService.Swipe(deviceId, scrollBounds.CenterX,
+                        scrollBounds.Y1 + (int)(height * 0.25), scrollBounds.CenterX,
+                        scrollBounds.Y1 + (int)(height * 0.8), 400);
                 }
-
-                await Task.Delay(FindRetryDelayMilliseconds, cancellationToken);
             }
 
             if (!receivedHierarchy)

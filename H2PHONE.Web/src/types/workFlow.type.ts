@@ -10,6 +10,7 @@ export type AdbNodeType =
   | 'touch'
   | 'click_element'
   | 'extract_element'
+  | 'check_invite_code'
   | 'type_text'
   | 'swipe'
   | 'press_key'
@@ -228,6 +229,7 @@ export type AdbNodeConfig = {
   timeoutSeconds?: number
   autoScroll?: boolean
   maxScrollAttempts?: number
+  scrollAttempts?: number
 
   /** Extract Element Text */
   sampleInput?: string
@@ -235,6 +237,8 @@ export type AdbNodeConfig = {
   regex?: string
   saveAs?: string
   fallbackValue?: string
+  fallbackCode?: string
+  expectedCode?: string
 
   /** Swipe */
   x1?: number

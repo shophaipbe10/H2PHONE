@@ -228,7 +228,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                   Click theo text, resource-id, content-desc hoặc xpath từ Appium Inspector / uiautomator dump.
                 </div>
 
-                <FloatingField name="by" label="Tìm theo" type="select" options={clickByOptions} style={STYLES.DEFAULT} />
+                <FloatingField name="by" label="Tìm theo" type="select" options={clickByOptions} required style={STYLES.DEFAULT} />
 
                 <SelectorHelp by={selectedBy} />
 
@@ -411,6 +411,21 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
               </div>
             )}
 
+            {nodeType === 'check_invite_code' && (
+              <div className="flex flex-col gap-4">
+                <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
+                  Đọc dòng “Mã mời” trên app và so sánh với CODE kiểm tra. Nhấn Tab ở Mã fallback để dùng CODE đang bật trong Cấu hình hệ thống.
+                </div>
+                <FloatingField name="expectedCode" label="CODE kiểm tra" tabFillValue="{{linkCode}}" required style={STYLES.DEFAULT} />
+                <FloatingField name="fallbackCode" label="Mã fallback" tabFillValue="{{fallbackCode}}" required style={STYLES.DEFAULT} />
+                <FloatingField name="by" label="Tìm theo" type="select" options={clickByOptions} required style={STYLES.DEFAULT} />
+                <SelectorHelp by={selectedBy} />
+                <FloatingField name="value" label="Giá trị" type="textarea" required style={STYLES.DEFAULT} />
+                <FloatingField name="timeoutSeconds" label="Thời gian tìm phần tử (giây)" type="number" style={STYLES.DEFAULT} />
+                <FloatingField name="scrollAttempts" label="Số lần cuộn tối đa" type="number" required rules={[{ type: 'number', min: 0, max: 20, message: 'Số lần cuộn phải từ 0 đến 20' }]} style={STYLES.DEFAULT} />
+              </div>
+            )}
+
             {nodeType === 'get_variable' && getVariableOptions.length > 0 && (
               <div className="flex flex-col gap-4">
                 <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
@@ -493,12 +508,11 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
             {nodeType === 'open_web' && (
               <div className="flex flex-col gap-4">
                 <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
-                  Nhập URL dạng https://domain.com/?code={'{{linkCode}}'}. Nếu không chạy qua vòng lặp, mã fallback sẽ được gán vào biến
-                  linkCode.
+                  Nhập URL dạng https://domain.com/?code={'{{linkCode}}'}. Nhấn Tab ở Mã fallback để dùng CODE đang bật trong Cấu hình hệ thống.
                 </div>
 
                 <FloatingField name={['openWeb', 'url']} label="Link URL" required style={STYLES.DEFAULT} />
-                <FloatingField name={['openWeb', 'fallbackCode']} label="Mã fallback" style={STYLES.DEFAULT} />
+                <FloatingField name={['openWeb', 'fallbackCode']} label="Mã fallback" tabFillValue="{{fallbackCode}}" required style={STYLES.DEFAULT} />
               </div>
             )}
 
@@ -596,70 +610,72 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                           <div key={ruleField.key} className="flex flex-col gap-3">
                             {index > 0 && <div role="separator" className="mx-1 border-t border-dashed border-[#AAD6FF]" />}
                             <div className="flex flex-col gap-3 rounded-xl bg-[var(--bg-layout)] p-3">
-                            <FloatingField
-                              name={[ruleField.name, 'scheduleGroupId']}
-                              watchName={['workflowCycle', 'rules', ruleField.name, 'scheduleGroupId']}
-                              label="Tên lượt"
-                              type="select"
-                              options={scheduleGroupOptions}
-                              required
-                              style={STYLES.DEFAULT}
-                            />
-                            <FloatingField
-                              name={[ruleField.name, 'codeValue']}
-                              watchName={['workflowCycle', 'rules', ruleField.name, 'codeValue']}
-                              label="Áp dụng cho code"
-                              type="select"
-                              options={[{ label: 'Tất cả code', value: '__all_codes__' }, ...codeOptions]}
-                              style={STYLES.DEFAULT}
-                            />
-                            <Form.Item name={[ruleField.name, 'runType']} label="Loại lượt" initialValue="reg">
-                              <Radio.Group
-                                className="flex flex-wrap gap-x-6 gap-y-2"
-                                options={[
-                                  { label: 'Reg', value: 'reg' },
-                                  { label: 'No Reg', value: 'no_reg' },
-                                ]}
+                              <FloatingField
+                                name={[ruleField.name, 'scheduleGroupId']}
+                                watchName={['workflowCycle', 'rules', ruleField.name, 'scheduleGroupId']}
+                                label="Tên lượt"
+                                type="select"
+                                options={scheduleGroupOptions}
+                                required
+                                style={STYLES.DEFAULT}
                               />
-                            </Form.Item>
-                            <FloatingField
-                              name={[ruleField.name, 'workflowId']}
-                              watchName={['workflowCycle', 'rules', ruleField.name, 'workflowId']}
-                              label="Luồng chạy"
-                              type="select"
-                              options={workflowOptions}
-                              required
-                              style={STYLES.DEFAULT}
-                            />
-                            <FloatingField
-                              name={[ruleField.name, 'childWorkflowId']}
-                              watchName={['workflowCycle', 'rules', ruleField.name, 'childWorkflowId']}
-                              label="Luồng con"
-                              type="select"
-                              options={workflowOptions}
-                              required={Boolean(enableChildWorkflowTrigger)}
-                              style={STYLES.DEFAULT}
-                            />
-                            <ActionButton
-                              variant="danger"
-                              onClick={() =>
-                                confirmDelete({
-                                  title: 'Xoá quy tắc?',
-                                  description: 'Quy tắc phân công luồng chạy này sẽ bị xoá.',
-                                  confirmText: 'Xoá quy tắc',
-                                  onConfirm: () => remove(ruleField.name),
-                                })
-                              }
-                            >
-                              Xóa quy tắc
-                            </ActionButton>
+                              <FloatingField
+                                name={[ruleField.name, 'codeValue']}
+                                watchName={['workflowCycle', 'rules', ruleField.name, 'codeValue']}
+                                label="Áp dụng cho code"
+                                type="select"
+                                options={[{ label: 'Tất cả code', value: '__all_codes__' }, ...codeOptions]}
+                                style={STYLES.DEFAULT}
+                              />
+                              <Form.Item name={[ruleField.name, 'runType']} label="Loại lượt" initialValue="reg">
+                                <Radio.Group
+                                  className="flex flex-wrap gap-x-6 gap-y-2"
+                                  options={[
+                                    { label: 'Reg', value: 'reg' },
+                                    { label: 'No Reg', value: 'no_reg' },
+                                  ]}
+                                />
+                              </Form.Item>
+                              <FloatingField
+                                name={[ruleField.name, 'workflowId']}
+                                watchName={['workflowCycle', 'rules', ruleField.name, 'workflowId']}
+                                label="Luồng chạy"
+                                type="select"
+                                options={workflowOptions}
+                                required
+                                style={STYLES.DEFAULT}
+                              />
+                              <FloatingField
+                                name={[ruleField.name, 'childWorkflowId']}
+                                watchName={['workflowCycle', 'rules', ruleField.name, 'childWorkflowId']}
+                                label="Luồng con"
+                                type="select"
+                                options={workflowOptions}
+                                required={Boolean(enableChildWorkflowTrigger)}
+                                style={STYLES.DEFAULT}
+                              />
+                              <ActionButton
+                                variant="danger"
+                                onClick={() =>
+                                  confirmDelete({
+                                    title: 'Xoá quy tắc?',
+                                    description: 'Quy tắc phân công luồng chạy này sẽ bị xoá.',
+                                    confirmText: 'Xoá quy tắc',
+                                    onConfirm: () => remove(ruleField.name),
+                                  })
+                                }
+                              >
+                                Xóa quy tắc
+                              </ActionButton>
                             </div>
                           </div>
                         ))}
                         <ActionButton
                           variant="secondary"
                           disabled={!selectedSchedule}
-                          onClick={() => add({ scheduleGroupId: '', codeValue: '__all_codes__', runType: 'reg', workflowId: '', childWorkflowId: '' })}
+                          onClick={() =>
+                            add({ scheduleGroupId: '', codeValue: '__all_codes__', runType: 'reg', workflowId: '', childWorkflowId: '' })
+                          }
                         >
                           + Gán luồng cho tên lượt
                         </ActionButton>

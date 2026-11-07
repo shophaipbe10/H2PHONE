@@ -102,6 +102,13 @@
         public int MaxScrollAttempts { get; set; } = 5;
     }
 
+    public class CheckInviteCodeConfig : ClickElementConfig
+    {
+        public string? ExpectedCode { get; set; }
+        public string? FallbackCode { get; set; }
+        public int ScrollAttempts { get; set; } = 1;
+    }
+
     public class QuotaLinkItem
     {
         public string? Url { get; set; }

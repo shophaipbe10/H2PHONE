@@ -101,6 +101,11 @@ export const ADB_NODE_OPTIONS: {
     icon: <FileSearchOutlined />,
   },
   {
+    type: 'check_invite_code',
+    label: 'Kiểm tra CODE',
+    icon: <SearchOutlined />,
+  },
+  {
     type: 'type_text',
     label: 'Nhập văn bản',
     icon: <EditOutlined />,
@@ -263,6 +268,16 @@ export const DEFAULT_NODE_CONFIG: Record<AdbNodeType, any> = {
     saveAs: '',
     fallbackValue: '',
     timeoutSeconds: 5,
+  },
+
+  check_invite_code: {
+    delaySeconds: 1,
+    by: 'text',
+    value: '',
+    expectedCode: '',
+    timeoutSeconds: 5,
+    scrollAttempts: 1,
+    fallbackCode: '',
   },
 
   type_text: {

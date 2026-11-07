@@ -343,6 +343,11 @@ export default function FloatingField(props: FloatingFieldProps) {
     return (
       <Input
         {...commonProps}
+        onKeyDown={(event) => {
+          if (event.key === 'Tab' && !event.shiftKey && tabFillValue && !String(currentVal ?? '').trim()) {
+            triggerChange(tabFillValue)
+          }
+        }}
         prefix={prefix}
         rootClassName={wrapCls}
         allowClear={loading ? false : (allowClear ?? false)}
