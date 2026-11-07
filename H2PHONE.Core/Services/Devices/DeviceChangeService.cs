@@ -27,15 +27,7 @@ namespace H2PHONE.Core.Services.Devices
                 throw new Exception("DeviceId không hợp lệ");
             }
 
-            if (deviceModel.PhoneType == PhoneType.Unknow)
-            {
-                ADBService.GetPhoneTypeV2(deviceModel.DeviceId, deviceModel.Status);
-            }
-
-            tempInfo.PhoneType = deviceModel.PhoneType;
-            tempInfo.DeviceId = deviceModel.DeviceId;
-
-            if (deviceModel.Status == DeviceStatus.Recovery)
+            if (ADBService.IsDeviceInRecovery(deviceId))
             {
                 await StatusNotifier.NotifyAsync(
                     onStatusChanged,
@@ -52,6 +44,19 @@ namespace H2PHONE.Core.Services.Devices
                 await Task.Delay(5000);
                 deviceModel.Status = DeviceStatus.Online;
             }
+            else if (deviceModel.Status == DeviceStatus.Recovery &&
+                (ADBService.IsBootCompleted(deviceId) || ADBService.IsBootAnimationStopped(deviceId)))
+            {
+                deviceModel.Status = DeviceStatus.Online;
+            }
+
+            if (deviceModel.PhoneType == PhoneType.Unknow)
+            {
+                deviceModel.PhoneType = ADBService.GetPhoneTypeV2(deviceId, deviceModel.Status);
+            }
+
+            tempInfo.PhoneType = deviceModel.PhoneType;
+            tempInfo.DeviceId = deviceId;
 
             if (!deviceConfigModel.IsFakeLocation)
             {
