@@ -41,6 +41,7 @@ const splitWorkflowLogMessage = (message: string) => {
 
 export default function DeviceWorkflowLogDrawer({ open, deviceId, deviceIds = EMPTY_DEVICE_IDS, onClose }: Props) {
   const consoleRef = useRef<HTMLDivElement | null>(null)
+  const followLatestLogRef = useRef(true)
   const [visibleLogCount, setVisibleLogCount] = useState(LOG_RENDER_STEP)
   const [selectedDeviceFilter, setSelectedDeviceFilter] = useState('all')
   const { data: logs = [], isLoading, isFetching, refetch } = useGetWorkflowLogsQuery(undefined, { skip: !open })
@@ -78,16 +79,20 @@ export default function DeviceWorkflowLogDrawer({ open, deviceId, deviceIds = EM
     const consoleElement = consoleRef.current
     if (!consoleElement) return
 
-    consoleElement.scrollTop = consoleElement.scrollHeight
+    if (followLatestLogRef.current) {
+      consoleElement.scrollTop = consoleElement.scrollHeight
+    }
   }, [visibleLogs])
 
   const handleClose = () => {
+    followLatestLogRef.current = true
     setSelectedDeviceFilter('all')
     setVisibleLogCount(LOG_RENDER_STEP)
     onClose()
   }
 
   const handleFilterChange = (nextFilter: string) => {
+    followLatestLogRef.current = true
     setSelectedDeviceFilter(nextFilter)
     setVisibleLogCount(LOG_RENDER_STEP)
   }
@@ -162,6 +167,10 @@ export default function DeviceWorkflowLogDrawer({ open, deviceId, deviceIds = EM
 
         <div
           ref={consoleRef}
+          onScroll={(event) => {
+            const element = event.currentTarget
+            followLatestLogRef.current = element.scrollHeight - element.scrollTop - element.clientHeight <= 40
+          }}
           className={`workflow-log-console min-h-[420px] overflow-auto bg-slate-50 p-4 font-mono text-[13px] leading-6 ${multipleDevices ? 'h-[calc(100vh-240px)]' : 'h-[calc(100vh-190px)]'}`}
         >
           {isLoading ? (
@@ -174,7 +183,10 @@ export default function DeviceWorkflowLogDrawer({ open, deviceId, deviceIds = EM
             <>
               {visibleLogCount < deviceLogs.length && (
                 <div className="mb-3 flex justify-center">
-                  <ActionButton variant="neutral" size="sm" onClick={() => setVisibleLogCount((count) => count + LOG_RENDER_STEP)}>
+                  <ActionButton variant="neutral" size="sm" onClick={() => {
+                    followLatestLogRef.current = false
+                    setVisibleLogCount((count) => count + LOG_RENDER_STEP)
+                  }}>
                     Xem thêm nhật ký cũ ({deviceLogs.length - visibleLogCount})
                   </ActionButton>
                 </div>
