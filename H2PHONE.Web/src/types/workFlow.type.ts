@@ -375,6 +375,7 @@ export type WorkflowLogItem = {
 
 export type RunningWorkflowInfo = {
   deviceId: string
+  currentCode?: string | null
   workflowId?: string | null
   workflowName?: string | null
   isNamedCycleRuleActive: boolean

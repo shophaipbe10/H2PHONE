@@ -5,7 +5,7 @@ import PageSkeleton from '@/components/PageSkeleton'
 import { ROUTES } from '@/constants/routes'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useDeleteOfflineDeviceMutation, useGetDevicesQuery } from '@/services/devices.service'
-import { useGetWorkflowsQuery, useRunWorkflowMutation } from '@/services/workFlow.service'
+import { useGetRunningWorkflowDetailsQuery, useGetWorkflowsQuery, useRunWorkflowMutation } from '@/services/workFlow.service'
 import { useDeleteConfirmAction } from '@/hooks/useDeleteConfirmAction'
 import { notiError } from '@/utils/notiError'
 import type { DeviceMirrorDisplaySettings } from '@/types/deviceMirror.types'
@@ -25,6 +25,7 @@ const defaultDisplaySettings: DeviceMirrorDisplaySettings = {
   deviceLabelColor: '#38BDF8',
   deviceCodeVisible: true,
   deviceIdVisible: true,
+  runningCodeVisible: true,
   screenGap: 16,
   smallScreenLayout: 'auto',
   fixedColumns: 4,
@@ -34,6 +35,11 @@ export default function DeviceMirrorPage() {
   const [workflowForm] = Form.useForm()
   const location = useLocation()
   const { data: devices = [], isLoading } = useGetDevicesQuery()
+  const { data: runningWorkflows = [] } = useGetRunningWorkflowDetailsQuery(undefined, { pollingInterval: 2000, skipPollingIfUnfocused: true })
+  const runningCodes = useMemo(
+    () => Object.fromEntries(runningWorkflows.map((item) => [item.deviceId.toLowerCase(), item.currentCode?.trim() || ''])),
+    [runningWorkflows],
+  )
   const [deleteOfflineDevice] = useDeleteOfflineDeviceMutation()
   const { confirmDelete } = useDeleteConfirmAction()
   const [activeDevice, setActiveDevice] = useState<string | null>(null)
@@ -244,6 +250,8 @@ export default function DeviceMirrorPage() {
                       labelColor={displaySettings.deviceLabelColor}
                       deviceCodeVisible={displaySettings.deviceCodeVisible}
                       deviceIdVisible={displaySettings.deviceIdVisible}
+                      runningCodeVisible={displaySettings.runningCodeVisible}
+                      runningCode={runningCodes[serial.toLowerCase()]}
                       streamOptions={streamOptions}
                       active={activeDevice === serial}
                       selected={selectedDevices.includes(serial)}

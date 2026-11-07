@@ -10,7 +10,8 @@ namespace H2PHONE.Core.Services.WorkFlow
             string? WorkflowName,
             bool IsNamedCycleRuleActive,
             string? WaitingWorkflowName,
-            bool IsStopRequested
+            bool IsStopRequested,
+            string? CurrentCode
         );
 
         private sealed record RunningWorkflowRegistration(
@@ -18,7 +19,8 @@ namespace H2PHONE.Core.Services.WorkFlow
             string? WorkflowId,
             string? WorkflowName,
             bool IsNamedCycleRuleActive,
-            string? WaitingWorkflowName
+            string? WaitingWorkflowName,
+            string? CurrentCode
         );
 
         private readonly ConcurrentDictionary<string, CancellationTokenSource> _sources =
@@ -46,6 +48,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 workflowId,
                 workflowName,
                 false,
+                null,
                 null
             );
             return source;
@@ -115,7 +118,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                     item.Value.WorkflowName,
                     item.Value.IsNamedCycleRuleActive,
                     item.Value.WaitingWorkflowName,
-                    item.Value.Source.IsCancellationRequested
+                    item.Value.Source.IsCancellationRequested,
+                    item.Value.CurrentCode
                 ))
                 .OrderBy(item => item.DeviceId, StringComparer.OrdinalIgnoreCase)
                 .ToList();
@@ -126,6 +130,19 @@ namespace H2PHONE.Core.Services.WorkFlow
             while (_runningWorkflows.TryGetValue(deviceId, out RunningWorkflowRegistration? current))
             {
                 if (_runningWorkflows.TryUpdate(deviceId, current with { WaitingWorkflowName = workflowName }, current))
+                    return;
+            }
+        }
+
+        public void SetCurrentCode(string deviceId, string? code)
+        {
+            while (_runningWorkflows.TryGetValue(deviceId, out RunningWorkflowRegistration? current))
+            {
+                if (!_sources.TryGetValue(deviceId, out CancellationTokenSource? source) ||
+                    !ReferenceEquals(source, current.Source))
+                    return;
+
+                if (_runningWorkflows.TryUpdate(deviceId, current with { CurrentCode = code }, current))
                     return;
             }
         }

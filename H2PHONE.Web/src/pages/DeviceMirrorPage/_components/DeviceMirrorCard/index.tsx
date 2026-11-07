@@ -23,6 +23,8 @@ type Props = {
   labelColor: string
   deviceCodeVisible: boolean
   deviceIdVisible: boolean
+  runningCodeVisible: boolean
+  runningCode?: string
   streamOptions: DeviceMirrorStreamOptions
   active: boolean
   selected: boolean
@@ -43,6 +45,8 @@ function DeviceMirrorCard({
   labelColor,
   deviceCodeVisible,
   deviceIdVisible,
+  runningCodeVisible,
+  runningCode,
   streamOptions,
   active,
   selected,
@@ -410,7 +414,7 @@ function DeviceMirrorCard({
                 }
               }}
             />
-            {(deviceCodeVisible || deviceIdVisible) && (
+            {(deviceCodeVisible || deviceIdVisible || (runningCodeVisible && runningCode)) && (
               <div
                 className="pointer-events-none absolute left-1/2 top-[7%] z-10 w-[90%] -translate-x-1/2 select-none text-center font-bold leading-tight tracking-wide"
                 style={{ color: labelColor, opacity: labelOpacity, textShadow: `0 1px 5px ${labelColor}` }}
@@ -426,6 +430,11 @@ function DeviceMirrorCard({
                 {deviceIdVisible && (
                   <div className="mt-1 truncate font-semibold" style={{ fontSize: Math.max(12, screenWidth * 0.045) }}>
                     {serial}
+                  </div>
+                )}
+                {runningCodeVisible && runningCode && (
+                  <div className="mt-1 truncate font-semibold" style={{ fontSize: Math.max(12, screenWidth * 0.045) }}>
+                    Code: {runningCode}
                   </div>
                 )}
               </div>

@@ -78,6 +78,11 @@ export default function SettingsTab({ value, onChange }: Props) {
           visible={value.deviceIdVisible}
           onChange={(deviceIdVisible) => onChange({ ...value, deviceIdVisible })}
         />
+        <VisibilityRow
+          label="Hiển thị code đang chạy"
+          visible={value.runningCodeVisible}
+          onChange={(runningCodeVisible) => onChange({ ...value, runningCodeVisible })}
+        />
 
         <div className="grid grid-cols-[175px_1fr] items-center gap-3 p-3">
           <span className="text-sm text-[var(--text-secondary)]">Màu mã máy và Device ID</span>

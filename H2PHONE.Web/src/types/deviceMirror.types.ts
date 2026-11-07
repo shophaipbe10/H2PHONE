@@ -20,6 +20,7 @@ export type DeviceMirrorDisplaySettings = {
   deviceLabelColor: string
   deviceCodeVisible: boolean
   deviceIdVisible: boolean
+  runningCodeVisible: boolean
   screenGap: number
   smallScreenLayout: 'auto' | 'fixed'
   fixedColumns: number

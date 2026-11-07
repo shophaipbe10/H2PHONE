@@ -568,6 +568,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             CancellationToken cancellationToken = _workflowCancellationService.GetToken(deviceId);
             while (consecutiveErrors < maxErrors)
             {
+                _workflowCancellationService.SetCurrentCode(deviceId, null);
                 if (variables.TryGetValue("waitingWorkflowStopAfterDate", out object? stopDateValue) &&
                     DateOnly.TryParse(stopDateValue?.ToString(), out DateOnly stopDate) &&
                     DateOnly.FromDateTime(DateTime.Now) > stopDate)
@@ -752,6 +753,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                     );
                     continue;
                 }
+
+                _workflowCancellationService.SetCurrentCode(deviceId, reservation.Url);
 
                 int position;
                 int childWorkflowPosition;
