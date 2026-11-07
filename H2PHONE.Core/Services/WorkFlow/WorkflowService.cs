@@ -906,7 +906,14 @@ namespace H2PHONE.Core.Services.WorkFlow
                     );
                 }
 
-                await RunCurrentWorkflowAsync();
+                try
+                {
+                    await RunCurrentWorkflowAsync();
+                }
+                finally
+                {
+                    if (forceNamedRule) _namedCycleRunNow.Complete(deviceId);
+                }
 
                 if (childVariables.Remove("runDefaultWorkflowOnNextCycle"))
                 {
@@ -1173,7 +1180,6 @@ namespace H2PHONE.Core.Services.WorkFlow
                 }
 
                 _workflowCancellationService.SetNamedCycleRuleActive(deviceId, false);
-                if (forceNamedRule) _namedCycleRunNow.Complete(deviceId);
 
                 string cycleActionText = string.IsNullOrWhiteSpace(node.ActionText)
                     ? "Vòng lặp"
@@ -1658,6 +1664,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                         );
                     if (runDefaultOnError)
                     {
+                        _namedCycleRunNow.Complete(deviceId);
                         variables["runDefaultWorkflowOnNextCycle"] = true;
                         variables["restartWorkflowCycle"] = true;
                     }
