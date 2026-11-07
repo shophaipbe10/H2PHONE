@@ -434,7 +434,7 @@ function DeviceMirrorCard({
                 )}
                 {runningCodeVisible && runningCode && (
                   <div className="mt-1 truncate font-semibold" style={{ fontSize: Math.max(12, screenWidth * 0.045) }}>
-                    Code: {runningCode}
+                    {runningCode}
                   </div>
                 )}
               </div>
