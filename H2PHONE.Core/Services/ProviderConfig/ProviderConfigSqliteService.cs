@@ -663,6 +663,7 @@ namespace H2PHONE.Core.Services.ProviderConfig
                 foreach (CodeSetItem code in codeConfig.Codes)
                 {
                     code.Value = code.Value?.Trim() ?? string.Empty;
+                    code.Tag = code.Tag?.Trim() ?? string.Empty;
                     code.Quota = Math.Max(1, code.Quota);
                     code.QuotaMin = Math.Max(1, code.QuotaMin ?? code.Quota);
                     code.QuotaMax = Math.Max(code.QuotaMin.Value, code.QuotaMax ?? code.Quota);

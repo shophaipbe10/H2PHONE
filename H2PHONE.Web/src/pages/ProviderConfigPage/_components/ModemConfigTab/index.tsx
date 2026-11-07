@@ -37,11 +37,11 @@ export default function ModemConfigTab() {
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2">
-          <FloatingField name={['modem', 'baseUrl']} label="Địa chỉ modem (URL hoặc IP)" style={STYLES.DEFAULT} />
+          <FloatingField name={['modem', 'baseUrl']} label="Địa chỉ modem (URL hoặc IP)" required style={STYLES.DEFAULT} />
           <p className="mb-0 mt-1 text-xs text-[var(--text-tertiary)]">Ví dụ: http://192.168.1.2 hoặc 192.168.1.2</p>
         </div>
-        <FloatingField name={['modem', 'username']} label="Tài khoản modem" style={STYLES.DEFAULT} />
-        <FloatingField name={['modem', 'password']} label="Mật khẩu modem" type="password" style={STYLES.DEFAULT} />
+        <FloatingField name={['modem', 'username']} label="Tài khoản modem" required style={STYLES.DEFAULT} />
+        <FloatingField name={['modem', 'password']} label="Mật khẩu modem" type="password" required style={STYLES.DEFAULT} />
       </div>
       <div className="flex flex-col items-start gap-3">
         <ActionButton variant="secondary" icon={<LoginOutlined />} loading={testing} onClick={() => void handleTest()} className="w-full sm:w-auto">

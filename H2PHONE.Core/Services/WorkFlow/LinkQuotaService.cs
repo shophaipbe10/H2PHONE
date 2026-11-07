@@ -190,7 +190,8 @@ namespace H2PHONE.Core.Services.WorkFlow
             ScheduledQuotaPlan defaultPlan,
             IReadOnlyDictionary<int, ScheduledQuotaPlan> plansByPosition,
             int cycleLength,
-            string mode
+            string mode,
+            IReadOnlyDictionary<(int Position, string Url), ScheduledQuotaPlan>? codePlans = null
         )
         {
             await _lock.WaitAsync();
@@ -199,7 +200,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                 string date = DateTime.Now.ToString("yyyy-MM-dd");
                 LinkProgressFile regProgress = await ReadAsync(date);
                 LinkProgressFile noRegProgress = await ReadNoRegAsync(date);
-                List<ScheduledQuotaPlan> plans = plansByPosition.Values.Append(defaultPlan).ToList();
+                List<ScheduledQuotaPlan> plans = plansByPosition.Values.Append(defaultPlan)
+                    .Concat(codePlans?.Values ?? Enumerable.Empty<ScheduledQuotaPlan>()).ToList();
 
                 HashSet<(string RunType, string Url)> configuredKeys = plans
                     .SelectMany(plan => plan.ConfiguredLinks.Select(link => (
@@ -235,6 +237,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                     ScheduledQuotaPlan selectedPlan = plansByPosition.TryGetValue(position, out ScheduledQuotaPlan? matched)
                         ? matched
                         : defaultPlan;
+                    if (codePlans != null && codePlans.TryGetValue((position, url.ToUpperInvariant()), out ScheduledQuotaPlan? codePlan))
+                        selectedPlan = codePlan;
                     QuotaLinkItem? configured = selectedPlan.ConfiguredLinks.FirstOrDefault(item =>
                         string.Equals(item.Url?.Trim(), url, StringComparison.OrdinalIgnoreCase));
                     if (configured == null) continue;
@@ -776,7 +780,10 @@ namespace H2PHONE.Core.Services.WorkFlow
             int Reserved,
             int Remaining,
             IReadOnlyList<SavedDataStatistics> SavedData
-        );
+        )
+        {
+            public string? Tag { get; init; }
+        }
         public sealed record SavedDataStatistics(
             string Data,
             string Account,

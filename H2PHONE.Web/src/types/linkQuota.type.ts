@@ -9,6 +9,7 @@ export type LinkQuotaSavedData = {
 
 export type LinkQuotaStatistics = {
   url: string
+  tag?: string
   target: number
   completed: number
   reserved: number

@@ -31,6 +31,7 @@ type ProviderFieldsProps = {
 type RemoveListItem = (index: number | number[]) => void
 
 export default function ProviderList({ title, description, type }: Props) {
+  const form = Form.useFormInstance<ProviderConfig>()
   const handleRemoveProvider = (fieldName: number, remove: RemoveListItem) => {
     remove(fieldName)
   }
@@ -47,7 +48,15 @@ export default function ProviderList({ title, description, type }: Props) {
                 <div className="mt-2 text-sm text-[var(--text-tertiary)]">{description}</div>
               </div>
 
-              <ActionButton htmlType="button" icon={<PlusOutlined />} onClick={() => add(createProviderByType(type, fields.length))}>
+              <ActionButton
+                htmlType="button"
+                icon={<PlusOutlined />}
+                onClick={() => {
+                  const providers = form.getFieldValue([type, 'providers']) as ProviderConfig[typeof type]['providers'] | undefined
+                  const nextPriority = Math.max(0, ...(providers ?? []).map((provider) => provider.priority ?? 0)) + 1
+                  add({ ...createProviderByType(type, fields.length), priority: nextPriority })
+                }}
+              >
                 Thêm provider
               </ActionButton>
             </div>
@@ -83,6 +92,7 @@ function ProviderFields({ type, fieldName, index, onRemove }: ProviderFieldsProp
 
   const providerName = Form.useWatch([type, 'providers', fieldName, 'name'], form)
   const providerEnabled = Form.useWatch([type, 'providers', fieldName, 'enabled'], form)
+  const providerPriority = Form.useWatch([type, 'providers', fieldName, 'priority'], form)
 
   return (
     <>
@@ -98,6 +108,7 @@ function ProviderFields({ type, fieldName, index, onRemove }: ProviderFieldsProp
               className="flex min-w-0 items-center gap-3 text-left"
             >
               <Badge tone={providerEnabled ? 'success' : 'default'}>{providerEnabled ? 'Đang bật' : 'Đã tắt'}</Badge>
+              <Badge tone="blue">Ưu tiên: {providerPriority ?? 0}</Badge>
 
               <span className="min-w-0 truncate font-semibold text-[var(--text-primary)]">
                 {providerName || `${type.toUpperCase()} Provider ${index + 1}`}
@@ -137,7 +148,7 @@ function ProviderFields({ type, fieldName, index, onRemove }: ProviderFieldsProp
           {expanded && (
             <div className="flex flex-col gap-4">
               <ConfigSection title="Thông tin provider">
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+                <div className={`grid grid-cols-1 gap-4 md:grid-cols-2 ${type === 'proxy' ? 'xl:grid-cols-3' : 'xl:grid-cols-4'}`}>
                   <FloatingField
                     name={[fieldName, 'name']}
                     watchName={[type, 'providers', fieldName, 'name']}

@@ -173,6 +173,7 @@
         public string? Positions { get; set; }
         public string RunType { get; set; } = "reg";
         public string? CodeConfigId { get; set; }
+        public string? CodeValue { get; set; }
         public string? WorkflowId { get; set; }
         public string? ChildWorkflowId { get; set; }
         public string? TriggerNodeType { get; set; }

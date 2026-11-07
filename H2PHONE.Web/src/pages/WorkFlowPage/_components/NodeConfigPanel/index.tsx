@@ -50,6 +50,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
   const sampleOutput = Form.useWatch('sampleOutput', form)
   const selectedBy = Form.useWatch('by', form)
   const selectedScheduleId = Form.useWatch(['workflowCycle', 'scheduleConfigId'], form)
+  const selectedCodeConfigId = Form.useWatch(['workflowCycle', 'codeConfigId'], form)
   const enableChildWorkflowTrigger = Form.useWatch(['workflowCycle', 'enableChildWorkflowTrigger'], form)
   const autoRestartAfterErrors = Form.useWatch(['workflowCycle', 'autoRestartAfterErrors'], form)
   const { data: providerConfig } = useGetProviderConfigQuery(undefined, {
@@ -64,6 +65,10 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
     [providerConfig?.scheduleConfigs],
   )
   const selectedSchedule = providerConfig?.scheduleConfigs?.find((item) => item.id === selectedScheduleId)
+  const selectedCodeConfig = providerConfig?.codeConfigs?.find((item) => item.id === selectedCodeConfigId)
+  const codeOptions = (selectedCodeConfig?.codes ?? [])
+    .filter((item) => item.enabled && item.value.trim())
+    .map((item) => ({ label: item.value, value: item.value }))
   const scheduleGroupOptions = useMemo(
     () => (selectedSchedule?.groups ?? []).map((item) => ({ label: `${item.name} — lượt ${item.positions}`, value: item.id })),
     [selectedSchedule?.groups],
@@ -89,6 +94,17 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
     form.setFieldsValue({
       actionText: selectedNode.data.actionText || selectedNode.data.label,
       ...storedConfig,
+      ...(selectedNode.data.type === 'workflow_cycle' && storedConfig.workflowCycle
+        ? {
+            workflowCycle: {
+              ...storedConfig.workflowCycle,
+              rules: storedConfig.workflowCycle.rules?.map((rule) => ({
+                ...rule,
+                codeValue: rule.codeValue?.trim() || '__all_codes__',
+              })),
+            },
+          }
+        : {}),
       ...(selectedNode.data.type === 'connect_wifi'
         ? {
             connectWifi: {
@@ -576,8 +592,10 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                   <Form.List name={['workflowCycle', 'rules']}>
                     {(ruleFields, { add, remove }) => (
                       <div className="flex flex-col gap-3">
-                        {ruleFields.map((ruleField) => (
-                          <div key={ruleField.key} className="flex flex-col gap-3 rounded-xl bg-[var(--bg-layout)] p-3">
+                        {ruleFields.map((ruleField, index) => (
+                          <div key={ruleField.key} className="flex flex-col gap-3">
+                            {index > 0 && <div role="separator" className="mx-1 border-t border-dashed border-[#AAD6FF]" />}
+                            <div className="flex flex-col gap-3 rounded-xl bg-[var(--bg-layout)] p-3">
                             <FloatingField
                               name={[ruleField.name, 'scheduleGroupId']}
                               watchName={['workflowCycle', 'rules', ruleField.name, 'scheduleGroupId']}
@@ -585,6 +603,14 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                               type="select"
                               options={scheduleGroupOptions}
                               required
+                              style={STYLES.DEFAULT}
+                            />
+                            <FloatingField
+                              name={[ruleField.name, 'codeValue']}
+                              watchName={['workflowCycle', 'rules', ruleField.name, 'codeValue']}
+                              label="Áp dụng cho code"
+                              type="select"
+                              options={[{ label: 'Tất cả code', value: '__all_codes__' }, ...codeOptions]}
                               style={STYLES.DEFAULT}
                             />
                             <Form.Item name={[ruleField.name, 'runType']} label="Loại lượt" initialValue="reg">
@@ -627,17 +653,16 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                             >
                               Xóa quy tắc
                             </ActionButton>
+                            </div>
                           </div>
                         ))}
-                        {ruleFields.length === 0 && (
-                          <ActionButton
-                            variant="secondary"
-                            disabled={!selectedSchedule}
-                            onClick={() => add({ scheduleGroupId: '', runType: 'reg', workflowId: '', childWorkflowId: '' })}
-                          >
-                            + Gán luồng cho tên lượt
-                          </ActionButton>
-                        )}
+                        <ActionButton
+                          variant="secondary"
+                          disabled={!selectedSchedule}
+                          onClick={() => add({ scheduleGroupId: '', codeValue: '__all_codes__', runType: 'reg', workflowId: '', childWorkflowId: '' })}
+                        >
+                          + Gán luồng cho tên lượt
+                        </ActionButton>
                       </div>
                     )}
                   </Form.List>

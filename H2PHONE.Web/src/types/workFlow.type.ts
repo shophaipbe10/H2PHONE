@@ -138,6 +138,7 @@ export type WorkflowCycleRule = {
   positions?: string
   runType?: 'reg' | 'no_reg'
   codeConfigId?: string
+  codeValue?: string
   workflowId?: string
   childWorkflowId?: string
   triggerNodeType?: AdbNodeType

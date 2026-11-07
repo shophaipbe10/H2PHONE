@@ -79,13 +79,19 @@ export default function CodeConfigTab() {
                       {codeFields.map((field, index) => (
                         <div
                           key={field.key}
-                          className="grid gap-4 rounded-xl border border-[#AAD6FF] bg-[var(--bg-layout)] p-4 lg:grid-cols-[minmax(0,1fr)_130px_130px_80px_32px] lg:items-center"
+                            className="grid gap-4 rounded-xl border border-[#AAD6FF] bg-[var(--bg-layout)] p-4 lg:grid-cols-[minmax(0,1fr)_160px_130px_130px_80px_32px] lg:items-center"
                         >
                           <FloatingField
                             name={[field.name, 'value']}
                             watchName={['codeConfigs', activeIndex, 'codes', field.name, 'value']}
                             label={`Code ${index + 1}`}
                             required
+                            style={STYLES.DEFAULT}
+                          />
+                          <FloatingField
+                            name={[field.name, 'tag']}
+                            watchName={['codeConfigs', activeIndex, 'codes', field.name, 'tag']}
+                            label="Tag"
                             style={STYLES.DEFAULT}
                           />
                           <FloatingField

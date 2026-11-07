@@ -3,6 +3,7 @@ export type ProviderHttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 export type CodeSetItem = {
   value: string
+  tag?: string
   quota: number
   quotaMin?: number
   quotaMax?: number

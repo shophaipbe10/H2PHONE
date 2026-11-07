@@ -506,6 +506,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             List<WorkflowCycleRule> rules = new();
             WorkflowCycleRule? triggerRule = null;
             Dictionary<int, LinkQuotaService.ScheduledQuotaPlan> plansByPosition = new();
+            Dictionary<(int Position, string Url), LinkQuotaService.ScheduledQuotaPlan> codePlans = new();
             IReadOnlyCollection<QuotaLinkItem> BuildQuotaLinks(CodeSetConfig codeSet) =>
                 codeSet.Codes.Where(item => item.Enabled).Select(item => new QuotaLinkItem
                 {
@@ -543,7 +544,16 @@ namespace H2PHONE.Core.Services.WorkFlow
                     LinkQuotaService.ScheduledQuotaPlan plan = new(
                         NormalizeRunType(rule.RunType), BuildQuotaLinks(defaultCodeSet));
                     foreach (int rulePosition in ParsePositions(rule.Positions))
-                        plansByPosition.TryAdd(rulePosition, plan);
+                    {
+                        if (IsAllCodesRule(rule))
+                            plansByPosition.TryAdd(rulePosition, plan);
+                        else
+                            codePlans.TryAdd((rulePosition, rule.CodeValue!.Trim().ToUpperInvariant()), plan with
+                            {
+                                ConfiguredLinks = plan.ConfiguredLinks.Where(link =>
+                                    string.Equals(link.Url?.Trim(), rule.CodeValue!.Trim(), StringComparison.OrdinalIgnoreCase)).ToList()
+                            });
+                    }
                 }
             }
 
@@ -576,6 +586,10 @@ namespace H2PHONE.Core.Services.WorkFlow
                         plansByPosition = plansByPosition.ToDictionary(
                             item => item.Key,
                             item => item.Value with { ConfiguredLinks = latestLinks });
+                        codePlans = codePlans.ToDictionary(
+                            item => item.Key,
+                            item => item.Value with { ConfiguredLinks = latestLinks.Where(link =>
+                                string.Equals(link.Url?.Trim(), item.Key.Url, StringComparison.OrdinalIgnoreCase)).ToList() });
                     }
                 }
                 if (_workflowCancellationService.ShouldStopAfterCurrentCycle(deviceId))
@@ -601,7 +615,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                         defaultPlan,
                         activePlansByPosition,
                         schedule!.CycleLength,
-                        config.Mode ?? "random"
+                        config.Mode ?? "random",
+                        useNamedRules ? codePlans : null
                     );
                 if (reservation == null)
                 {
@@ -775,10 +790,18 @@ namespace H2PHONE.Core.Services.WorkFlow
                     childWorkflowPosition = ((reservation.LinkSequence - 1) % cycleLength) + 1;
                     WorkflowCycleRule? matchedRule = rules.FirstOrDefault(rule =>
                         WorkflowCycleRuntimePolicy.UseNamedRule(useNamedRules) &&
-                        ParsePositions(rule.Positions).Contains(position));
+                        !IsAllCodesRule(rule) &&
+                        string.Equals(rule.CodeValue!.Trim(), reservation.Url, StringComparison.OrdinalIgnoreCase) &&
+                        ParsePositions(rule.Positions).Contains(position))
+                        ?? rules.FirstOrDefault(rule =>
+                            WorkflowCycleRuntimePolicy.UseNamedRule(useNamedRules) &&
+                            IsAllCodesRule(rule) &&
+                            ParsePositions(rule.Positions).Contains(position));
                     if (forceNamedRule && matchedRule == null)
                     {
                         matchedRule = rules
+                            .Where(rule => IsAllCodesRule(rule) ||
+                                string.Equals(rule.CodeValue!.Trim(), reservation.Url, StringComparison.OrdinalIgnoreCase))
                             .SelectMany(rule => ParsePositions(rule.Positions).Select(rulePosition => new
                             {
                                 Rule = rule,
@@ -799,6 +822,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                     activePlan = plansByPosition.TryGetValue(position, out var scheduledPlan)
                         ? scheduledPlan
                         : defaultPlan;
+                    if (useNamedRules && codePlans.TryGetValue((position, reservation.Url.ToUpperInvariant()), out var codePlan))
+                        activePlan = codePlan;
                     activeTriggerRule = config.EnableChildWorkflowTrigger ? triggerRule : null;
                 }
                 _workflowCancellationService.SetNamedCycleRuleActive(
@@ -1283,6 +1308,9 @@ namespace H2PHONE.Core.Services.WorkFlow
             );
         }
 
+        private static bool IsAllCodesRule(WorkflowCycleRule rule) =>
+            string.IsNullOrWhiteSpace(rule.CodeValue) || rule.CodeValue == "__all_codes__";
+
         private static List<WorkflowCycleRule> ResolveScheduleRules(
             IEnumerable<WorkflowCycleRule> rules,
             ScheduleConfig schedule
@@ -1301,6 +1329,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                     Positions = group?.Positions ?? rule.Positions,
                     RunType = NormalizeRunType(rule.RunType),
                     CodeConfigId = rule.CodeConfigId,
+                    CodeValue = rule.CodeValue,
                     WorkflowId = rule.WorkflowId,
                     ChildWorkflowId = rule.ChildWorkflowId,
                     TriggerNodeType = rule.TriggerNodeType

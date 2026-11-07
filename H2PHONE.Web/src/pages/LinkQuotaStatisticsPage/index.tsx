@@ -19,6 +19,7 @@ import type { ListCardColumn } from '@/components/ListCardTable'
 import PageSectionHeader from '@/components/PageSectionHeader'
 import StatisticCard, { type StatisticCardTone } from '@/components/StatisticCard'
 import { useGetLinkQuotaStatisticsQuery, useUpdateLinkQuotaTargetMutation } from '@/services/linkQuota.service'
+import { useGetProviderConfigQuery } from '@/services/providerConfig.service'
 import type { LinkQuotaSavedData } from '@/types/linkQuota.type'
 import { formatDate } from '@/utils/formatDate'
 import { useDeferredRenderValue } from '@/hooks/useDeferredRenderValue'
@@ -51,8 +52,43 @@ export default function LinkQuotaStatisticsPage() {
     mode: selectedRunType === 'no_reg' ? 'auto' : selectedMode,
     runType: selectedRunType,
   })
-  const resolvedData = useDeferredRenderValue(data)
-  const isPreparingData = isLoading || (Boolean(data) && !resolvedData)
+  const { data: providerConfig, isLoading: isLoadingProviderConfig } = useGetProviderConfigQuery()
+  const deferredData = useDeferredRenderValue(data)
+  const resolvedData = useMemo(() => {
+    if (!deferredData || !providerConfig) return undefined
+    const preferredSetName = selectedRunType === 'no_reg' ? 'NO_REG' : 'REG'
+    const codesByValue = new Map<string, Array<{ enabled: boolean; tag?: string; setName: string }>>()
+    for (const codeSet of providerConfig.codeConfigs) {
+      for (const code of codeSet.codes) {
+        const key = code.value.trim().toLowerCase()
+        codesByValue.set(key, [...(codesByValue.get(key) ?? []), { ...code, setName: codeSet.name }])
+      }
+    }
+    const relevantCodes = (url: string) => {
+      const codes = codesByValue.get(url.trim().toLowerCase()) ?? []
+      const preferred = codes.filter((code) => code.setName.toUpperCase() === preferredSetName)
+      return preferred.length ? preferred : codes
+    }
+    const links = deferredData.links
+      .filter((link) => {
+        const codes = relevantCodes(link.url)
+        return !codes.length || codes.some((code) => code.enabled)
+      })
+      .map((link) => ({
+        ...link,
+        tag: relevantCodes(link.url).find((code) => code.enabled && code.tag?.trim())?.tag ?? link.tag,
+      }))
+    return {
+      ...deferredData,
+      links,
+      totalLinks: links.length,
+      totalTarget: links.reduce((total, link) => total + link.target, 0),
+      totalCompleted: links.reduce((total, link) => total + link.completed, 0),
+      totalReserved: links.reduce((total, link) => total + link.reserved, 0),
+      totalRemaining: links.reduce((total, link) => total + link.remaining, 0),
+    }
+  }, [deferredData, providerConfig, selectedRunType])
+  const isPreparingData = isLoading || isLoadingProviderConfig || (Boolean(data) && !resolvedData)
   const accountTotals = useMemo(() => {
     const totals = { gmail: 0, phone: 0 }
     for (const link of resolvedData?.links ?? []) {
@@ -343,7 +379,10 @@ export default function LinkQuotaStatisticsPage() {
                 <div className="flex min-w-0 items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="text-xs font-semibold uppercase tracking-wide text-blue-600">Link {linkIndex + 1}</div>
-                    <div className="mt-1 break-all font-mono text-sm font-semibold text-[var(--text-primary)]">{link.url}</div>
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      <span className="break-all font-mono text-sm font-semibold text-[var(--text-primary)]">{link.url}</span>
+                      {link.tag && <Badge tone="purple">{link.tag}</Badge>}
+                    </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
                     {targetEditButton(link.url, link.target)}
@@ -396,7 +435,10 @@ export default function LinkQuotaStatisticsPage() {
                   <div className="link-quota-stat-summary flex flex-col gap-3">
                     <div className="link-quota-stat-title min-w-0">
                       <div className="text-xs font-semibold uppercase tracking-wide text-blue-600">Link {linkIndex + 1}</div>
-                      <div className="mt-1 break-all font-mono text-sm font-semibold text-[var(--text-primary)]">{link.url}</div>
+                      <div className="mt-1 flex flex-wrap items-center gap-2">
+                        <span className="break-all font-mono text-sm font-semibold text-[var(--text-primary)]">{link.url}</span>
+                        {link.tag && <Badge tone="purple">{link.tag}</Badge>}
+                      </div>
                     </div>
                     <div className="link-quota-stat-metrics flex min-w-0 flex-wrap items-center gap-2">
                       <div className="flex items-center gap-1.5">
