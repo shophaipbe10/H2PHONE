@@ -1,6 +1,6 @@
 import { ROUTES } from '@/constants/routes'
 import { IMAGES } from '@/constants/IMAGES'
-import { AppstoreOutlined, BarChartOutlined, PlayCircleOutlined, ReloadOutlined, SettingOutlined } from '@ant-design/icons'
+import { AppstoreOutlined, BarChartOutlined, CodeOutlined, PlayCircleOutlined, ReloadOutlined, SettingOutlined } from '@ant-design/icons'
 import { Drawer, Image, Layout, Menu, Switch, Tooltip, message } from 'antd'
 import { useState } from 'react'
 import ModemRebootConfirmModal from '@/components/ModemRebootConfirmModal'
@@ -11,10 +11,12 @@ import { useSignalRStatus, type RealtimeStatus } from '@/hooks/useSignalRStatus'
 import { useDeviceMirrorWebSocketStatus } from '@/hooks/useDeviceMirrorWebSocketStatus'
 import { useGetProviderBalancesQuery } from '@/services/providerConfig.service'
 import Badge, { type BadgeTone } from '@/components/Badge'
+import ActionButton from '@/components/ActionButton'
 import ProviderBalanceCard from './_components/ProviderBalanceCard'
 import {
   useGetModemAutoRebootQuery,
   useRebootModemMutation,
+  useOpenAdbCmdMutation,
   useGetRegPhoneQuery,
   useGetRegPhoneRunNowQuery,
   useSetModemAutoRebootMutation,
@@ -80,6 +82,7 @@ export default function Sidebar({ collapsed, mobileOpen, onMobileClose }: Sideba
   const realtimeStatus = useSignalRStatus(HUBS.devices)
   const mirrorWebSocketStatus = useDeviceMirrorWebSocketStatus()
   const [rebootModem, { isLoading: modemRebooting }] = useRebootModemMutation()
+  const [openAdbCmd, { isLoading: openingAdbCmd }] = useOpenAdbCmdMutation()
   const { data: modemAutoReboot, isLoading: modemAutoRebootLoading } = useGetModemAutoRebootQuery()
   const [setModemAutoReboot, { isLoading: modemAutoRebootUpdating }] = useSetModemAutoRebootMutation()
   const [rebootConfirmOpen, setRebootConfirmOpen] = useState(false)
@@ -198,6 +201,22 @@ export default function Sidebar({ collapsed, mobileOpen, onMobileClose }: Sideba
               )}
             </div>
           </div>
+        )}
+        {!isCollapsed && (
+          <ActionButton
+            variant="secondary"
+            size="sm"
+            icon={<CodeOutlined />}
+            loading={openingAdbCmd}
+            className="mb-4 w-full"
+            onClick={() => {
+              void openAdbCmd().unwrap()
+                .then(() => message.success('Đã mở CMD tại thư mục ADB'))
+                .catch((error) => notiError(error, 'Không thể mở CMD'))
+            }}
+          >
+            Mở CMD
+          </ActionButton>
         )}
         <Menu
           mode="inline"

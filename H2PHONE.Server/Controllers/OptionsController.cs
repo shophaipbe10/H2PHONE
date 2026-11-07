@@ -4,6 +4,8 @@ using H2PHONE.Core.Services.Network;
 using H2PHONE.Core.Services.WorkFlow;
 using H2PHONE.Core.Models.ProviderConfig;
 using H2PHONE.Server.Services.Network;
+using System.Diagnostics;
+using System.Net;
 
 namespace H2PHONE.Server.Controllers
 {
@@ -88,6 +90,39 @@ namespace H2PHONE.Server.Controllers
         {
             ModemRebootResult result = await _modemRebootService.RebootAsync(cancellationToken);
             return Ok(new { success = result.Success, data = new { status = result.Status.ToString(), message = result.Message } });
+        }
+
+        [HttpPost("open-adb-cmd")]
+        public IActionResult OpenAdbCmd()
+        {
+            IPAddress? remoteAddress = HttpContext.Connection.RemoteIpAddress;
+            if (remoteAddress == null ||
+                !(IPAddress.IsLoopback(remoteAddress) ||
+                  (remoteAddress.IsIPv4MappedToIPv6 && IPAddress.IsLoopback(remoteAddress.MapToIPv4()))))
+                return StatusCode(403, new { success = false, message = "Chỉ có thể mở CMD từ máy chạy server." });
+
+            if (!OperatingSystem.IsWindows())
+                return BadRequest(new { success = false, message = "CMD chỉ hỗ trợ Windows." });
+
+            string resourcesDirectory = Path.Combine(AppContext.BaseDirectory, "Resources");
+            if (!System.IO.File.Exists(Path.Combine(resourcesDirectory, "adb.exe")))
+                return NotFound(new { success = false, message = "Không tìm thấy adb.exe trong thư mục Resources." });
+
+            try
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = "cmd.exe",
+                    Arguments = $"/K cd /d \"{resourcesDirectory}\"",
+                    WorkingDirectory = resourcesDirectory,
+                    UseShellExecute = true
+                });
+                return Ok(new { success = true, data = true });
+            }
+            catch (Exception exception)
+            {
+                return StatusCode(500, new { success = false, message = $"Không thể mở CMD: {exception.Message}" });
+            }
         }
 
         [HttpPost("modem-test-login")]

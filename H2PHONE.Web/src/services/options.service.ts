@@ -14,6 +14,10 @@ export const optionsApi = baseApi.injectEndpoints({
       query: () => ({ url: '/options/modem-reboot', method: 'POST' }),
       transformResponse: (response: ApiResponse<{ status: string; message: string }>) => getResponseData(response),
     }),
+    openAdbCmd: builder.mutation<boolean, void>({
+      query: () => ({ url: '/options/open-adb-cmd', method: 'POST' }),
+      transformResponse: (response: ApiResponse<boolean>) => getResponseData(response),
+    }),
     getModemAutoReboot: builder.query<ModemAutoRebootSettings, void>({
       query: () => ({
         url: '/options/modem-auto-reboot',
@@ -122,6 +126,7 @@ export const optionsApi = baseApi.injectEndpoints({
 export const {
   useTestModemLoginMutation,
   useRebootModemMutation,
+  useOpenAdbCmdMutation,
   useGetCountriesQuery,
   useGetCarriersQuery,
   useGetModemAutoRebootQuery,
