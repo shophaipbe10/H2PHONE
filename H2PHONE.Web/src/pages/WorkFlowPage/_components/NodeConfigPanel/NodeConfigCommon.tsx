@@ -313,8 +313,8 @@ export function NodeBehaviorOptions({
         <Form.Item className="!mb-0" name="stopAllLoopsOnError" valuePropName="checked" initialValue={false}>
           <Checkbox onChange={(event) => selectExclusiveErrorBehavior('stopAllLoopsOnError', event.target.checked)}>
             <span className="inline-flex items-center gap-2">
-              Lỗi thì kết thúc toàn bộ vòng lặp
-              <Tooltip title="Chỉ cần bật tùy chọn này: nếu node lỗi, dừng toàn bộ Lặp ReCatpcha hoặc vòng lặp luồng chạy. Với CAPTCHA âm thanh, không có text cũng được tính là lỗi.">
+              Lỗi thì dừng vòng lặp Lặp ReCatpcha
+              <Tooltip title="Nếu node nằm trong flow phụ của Lặp ReCatpcha, lỗi sẽ dừng vòng lặp ReCatpcha hiện tại; vòng lặp luồng chính vẫn chạy lượt tiếp theo. Ngoài flow phụ, lỗi sẽ dừng vòng lặp luồng chạy. Với CAPTCHA âm thanh, không có text cũng được tính là lỗi.">
                 <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
               </Tooltip>
             </span>

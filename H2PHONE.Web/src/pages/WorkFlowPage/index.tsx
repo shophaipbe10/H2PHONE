@@ -707,7 +707,7 @@ export default function WorkFlowPage() {
               type="button"
               onClick={() => setNodePaletteOpen(false)}
               aria-label="Đóng danh sách bước"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-red-200 bg-red-50 text-red-600 transition hover:border-red-400 hover:bg-red-100"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-red-200 bg-red-50 text-xs text-red-600 transition hover:border-red-400 hover:bg-red-100"
             >
               <CloseOutlined />
             </button>
@@ -732,11 +732,24 @@ export default function WorkFlowPage() {
 
       <Drawer
         rootClassName="workflow-mobile-folders"
-        title="Luồng chạy"
+        title={
+          <div className="flex w-full items-center justify-between gap-3">
+            <span className="font-bold text-[var(--text-primary)]">Luồng chạy</span>
+            <button
+              type="button"
+              onClick={() => setFolderTreeOpen(false)}
+              aria-label="Đóng danh sách luồng chạy"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-red-200 bg-red-50 text-xs text-red-600 transition hover:border-red-400 hover:bg-red-100"
+            >
+              <CloseOutlined />
+            </button>
+          </div>
+        }
         placement="left"
         width="min(320px, 88vw)"
         open={folderTreeOpen}
         onClose={() => setFolderTreeOpen(false)}
+        closable={false}
         destroyOnHidden
         className="2xl:hidden"
         styles={{ body: { padding: 0, overflow: 'hidden' } }}

@@ -1456,7 +1456,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                         changeDeviceInfoAsync, onError, onWarning, onStatusChanged,
                         requireCompletionNode: false
                     );
-                    if (variables.ContainsKey(StopAllLoopsOnErrorKey))
+                    if (variables.Remove(StopAllLoopsOnErrorKey))
                         throw new InvalidOperationException("Đã dừng toàn bộ Lặp ReCatpcha vì node con lỗi");
                     // A failed child attempt belongs to this loop, not to an outer workflow cycle.
                     variables.Remove("restartWorkflowCycleRequested");
