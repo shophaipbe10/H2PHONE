@@ -9,6 +9,10 @@ namespace H2PHONE.Core.Models.WorkFlow
 
         public string Name { get; set; } = string.Empty;
 
+        public string FolderId { get; set; } = string.Empty;
+
+        public int SortOrder { get; set; }
+
         public List<WorkflowNodeRequest> Nodes { get; set; } = new();
 
         public List<WorkflowEdgeRequest> Edges { get; set; } = new();

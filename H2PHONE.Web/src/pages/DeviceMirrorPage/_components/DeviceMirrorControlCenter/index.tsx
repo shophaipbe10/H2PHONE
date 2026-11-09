@@ -10,11 +10,13 @@ import {
   useGetRunningWorkflowDetailsQuery,
   useGetPendingStopAfterCycleWorkflowsQuery,
   useGetWorkflowsQuery,
+  useGetWorkflowFoldersQuery,
   useRunWorkflowMutation,
   useStopWorkflowAfterCycleMutation,
   useStopWorkflowMutation,
 } from '@/services/workFlow.service'
 import { notiError } from '@/utils/notiError'
+import { getGroupedWorkflowOptions } from '@/utils/workflowOptions'
 import { useRegisterRegPhoneRunNowDevicesMutation } from '@/services/options.service'
 import { useLocalStorageState } from '@/hooks/useLocalStorageState'
 import { beginBulkWorkflowAction, endBulkWorkflowAction, showBulkWorkflowActionResult } from '@/utils/bulkWorkflowAction'
@@ -57,6 +59,7 @@ export default function DeviceMirrorControlCenter({
   const [actionLoading, setActionLoading] = useState<DeviceActionLoading>(null)
 
   const { data: workflows = [], isLoading: workflowsLoading } = useGetWorkflowsQuery(undefined, { skip: !workflowOpen })
+  const { data: folders = [] } = useGetWorkflowFoldersQuery(undefined, { skip: !workflowOpen })
   const { data: runningWorkflowDetails = [] } = useGetRunningWorkflowDetailsQuery(undefined, { pollingInterval: 2000, skipPollingIfUnfocused: true })
   const { data: gracefulStopDeviceIds = [] } = useGetPendingStopAfterCycleWorkflowsQuery(undefined, { pollingInterval: 2000, skipPollingIfUnfocused: true })
   const [runWorkflow] = useRunWorkflowMutation()
@@ -89,8 +92,8 @@ export default function DeviceMirrorControlCenter({
     return gracefulStopDeviceIds.filter((deviceId) => runningDeviceIdSet.has(deviceId))
   }, [gracefulStopDeviceIds, runningWorkflowDeviceIds])
   const workflowOptions = useMemo(
-    () => workflows.map((workflow) => ({ label: workflow.name, value: workflow.id })),
-    [workflows],
+    () => getGroupedWorkflowOptions(workflows, folders),
+    [workflows, folders],
   )
 
   const togglePinned = () => {

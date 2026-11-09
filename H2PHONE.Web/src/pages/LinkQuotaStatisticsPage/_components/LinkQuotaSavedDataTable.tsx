@@ -49,7 +49,7 @@ export default function LinkQuotaSavedDataTable({ columns, dataSource }: LinkQuo
         columns={columns}
         dataSource={pageData}
         pagination={false}
-        scroll={{ x: 1120, y: 600 }}
+        scroll={{ x: 1240, y: 600 }}
         locale={{ emptyText: <Empty description={emptyText} /> }}
       />
       {pagination}

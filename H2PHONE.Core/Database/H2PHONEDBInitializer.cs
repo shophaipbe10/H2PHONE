@@ -37,6 +37,8 @@ namespace H2PHONE.Core.Database
                         transaction
                     );
 
+                    CreateWorkflowFolderTable(connection, transaction);
+
                     CreateProviderConfigTable(
                         connection,
                         transaction
@@ -46,6 +48,8 @@ namespace H2PHONE.Core.Database
                         connection,
                         transaction
                     );
+
+                    SeedWorkflowFolders(connection, transaction);
 
                     EnsureProviderConfigColumns(
                         connection,
@@ -100,6 +104,8 @@ namespace H2PHONE.Core.Database
                 CREATE TABLE IF NOT EXISTS workflow (
                     id TEXT NOT NULL PRIMARY KEY,
                     name TEXT NOT NULL,
+                    folder_id TEXT NOT NULL DEFAULT '',
+                    sort_order INTEGER NOT NULL DEFAULT 0,
                     nodes_json TEXT NOT NULL DEFAULT '[]',
                     edges_json TEXT NOT NULL DEFAULT '[]',
                     created_at TEXT NOT NULL,
@@ -112,6 +118,30 @@ namespace H2PHONE.Core.Database
                 transaction,
                 sql
             );
+        }
+
+        private static void CreateWorkflowFolderTable(SQLiteConnection connection, SQLiteTransaction transaction)
+        {
+            Execute(connection, transaction, @"
+                CREATE TABLE IF NOT EXISTS workflow_folder (
+                    id TEXT NOT NULL PRIMARY KEY,
+                    name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                    sort_order INTEGER NOT NULL DEFAULT 0
+                );");
+        }
+
+        private static void SeedWorkflowFolders(SQLiteConnection connection, SQLiteTransaction transaction)
+        {
+            using SQLiteCommand countCommand = new(
+                "SELECT COUNT(*) FROM workflow_folder", connection, transaction);
+            if (Convert.ToInt32(countCommand.ExecuteScalar()) == 0)
+                Execute(connection, transaction, @"
+                INSERT INTO workflow_folder (id, name, sort_order) VALUES
+                    ('main', 'Luồng chính', 0),
+                    ('sub', 'Luồng phụ', 1),
+                    ('system', 'Luồng hệ thống', 2),
+                    ('archive', 'Bản thử hoặc cũ', 3);");
+
         }
 
         private static void CreateProviderConfigTable(
@@ -167,6 +197,8 @@ namespace H2PHONE.Core.Database
             SQLiteTransaction transaction
         )
         {
+            EnsureColumn(connection, transaction, "workflow", "folder_id", "TEXT NOT NULL DEFAULT ''");
+            EnsureColumn(connection, transaction, "workflow", "sort_order", "INTEGER NOT NULL DEFAULT 0");
             EnsureColumn(
                 connection,
                 transaction,

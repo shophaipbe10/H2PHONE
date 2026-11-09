@@ -23,6 +23,7 @@ import {
   useGetRunningWorkflowsQuery,
   useGetPendingStopAfterCycleWorkflowsQuery,
   useGetWorkflowsQuery,
+  useGetWorkflowFoldersQuery,
   useRunWorkflowMutation,
   useStopWorkflowAfterCycleMutation,
   useContinueWorkflowAfterCycleMutation,
@@ -30,6 +31,7 @@ import {
 } from '@/services/workFlow.service'
 import { getDeviceKey } from './helper'
 import { notiError } from '@/utils/notiError'
+import { getGroupedWorkflowOptions } from '@/utils/workflowOptions'
 import { isFormValidateError, scrollToFirstError } from '@/utils/formScrollToError'
 import { useDeleteConfirmAction } from '@/hooks/useDeleteConfirmAction'
 import {
@@ -65,6 +67,7 @@ export default function DevicePage() {
 
   const { data: countries = [], isLoading: isLoadingCountries } = useGetCountriesQuery(undefined, { skip: !open })
   const { data: workflows = [], isLoading: isLoadingWorkflows } = useGetWorkflowsQuery(undefined, { skip: !workflowModalOpen })
+  const { data: folders = [] } = useGetWorkflowFoldersQuery(undefined, { skip: !workflowModalOpen })
   const { data: serverRunningDeviceIds = [], refetch: refetchRunningWorkflows } = useGetRunningWorkflowsQuery(undefined, {
     pollingInterval: 2000,
     skipPollingIfUnfocused: true,
@@ -110,11 +113,8 @@ export default function DevicePage() {
   }, [gracefulStopDeviceIds, runningWorkflowDeviceIds])
 
   const workflowOptions = useMemo(() => {
-    return workflows.map((item) => ({
-      label: item.name,
-      value: item.id,
-    }))
-  }, [workflows])
+    return getGroupedWorkflowOptions(workflows, folders)
+  }, [workflows, folders])
 
   const handleOpenRandom = useCallback((device: DeviceModelWithRealtime) => {
     const deviceId = getDeviceKey(device)

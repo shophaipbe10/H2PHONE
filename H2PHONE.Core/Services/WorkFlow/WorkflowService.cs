@@ -13,6 +13,7 @@ namespace H2PHONE.Core.Services.WorkFlow
 {
     public sealed class WorkflowService
     {
+        private const string StopAllLoopsOnErrorKey = "stopAllLoopsOnErrorRequested";
         private readonly WorkflowSqliteService _workflowSqliteService;
         private readonly WorkflowNodeExecutor _workflowNodeExecutor;
         private readonly LinkQuotaService _linkQuotaService;
@@ -367,6 +368,13 @@ namespace H2PHONE.Core.Services.WorkFlow
 
                     if (nodeSucceeded && onNodeSucceeded != null)
                         await onNodeSucceeded(currentNode);
+
+                    if (variables.ContainsKey(StopAllLoopsOnErrorKey))
+                        break;
+
+                    if (!nodeSucceeded && currentNode.Type.Equals(
+                        "repeat_recaptcha", StringComparison.OrdinalIgnoreCase))
+                        break;
 
                     if (variables.ContainsKey("stopWorkflowImmediately"))
                         break;
@@ -905,6 +913,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                                         randomDeviceInfoAsync, changeDeviceInfoAsync, onError,
                                         onWarning, onStatusChanged, requireCompletionNode: false
                                     );
+                                    if (triggerVariables.ContainsKey(StopAllLoopsOnErrorKey))
+                                        childVariables[StopAllLoopsOnErrorKey] = true;
                                     if (triggerVariables.Remove("restartWorkflowCycleRequested"))
                                         childVariables["restartWorkflowCycleRequested"] = true;
                                 }
@@ -920,6 +930,13 @@ namespace H2PHONE.Core.Services.WorkFlow
                 finally
                 {
                     if (forceNamedRule) _namedCycleRunNow.Complete(deviceId);
+                }
+
+                if (childVariables.ContainsKey(StopAllLoopsOnErrorKey))
+                {
+                    await _linkQuotaService.ReleaseAsync(reservation.Token);
+                    childVariables.Remove("linkQuotaToken");
+                    throw new InvalidOperationException("Đã dừng toàn bộ vòng lặp vì node lỗi");
                 }
 
                 if (childVariables.Remove("runDefaultWorkflowOnNextCycle"))
@@ -1176,6 +1193,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                         randomDeviceInfoAsync, changeDeviceInfoAsync, onError, onWarning,
                         onStatusChanged, requireCompletionNode: false
                     );
+                    if (afterWorkflowVariables.ContainsKey(StopAllLoopsOnErrorKey))
+                        throw new InvalidOperationException("Đã dừng toàn bộ vòng lặp vì node lỗi");
                     if (afterWorkflowVariables.Remove("restartWorkflowCycleRequested"))
                     {
                         await StatusNotifier.NotifyAsync(
@@ -1393,6 +1412,113 @@ namespace H2PHONE.Core.Services.WorkFlow
                 ? "no_reg"
                 : "reg";
 
+        private async Task RunRepeatRecaptchaNodeAsync(
+            string deviceId,
+            WorkflowNodeRequest node,
+            Dictionary<string, object?> variables,
+            Func<string, RandomDeviceRequest, Task<DeviceModel?>> randomDeviceInfoAsync,
+            Func<string, DeviceModel, bool, Task> changeDeviceInfoAsync,
+            Action<Exception, string>? onError,
+            Action<string>? onWarning,
+            Func<string, string?, Task>? onStatusChanged,
+            CancellationToken cancellationToken
+        )
+        {
+            RepeatRecaptchaConfig? config = WorkflowNodeConfigParser
+                .Parse<RepeatRecaptchaConfigWrapper>(node)?.RepeatRecaptcha;
+            if (config == null || string.IsNullOrWhiteSpace(config.WorkflowId) ||
+                string.IsNullOrWhiteSpace(config.StopBy) ||
+                string.IsNullOrWhiteSpace(config.StopValue) ||
+                config.MaxAttempts is < 1 or > 100)
+                throw new InvalidOperationException("Vòng lặp flow phụ thiếu cấu hình hợp lệ");
+
+            string workflowId = config.WorkflowId.Trim();
+            bool stopOnText = config.StopBy.Equals(
+                "variableNotEmpty", StringComparison.OrdinalIgnoreCase);
+            string stopValue = config.StopValue.Trim();
+            const string stackKey = "repeatRecaptchaActiveIds";
+            HashSet<string> active = variables.TryGetValue(stackKey, out object? value) &&
+                value is HashSet<string> previous
+                    ? previous
+                    : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (!active.Add(workflowId))
+                throw new InvalidOperationException("Flow phụ gọi lại chính nó trong vòng lặp");
+            variables[stackKey] = active;
+
+            try
+            {
+                for (int attempt = 1; attempt <= config.MaxAttempts; attempt++)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (stopOnText) variables.Remove(stopValue);
+                    bool childSucceeded = await RunSavedWorkflowAsync(
+                        workflowId, deviceId, variables, randomDeviceInfoAsync,
+                        changeDeviceInfoAsync, onError, onWarning, onStatusChanged,
+                        requireCompletionNode: false
+                    );
+                    if (variables.ContainsKey(StopAllLoopsOnErrorKey))
+                        throw new InvalidOperationException("Đã dừng toàn bộ Lặp ReCatpcha vì node con lỗi");
+                    // A failed child attempt belongs to this loop, not to an outer workflow cycle.
+                    variables.Remove("restartWorkflowCycleRequested");
+                    variables.Remove("restartWorkflowCycle");
+                    if (stopOnText)
+                    {
+                        if (variables.TryGetValue(stopValue, out object? textValue) &&
+                            !string.IsNullOrWhiteSpace(textValue?.ToString())) return;
+                    }
+                    else
+                    {
+                        ElementBounds? stopElement;
+                        try
+                        {
+                            stopElement = await WorkflowElementHelper.FindElementAsync(
+                                deviceId, config.StopBy.Trim(), stopValue,
+                                2, false, 1, cancellationToken
+                            );
+                        }
+                        catch (Exception ex) when (ex is InvalidOperationException or TimeoutException)
+                        {
+                            stopElement = null;
+                        }
+                        if (childSucceeded && stopElement != null) return;
+                    }
+
+                    if (attempt < config.MaxAttempts)
+                    {
+                        if (config.PressBackBeforeRetry)
+                        {
+                            ADBService.ShellNoReturn(deviceId, "input keyevent 4");
+                        }
+                        else if (!string.IsNullOrWhiteSpace(config.RetryClickBy) &&
+                            !string.IsNullOrWhiteSpace(config.RetryClickValue))
+                        {
+                            ElementBounds? retryButton = await WorkflowElementHelper.FindElementAsync(
+                                deviceId, config.RetryClickBy.Trim(), config.RetryClickValue.Trim(),
+                                3, false, 1, cancellationToken
+                            );
+                            if (retryButton == null)
+                                throw new InvalidOperationException(
+                                    $"Không tìm thấy nút lùi: {config.RetryClickBy}={config.RetryClickValue}");
+                            ADBService.Tap(deviceId, retryButton.CenterX, retryButton.CenterY);
+                        }
+                    }
+
+                    if (attempt < config.MaxAttempts && config.DelayBetweenAttemptsSeconds > 0)
+                        await Task.Delay(
+                            TimeSpan.FromSeconds(Math.Clamp(config.DelayBetweenAttemptsSeconds, 0, 300)),
+                            cancellationToken
+                        );
+                }
+            }
+            finally
+            {
+                active.Remove(workflowId);
+                if (active.Count == 0) variables.Remove(stackKey);
+            }
+
+            throw new TimeoutException($"Flow phụ không đạt điều kiện dừng sau {config.MaxAttempts} lượt");
+        }
+
         private async Task<bool> RunNodeSafeAsync(
             string deviceId,
             WorkflowNodeRequest node,
@@ -1523,7 +1649,15 @@ namespace H2PHONE.Core.Services.WorkFlow
                         cancellationToken
                     );
 
-                    await _workflowNodeExecutor.ExecuteAsync(
+                    if (node.Type.Equals("repeat_recaptcha", StringComparison.OrdinalIgnoreCase))
+                    {
+                        await RunRepeatRecaptchaNodeAsync(
+                            deviceId, node, variables, randomDeviceInfoAsync,
+                            changeDeviceInfoAsync, onError, onWarning,
+                            onStatusChanged, cancellationToken
+                        );
+                    }
+                    else await _workflowNodeExecutor.ExecuteAsync(
                         deviceId,
                         node,
                         variables,
@@ -1675,11 +1809,18 @@ namespace H2PHONE.Core.Services.WorkFlow
                         variables["runDefaultWorkflowOnNextCycle"] = true;
                         variables["restartWorkflowCycle"] = true;
                     }
-                    else if (config?.RestartCycleOnError == true)
+                    else if (config?.StopAllLoopsOnError == true)
+                    {
+                        variables[StopAllLoopsOnErrorKey] = true;
+                    }
+                    else if (config?.RestartCycleOnError == true ||
+                        (node.Type.Equals("captcha", StringComparison.OrdinalIgnoreCase) &&
+                         WorkflowNodeConfigParser.Parse<CaptchaConfigWrapper>(node)?.Captcha?.FailOnEmpty == true))
                     {
                         variables["restartWorkflowCycle"] = true;
                     }
-                    else if (config?.RetryUntilSuccess == true)
+                    else if (config?.RetryUntilSuccess == true &&
+                        !node.Type.Equals("repeat_recaptcha", StringComparison.OrdinalIgnoreCase))
                     {
                         await StatusNotifier.NotifyAsync(
                             onStatusChanged,

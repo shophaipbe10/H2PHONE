@@ -17,6 +17,7 @@ export type FloatingType =
 export type FloatingOption = {
   label: React.ReactNode
   value: string | number | boolean
+  group?: string
   fullName?: string
   avatar?: any
   user?: any

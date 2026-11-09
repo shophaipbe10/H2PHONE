@@ -261,6 +261,14 @@ export default function LinkQuotaStatisticsPage() {
         render: (value: string) => <div className="break-all font-semibold text-[var(--text-primary)]">{value || '--'}</div>,
       },
       {
+        title: 'Hoạt động',
+        dataIndex: 'activityCount',
+        key: 'activityCount',
+        width: 120,
+        mobile: { visible: true },
+        render: (value: number) => <span className="tabular-nums font-semibold text-[var(--text-primary)]">{value ?? 0}</span>,
+      },
+      {
         title: 'Thiết bị',
         dataIndex: 'deviceId',
         key: 'deviceId',
@@ -382,6 +390,7 @@ export default function LinkQuotaStatisticsPage() {
                     <div className="mt-1 flex flex-wrap items-center gap-2">
                       <span className="break-all font-mono text-sm font-semibold text-[var(--text-primary)]">{link.url}</span>
                       {link.tag && <Badge tone="purple">{link.tag}</Badge>}
+                      <Badge tone="blue">Hoạt động: 0</Badge>
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
@@ -418,6 +427,7 @@ export default function LinkQuotaStatisticsPage() {
             const isExpanded = expandedLinkUrl === link.url
             const gmailCount = link.savedData.filter(({ account }) => isGmailAccount(account)).length
             const phoneCount = link.savedData.filter(({ account }) => isPhoneAccount(account)).length
+            const activeCount = link.savedData.filter(({ activityCount }) => activityCount > 0).length
 
             return (
               <section
@@ -449,6 +459,7 @@ export default function LinkQuotaStatisticsPage() {
                       <Badge tone="success">Hoàn thành: {link.completed}</Badge>
                       <Badge tone="blue">SĐT: {phoneCount}</Badge>
                       <Badge tone="purple">Gmail: {gmailCount}</Badge>
+                      <Badge tone="blue">Hoạt động: {activeCount}</Badge>
                       <Badge tone="warning">Giữ chỗ: {link.reserved}</Badge>
                       <Badge tone="processing">Còn: {link.remaining}</Badge>
                       <ProgressPercentBadge completed={link.completed} target={link.target} />

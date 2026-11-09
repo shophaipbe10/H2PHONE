@@ -15,8 +15,8 @@ import {
   type ReactFlowInstance,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { Drawer, Form, message, Tooltip } from 'antd'
-import { CloseOutlined, DeleteOutlined, FileAddOutlined } from '@ant-design/icons'
+import { Drawer, message } from 'antd'
+import { CloseOutlined } from '@ant-design/icons'
 import './workflow.css'
 
 import AdbFlowNode from './_components/AdbFlowNode'
@@ -26,15 +26,15 @@ import FlowToolbar, { type ArrangeColumnCount } from './_components/FlowToolbar'
 import WorkflowExportModal from './_components/WorkflowExportModal'
 import WorkflowRunModal from './_components/WorkflowRunModal'
 import WorkflowSaveModal from './_components/WorkflowSaveModal'
+import WorkflowFolderManager from './_components/WorkflowFolderManager'
 import { DEFAULT_NODE_CONFIG, getNodeLabel } from './constants'
-import FloatingField from '@/components/FloatingField'
-import { STYLES } from '@/components/FloatingField/floating-presets'
 import ActionButton from '@/components/ActionButton'
 import { useDeleteConfirmAction } from '@/hooks/useDeleteConfirmAction'
 
 import type { AdbFlowNodeData, AdbNodeConfig, AdbNodeType, AdbWorkflowEdge, AdbWorkflowNode } from '../../types/workFlow.type'
 import {
   useGetWorkflowsQuery,
+  useGetWorkflowFoldersQuery,
   useDeleteWorkflowMutation,
   useRunWorkflowMutation,
   useSaveWorkflowMutation,
@@ -43,6 +43,7 @@ import {
 import { useGetDevicesQuery } from '@/services/devices.service'
 import { getDeviceKey } from '@/utils/device'
 import { notiError } from '@/utils/notiError'
+import { getGroupedWorkflowOptions } from '@/utils/workflowOptions'
 import {
   arrangeNodes,
   buildWorkflowPayload as createWorkflowPayload,
@@ -61,7 +62,6 @@ import {
 } from './helper'
 
 export default function WorkFlowPage() {
-  const [workflowPickerForm] = Form.useForm<{ workflowId?: string }>()
   const nodeTypes = useMemo<NodeTypes>(
     () => ({
       adbNode: AdbFlowNode,
@@ -86,10 +86,13 @@ export default function WorkFlowPage() {
   const [workflowName, setWorkflowName] = useState('')
   const [runModalOpen, setRunModalOpen] = useState(false)
   const [saveModalOpen, setSaveModalOpen] = useState(false)
+  const [folderTreeOpen, setFolderTreeOpen] = useState(false)
+  const [sidebarTab, setSidebarTab] = useState<'flows' | 'steps'>('flows')
   const [exportModalOpen, setExportModalOpen] = useState(false)
   const [nodePaletteOpen, setNodePaletteOpen] = useState(false)
 
-  const { data: workflows = [], isLoading: isLoadingWorkflows } = useGetWorkflowsQuery()
+  const { data: workflows = [] } = useGetWorkflowsQuery()
+  const { data: folders = [] } = useGetWorkflowFoldersQuery()
   const { data: devices = [], isLoading: isLoadingDevices, isFetching: isFetchingDevices } = useGetDevicesQuery()
   const [saveWorkflow, { isLoading: isSaving }] = useSaveWorkflowMutation()
   const [updateWorkflow, { isLoading: isUpdating }] = useUpdateWorkflowMutation()
@@ -116,11 +119,8 @@ export default function WorkFlowPage() {
   }, [nodes, selectedNodeId])
 
   const workflowOptions = useMemo(() => {
-    return workflows.map((item) => ({
-      label: item.name,
-      value: item.id,
-    }))
-  }, [workflows])
+    return getGroupedWorkflowOptions(workflows, folders)
+  }, [workflows, folders])
 
   const defaultExportWorkflowIds = useMemo(() => (selectedWorkflowId ? [selectedWorkflowId] : []), [selectedWorkflowId])
 
@@ -340,13 +340,13 @@ export default function WorkFlowPage() {
 
   const handleNewWorkflow = () => {
     setSelectedWorkflowId(undefined)
-    workflowPickerForm.setFieldValue('workflowId', undefined)
     setWorkflowName('')
     setSelectedNodeId(null)
     setNodes(initialNodes)
     setEdges([])
     message.success('Đã tạo luồng chạy mới')
   }
+
 
   const handleRun = async () => {
     if (!validateWorkflow()) return
@@ -409,7 +409,6 @@ export default function WorkFlowPage() {
       }).unwrap()
 
       setSelectedWorkflowId(saved.id)
-      workflowPickerForm.setFieldValue('workflowId', saved.id)
       setWorkflowName(saved.name)
       setSaveModalOpen(false)
       message.success('Đã lưu luồng chạy vào tệp JSON')
@@ -437,9 +436,7 @@ export default function WorkFlowPage() {
     try {
       const saved = await saveWorkflow({ name: copyName, ...payload }).unwrap()
       setSelectedWorkflowId(saved.id)
-      workflowPickerForm.setFieldValue('workflowId', saved.id)
       setWorkflowName(saved.name)
-      workflowPickerForm.setFieldValue('workflowId', saved.id)
       message.success('Đã sao chép luồng chạy')
     } catch (error: any) {
       notiError(error, 'Sao chép luồng chạy thất bại')
@@ -649,7 +646,6 @@ export default function WorkFlowPage() {
       if (!nextNodes.some((node) => node.data.type === 'start')) throw new Error('Workflow nhập vào phải có node bắt đầu')
 
       setSelectedWorkflowId(undefined)
-      workflowPickerForm.setFieldValue('workflowId', undefined)
       setWorkflowName(typeof imported.name === 'string' ? imported.name.trim() : file.name.replace(/\.json$/i, ''))
       setSelectedNodeId(null)
       setNodes(nextNodes)
@@ -676,7 +672,6 @@ export default function WorkFlowPage() {
       onConfirm: async () => {
         try {
           await deleteWorkflow(workflowId).unwrap()
-          workflowPickerForm.setFieldValue('workflowId', undefined)
           handleNewWorkflow()
           message.success('Đã xóa luồng chạy')
         } catch (error: unknown) {
@@ -689,8 +684,18 @@ export default function WorkFlowPage() {
 
   return (
     <div className="flex flex-col overflow-hidden rounded-2xl border border-[#AAD6FF] bg-white shadow-[0px_4px_4px_0px_#ACC9FF99] 2xl:h-[calc(100vh-82px)] 2xl:flex-row">
-      <div className="hidden h-full 2xl:block">
-        <NodePalette onAddNode={handleAddNode} />
+      <div className="hidden h-full w-[260px] shrink-0 flex-col border-r border-[var(--border-default)] 2xl:flex">
+        <div className="flex h-[52px] shrink-0 gap-1 border-b border-[var(--border-default)] bg-slate-50 p-2">
+          <button type="button" onClick={() => setSidebarTab('flows')} className={`flex-1 rounded-lg px-2 py-2 text-sm font-semibold ${sidebarTab === 'flows' ? 'bg-blue-600 text-white shadow-sm' : 'text-[var(--text-secondary)] hover:bg-blue-50'}`}>Luồng chạy</button>
+          <button type="button" onClick={() => setSidebarTab('steps')} className={`flex-1 rounded-lg px-2 py-2 text-sm font-semibold ${sidebarTab === 'steps' ? 'bg-blue-600 text-white shadow-sm' : 'text-[var(--text-secondary)] hover:bg-blue-50'}`}>Bước ADB</button>
+        </div>
+        <div className="min-h-0 flex-1">
+          {sidebarTab === 'flows' ? (
+            <WorkflowFolderManager folders={folders} workflows={workflows} selectedWorkflowId={selectedWorkflowId} onOpenWorkflow={handleSelectWorkflow} />
+          ) : (
+            <NodePalette onAddNode={handleAddNode} />
+          )}
+        </div>
       </div>
 
       <Drawer
@@ -725,49 +730,27 @@ export default function WorkFlowPage() {
         />
       </Drawer>
 
+      <Drawer
+        rootClassName="workflow-mobile-folders"
+        title="Luồng chạy"
+        placement="left"
+        width="min(320px, 88vw)"
+        open={folderTreeOpen}
+        onClose={() => setFolderTreeOpen(false)}
+        destroyOnHidden
+        className="2xl:hidden"
+        styles={{ body: { padding: 0, overflow: 'hidden' } }}
+      >
+        <WorkflowFolderManager folders={folders} workflows={workflows} selectedWorkflowId={selectedWorkflowId} onOpenWorkflow={handleSelectWorkflow} onClose={() => setFolderTreeOpen(false)} />
+      </Drawer>
+
+
       <div className="relative flex min-w-0 flex-1 flex-col 2xl:h-auto 2xl:min-h-0">
         <input ref={importInputRef} type="file" accept="application/json,.json" className="hidden" onChange={handleImport} />
 
-        <div className="z-10 flex shrink-0 flex-col items-start gap-2 border-b border-[var(--border-default)] bg-white/95 p-3 backdrop-blur-sm sm:p-4">
-          <div className="flex w-full items-center justify-start gap-2">
-            <Form
-              form={workflowPickerForm}
-              className="workflow-picker-form min-w-0 flex-1 sm:max-w-[300px] [&_.ant-form-item]:!mb-0 [&_.ant-select-single]:!h-10"
-            >
-              <FloatingField
-                name="workflowId"
-                label="Chọn luồng chạy"
-                type="select"
-                value={selectedWorkflowId}
-                options={workflowOptions}
-                onChange={(value) => handleSelectWorkflow(value as string | undefined)}
-                style={STYLES.DEFAULT}
-                config={{ loading: isLoadingWorkflows, allowClear: true, select: { showSearch: true } }}
-              />
-            </Form>
-
-            <Tooltip title="Tạo flow mới">
-              <ActionButton
-                aria-label="Tạo flow mới"
-                variant="secondary"
-                icon={<FileAddOutlined />}
-                onClick={handleNewWorkflow}
-                className="!w-10 !p-0"
-              />
-            </Tooltip>
-            <Tooltip title="Xóa flow">
-              <ActionButton
-                aria-label="Xóa flow"
-                variant="danger"
-                icon={<DeleteOutlined />}
-                loading={isDeleting}
-                disabled={!selectedWorkflowId || isDeleting}
-                onClick={handleDeleteWorkflow}
-                className="!w-10 !p-0"
-              />
-            </Tooltip>
-          </div>
+        <div className="z-10 flex shrink-0 flex-col items-start justify-center gap-2 border-b border-[var(--border-default)] bg-white/95 p-3 backdrop-blur-sm sm:p-4 2xl:h-[128px]">
           <FlowToolbar
+            workflowName={workflowName}
             onRun={handleRun}
             onSave={handleSave}
             onCopy={handleCopyWorkflow}
@@ -775,9 +758,14 @@ export default function WorkFlowPage() {
             onImport={() => importInputRef.current?.click()}
             onArrange={handleArrangeNodes}
             onOpenNodePalette={() => setNodePaletteOpen(true)}
+            onOpenWorkflowFolders={() => setFolderTreeOpen(true)}
+            onNewWorkflow={handleNewWorkflow}
+            onDeleteWorkflow={handleDeleteWorkflow}
             runLoading={isRunning}
             saveLoading={saveLoading}
             copyDisabled={!selectedWorkflowId}
+            deleteDisabled={!selectedWorkflowId || isDeleting}
+            deleteLoading={isDeleting}
           />
         </div>
 

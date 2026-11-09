@@ -10,6 +10,8 @@
 
         public bool RestartCycleOnError { get; set; }
 
+        public bool StopAllLoopsOnError { get; set; }
+
         public bool RunDefaultWorkflowOnError { get; set; }
 
         public bool CheckOnlineFromThisNode { get; set; }
@@ -100,6 +102,23 @@
         public double TimeoutSeconds { get; set; } = 5;
         public bool AutoScroll { get; set; }
         public int MaxScrollAttempts { get; set; } = 5;
+    }
+
+    public class RepeatRecaptchaConfigWrapper : NodeBaseConfig
+    {
+        public RepeatRecaptchaConfig? RepeatRecaptcha { get; set; }
+    }
+
+    public class RepeatRecaptchaConfig
+    {
+        public string? WorkflowId { get; set; }
+        public int MaxAttempts { get; set; } = 3;
+        public string? StopBy { get; set; }
+        public string? StopValue { get; set; }
+        public double DelayBetweenAttemptsSeconds { get; set; }
+        public bool PressBackBeforeRetry { get; set; }
+        public string? RetryClickBy { get; set; }
+        public string? RetryClickValue { get; set; }
     }
 
     public class CheckInviteCodeConfig : ClickElementConfig
@@ -288,6 +307,8 @@
         public string? VariableName { get; set; } = "captchaText";
         public int TimeLimitSeconds { get; set; } = 10;
         public bool PlayAudioOnComputer { get; set; }
+        // Read existing saved workflows; new configurations use RestartCycleOnError.
+        public bool FailOnEmpty { get; set; }
     }
 
     public class ChangePhoneConfigWrapper : NodeBaseConfig

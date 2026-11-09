@@ -56,6 +56,9 @@ namespace H2PHONE.Core.Services.Android
                 .Build();
 
             using Stream audioStream = CreateWhisperAudioStream(audioPath);
+            if (IsNearlySilent(audioStream))
+                return string.Empty;
+
             StringBuilder transcriptionBuilder = new();
 
             await foreach (
@@ -69,6 +72,26 @@ namespace H2PHONE.Core.Services.Android
             }
 
             return transcriptionBuilder.ToString().Trim();
+        }
+
+        private static bool IsNearlySilent(Stream audioStream)
+        {
+            // CreateWhisperAudioStream always produces 16-bit mono PCM with a 44-byte WAV header.
+            // Whisper can invent words from silence, so do not use that output as a successful result.
+            const int wavHeaderBytes = 44;
+            const double minimumRms = 20;
+            audioStream.Position = wavHeaderBytes;
+            using BinaryReader reader = new(audioStream, Encoding.UTF8, leaveOpen: true);
+            double sumOfSquares = 0;
+            long sampleCount = 0;
+            while (audioStream.Position + sizeof(short) <= audioStream.Length)
+            {
+                short sample = reader.ReadInt16();
+                sumOfSquares += (double)sample * sample;
+                sampleCount++;
+            }
+            audioStream.Position = 0;
+            return sampleCount == 0 || Math.Sqrt(sumOfSquares / sampleCount) < minimumRms;
         }
 
         private static Stream CreateWhisperAudioStream(string audioPath)

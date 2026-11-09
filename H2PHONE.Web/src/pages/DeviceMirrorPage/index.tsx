@@ -5,9 +5,10 @@ import PageSkeleton from '@/components/PageSkeleton'
 import { ROUTES } from '@/constants/routes'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useDeleteOfflineDeviceMutation, useGetDevicesQuery } from '@/services/devices.service'
-import { useGetRunningWorkflowDetailsQuery, useGetWorkflowsQuery, useRunWorkflowMutation } from '@/services/workFlow.service'
+import { useGetRunningWorkflowDetailsQuery, useGetWorkflowFoldersQuery, useGetWorkflowsQuery, useRunWorkflowMutation } from '@/services/workFlow.service'
 import { useDeleteConfirmAction } from '@/hooks/useDeleteConfirmAction'
 import { notiError } from '@/utils/notiError'
+import { getGroupedWorkflowOptions } from '@/utils/workflowOptions'
 import type { DeviceMirrorDisplaySettings } from '@/types/deviceMirror.types'
 import { getDeviceKey } from '@/utils/device'
 import DeviceCommandModal from '../DevicePage/_components/DeviceCommandModal'
@@ -69,11 +70,12 @@ export default function DeviceMirrorPage() {
   const streamOptions = useDebouncedValue(requestedStreamOptions, 300)
   const workflowModalOpen = workflowDeviceIds.length > 0
   const { data: workflows = [], isLoading: isLoadingWorkflows } = useGetWorkflowsQuery(undefined, { skip: !workflowModalOpen })
+  const { data: folders = [] } = useGetWorkflowFoldersQuery(undefined, { skip: !workflowModalOpen })
   const [runWorkflow] = useRunWorkflowMutation()
   const isRunningSelectedWorkflow = workflowDeviceIds.some((deviceId) => runningWorkflowDeviceIds.includes(deviceId))
   const workflowOptions = useMemo(
-    () => workflows.map((workflow) => ({ label: workflow.name, value: workflow.id })),
-    [workflows],
+    () => getGroupedWorkflowOptions(workflows, folders),
+    [workflows, folders],
   )
   const handleActiveChange = useCallback((serial: string, active: boolean) => {
     setActiveDevice(active ? serial : null)

@@ -347,6 +347,29 @@ namespace H2PHONE.Core.Services.WorkFlow
             finally { _lock.Release(); }
         }
 
+        public async Task<bool> IncrementActivityAsync(string account)
+        {
+            if (string.IsNullOrWhiteSpace(account)) return false;
+
+            await _lock.WaitAsync();
+            try
+            {
+                string date = DateTime.Now.ToString("yyyy-MM-dd");
+                LinkProgressFile progress = await ReadAsync(date);
+                SavedDataRecord? record = progress.Values
+                    .SelectMany(link => link.SavedData)
+                    .Where(item => item.Account.Equals(account.Trim(), StringComparison.OrdinalIgnoreCase))
+                    .OrderByDescending(item => item.CreatedAt)
+                    .FirstOrDefault();
+                if (record == null) return false;
+
+                record.ActivityCount++;
+                await WriteAsync(date, progress);
+                return true;
+            }
+            finally { _lock.Release(); }
+        }
+
         public async Task ReleaseAsync(string? token)
         {
             if (string.IsNullOrWhiteSpace(token)) return;
@@ -568,7 +591,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                                 record.Password,
                                 record.DeviceId,
                                 record.SaveMode,
-                                record.CreatedAt
+                                record.CreatedAt,
+                                record.ActivityCount
                             ))
                             .ToList();
 
@@ -790,7 +814,8 @@ namespace H2PHONE.Core.Services.WorkFlow
             string Password,
             string DeviceId,
             string SaveMode,
-            DateTimeOffset CreatedAt
+            DateTimeOffset CreatedAt,
+            int ActivityCount
         );
         private sealed class LinkProgressFile : Dictionary<string, LinkProgress> { }
         private static int GetCompletedCount(LinkProgress link) =>
@@ -820,6 +845,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             public string DeviceId { get; set; } = string.Empty;
             public string SaveMode { get; set; } = "auto";
             public DateTimeOffset CreatedAt { get; set; }
+            public int ActivityCount { get; set; }
         }
     }
 }

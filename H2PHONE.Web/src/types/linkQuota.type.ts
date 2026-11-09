@@ -5,6 +5,7 @@ export type LinkQuotaSavedData = {
   deviceId: string
   saveMode: 'auto' | 'manual'
   createdAt: string
+  activityCount: number
 }
 
 export type LinkQuotaStatistics = {

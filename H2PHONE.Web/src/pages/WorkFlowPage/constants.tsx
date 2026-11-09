@@ -96,6 +96,11 @@ export const ADB_NODE_OPTIONS: {
     icon: <SwapOutlined />,
   },
   {
+    type: 'repeat_recaptcha',
+    label: 'Lặp ReCatpcha',
+    icon: <SwapOutlined />,
+  },
+  {
     type: 'extract_element',
     label: 'Lấy dữ liệu phần tử',
     icon: <FileSearchOutlined />,
@@ -255,6 +260,18 @@ export const DEFAULT_NODE_CONFIG: Record<AdbNodeType, any> = {
       rules: [],
       triggerRule: { scheduleGroupId: '' },
       links: [],
+    },
+  },
+
+  repeat_recaptcha: {
+    delaySeconds: 0,
+    repeatRecaptcha: {
+      workflowId: '',
+      maxAttempts: 3,
+      stopBy: 'variableNotEmpty',
+      stopValue: 'captchaText',
+      delayBetweenAttemptsSeconds: 1,
+      pressBackBeforeRetry: false,
     },
   },
 

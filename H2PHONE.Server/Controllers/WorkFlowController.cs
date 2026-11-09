@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using H2PHONE.Core.Requests.WorkFlow;
 using H2PHONE.Server.Services.WorkFlow;
+using H2PHONE.Core.Services.WorkFlow;
 
 namespace H2PHONE.Server.Controllers
 {
@@ -10,13 +11,85 @@ namespace H2PHONE.Server.Controllers
     {
         private readonly WorkFlowManagerService
             _workFlowManagerService;
+        private readonly WorkflowSqliteService _workflowSqliteService;
 
         public WorkFlowController(
-            WorkFlowManagerService workFlowManagerService
+            WorkFlowManagerService workFlowManagerService,
+            WorkflowSqliteService workflowSqliteService
         )
         {
             _workFlowManagerService =
                 workFlowManagerService;
+            _workflowSqliteService = workflowSqliteService;
+        }
+
+        [HttpGet("folders")]
+        public async Task<IActionResult> GetFolders() =>
+            Ok(await _workflowSqliteService.GetFoldersAsync());
+
+        [HttpPost("folders")]
+        public async Task<IActionResult> CreateFolder([FromBody] WorkflowFolderNameRequest request)
+        {
+            try { return Ok(await _workflowSqliteService.CreateFolderAsync(request.Name)); }
+            catch (ArgumentException error) { return BadRequest(new { message = error.Message }); }
+        }
+
+        [HttpPut("folders/order")]
+        public async Task<IActionResult> ReorderFolders([FromBody] ReorderWorkflowFoldersRequest request)
+        {
+            try
+            {
+                await _workflowSqliteService.ReorderFoldersAsync(request.FolderIds);
+                return Ok(new { message = "Đã sắp xếp thư mục" });
+            }
+            catch (ArgumentException error) { return BadRequest(new { message = error.Message }); }
+        }
+
+        [HttpPut("order")]
+        public async Task<IActionResult> ReorderWorkflows([FromBody] ReorderWorkflowsRequest request)
+        {
+            try
+            {
+                await _workflowSqliteService.ReorderWorkflowsAsync(request.FolderId, request.WorkflowIds);
+                return Ok(new { message = "Đã sắp xếp luồng" });
+            }
+            catch (ArgumentException error) { return BadRequest(new { message = error.Message }); }
+        }
+
+        [HttpPut("folders/{id}")]
+        public async Task<IActionResult> RenameFolder(string id, [FromBody] WorkflowFolderNameRequest request)
+        {
+            try
+            {
+                return await _workflowSqliteService.RenameFolderAsync(id, request.Name)
+                    ? Ok(new { message = "Đã đổi tên thư mục" })
+                    : NotFound(new { message = "Không tìm thấy thư mục" });
+            }
+            catch (ArgumentException error) { return BadRequest(new { message = error.Message }); }
+        }
+
+        [HttpDelete("folders/{id}")]
+        public async Task<IActionResult> DeleteFolder(string id)
+        {
+            try
+            {
+                return await _workflowSqliteService.DeleteFolderAsync(id)
+                    ? Ok(new { message = "Đã xóa thư mục" })
+                    : NotFound(new { message = "Không tìm thấy thư mục" });
+            }
+            catch (ArgumentException error) { return BadRequest(new { message = error.Message }); }
+        }
+
+        [HttpPut("{id}/folder")]
+        public async Task<IActionResult> MoveWorkflow(string id, [FromBody] MoveWorkflowFolderRequest request)
+        {
+            try
+            {
+                return await _workflowSqliteService.MoveWorkflowAsync(id, request.FolderId)
+                    ? Ok(new { message = "Đã chuyển luồng" })
+                    : NotFound(new { message = "Không tìm thấy luồng" });
+            }
+            catch (ArgumentException error) { return BadRequest(new { message = error.Message }); }
         }
 
         [HttpGet]

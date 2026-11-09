@@ -5,6 +5,7 @@ export type AdbNodeType =
   | 'open_web'
   | 'save_data'
   | 'workflow_cycle'
+  | 'repeat_recaptcha'
   | 'install_app'
   | 'check_apk_download'
   | 'touch'
@@ -110,6 +111,17 @@ export type CaptchaConfig = {
   playAudioOnComputer?: boolean
 }
 
+export type RepeatRecaptchaConfig = {
+  workflowId?: string
+  maxAttempts?: number
+  stopBy?: AdbNodeConfig['by'] | 'variableNotEmpty'
+  stopValue?: string
+  delayBetweenAttemptsSeconds?: number
+  pressBackBeforeRetry?: boolean
+  retryClickBy?: AdbNodeConfig['by']
+  retryClickValue?: string
+}
+
 export type SetProxyConfig = {
   proxy?: string
 }
@@ -197,6 +209,9 @@ export type AdbNodeConfig = {
   /** Khi node lỗi, kết thúc lượt hiện tại để workflow_cycle chạy lượt mới. */
   restartCycleOnError?: boolean
 
+  /** Khi node lỗi, dừng toàn bộ vòng lặp; độc lập với restartCycleOnError. */
+  stopAllLoopsOnError?: boolean
+
   /** Khi lấy số lỗi, chạy lại lượt từ đầu bằng flow mặc định. */
   runDefaultWorkflowOnError?: boolean
 
@@ -214,6 +229,7 @@ export type AdbNodeConfig = {
   openWeb?: OpenWebConfig
   saveData?: SaveDataConfig
   workflowCycle?: WorkflowCycleConfig
+  repeatRecaptcha?: RepeatRecaptchaConfig
 
   /** Install App */
   installApp?: InstallAppConfig
@@ -390,6 +406,8 @@ export type RunningWorkflowInfo = {
 export type WorkflowFileItem = {
   id: string
   name: string
+  folderId?: string
+  sortOrder?: number
   nodes: AdbWorkflowNode[]
   edges: AdbWorkflowEdge[]
   createdAt?: string
@@ -399,8 +417,15 @@ export type WorkflowFileItem = {
 export type SaveWorkflowPayload = {
   id?: string
   name: string
+  folderId?: string
   nodes: AdbWorkflowNode[]
   edges: AdbWorkflowEdge[]
+}
+
+export type WorkflowFolderItem = {
+  id: string
+  name: string
+  sortOrder: number
 }
 
 export type RunWorkflowPayload = {

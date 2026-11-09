@@ -172,6 +172,13 @@ export default function FloatingField(props: FloatingFieldProps) {
       const allLabel = isAllSelected ? 'Bỏ chọn tất cả' : 'Tất cả'
 
       const finalOptions = withAllOption && hasOptions && mode !== 'tags' ? [{ label: allLabel, value: ALL_VALUE }, ...options] : options
+      const optionGroups = new Map<string | undefined, typeof finalOptions>()
+      for (const option of finalOptions) {
+        const group = option.group
+        const groupedOptions = optionGroups.get(group) ?? []
+        groupedOptions.push(option)
+        optionGroups.set(group, groupedOptions)
+      }
 
       const handleSelectChange = (val: any) => {
         if (isMulti && withAllOption && Array.isArray(val) && val.includes(ALL_VALUE)) {
@@ -275,13 +282,23 @@ export default function FloatingField(props: FloatingFieldProps) {
             : null}
 
           {!showAvatar
-            ? finalOptions.map((opt: any) => {
-                const label = String(opt?.label || '')
+            ? Array.from(optionGroups, ([group, groupOptions]) => {
+                const renderedOptions = groupOptions.map((opt: any) => {
+                  const label = String(opt?.label || '')
 
-                return (
-                  <Select.Option key={String(opt.value)} value={opt.value} label={label}>
-                    {renderOptionLabel(label)}
-                  </Select.Option>
+                  return (
+                    <Select.Option key={String(opt.value)} value={opt.value} label={label}>
+                      {renderOptionLabel(label)}
+                    </Select.Option>
+                  )
+                })
+
+                return group ? (
+                  <Select.OptGroup key={group} label={group}>
+                    {renderedOptions}
+                  </Select.OptGroup>
+                ) : (
+                  renderedOptions
                 )
               })
             : null}

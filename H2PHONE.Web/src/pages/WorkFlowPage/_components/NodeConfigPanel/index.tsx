@@ -49,6 +49,9 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
   const sampleInput = Form.useWatch('sampleInput', form)
   const sampleOutput = Form.useWatch('sampleOutput', form)
   const selectedBy = Form.useWatch('by', form)
+  const repeatStopBy = Form.useWatch(['repeatRecaptcha', 'stopBy'], form)
+  const retryClickBy = Form.useWatch(['repeatRecaptcha', 'retryClickBy'], form)
+  const pressBackBeforeRetry = Form.useWatch(['repeatRecaptcha', 'pressBackBeforeRetry'], form)
   const selectedScheduleId = Form.useWatch(['workflowCycle', 'scheduleConfigId'], form)
   const selectedCodeConfigId = Form.useWatch(['workflowCycle', 'codeConfigId'], form)
   const enableChildWorkflowTrigger = Form.useWatch(['workflowCycle', 'enableChildWorkflowTrigger'], form)
@@ -91,9 +94,21 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
     }
 
     const storedConfig = selectedNode.data.config || {}
+    const legacyCaptchaConfig = storedConfig.captcha as (typeof storedConfig.captcha & { failOnEmpty?: boolean }) | undefined
+    const captchaConfig = legacyCaptchaConfig ? { ...legacyCaptchaConfig } : undefined
+    if (captchaConfig) delete captchaConfig.failOnEmpty
     form.setFieldsValue({
       actionText: selectedNode.data.actionText || selectedNode.data.label,
       ...storedConfig,
+      ...(storedConfig.stopAllLoopsOnError ? { restartCycleOnError: false, retryUntilSuccess: false } : {}),
+      ...(selectedNode.data.type === 'captcha'
+        ? {
+            captcha: captchaConfig,
+            restartCycleOnError: storedConfig.stopAllLoopsOnError
+              ? false
+              : storedConfig.restartCycleOnError || legacyCaptchaConfig?.failOnEmpty || false,
+          }
+        : {}),
       ...(selectedNode.data.type === 'workflow_cycle' && storedConfig.workflowCycle
         ? {
             workflowCycle: {
@@ -204,7 +219,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
           <Form className="flex flex-col gap-4 [&_.ant-form-item]:mb-0" form={form} layout="vertical">
             <FloatingField name="actionText" label="Nội dung hành động" type="textarea" style={STYLES.DEFAULT} />
 
-            {nodeType !== 'workflow_cycle' && <NodeBehaviorOptions nodeType={nodeType} />}
+            {nodeType !== 'workflow_cycle' && nodeType !== 'repeat_recaptcha' && <NodeBehaviorOptions nodeType={nodeType} />}
 
             {nodeType === 'start_app' && (
               <div className="flex flex-col gap-4">
@@ -484,6 +499,32 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
               </div>
             )}
 
+            {nodeType === 'repeat_recaptcha' && (
+              <div className="flex flex-col gap-4">
+                <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
+                  Chạy flow phụ theo số lượt tối đa. Nếu chọn “Biến có văn bản”, node xóa giá trị cũ trước mỗi lượt và đi tiếp ngay khi biến có nội dung. Hết lượt thì dừng với lỗi.
+                </div>
+                <FloatingField name={['repeatRecaptcha', 'workflowId']} label="Flow phụ" type="select" options={workflowOptions} required style={STYLES.DEFAULT} />
+                <FloatingField name={['repeatRecaptcha', 'maxAttempts']} label="Số lượt tối đa" type="number" required rules={[{ type: 'number', min: 1, max: 100 }]} style={STYLES.DEFAULT} />
+                <FloatingField name={['repeatRecaptcha', 'stopBy']} label="Điều kiện dừng" type="select" options={[{ label: 'Biến có văn bản', value: 'variableNotEmpty' }, ...clickByOptions]} required style={STYLES.DEFAULT} />
+                <FloatingField name={['repeatRecaptcha', 'stopValue']} label={repeatStopBy === 'variableNotEmpty' ? 'Tên biến văn bản' : 'Giá trị phần tử'} required style={STYLES.DEFAULT} />
+                <Form.Item name={['repeatRecaptcha', 'pressBackBeforeRetry']} valuePropName="checked">
+                  <Checkbox onChange={(event) => {
+                    if (!event.target.checked) return
+                    form.setFieldValue(['repeatRecaptcha', 'retryClickBy'], undefined)
+                    form.setFieldValue(['repeatRecaptcha', 'retryClickValue'], undefined)
+                  }}>Bấm phím Back trước lượt tiếp theo</Checkbox>
+                </Form.Item>
+                <FloatingField name={['repeatRecaptcha', 'delayBetweenAttemptsSeconds']} label="Chờ giữa các lượt (giây)" type="number" rules={[{ type: 'number', min: 0, max: 300 }]} style={STYLES.DEFAULT} />
+                {!pressBackBeforeRetry && (
+                  <>
+                    <FloatingField name={['repeatRecaptcha', 'retryClickBy']} label="Nút lùi khi không có kết quả: tìm theo" type="select" options={clickByOptions} style={STYLES.DEFAULT} />
+                    {retryClickBy && <FloatingField name={['repeatRecaptcha', 'retryClickValue']} label="Nút lùi: giá trị" required style={STYLES.DEFAULT} />}
+                  </>
+                )}
+              </div>
+            )}
+
             {nodeType === 'captcha' && (
               <div className="flex flex-col gap-4">
                 <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
@@ -503,6 +544,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                 <Form.Item name={['captcha', 'playAudioOnComputer']} valuePropName="checked" initialValue={false}>
                   <Checkbox>Phát âm thanh CAPTCHA trên máy tính</Checkbox>
                 </Form.Item>
+
               </div>
             )}
 

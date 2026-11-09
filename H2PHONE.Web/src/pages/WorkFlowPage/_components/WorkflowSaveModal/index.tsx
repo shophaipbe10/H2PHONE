@@ -58,7 +58,7 @@ export default function WorkflowSaveModal({ open, defaultValue, isUpdate, loadin
                 <h3 className="m-0 text-lg font-bold text-[var(--text-primary)]">
                   {isUpdate ? 'Cập nhật luồng chạy' : 'Lưu luồng chạy mới'}
                 </h3>
-                <div className="mt-1 text-sm font-normal text-slate-500">Đặt tên dễ nhận biết cho luồng chạy.</div>
+                <div className="mt-1 text-sm font-normal text-slate-500">Luồng mới sẽ nằm ở Chưa xếp; bạn có thể kéo vào thư mục sau khi lưu.</div>
               </div>
             </div>
             <button

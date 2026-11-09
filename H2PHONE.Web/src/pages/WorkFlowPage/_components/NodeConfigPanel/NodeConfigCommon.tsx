@@ -142,10 +142,12 @@ export function NodeBehaviorOptions({
   const getVariableType = Form.useWatch(['getVariable', 'variableType'], form)
   const autoContinueNextDay = Form.useWatch(['workflowCycle', 'autoContinueNextDay'], form)
 
-  const selectExclusiveErrorBehavior = (selected: 'retryUntilSuccess' | 'restartCycleOnError', checked: boolean) => {
+  const selectExclusiveErrorBehavior = (selected: 'retryUntilSuccess' | 'restartCycleOnError' | 'stopAllLoopsOnError', checked: boolean) => {
     if (!checked) return
 
-    form.setFieldValue(selected === 'retryUntilSuccess' ? 'restartCycleOnError' : 'retryUntilSuccess', false)
+    for (const behavior of ['retryUntilSuccess', 'restartCycleOnError', 'stopAllLoopsOnError'] as const) {
+      if (behavior !== selected) form.setFieldValue(behavior, false)
+    }
     form.setFieldValue('runDefaultWorkflowOnError', false)
   }
 
@@ -282,6 +284,7 @@ export function NodeBehaviorOptions({
             if (!event.target.checked) return
             form.setFieldValue('retryUntilSuccess', false)
             form.setFieldValue('restartCycleOnError', false)
+            form.setFieldValue('stopAllLoopsOnError', false)
           }}>
             <span className="inline-flex items-center gap-2">
               Lỗi thì chạy flow mặc định
@@ -298,13 +301,27 @@ export function NodeBehaviorOptions({
           <Checkbox onChange={(event) => selectExclusiveErrorBehavior('restartCycleOnError', event.target.checked)}>
             <span className="inline-flex items-center gap-2">
               Lỗi thì chạy lại vòng lặp ngay
-              <Tooltip title="Sau khi node chạy hết retry mà vẫn lỗi, bỏ các node còn lại của lượt hiện tại và bắt đầu lượt workflow_cycle mới.">
+              <Tooltip title="Với CAPTCHA âm thanh, không có text cũng được tính là lỗi. Nếu node nằm trong flow của Lặp ReCatpcha, kết thúc lượt hiện tại để thử lượt tiếp theo. Ngoài flow đó, áp dụng cách xử lý workflow_cycle như trước.">
                 <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
               </Tooltip>
             </span>
           </Checkbox>
         </Form.Item>
       )}
+
+      {canCompleteCycle && (
+        <Form.Item className="!mb-0" name="stopAllLoopsOnError" valuePropName="checked" initialValue={false}>
+          <Checkbox onChange={(event) => selectExclusiveErrorBehavior('stopAllLoopsOnError', event.target.checked)}>
+            <span className="inline-flex items-center gap-2">
+              Lỗi thì kết thúc toàn bộ vòng lặp
+              <Tooltip title="Chỉ cần bật tùy chọn này: nếu node lỗi, dừng toàn bộ Lặp ReCatpcha hoặc vòng lặp luồng chạy. Với CAPTCHA âm thanh, không có text cũng được tính là lỗi.">
+                <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
+              </Tooltip>
+            </span>
+          </Checkbox>
+        </Form.Item>
+      )}
+
     </section>
   )
 }

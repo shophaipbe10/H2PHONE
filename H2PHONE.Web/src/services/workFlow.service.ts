@@ -6,6 +6,7 @@ import type {
   SaveWorkflowPayload,
   SaveWorkflowResponse,
   WorkflowFileItem,
+  WorkflowFolderItem,
   WorkflowLogItem,
   RunningWorkflowInfo,
   WorkflowRunResult,
@@ -16,6 +17,35 @@ import { getResponseData } from '@/utils/apiResponse'
 
 export const workFlowApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
+    getWorkflowFolders: builder.query<WorkflowFolderItem[], void>({
+      query: () => ({ url: '/workflows/folders', method: 'GET' }),
+      transformResponse: (response: WorkflowFolderItem[] | ApiResponse<WorkflowFolderItem[]>) => getResponseData(response) || [],
+      providesTags: ['WorkFlow'],
+    }),
+    createWorkflowFolder: builder.mutation<WorkflowFolderItem, string>({
+      query: (name) => ({ url: '/workflows/folders', method: 'POST', data: { name } }),
+      invalidatesTags: ['WorkFlow'],
+    }),
+    renameWorkflowFolder: builder.mutation<void, { id: string; name: string }>({
+      query: ({ id, name }) => ({ url: `/workflows/folders/${id}`, method: 'PUT', data: { name } }),
+      invalidatesTags: ['WorkFlow'],
+    }),
+    deleteWorkflowFolder: builder.mutation<void, string>({
+      query: (id) => ({ url: `/workflows/folders/${id}`, method: 'DELETE' }),
+      invalidatesTags: ['WorkFlow'],
+    }),
+    moveWorkflowToFolder: builder.mutation<void, { id: string; folderId: string }>({
+      query: ({ id, folderId }) => ({ url: `/workflows/${id}/folder`, method: 'PUT', data: { folderId } }),
+      invalidatesTags: ['WorkFlow'],
+    }),
+    reorderWorkflowFolders: builder.mutation<void, string[]>({
+      query: (folderIds) => ({ url: '/workflows/folders/order', method: 'PUT', data: { folderIds } }),
+      invalidatesTags: ['WorkFlow'],
+    }),
+    reorderWorkflows: builder.mutation<void, { folderId: string; workflowIds: string[] }>({
+      query: (data) => ({ url: '/workflows/order', method: 'PUT', data }),
+      invalidatesTags: ['WorkFlow'],
+    }),
     getWorkflows: builder.query<WorkflowFileItem[], void>({
       query: () => ({
         url: '/workflows',
@@ -201,6 +231,13 @@ export const workFlowApi = baseApi.injectEndpoints({
 })
 
 export const {
+  useGetWorkflowFoldersQuery,
+  useCreateWorkflowFolderMutation,
+  useRenameWorkflowFolderMutation,
+  useDeleteWorkflowFolderMutation,
+  useMoveWorkflowToFolderMutation,
+  useReorderWorkflowFoldersMutation,
+  useReorderWorkflowsMutation,
   useGetWorkflowsQuery,
   useGetWorkflowLogsQuery,
   useGetRunningWorkflowsQuery,

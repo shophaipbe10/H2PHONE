@@ -2146,7 +2146,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 value;
         }
 
-        private static async Task RunCaptchaNodeAsync(
+        private async Task RunCaptchaNodeAsync(
             string deviceId,
             WorkflowNodeRequest node,
             Dictionary<string, object?> variables,
@@ -2182,7 +2182,8 @@ namespace H2PHONE.Core.Services.WorkFlow
             using WhisperTranscriptionService transcriptionService = new();
             using CancellationTokenSource solveTimeoutSource =
                 CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            solveTimeoutSource.CancelAfter(TimeSpan.FromSeconds(timeLimitSeconds));
+            double transcriptionTimeoutSeconds = Math.Clamp(timeLimitSeconds * 3.0, 30, 300);
+            solveTimeoutSource.CancelAfter(TimeSpan.FromSeconds(transcriptionTimeoutSeconds));
 
             try
             {
@@ -2197,7 +2198,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             {
                 variables[variableName] = string.Empty;
                 string warning =
-                    $"Giải CAPTCHA quá {timeLimitSeconds} giây - đã bỏ qua";
+                    $"Giải CAPTCHA quá {transcriptionTimeoutSeconds:0} giây - đã bỏ qua";
                 onWarning?.Invoke(
                     $"{warning}: deviceId={deviceId}, nodeId={node.Id}"
                 );
@@ -2205,6 +2206,26 @@ namespace H2PHONE.Core.Services.WorkFlow
                     onStatusChanged,
                     $"{node.ActionText.Trim()} - {warning}"
                 );
+            }
+
+            NodeBaseConfig? nodeConfig = WorkflowNodeConfigParser.Parse<NodeBaseConfig>(node);
+            if ((nodeConfig?.RestartCycleOnError == true ||
+                 nodeConfig?.StopAllLoopsOnError == true ||
+                 config.FailOnEmpty) &&
+                string.IsNullOrWhiteSpace(variables[variableName]?.ToString()))
+                throw new InvalidOperationException("CAPTCHA âm thanh không có văn bản");
+
+            if (!string.IsNullOrWhiteSpace(variables[variableName]?.ToString()))
+            {
+                string account = WorkflowVariableHelper.GetText(variables, "account").Trim();
+                try
+                {
+                    await _linkQuotaService.IncrementActivityAsync(account);
+                }
+                catch (Exception ex)
+                {
+                    onWarning?.Invoke($"Không cập nhật được thống kê Hoạt động: {ex.Message}");
+                }
             }
         }
 
