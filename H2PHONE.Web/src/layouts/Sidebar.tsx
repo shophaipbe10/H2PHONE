@@ -64,7 +64,7 @@ const menuItems = [
   {
     key: ROUTES.PROVIDER_CONFIG,
     icon: <SettingOutlined />,
-    label: <Link to={ROUTES.PROVIDER_CONFIG}>Cấu hình Provider</Link>,
+    label: <Link to={ROUTES.PROVIDER_CONFIG}>Cấu hình</Link>,
   },
 ]
 
@@ -195,7 +195,11 @@ export default function Sidebar({ collapsed, mobileOpen, onMobileClose }: Sideba
                     size="small"
                     checked={regPhoneRunNow?.enabled ?? false}
                     loading={regPhoneRunNowLoading || regPhoneRunNowUpdating}
-                    onChange={(enabled) => void setRegPhoneRunNow(enabled).unwrap().catch((error) => notiError(error, 'Không thể cập nhật Chạy ngay'))}
+                    onChange={(enabled) =>
+                      void setRegPhoneRunNow(enabled)
+                        .unwrap()
+                        .catch((error) => notiError(error, 'Không thể cập nhật Chạy ngay'))
+                    }
                   />
                 </div>
               )}
@@ -210,7 +214,8 @@ export default function Sidebar({ collapsed, mobileOpen, onMobileClose }: Sideba
             loading={openingAdbCmd}
             className="mb-4 w-full"
             onClick={() => {
-              void openAdbCmd().unwrap()
+              void openAdbCmd()
+                .unwrap()
                 .then(() => message.success('Đã mở CMD tại thư mục ADB'))
                 .catch((error) => notiError(error, 'Không thể mở CMD'))
             }}
