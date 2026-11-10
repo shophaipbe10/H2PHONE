@@ -51,15 +51,21 @@ namespace H2PHONE.Core.Services.Notifications
                 exception.Message.StartsWith("Không thấy thông báo tải ", StringComparison.Ordinal)
                 ? "Không thấy thông báo tải APP"
                 : exception.Message;
+            string[] providerErrors = errorText.Split(" | ", StringSplitOptions.RemoveEmptyEntries);
             List<string> messageLines =
             [
                 "🚨 H2 PHONE - Node chạy lỗi",
                 $"Device: {deviceId}",
                 $"Node: {actionText}",
                 $"Loại: {node.Type}",
-                $"Node ID: {node.Id}",
-                $"Lỗi: {errorText}"
+                $"Node ID: {node.Id}"
             ];
+            if (providerErrors.Length > 1)
+            {
+                messageLines.Add("Lỗi:");
+                messageLines.AddRange(providerErrors.Select(error => $"• {error.Trim()}"));
+            }
+            else messageLines.Add($"Lỗi: {errorText}");
 
             string? linkCode = GetVariableText(variables, "linkCode");
             if (!string.IsNullOrWhiteSpace(linkCode))

@@ -265,6 +265,7 @@ export default function LinkQuotaStatisticsPage() {
         dataIndex: 'activityCount',
         key: 'activityCount',
         width: 120,
+        align: 'center',
         mobile: { visible: true },
         render: (value: number) => <span className="tabular-nums font-semibold text-[var(--text-primary)]">{value ?? 0}</span>,
       },
@@ -273,11 +274,12 @@ export default function LinkQuotaStatisticsPage() {
         dataIndex: 'activityDates',
         key: 'activityDates',
         width: 170,
+        align: 'center',
         mobile: { visible: true },
         render: (dates: Record<string, number> | undefined) => {
           const entries = Object.entries(dates ?? {}).sort(([first], [second]) => second.localeCompare(first))
           return entries.length ? (
-            <div className="flex flex-col gap-1 tabular-nums text-[var(--text-primary)]">
+            <div className="flex flex-col items-center gap-1 tabular-nums text-[var(--text-primary)]">
               {entries.map(([date, count]) => <span key={date}>{dayjs(date).format('DD/MM/YYYY')}: {count}</span>)}
             </div>
           ) : <span className="text-[var(--text-tertiary)]">--</span>
@@ -288,6 +290,7 @@ export default function LinkQuotaStatisticsPage() {
         dataIndex: 'deviceId',
         key: 'deviceId',
         width: 224,
+        align: 'center',
         render: (value: string) => <div className="break-all font-semibold text-[var(--text-primary)]">{value || '--'}</div>,
       },
       {
@@ -295,6 +298,7 @@ export default function LinkQuotaStatisticsPage() {
         dataIndex: 'createdAt',
         key: 'createdAt',
         width: 208,
+        align: 'center',
         render: (value: string) => (
           <div className="whitespace-nowrap font-semibold text-[var(--text-primary)]">{formatDate(value, 'date-time') || '--'}</div>
         ),
