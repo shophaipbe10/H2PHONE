@@ -269,6 +269,21 @@ export default function LinkQuotaStatisticsPage() {
         render: (value: number) => <span className="tabular-nums font-semibold text-[var(--text-primary)]">{value ?? 0}</span>,
       },
       {
+        title: 'Ngày hoạt động',
+        dataIndex: 'activityDates',
+        key: 'activityDates',
+        width: 170,
+        mobile: { visible: true },
+        render: (dates: Record<string, number> | undefined) => {
+          const entries = Object.entries(dates ?? {}).sort(([first], [second]) => second.localeCompare(first))
+          return entries.length ? (
+            <div className="flex flex-col gap-1 tabular-nums text-[var(--text-primary)]">
+              {entries.map(([date, count]) => <span key={date}>{dayjs(date).format('DD/MM/YYYY')}: {count}</span>)}
+            </div>
+          ) : <span className="text-[var(--text-tertiary)]">--</span>
+        },
+      },
+      {
         title: 'Thiết bị',
         dataIndex: 'deviceId',
         key: 'deviceId',

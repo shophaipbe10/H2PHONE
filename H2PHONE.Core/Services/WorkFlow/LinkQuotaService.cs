@@ -406,6 +406,9 @@ namespace H2PHONE.Core.Services.WorkFlow
                 if (record == null) return false;
 
                 record.ActivityCount++;
+                record.ActivityDates ??= new Dictionary<string, int>();
+                string activityDate = DateTime.Now.ToString("yyyy-MM-dd");
+                record.ActivityDates[activityDate] = record.ActivityDates.GetValueOrDefault(activityDate) + 1;
                 await WriteAsync(date, progress);
                 return true;
             }
@@ -634,7 +637,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                                 record.DeviceId,
                                 record.SaveMode,
                                 record.CreatedAt,
-                                record.ActivityCount
+                                record.ActivityCount,
+                                record.ActivityDates ?? new Dictionary<string, int>()
                             ))
                             .ToList();
 
@@ -857,7 +861,8 @@ namespace H2PHONE.Core.Services.WorkFlow
             string DeviceId,
             string SaveMode,
             DateTimeOffset CreatedAt,
-            int ActivityCount
+            int ActivityCount,
+            IReadOnlyDictionary<string, int> ActivityDates
         );
         private sealed class LinkProgressFile : Dictionary<string, LinkProgress> { }
         private static int GetCompletedCount(LinkProgress link) =>
@@ -888,6 +893,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             public string SaveMode { get; set; } = "auto";
             public DateTimeOffset CreatedAt { get; set; }
             public int ActivityCount { get; set; }
+            public Dictionary<string, int> ActivityDates { get; set; } = new();
         }
     }
 }

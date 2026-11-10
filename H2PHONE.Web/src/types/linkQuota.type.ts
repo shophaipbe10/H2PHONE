@@ -6,6 +6,7 @@ export type LinkQuotaSavedData = {
   saveMode: 'auto' | 'manual'
   createdAt: string
   activityCount: number
+  activityDates: Record<string, number>
 }
 
 export type LinkQuotaStatistics = {
