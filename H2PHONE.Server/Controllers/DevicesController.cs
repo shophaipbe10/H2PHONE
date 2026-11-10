@@ -233,6 +233,10 @@ namespace H2PHONE.Server.Controllers
         {
             try
             {
+                var config = _deviceManager.GetDeviceConfig(deviceId);
+                config.SetMediaVolumeAfterChange = request.Options.SetMediaVolumeAfterChange;
+                _deviceManager.SaveDeviceConfig(config);
+
                 _ = _deviceManager.StartChangeDeviceInfoAsync(
                     deviceId,
                     request.TempInfo,

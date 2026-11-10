@@ -319,6 +319,7 @@
     public class ChangePhoneConfig
     {
         public bool ResetFactory { get; set; }
+        public bool SetMediaVolumeAfterChange { get; set; }
 
         public string? CountryCode { get; set; }
         public string? CountryName { get; set; }

@@ -104,6 +104,9 @@ namespace H2PHONE.Core.Models.Devices
         [JsonPropertyName("fake_location")]
         public bool IsFakeLocation { get; set; } = true;
 
+        [JsonPropertyName("setMediaVolumeAfterChange")]
+        public bool SetMediaVolumeAfterChange { get; set; }
+
         [JsonPropertyName("random_carrier")]
         public bool IsRandomCarrier { get; set; }
     }

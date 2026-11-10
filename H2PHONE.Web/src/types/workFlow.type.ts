@@ -43,6 +43,7 @@ export type ApiRequestConfig = {
 
 export type ChangePhoneConfig = {
   resetFactory?: boolean
+  setMediaVolumeAfterChange?: boolean
 
   countryCode?: string
   countryName?: string

@@ -22,6 +22,7 @@ const checkboxClass = '!items-center font-medium text-slate-700'
 const checkboxOptions = [
   ['isAutoRandom', 'Tự random (không dùng DB)'],
   ['resetFactory', 'Khôi phục cài đặt gốc sau khi đổi'],
+  ['setMediaVolumeAfterChange', 'Tăng âm lượng media'],
   ['selectPassSafetyNetDevice', 'Pass SafetyNet Device'],
   ['isFakeSim', 'Fake Sim Info'],
   ['isFakeDeviceMacAddress', 'Fake MAC Address'],

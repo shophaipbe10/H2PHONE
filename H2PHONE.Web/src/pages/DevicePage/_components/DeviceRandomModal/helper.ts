@@ -29,6 +29,7 @@ export const getInitialRandomFormValues = (
   isUseManualWifiName: savedConfig?.isUseManualWifiName ?? false,
   isAutoRandom: false,
   resetFactory: false,
+  setMediaVolumeAfterChange: savedConfig?.setMediaVolumeAfterChange ?? false,
   brand: selectedDevice.brand || '',
   manufacturer: selectedDevice.manufacturer || '',
   model: selectedDevice.model || '',
@@ -75,6 +76,7 @@ export const buildRandomOptionsPayload = (
     isFakeLocation: !!values.isFakeLocation,
     isUseManualWifiName: !!values.isUseManualWifiName,
     isAutoRandom: !!values.isAutoRandom,
+    setMediaVolumeAfterChange: !!values.setMediaVolumeAfterChange,
     wifiName: values.wifiName,
   }
 }

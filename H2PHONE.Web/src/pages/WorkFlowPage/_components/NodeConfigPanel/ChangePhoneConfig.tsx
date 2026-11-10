@@ -20,6 +20,7 @@ const defaultChangePhoneConfig: ChangePhoneConfigType = {
   carrierMnc: '',
 
   resetFactory: false,
+  setMediaVolumeAfterChange: false,
 
   isAutoRandom: false,
   isFakeSim: true,
@@ -125,6 +126,7 @@ export default function ChangePhoneConfig({ value, onChange }: Props) {
           <Form.Item name="resetFactory" valuePropName="checked" className={checkboxItemClassName}>
             <Checkbox>Khôi phục cài đặt gốc sau khi đổi</Checkbox>
           </Form.Item>
+
         </div>
       </div>
 
@@ -170,6 +172,10 @@ export default function ChangePhoneConfig({ value, onChange }: Props) {
         <div className="flex flex-col gap-4">
           <Form.Item name="selectPassSafetyNetDevice" valuePropName="checked" className={checkboxItemClassName}>
             <Checkbox>Vượt kiểm tra SafetyNet của thiết bị</Checkbox>
+          </Form.Item>
+
+          <Form.Item name="setMediaVolumeAfterChange" valuePropName="checked" className={checkboxItemClassName}>
+            <Checkbox>Tăng âm lượng media</Checkbox>
           </Form.Item>
 
           <Form.Item name="isFakeSim" valuePropName="checked" className={checkboxItemClassName}>

@@ -243,6 +243,14 @@ namespace H2PHONE.Core.Services.Devices
 
             await Task.Delay(5000);
 
+            if (deviceConfigModel.SetMediaVolumeAfterChange)
+            {
+                await ADBCommandService.ExecuteAdbAsync(
+                    deviceId,
+                    ["shell", "cmd", "media_session", "volume", "--stream", "3", "--set", "12"]
+                );
+            }
+
             // Recovery can restore the old timezone during boot. Apply the
             // requested timezone again once Android is running.
             if (!string.IsNullOrWhiteSpace(tempInfo.Timezone))

@@ -135,6 +135,7 @@ export type RandomFormValues = {
   isUseManualWifiName: boolean
   isAutoRandom: boolean
   resetFactory: boolean
+  setMediaVolumeAfterChange: boolean
 
   wifiName?: string
   wifiSSID?: string
@@ -177,6 +178,7 @@ export type RandomDeviceInfoOptions = {
   isFakeLocation: boolean
   isUseManualWifiName: boolean
   isAutoRandom: boolean
+  setMediaVolumeAfterChange: boolean
 
   wifiName?: string
 }
@@ -216,6 +218,7 @@ export type DeviceModelWithRealtime = DeviceModel & {
 export type DeviceActionLoading = 'run' | 'stop' | 'stop-after' | 'continue' | null
 
 export type DeviceConfigModel = {
+  setMediaVolumeAfterChange?: boolean
   serial?: string
   name?: string
 

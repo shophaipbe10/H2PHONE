@@ -2247,6 +2247,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 FixedSimCode = config.FixedSimCode,
 
                 IsAutoRandom = config.IsAutoRandom,
+                SetMediaVolumeAfterChange = config.SetMediaVolumeAfterChange,
                 IsFakeSim = config.IsFakeSim,
 
                 SelectPassSafetyNetDevice =
@@ -2378,6 +2379,9 @@ namespace H2PHONE.Core.Services.WorkFlow
 
             deviceConfig.IsFakeLocation =
                 randomRequest.IsFakeLocation;
+
+            deviceConfig.SetMediaVolumeAfterChange =
+                randomRequest.SetMediaVolumeAfterChange;
 
             deviceConfig.IsRandomCarrier =
                 randomRequest.IsRandomCarrier;
