@@ -114,7 +114,7 @@ namespace H2PHONE.Core.Services.Notifications
             ];
             messageLines.AddRange(
             [
-                .. linkProgress.Select(item => $"• {item.Url}: {item.Current} / {item.Target}"),
+                .. linkProgress.Select(item => $"• {item.Url}: {item.Current} / {item.Target} ({item.ActivityCount})"),
                 $"Tổng tất cả link: {linkProgress.Sum(item => item.Current)} / {linkProgress.Sum(item => item.Target)} quota",
                 $"Thời gian: {FormatTelegramTime()}"
             ]);

@@ -517,7 +517,9 @@ namespace H2PHONE.Core.Services.WorkFlow
                         return new ProgressSnapshot(
                             group.Key,
                             link == null ? 0 : GetCompletedCount(link),
-                            link?.Target ?? configured.Target
+                            link?.Target ?? configured.Target,
+                            link?.SavedData.Where(record => !IsLegacyCycleRecord(record))
+                                .Sum(record => record.ActivityCount) ?? 0
                         );
                     })
                     .ToList();
@@ -822,7 +824,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             string RunType,
             IReadOnlyCollection<QuotaLinkItem> ConfiguredLinks
         );
-        public sealed record ProgressSnapshot(string Url, int Current, int Target);
+        public sealed record ProgressSnapshot(string Url, int Current, int Target, int ActivityCount);
         public sealed record CompletionProgressSnapshot(
             string RunType,
             string Url,
