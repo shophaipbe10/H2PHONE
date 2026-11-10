@@ -13,6 +13,8 @@ namespace H2PHONE.Core.Requests.WorkFlow
         public List<WorkflowEdgeRequest> Edges { get; set; } = new();
 
         public string RunMode { get; set; } = "sequential";
+        public string? LoginDate { get; set; }
+        public int LoginPercent { get; set; } = 50;
     }
 
     public class WorkflowNodeRequest

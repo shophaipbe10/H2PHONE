@@ -33,7 +33,7 @@ import PageSkeleton from '@/components/PageSkeleton'
 import { isDeepEqual } from '@/utils/isDeepEqual'
 
 const initialProviderConfig = createInitialProviderConfig()
-type ProviderConfigPageTabKey = ProviderConfigTabKey | 'codes' | 'schedules' | 'modem' | 'fallbackCode'
+type ProviderConfigPageTabKey = ProviderConfigTabKey | 'codes' | 'schedules' | 'modem' | 'fallback'
 
 export default function ProviderConfigPage() {
   const [form] = Form.useForm<ProviderConfig>()
@@ -49,7 +49,7 @@ export default function ProviderConfigPage() {
   const gmailProviderCount = Form.useWatch((values) => values.gmail?.providers?.length ?? 0, watchOptions)
   const phoneProviderCount = Form.useWatch((values) => values.phone?.providers?.length ?? 0, watchOptions)
   const codeConfigCount = Form.useWatch((values) => values.codeConfigs?.length ?? 0, watchOptions)
-  const fallbackCodeCount = Form.useWatch((values) => values.fallbackCodes?.length ?? 0, watchOptions)
+  const fallbackCount = Form.useWatch((values) => values.fallbacks?.length ?? 0, watchOptions)
   const scheduleConfigCount = Form.useWatch((values) => values.scheduleConfigs?.length ?? 0, watchOptions)
 
   const prepareProviderConfig = useCallback(
@@ -83,11 +83,11 @@ export default function ProviderConfigPage() {
           firstFieldName === 'gmail' ||
           firstFieldName === 'phone' ||
           firstFieldName === 'modem' ||
-          firstFieldName === 'fallbackCodes' ||
+          firstFieldName === 'fallbacks' ||
           firstFieldName === 'codeConfigs' ||
           firstFieldName === 'scheduleConfigs'
         ) {
-          setActiveTab(firstFieldName === 'codeConfigs' ? 'codes' : firstFieldName === 'scheduleConfigs' ? 'schedules' : firstFieldName === 'fallbackCodes' ? 'fallbackCode' : firstFieldName)
+          setActiveTab(firstFieldName === 'codeConfigs' ? 'codes' : firstFieldName === 'scheduleConfigs' ? 'schedules' : firstFieldName === 'fallbacks' ? 'fallback' : firstFieldName)
         }
 
         scrollToFirstError({ error, form })
@@ -154,10 +154,10 @@ export default function ProviderConfigPage() {
                 children: <CodeConfigTab />,
               },
               {
-                key: 'fallbackCode',
-                label: 'Code Fallback',
+                key: 'fallback',
+                label: 'Fallback',
                 icon: <CodeOutlined />,
-                count: fallbackCodeCount,
+                count: fallbackCount,
                 children: <FallbackCodeTab />,
               },
               {

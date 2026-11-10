@@ -599,17 +599,9 @@ namespace H2PHONE.Core.Services.ProviderConfig
             config.Gmail ??= new GmailSettings();
             config.Phone ??= new PhoneSettings();
             config.Modem ??= new ModemSettings();
-            config.FallbackCodes ??= new List<FallbackCodeItem>();
-            if (config.FallbackCodes.Count == 0 && !string.IsNullOrWhiteSpace(config.LegacyFallbackCode))
-            {
-                config.FallbackCodes.Add(new FallbackCodeItem
-                {
-                    Id = Guid.NewGuid().ToString("N"),
-                    Value = config.LegacyFallbackCode.Trim(),
-                    Enabled = true
-                });
-            }
-            config.LegacyFallbackCode = null;
+            config.Fallbacks ??= new List<FallbackItem>();
+            foreach (FallbackItem fallback in config.Fallbacks)
+                if (fallback.Variable == "linkCode") fallback.Variable = "code";
             config.CodeConfigs ??= new List<CodeSetConfig>();
             if (
                 config.CodeConfigs.Count == 0 &&
@@ -658,9 +650,11 @@ namespace H2PHONE.Core.Services.ProviderConfig
             global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config
         )
         {
-            foreach (FallbackCodeItem code in config.FallbackCodes)
+            foreach (FallbackItem code in config.Fallbacks)
             {
                 code.Id = NormalizeId(code.Id);
+                code.Variable = code.Variable?.Trim() ?? string.Empty;
+                if (code.Variable == "linkCode") code.Variable = "code";
                 code.Value = code.Value?.Trim() ?? string.Empty;
             }
             foreach (CodeSetConfig codeConfig in config.CodeConfigs)
@@ -1026,12 +1020,14 @@ namespace H2PHONE.Core.Services.ProviderConfig
 
         private static void ValidateWorkflowConfigs(global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config)
         {
-            if (config.FallbackCodes.Count(item => item.Enabled) > 1)
-                throw new Exception("Chỉ được bật một Code Fallback");
-            if (config.FallbackCodes.Any(item => string.IsNullOrWhiteSpace(item.Value)))
-                throw new Exception("Code Fallback không được để trống");
-            if (config.FallbackCodes.GroupBy(item => item.Id, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1))
-                throw new Exception("ID Code Fallback bị trùng");
+            if (config.Fallbacks.Any(item => item.Variable is not ("code" or "account" or "password")))
+                throw new Exception("Biến Fallback không hợp lệ");
+            if (config.Fallbacks.Any(item => string.IsNullOrWhiteSpace(item.Value)))
+                throw new Exception("Nội dung Fallback không được để trống");
+            if (config.Fallbacks.GroupBy(item => item.Variable, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1))
+                throw new Exception("Mỗi biến chỉ được có một Fallback");
+            if (config.Fallbacks.GroupBy(item => item.Id, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1))
+                throw new Exception("ID Fallback bị trùng");
             if (config.CodeConfigs.GroupBy(item => item.Id, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1))
                 throw new Exception("ID bộ code bị trùng");
             if (config.ScheduleConfigs.GroupBy(item => item.Id, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1))

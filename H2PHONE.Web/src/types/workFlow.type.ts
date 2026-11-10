@@ -136,7 +136,6 @@ export type ConnectWifiConfig = {
 
 export type OpenWebConfig = {
   url?: string
-  fallbackCode?: string
 }
 
 export type QuotaLinkItem = {
@@ -150,7 +149,8 @@ export type WorkflowCycleRule = {
   enabled?: boolean
   scheduleGroupId?: string
   positions?: string
-  runType?: 'reg' | 'no_reg'
+  runType?: 'reg' | 'no_reg' | 'login'
+  loginAccountType?: 'gmail' | 'phone'
   codeConfigId?: string
   codeValue?: string
   workflowId?: string
@@ -178,7 +178,8 @@ export type WorkflowCycleConfig = {
   waitingWorkflowId?: string
   enableChildWorkflowTrigger?: boolean
   scheduleConfigId?: string
-  defaultRunType?: 'reg' | 'no_reg'
+  defaultRunType?: 'reg' | 'no_reg' | 'login'
+  loginAccountType?: 'gmail' | 'phone'
   defaultWorkflowId?: string
   defaultChildWorkflowId?: string
   rules?: WorkflowCycleRule[]
@@ -197,6 +198,7 @@ export type CheckApkDownloadConfig = {
 export type AdbNodeConfig = {
   /** Node cụ thể dùng để xác nhận hoàn thành một lượt workflow con. */
   isCycleCompletionNode?: boolean
+  incrementAccountActivity?: boolean
 
   /** Node cụ thể làm mốc chạy workflow con ngay sau khi node hoàn thành. */
   isChildWorkflowTriggerNode?: boolean
@@ -254,7 +256,6 @@ export type AdbNodeConfig = {
   regex?: string
   saveAs?: string
   fallbackValue?: string
-  fallbackCode?: string
   expectedCode?: string
 
   /** Swipe */
@@ -431,6 +432,8 @@ export type WorkflowFolderItem = {
 
 export type RunWorkflowPayload = {
   deviceIds: string[]
+  loginDate?: string
+  loginPercent?: number
   workflowId?: string
   nodes?: AdbWorkflowNode[]
   edges?: AdbWorkflowEdge[]

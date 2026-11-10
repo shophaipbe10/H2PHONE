@@ -105,7 +105,7 @@ export const createProviderByType = (type: ProviderConfigTabKey, index: number) 
 }
 
 export const createInitialProviderConfig = (): ProviderConfig => ({
-  fallbackCodes: [],
+  fallbacks: [],
   modem: { baseUrl: '', username: '', password: '' },
   proxy: {
     providers: [],
@@ -134,12 +134,7 @@ const normalizeBaseProvider = <T extends BaseProvider>(provider: T): T => ({
 })
 
 export const normalizeProviderConfig = (config?: ProviderConfig): ProviderConfig => ({
-  fallbackCodes: (config?.fallbackCodes?.length
-    ? config.fallbackCodes
-    : config?.fallbackCode?.trim()
-      ? [{ id: crypto.randomUUID(), value: config.fallbackCode.trim(), enabled: true }]
-      : []
-  ).map((item) => ({ id: item.id, value: item.value ?? '', enabled: item.enabled ?? false })),
+  fallbacks: (config?.fallbacks ?? []).map((item) => ({ id: item.id, variable: (item.variable as string) === 'linkCode' ? 'code' : item.variable, value: item.value ?? '', enabled: item.enabled ?? true })),
   modem: { baseUrl: config?.modem?.baseUrl ?? '', username: config?.modem?.username ?? '', password: config?.modem?.password ?? '' },
   proxy: {
     providers: (config?.proxy?.providers ?? []).map((provider) => normalizeBaseProvider({

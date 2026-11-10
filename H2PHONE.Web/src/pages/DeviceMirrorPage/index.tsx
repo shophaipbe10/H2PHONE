@@ -9,6 +9,8 @@ import { useGetRunningWorkflowDetailsQuery, useGetWorkflowFoldersQuery, useGetWo
 import { useDeleteConfirmAction } from '@/hooks/useDeleteConfirmAction'
 import { notiError } from '@/utils/notiError'
 import { getGroupedWorkflowOptions } from '@/utils/workflowOptions'
+import { getLoginRunOptions, isAutoLoginWorkflow as checkAutoLoginWorkflow } from '@/utils/workflowLogin'
+import { isFormValidateError, scrollToFirstError } from '@/utils/formScrollToError'
 import type { DeviceMirrorDisplaySettings } from '@/types/deviceMirror.types'
 import { getDeviceKey } from '@/utils/device'
 import DeviceCommandModal from '../DevicePage/_components/DeviceCommandModal'
@@ -34,6 +36,7 @@ const defaultDisplaySettings: DeviceMirrorDisplaySettings = {
 
 export default function DeviceMirrorPage() {
   const [workflowForm] = Form.useForm()
+  const workflowRunBodyRef = useRef<HTMLDivElement | null>(null)
   const location = useLocation()
   const { data: devices = [], isLoading } = useGetDevicesQuery()
   const { data: runningWorkflows = [] } = useGetRunningWorkflowDetailsQuery(undefined, { pollingInterval: 2000, skipPollingIfUnfocused: true })
@@ -70,13 +73,14 @@ export default function DeviceMirrorPage() {
   const streamOptions = useDebouncedValue(requestedStreamOptions, 300)
   const workflowModalOpen = workflowDeviceIds.length > 0
   const { data: workflows = [], isLoading: isLoadingWorkflows } = useGetWorkflowsQuery(undefined, { skip: !workflowModalOpen })
-  const { data: folders = [] } = useGetWorkflowFoldersQuery(undefined, { skip: !workflowModalOpen })
+  const { data: folders = [], isLoading: isLoadingFolders } = useGetWorkflowFoldersQuery(undefined, { skip: !workflowModalOpen })
   const [runWorkflow] = useRunWorkflowMutation()
   const isRunningSelectedWorkflow = workflowDeviceIds.some((deviceId) => runningWorkflowDeviceIds.includes(deviceId))
   const workflowOptions = useMemo(
     () => getGroupedWorkflowOptions(workflows, folders),
     [workflows, folders],
   )
+  const isAutoLoginWorkflow = checkAutoLoginWorkflow(selectedWorkflowId, workflows, folders)
   const handleActiveChange = useCallback((serial: string, active: boolean) => {
     setActiveDevice(active ? serial : null)
   }, [])
@@ -106,7 +110,8 @@ export default function DeviceMirrorPage() {
     if (!selectedWorkflowId || workflowDeviceIds.length === 0) return
 
     try {
-      await workflowForm.validateFields()
+      const values = await workflowForm.validateFields()
+      const loginOptions = getLoginRunOptions(values, isAutoLoginWorkflow)
       const workflowId = selectedWorkflowId
       const deviceIds = [...workflowDeviceIds]
       setRunningWorkflowDeviceIds((current) => [...new Set([...current, ...deviceIds])])
@@ -115,17 +120,21 @@ export default function DeviceMirrorPage() {
         await runWorkflow({
           deviceIds,
           workflowId,
-          runMode: 'sequential',
+          runMode: isAutoLoginWorkflow ? 'parallel' : 'sequential',
+          ...loginOptions,
         }).unwrap()
       } finally {
         setRunningWorkflowDeviceIds((current) => current.filter((deviceId) => !deviceIds.includes(deviceId)))
       }
       message.success('Đã bắt đầu chạy nhiệm vụ')
     } catch (error: any) {
-      if (error?.errorFields) return
+      if (isFormValidateError(error)) {
+        scrollToFirstError({ error, form: workflowForm, scrollBody: workflowRunBodyRef.current })
+        return
+      }
       notiError(error, 'Chạy nhiệm vụ thất bại')
     }
-  }, [handleCloseWorkflow, runWorkflow, selectedWorkflowId, workflowDeviceIds, workflowForm])
+  }, [handleCloseWorkflow, runWorkflow, selectedWorkflowId, workflowDeviceIds, workflowForm, isAutoLoginWorkflow])
   const updateMarqueeSelection = useCallback((clientX: number, clientY: number) => {
     const section = mirrorSectionRef.current
     const start = selectionStartRef.current
@@ -287,7 +296,9 @@ export default function DeviceMirrorPage() {
             deviceIds={workflowDeviceIds}
             workflowId={selectedWorkflowId}
             workflowOptions={workflowOptions}
-            loading={isLoadingWorkflows}
+            isAutoLoginWorkflow={isAutoLoginWorkflow}
+            scrollBodyRef={workflowRunBodyRef}
+            loading={isLoadingWorkflows || isLoadingFolders}
             running={isRunningSelectedWorkflow}
             onWorkflowChange={setSelectedWorkflowId}
             onRun={() => void handleRunWorkflow()}

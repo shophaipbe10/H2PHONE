@@ -12,11 +12,7 @@ namespace H2PHONE.Core.Models.ProviderConfig
 
         public ModemSettings Modem { get; set; } = new();
 
-        public List<FallbackCodeItem> FallbackCodes { get; set; } = new();
-
-        [JsonPropertyName("fallbackCode")]
-        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        public string? LegacyFallbackCode { get; set; }
+        public List<FallbackItem> Fallbacks { get; set; } = new();
 
         public List<CodeSetConfig> CodeConfigs { get; set; } = new();
 
@@ -34,11 +30,12 @@ namespace H2PHONE.Core.Models.ProviderConfig
         public string Password { get; set; } = string.Empty;
     }
 
-    public sealed class FallbackCodeItem
+    public sealed class FallbackItem
     {
         public string Id { get; set; } = string.Empty;
+        public string Variable { get; set; } = string.Empty;
         public string Value { get; set; } = string.Empty;
-        public bool Enabled { get; set; }
+        public bool Enabled { get; set; } = true;
     }
 
     public sealed class CodeSetConfig

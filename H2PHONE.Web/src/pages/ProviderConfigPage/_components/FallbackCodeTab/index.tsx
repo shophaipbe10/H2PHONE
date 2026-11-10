@@ -6,79 +6,90 @@ import ActionButton from '@/components/ActionButton'
 import type { ProviderConfig } from '@/types/providerConfig.type'
 import { useDeleteConfirmAction } from '@/hooks/useDeleteConfirmAction'
 
+const variableOptions = [
+  { label: '{{code}}', value: 'code' },
+  { label: '{{account}}', value: 'account' },
+  { label: '{{password}}', value: 'password' },
+]
+
 export default function FallbackCodeTab() {
   const form = Form.useFormInstance<ProviderConfig>()
-  const codes = Form.useWatch('fallbackCodes', form) ?? []
+  const fallbacks = Form.useWatch('fallbacks', form) ?? []
   const { confirmDelete } = useDeleteConfirmAction()
 
-  const setActiveCode = (index: number, enabled: boolean) => {
-    form.setFieldValue(
-      'fallbackCodes',
-      codes.map((code, codeIndex) => ({
-        ...code,
-        enabled: codeIndex === index ? enabled : enabled ? false : code.enabled,
-      })),
-    )
+  const setEnabled = (index: number, enabled: boolean) => {
+    form.setFieldValue('fallbacks', fallbacks.map((item, itemIndex) => (
+      itemIndex === index ? { ...item, enabled } : item
+    )))
   }
 
   return (
     <section className="flex min-w-0 flex-col gap-4 rounded-2xl border border-[#AAD6FF] bg-white p-4 shadow-[0px_4px_4px_0px_#ACC9FF99]">
       <div>
-        <h3 className="m-0 text-base font-bold">Code Fallback</h3>
+        <h3 className="m-0 text-base font-bold">Fallback</h3>
         <p className="mb-0 mt-1 text-sm text-[var(--text-tertiary)]">
-          Khi chạy flow riêng, {'{{linkCode}}'} dùng CODE đang bật. Bật một CODE sẽ tự tắt CODE còn lại.
+          Khi flow chưa có biến, nội dung Fallback sẽ được dùng cho biến đó.
         </p>
       </div>
-      <Form.List name="fallbackCodes">
+      <Form.List name="fallbacks">
         {(fields, { add, remove }) => (
           <div className="flex flex-col gap-4">
             {fields.map((field, index) => (
-              <div
-                key={field.key}
-                className="grid grid-cols-[minmax(0,1fr)_44px_32px] items-center gap-2 rounded-lg border border-[#AAD6FF] bg-[var(--bg-layout)] p-2 sm:grid-cols-[minmax(0,1fr)_44px_32px] sm:gap-3 sm:px-3"
-              >
-                <div className="min-w-0">
+              <div key={field.key} className="flex min-w-0 flex-col gap-3 rounded-xl border border-[#AAD6FF] bg-[var(--bg-layout)] p-3 sm:flex-row sm:items-center">
+                <div className="min-w-0 flex-1 sm:max-w-56">
+                  <FloatingField
+                    name={[field.name, 'variable']}
+                    watchName={['fallbacks', field.name, 'variable']}
+                    label="Biến"
+                    type="select"
+                    options={variableOptions}
+                    required
+                    rules={[
+                      { required: true, message: 'Vui lòng chọn biến' },
+                      () => ({ validator: (_, value) => {
+                        const items = form.getFieldValue('fallbacks') ?? []
+                        return items.filter((item: { variable?: string }) => item?.variable === value).length > 1
+                          ? Promise.reject(new Error('Mỗi biến chỉ được có một Fallback'))
+                          : Promise.resolve()
+                      } }),
+                    ]}
+                    style={STYLES.DEFAULT}
+                  />
+                </div>
+                <div className="min-w-0 flex-1">
                   <FloatingField
                     name={[field.name, 'value']}
-                    watchName={['fallbackCodes', field.name, 'value']}
-                    label={`CODE ${index + 1}`}
+                    watchName={['fallbacks', field.name, 'value']}
+                    label="Nội dung"
                     required
                     style={STYLES.DEFAULT}
                   />
                 </div>
-
-                <Switch
-                  className="justify-self-center"
-                  checked={Boolean(codes[index]?.enabled)}
-                  onChange={(enabled) => setActiveCode(index, enabled)}
-                  aria-label={`Bật hoặc tắt CODE ${index + 1}`}
-                />
-
-                <Tooltip title="Xóa CODE">
-                  <Button
-                    danger
-                    htmlType="button"
-                    icon={<DeleteOutlined />}
-                    aria-label={`Xóa CODE ${index + 1}`}
-                    onClick={() =>
-                      confirmDelete({
-                        title: 'Xóa Code Fallback?',
-                        description: `CODE ${index + 1} sẽ bị xóa khỏi danh sách.`,
-                        confirmText: 'Xóa CODE',
-                        onConfirm: () => remove(field.name),
-                      })
-                    }
+                <div className="flex items-center justify-center gap-3 self-center sm:self-auto">
+                  <Switch
+                    checked={fallbacks[index]?.enabled ?? true}
+                    onChange={(enabled) => setEnabled(index, enabled)}
+                    aria-label={`Bật hoặc tắt Fallback ${index + 1}`}
                   />
-                </Tooltip>
+                  <Tooltip title="Xóa Fallback">
+                    <Button
+                      danger
+                      htmlType="button"
+                      icon={<DeleteOutlined />}
+                      aria-label={`Xóa Fallback ${index + 1}`}
+                      onClick={() => confirmDelete({
+                        title: 'Xóa Fallback?',
+                        description: `Fallback ${index + 1} sẽ bị xóa khỏi danh sách.`,
+                        confirmText: 'Xóa Fallback',
+                        onConfirm: () => remove(field.name),
+                      })}
+                    />
+                  </Tooltip>
+                </div>
               </div>
             ))}
-
-            <ActionButton
-              variant="secondary"
-              className="self-start"
-              onClick={() => add({ id: crypto.randomUUID(), value: '', enabled: fields.length === 0 })}
-            >
-              + Thêm CODE
+            <ActionButton variant="secondary" className="self-start" onClick={() => add({ id: crypto.randomUUID(), variable: undefined, value: '', enabled: true })}>
+              + Thêm Fallback
             </ActionButton>
           </div>
         )}

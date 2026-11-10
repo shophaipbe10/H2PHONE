@@ -17,6 +17,7 @@
         public bool CheckOnlineFromThisNode { get; set; }
 
         public bool IsCycleCompletionNode { get; set; }
+        public bool IncrementAccountActivity { get; set; }
 
         public bool IsChildWorkflowTriggerNode { get; set; }
     }
@@ -35,7 +36,6 @@
     public class OpenWebConfig
     {
         public string? Url { get; set; }
-        public string? FallbackCode { get; set; }
     }
 
     public class InstallAppConfigWrapper : NodeBaseConfig
@@ -124,7 +124,6 @@
     public class CheckInviteCodeConfig : ClickElementConfig
     {
         public string? ExpectedCode { get; set; }
-        public string? FallbackCode { get; set; }
         public int ScrollAttempts { get; set; } = 1;
     }
 
@@ -175,6 +174,7 @@
         public bool EnableChildWorkflowTrigger { get; set; }
         public string? ScheduleConfigId { get; set; }
         public string DefaultRunType { get; set; } = "reg";
+        public string LoginAccountType { get; set; } = "gmail";
         public string? DefaultWorkflowId { get; set; }
         public string? DefaultChildWorkflowId { get; set; }
         public List<WorkflowCycleRule> Rules { get; set; } = new();
@@ -198,6 +198,7 @@
         public string? ScheduleGroupId { get; set; }
         public string? Positions { get; set; }
         public string RunType { get; set; } = "reg";
+        public string LoginAccountType { get; set; } = "gmail";
         public string? CodeConfigId { get; set; }
         public string? CodeValue { get; set; }
         public string? WorkflowId { get; set; }

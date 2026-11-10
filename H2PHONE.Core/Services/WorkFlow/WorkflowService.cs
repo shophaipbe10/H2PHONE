@@ -8,11 +8,14 @@ using H2PHONE.Core.Services.WorkFlow.Helpers;
 using H2PHONE.Core.Services.ProviderConfig;
 using H2PHONE.Core.Services.Notifications;
 using H2PHONE.Core.Services.Android;
+using System.Collections.Concurrent;
+using System.Globalization;
 
 namespace H2PHONE.Core.Services.WorkFlow
 {
     public sealed class WorkflowService
     {
+        private sealed record LoginWorkItem(string LinkCode, string Account, string Password, string WorkflowId, string SourceDate);
         private const string StopAllLoopsOnErrorKey = "stopAllLoopsOnErrorRequested";
         private readonly WorkflowSqliteService _workflowSqliteService;
         private readonly WorkflowNodeExecutor _workflowNodeExecutor;
@@ -98,6 +101,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             }
 
             await LoadWorkflowDataAsync(request);
+            ConcurrentQueue<LoginWorkItem>? loginJobs = await PrepareLoginJobsAsync(request);
 
             if (request.Nodes == null || request.Nodes.Count == 0)
             {
@@ -164,7 +168,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                             changeDeviceInfoAsync,
                             onError,
                             onWarning,
-                            deviceStatusChanged
+                            deviceStatusChanged,
+                            loginJobs == null ? null : new Dictionary<string, object?> { ["loginJobs"] = loginJobs }
                         );
                     });
 
@@ -197,7 +202,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                             changeDeviceInfoAsync,
                             onError,
                             onWarning,
-                            deviceStatusChanged
+                            deviceStatusChanged,
+                            loginJobs == null ? null : new Dictionary<string, object?> { ["loginJobs"] = loginJobs }
                         );
 
                     results.Add(result);
@@ -259,6 +265,73 @@ namespace H2PHONE.Core.Services.WorkFlow
             request.Edges = workflow.Edges;
         }
 
+        private async Task<ConcurrentQueue<LoginWorkItem>?> PrepareLoginJobsAsync(RunWorkflowRequest request)
+        {
+            if (string.IsNullOrWhiteSpace(request.LoginDate)) return null;
+            if (string.IsNullOrWhiteSpace(request.WorkflowId)) throw new ArgumentException("Login cần workflow đã lưu");
+            WorkflowFileItem workflow = await _workflowSqliteService.GetByIdAsync(request.WorkflowId)
+                ?? throw new KeyNotFoundException("Không tìm thấy workflow Login");
+            IReadOnlyList<WorkflowFolderItem> folders = await _workflowSqliteService.GetFoldersAsync();
+            if (!folders.Any(folder => folder.Id == workflow.FolderId &&
+                string.Equals(folder.Name.Trim(), "AUTO LOGIN", StringComparison.OrdinalIgnoreCase)))
+                throw new ArgumentException("Chỉ workflow trong thư mục AUTO LOGIN được chọn ngày Login");
+            if (!DateOnly.TryParseExact(request.LoginDate, "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out _) || request.LoginPercent is < 1 or > 100)
+                throw new ArgumentException("Ngày Login hoặc tỷ lệ Login không hợp lệ");
+            WorkflowCycleConfig? cycle = workflow.Nodes
+                .Where(node => node.Type.Equals("workflow_cycle", StringComparison.OrdinalIgnoreCase))
+                .Select(node => WorkflowNodeConfigParser.Parse<WorkflowCycleConfigWrapper>(node)?.WorkflowCycle)
+                .FirstOrDefault(config => config != null &&
+                    (config.DefaultRunType == "login" || config.Rules.Any(rule => rule.RunType == "login")));
+            if (cycle == null) throw new ArgumentException("Workflow AUTO LOGIN cần node chu kỳ chọn Login");
+            var provider = await _providerConfigService.GetProviderConfigAsync();
+            CodeSetConfig codeSet = provider.CodeConfigs.FirstOrDefault(item => item.Id == cycle.CodeConfigId)
+                ?? throw new ArgumentException("Không tìm thấy bộ code Login");
+            LinkQuotaService.DailyStatistics statistics = await _linkQuotaService.GetDailyStatisticsAsync(request.LoginDate);
+            List<List<LoginWorkItem>> jobsByLink = new();
+            foreach (var code in codeSet.Codes.Where(item => item.Enabled && !string.IsNullOrWhiteSpace(item.Value)))
+            {
+                LinkQuotaService.LinkStatistics? link = statistics.Links.FirstOrDefault(item =>
+                    string.Equals(item.Url, code.Value, StringComparison.OrdinalIgnoreCase));
+                if (link == null) continue;
+                WorkflowCycleRule? rule = cycle.Rules.FirstOrDefault(item => item.Enabled && item.RunType == "login" &&
+                    (string.IsNullOrWhiteSpace(item.CodeValue) || item.CodeValue == "__all_codes__" ||
+                     string.Equals(item.CodeValue, code.Value, StringComparison.OrdinalIgnoreCase)));
+                string accountType = rule?.LoginAccountType ?? cycle.LoginAccountType;
+                string workflowId = rule?.WorkflowId ?? cycle.DefaultWorkflowId ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(workflowId)) throw new ArgumentException($"Link {code.Value} chưa chọn luồng Login");
+                var accounts = link.SavedData.Where(item => !string.IsNullOrWhiteSpace(item.Account) &&
+                    (accountType == "gmail" ? item.Account.Contains('@') : !item.Account.Contains('@')))
+                    .GroupBy(item => item.Account, StringComparer.OrdinalIgnoreCase)
+                    .Select(group => group.OrderByDescending(item => item.CreatedAt).First())
+                    .ToList();
+                Shuffle(accounts);
+                int count = (int)Math.Ceiling(accounts.Count * request.LoginPercent / 100.0);
+                List<LoginWorkItem> linkJobs = accounts.Take(count).Select(item => new LoginWorkItem(code.Value,
+                    item.Account, item.Password, workflowId, request.LoginDate)).ToList();
+                if (linkJobs.Count > 0) jobsByLink.Add(linkJobs);
+            }
+            if (jobsByLink.Count == 0)
+                throw new ArgumentException("Không có tài khoản phù hợp trong thống kê ngày đã chọn");
+            IReadOnlyList<string> linkSchedule = await _linkQuotaService.BuildLoginLinkScheduleAsync(
+                jobsByLink.Select(linkJobs => new LinkQuotaService.LoginLinkProgress(
+                    linkJobs[0].LinkCode, linkJobs.Count)).ToList(), cycle.Mode ?? "random", request.LoginDate);
+            Dictionary<string, Queue<LoginWorkItem>> accountsByLink = jobsByLink.ToDictionary(
+                linkJobs => linkJobs[0].LinkCode, linkJobs => new Queue<LoginWorkItem>(linkJobs),
+                StringComparer.OrdinalIgnoreCase);
+            List<LoginWorkItem> jobs = linkSchedule.Select(linkCode => accountsByLink[linkCode].Dequeue()).ToList();
+            return new ConcurrentQueue<LoginWorkItem>(jobs);
+        }
+
+        private static void Shuffle<T>(IList<T> items)
+        {
+            for (int index = items.Count - 1; index > 0; index--)
+            {
+                int swapIndex = Random.Shared.Next(index + 1);
+                (items[index], items[swapIndex]) = (items[swapIndex], items[index]);
+            }
+        }
+
         private async Task<object> RunDeviceWorkflowAsync(
             string deviceId,
             WorkflowNodeRequest startNode,
@@ -274,13 +347,9 @@ namespace H2PHONE.Core.Services.WorkFlow
         )
         {
             Dictionary<string, object?> variables = sharedVariables ?? new();
-            string fallbackCode = (await _providerConfigService.GetProviderConfigAsync())
-                .FallbackCodes.FirstOrDefault(item => item.Enabled)?.Value?.Trim()
-                ?? string.Empty;
-            if (!string.IsNullOrWhiteSpace(fallbackCode))
-            {
-                variables["fallbackCode"] = fallbackCode;
-            }
+            WorkflowFallbackHelper.Apply(
+                (await _providerConfigService.GetProviderConfigAsync()).Fallbacks,
+                variables);
             List<object> errors = new();
             CancellationToken cancellationToken = _workflowCancellationService.GetToken(deviceId);
 
@@ -366,6 +435,27 @@ namespace H2PHONE.Core.Services.WorkFlow
                         onStatusChanged
                     );
 
+                    bool hasCaptchaText = true;
+                    if (currentNode.Type.Equals("captcha", StringComparison.OrdinalIgnoreCase))
+                    {
+                        CaptchaConfig? captchaConfig = WorkflowNodeConfigParser.Parse<CaptchaConfigWrapper>(currentNode)?.Captcha;
+                        string captchaVariable = string.IsNullOrWhiteSpace(captchaConfig?.VariableName)
+                            ? "captchaText" : captchaConfig.VariableName.Trim();
+                        hasCaptchaText = !string.IsNullOrWhiteSpace(WorkflowVariableHelper.GetText(variables, captchaVariable));
+                    }
+                    if (nodeSucceeded && hasCaptchaText &&
+                        WorkflowNodeConfigParser.Parse<NodeBaseConfig>(currentNode)?.IncrementAccountActivity == true)
+                    {
+                        string? sourceDate = variables.TryGetValue("activitySourceDate", out object? dateValue)
+                            ? dateValue?.ToString() : null;
+                        string account = variables.TryGetValue("account", out object? accountValue)
+                            ? accountValue?.ToString() ?? string.Empty : string.Empty;
+                        string? linkCode = variables.TryGetValue("linkCode", out object? linkValue) ? linkValue?.ToString() : null;
+                        if (string.IsNullOrWhiteSpace(sourceDate) || string.IsNullOrWhiteSpace(linkCode))
+                            onWarning?.Invoke("Không có ngày hoặc CODE của lượt đăng ký để tăng hoạt động");
+                        else if (!await _linkQuotaService.IncrementActivityAsync(account, sourceDate, linkCode))
+                            onWarning?.Invoke($"Không tìm thấy tài khoản {account} trong lượt đăng ký để tăng hoạt động");
+                    }
                     if (nodeSucceeded && onNodeSucceeded != null)
                         await onNodeSucceeded(currentNode);
 
@@ -514,6 +604,50 @@ namespace H2PHONE.Core.Services.WorkFlow
             WorkflowCycleConfig? config = configWrapper?.WorkflowCycle;
             if (config == null)
                 throw new Exception("Node vòng lặp chưa có cấu hình");
+
+            if (variables.TryGetValue("loginJobs", out object? jobsValue) &&
+                jobsValue is ConcurrentQueue<LoginWorkItem> loginJobs)
+            {
+                int failedLogins = 0;
+                try
+                {
+                    while (loginJobs.TryDequeue(out LoginWorkItem? job))
+                    {
+                        _workflowCancellationService.GetToken(deviceId).ThrowIfCancellationRequested();
+                        _workflowCancellationService.SetCurrentCode(deviceId, job.LinkCode);
+                        Dictionary<string, object?> loginVariables = new()
+                        {
+                            ["linkCode"] = job.LinkCode,
+                            ["account"] = job.Account,
+                            ["password"] = job.Password,
+                            ["activitySourceDate"] = job.SourceDate,
+                            ["runType"] = "login"
+                        };
+                        try
+                        {
+                            bool completed = await RunSavedWorkflowAsync(job.WorkflowId, deviceId, loginVariables,
+                                randomDeviceInfoAsync, changeDeviceInfoAsync, onError, onWarning, onStatusChanged);
+                            if (!completed) failedLogins++;
+                        }
+                        catch (OperationCanceledException) { throw; }
+                        catch (Exception exception)
+                        {
+                            failedLogins++;
+                            onError?.Invoke(exception, $"Login thất bại: deviceId={deviceId}, link={job.LinkCode}, account={job.Account}");
+                        }
+                    }
+                }
+                finally
+                {
+                    variables.Remove("loginJobs");
+                    _workflowCancellationService.SetCurrentCode(deviceId, null);
+                }
+                if (failedLogins > 0) throw new InvalidOperationException($"Có {failedLogins} tài khoản Login thất bại");
+                return;
+            }
+            if (string.Equals(config.DefaultRunType, "login", StringComparison.OrdinalIgnoreCase) ||
+                config.Rules.Any(rule => string.Equals(rule.RunType, "login", StringComparison.OrdinalIgnoreCase)))
+                throw new ArgumentException("Luồng Login cần chọn ngày và tỷ lệ trong hộp Chạy luồng");
 
             bool useLegacyConfig = string.IsNullOrWhiteSpace(config.CodeConfigId) &&
                 string.IsNullOrWhiteSpace(config.ScheduleConfigId) && config.Links.Count > 0;
@@ -844,6 +978,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                         activePlan = codePlan;
                     activeTriggerRule = config.EnableChildWorkflowTrigger ? triggerRule : null;
                 }
+                if (!childWorkflowEnabled) childWorkflowId = string.Empty;
                 _workflowCancellationService.SetNamedCycleRuleActive(
                     deviceId,
                     isNamedCycleRuleActive
@@ -862,6 +997,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 Dictionary<string, object?> childVariables = new()
                 {
                     ["linkCode"] = reservation.Url,
+                    ["activitySourceDate"] = reservation.Date,
                     ["linkQuotaToken"] = reservation.Token,
                     ["linkRunNumber"] = reservation.LinkSequence,
                     ["linkQuotaTarget"] = reservation.Target,
@@ -972,6 +1108,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                     childVariables = new Dictionary<string, object?>
                     {
                         ["linkCode"] = reservation.Url,
+                        ["activitySourceDate"] = reservation.Date,
                         ["linkQuotaToken"] = reservation.Token,
                         ["linkRunNumber"] = reservation.LinkSequence,
                         ["linkQuotaTarget"] = reservation.Target,

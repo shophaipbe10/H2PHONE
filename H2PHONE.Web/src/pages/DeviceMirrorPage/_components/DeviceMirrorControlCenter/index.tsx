@@ -1,6 +1,6 @@
 import { CrownOutlined, PushpinOutlined, SettingOutlined } from '@ant-design/icons'
 import { Form, message, Popover, Tooltip } from 'antd'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { MdOutlinePhoneIphone } from 'react-icons/md'
 import { IMAGES } from '@/constants/IMAGES'
 import type { DeviceMirrorDisplaySettings } from '@/types/deviceMirror.types'
@@ -17,6 +17,8 @@ import {
 } from '@/services/workFlow.service'
 import { notiError } from '@/utils/notiError'
 import { getGroupedWorkflowOptions } from '@/utils/workflowOptions'
+import { getLoginRunOptions, isAutoLoginWorkflow as checkAutoLoginWorkflow } from '@/utils/workflowLogin'
+import { isFormValidateError, scrollToFirstError } from '@/utils/formScrollToError'
 import { useRegisterRegPhoneRunNowDevicesMutation } from '@/services/options.service'
 import { useLocalStorageState } from '@/hooks/useLocalStorageState'
 import { beginBulkWorkflowAction, endBulkWorkflowAction, showBulkWorkflowActionResult } from '@/utils/bulkWorkflowAction'
@@ -49,6 +51,7 @@ export default function DeviceMirrorControlCenter({
   onOpenLogs,
 }: Props) {
   const [workflowForm] = Form.useForm()
+  const workflowRunBodyRef = useRef<HTMLDivElement | null>(null)
   const [pinned, setPinned] = useLocalStorageState(CONTROL_CENTER_PINNED_KEY, false)
   const [popoverOpen, setPopoverOpen] = useState(pinned)
   const [centerTab, setCenterTab] = useState<CenterTab>('devices')
@@ -59,7 +62,7 @@ export default function DeviceMirrorControlCenter({
   const [actionLoading, setActionLoading] = useState<DeviceActionLoading>(null)
 
   const { data: workflows = [], isLoading: workflowsLoading } = useGetWorkflowsQuery(undefined, { skip: !workflowOpen })
-  const { data: folders = [] } = useGetWorkflowFoldersQuery(undefined, { skip: !workflowOpen })
+  const { data: folders = [], isLoading: foldersLoading } = useGetWorkflowFoldersQuery(undefined, { skip: !workflowOpen })
   const { data: runningWorkflowDetails = [] } = useGetRunningWorkflowDetailsQuery(undefined, { pollingInterval: 2000, skipPollingIfUnfocused: true })
   const { data: gracefulStopDeviceIds = [] } = useGetPendingStopAfterCycleWorkflowsQuery(undefined, { pollingInterval: 2000, skipPollingIfUnfocused: true })
   const [runWorkflow] = useRunWorkflowMutation()
@@ -95,6 +98,7 @@ export default function DeviceMirrorControlCenter({
     () => getGroupedWorkflowOptions(workflows, folders),
     [workflows, folders],
   )
+  const isAutoLoginWorkflow = checkAutoLoginWorkflow(selectedWorkflowId, workflows, folders)
 
   const togglePinned = () => {
     const nextPinned = !pinned
@@ -104,6 +108,18 @@ export default function DeviceMirrorControlCenter({
 
   const runSelectedWorkflow = async () => {
     if (!selectedWorkflowId || selectedDevices.length === 0) return
+    let loginOptions: ReturnType<typeof getLoginRunOptions>
+    try {
+      const values = await workflowForm.validateFields()
+      loginOptions = getLoginRunOptions(values, isAutoLoginWorkflow)
+    } catch (error) {
+      if (isFormValidateError(error)) {
+        scrollToFirstError({ error, form: workflowForm, scrollBody: workflowRunBodyRef.current })
+        return
+      }
+      notiError(error)
+      return
+    }
     const workflowId = selectedWorkflowId
     const targetDeviceIds = [...selectedDevices]
     setStartingWorkflowDeviceIds((current) => [...new Set([...current, ...targetDeviceIds])])
@@ -111,11 +127,13 @@ export default function DeviceMirrorControlCenter({
     setSelectedWorkflowId(undefined)
     workflowForm.resetFields()
     try {
-      await registerRegPhoneRunNowDevices(targetDeviceIds).unwrap()
-      const results = await Promise.all(targetDeviceIds.map((deviceId) =>
-        runWorkflow({ deviceIds: [deviceId], workflowId, runMode: 'sequential' }).unwrap(),
-      ))
-      const successfulCount = results.filter((result) => result.results.some((item) => item.success)).length
+      if (!isAutoLoginWorkflow) await registerRegPhoneRunNowDevices(targetDeviceIds).unwrap()
+      const results = isAutoLoginWorkflow
+        ? [await runWorkflow({ deviceIds: targetDeviceIds, workflowId, runMode: 'parallel', ...loginOptions }).unwrap()]
+        : await Promise.all(targetDeviceIds.map((deviceId) =>
+            runWorkflow({ deviceIds: [deviceId], workflowId, runMode: 'sequential' }).unwrap(),
+          ))
+      const successfulCount = results.flatMap((result) => result.results).filter((item) => item.success).length
       if (successfulCount > 0) {
         message.success(`Đã chạy workflow thành công trên ${successfulCount}/${targetDeviceIds.length} thiết bị`)
       }
@@ -248,7 +266,9 @@ export default function DeviceMirrorControlCenter({
         deviceIds={selectedDevices}
         workflowId={selectedWorkflowId}
         workflowOptions={workflowOptions}
-        loading={workflowsLoading}
+        isAutoLoginWorkflow={isAutoLoginWorkflow}
+        scrollBodyRef={workflowRunBodyRef}
+        loading={workflowsLoading || foldersLoading}
         running={actionLoading === 'run'}
         onWorkflowChange={setSelectedWorkflowId}
         onRun={() => void runSelectedWorkflow()}

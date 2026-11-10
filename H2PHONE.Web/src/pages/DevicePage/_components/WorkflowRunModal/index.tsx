@@ -4,6 +4,7 @@ import ActionButton from '@/components/ActionButton'
 import Badge from '@/components/Badge'
 import FloatingField from '@/components/FloatingField'
 import { STYLES } from '@/components/FloatingField/floating-presets'
+import { useEffect, type RefObject } from 'react'
 
 type WorkflowOption = {
   label: string
@@ -16,6 +17,8 @@ type Props = {
   deviceIds: string[]
   workflowId?: string
   workflowOptions: WorkflowOption[]
+  isAutoLoginWorkflow?: boolean
+  scrollBodyRef?: RefObject<HTMLDivElement | null>
   loading?: boolean
   running?: boolean
   onWorkflowChange: (workflowId?: string) => void
@@ -29,12 +32,18 @@ export default function WorkflowRunModal({
   deviceIds,
   workflowId,
   workflowOptions,
+  isAutoLoginWorkflow,
+  scrollBodyRef,
   loading = false,
   running = false,
   onWorkflowChange,
   onRun,
   onClose,
 }: Props) {
+  useEffect(() => {
+    if (open && isAutoLoginWorkflow && form.getFieldValue('loginPercent') == null)
+      form.setFieldValue('loginPercent', 50)
+  }, [form, open, isAutoLoginWorkflow])
   return (
     <Modal
       rootClassName="workflow-run-modal"
@@ -93,7 +102,7 @@ export default function WorkflowRunModal({
         footer: { padding: 0, marginTop: 0, borderTop: 'none', background: 'transparent' },
       }}
     >
-      <div className="bg-slate-50 px-5 py-5">
+      <div ref={scrollBodyRef} className="max-h-[calc(100dvh-190px)] overflow-y-auto bg-slate-50 px-5 py-5">
         <Form form={form} layout="vertical" className="workflow-run-form [&_.ant-form-item]:!mb-0 [&_.ant-select-single]:!h-10">
           <section className="flex flex-col gap-4 rounded-2xl border border-[#AAD6FF] bg-white p-4 shadow-[0px_4px_4px_0px_#ACC9FF99]">
             <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
@@ -119,6 +128,10 @@ export default function WorkflowRunModal({
               style={STYLES.DEFAULT}
               config={{ loading, allowClear: true, select: { showSearch: true } }}
             />
+            {isAutoLoginWorkflow && <>
+              <FloatingField name="loginDate" label="Chọn ngày" type="date" required style={STYLES.DEFAULT} />
+              <FloatingField name="loginPercent" label="Tỷ lệ login (%)" type="number" required rules={[{ required: true }, { type: 'number', min: 1, max: 100, message: 'Nhập tỷ lệ từ 1 đến 100%' }]} style={STYLES.DEFAULT} />
+            </>}
           </section>
         </Form>
       </div>

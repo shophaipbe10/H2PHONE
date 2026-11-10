@@ -205,7 +205,6 @@ export const DEFAULT_NODE_CONFIG: Record<AdbNodeType, any> = {
     delaySeconds: 1,
     openWeb: {
       url: '',
-      fallbackCode: '',
     },
   },
 
@@ -294,7 +293,6 @@ export const DEFAULT_NODE_CONFIG: Record<AdbNodeType, any> = {
     expectedCode: '',
     timeoutSeconds: 5,
     scrollAttempts: 1,
-    fallbackCode: '',
   },
 
   type_text: {

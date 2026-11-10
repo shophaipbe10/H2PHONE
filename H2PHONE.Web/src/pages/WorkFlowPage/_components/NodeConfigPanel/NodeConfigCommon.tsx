@@ -1,5 +1,5 @@
 import { Checkbox, Form, Tooltip } from 'antd'
-import { QuestionCircleOutlined } from '@ant-design/icons'
+import { InfoCircleOutlined, QuestionCircleOutlined } from '@ant-design/icons'
 import type { ReactNode } from 'react'
 import FloatingField from '@/components/FloatingField'
 import { STYLES } from '@/components/FloatingField/floating-presets'
@@ -231,6 +231,16 @@ export function NodeBehaviorOptions({
                 Chốt lượt
                 <Tooltip title="Chọn tối đa một bước để chốt lượt. Nếu không chọn, hệ thống dùng bước Kết thúc của luồng chính; không dùng bước của luồng phụ.">
                   <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
+                </Tooltip>
+              </span>
+            </Checkbox>
+          </Form.Item>
+          <Form.Item className="!mb-0" name="incrementAccountActivity" valuePropName="checked" initialValue={false}>
+            <Checkbox>
+              <span className="inline-flex items-center gap-2">
+                Tăng hoạt động
+                <Tooltip title="Khi bước chạy thành công, tăng số hoạt động của tài khoản {{account}}. Với CAPTCHA âm thanh, chỉ tăng khi nhận được văn bản.">
+                  <InfoCircleOutlined className="text-[var(--theme-primary)]" onClick={(event) => event.stopPropagation()} />
                 </Tooltip>
               </span>
             </Checkbox>

@@ -32,6 +32,7 @@ import {
 import { getDeviceKey } from './helper'
 import { notiError } from '@/utils/notiError'
 import { getGroupedWorkflowOptions } from '@/utils/workflowOptions'
+import { getLoginRunOptions, isAutoLoginWorkflow as checkAutoLoginWorkflow } from '@/utils/workflowLogin'
 import { isFormValidateError, scrollToFirstError } from '@/utils/formScrollToError'
 import { useDeleteConfirmAction } from '@/hooks/useDeleteConfirmAction'
 import {
@@ -44,6 +45,7 @@ import './device.css'
 
 export default function DevicePage() {
   const [workflowForm] = Form.useForm()
+  const workflowRunBodyRef = useRef<HTMLDivElement | null>(null)
   const deviceActionsInFlightRef = useRef(new Set<string>())
   const [selectedDeviceId, setSelectedDeviceId] = useState('')
   const [selectedDeviceIds, setSelectedDeviceIds] = useState<string[]>([])
@@ -67,7 +69,7 @@ export default function DevicePage() {
 
   const { data: countries = [], isLoading: isLoadingCountries } = useGetCountriesQuery(undefined, { skip: !open })
   const { data: workflows = [], isLoading: isLoadingWorkflows } = useGetWorkflowsQuery(undefined, { skip: !workflowModalOpen })
-  const { data: folders = [] } = useGetWorkflowFoldersQuery(undefined, { skip: !workflowModalOpen })
+  const { data: folders = [], isLoading: isLoadingFolders } = useGetWorkflowFoldersQuery(undefined, { skip: !workflowModalOpen })
   const { data: serverRunningDeviceIds = [], refetch: refetchRunningWorkflows } = useGetRunningWorkflowsQuery(undefined, {
     pollingInterval: 2000,
     skipPollingIfUnfocused: true,
@@ -115,6 +117,7 @@ export default function DevicePage() {
   const workflowOptions = useMemo(() => {
     return getGroupedWorkflowOptions(workflows, folders)
   }, [workflows, folders])
+  const isAutoLoginWorkflow = checkAutoLoginWorkflow(selectedWorkflowId, workflows, folders)
 
   const handleOpenRandom = useCallback((device: DeviceModelWithRealtime) => {
     const deviceId = getDeviceKey(device)
@@ -125,18 +128,20 @@ export default function DevicePage() {
   }, [])
 
   const handleOpenWorkflowModal = useCallback((device: DeviceModelWithRealtime) => {
+    workflowForm.setFieldValue('loginPercent', 50)
     setWorkflowTargetDeviceIds([getDeviceKey(device)].filter(Boolean))
     setSelectedWorkflowId(undefined)
     setWorkflowModalOpen(true)
-  }, [])
+  }, [workflowForm])
 
   const handleOpenBulkWorkflowModal = useCallback(() => {
     if (selectedDeviceIds.length === 0) return
+    workflowForm.setFieldValue('loginPercent', 50)
 
     setWorkflowTargetDeviceIds(selectedDeviceIds)
     setSelectedWorkflowId(undefined)
     setWorkflowModalOpen(true)
-  }, [selectedDeviceIds])
+  }, [selectedDeviceIds, workflowForm])
 
   const handleCloseWorkflowModal = useCallback(() => {
     setWorkflowModalOpen(false)
@@ -155,7 +160,7 @@ export default function DevicePage() {
       await workflowForm.validateFields()
     } catch (error: any) {
       if (isFormValidateError(error)) {
-        scrollToFirstError({ error, form: workflowForm })
+        scrollToFirstError({ error, form: workflowForm, scrollBody: workflowRunBodyRef.current })
         return
       }
 
@@ -166,6 +171,7 @@ export default function DevicePage() {
     if (!selectedWorkflowId) return
 
     const workflowId = selectedWorkflowId
+    const loginOptions = getLoginRunOptions(workflowForm.getFieldsValue(), isAutoLoginWorkflow)
     const targetDeviceIds = [...workflowTargetDeviceIds]
 
     setStartingWorkflowDeviceIds((current) => [...new Set([...current, ...targetDeviceIds])])
@@ -174,9 +180,9 @@ export default function DevicePage() {
     handleCloseWorkflowModal()
 
     try {
-      const results = await Promise.all(
-        targetDeviceIds.map((deviceId) => runWorkflow({ deviceIds: [deviceId], workflowId, runMode: 'sequential' }).unwrap()),
-      )
+      const results = isAutoLoginWorkflow
+        ? [await runWorkflow({ deviceIds: targetDeviceIds, workflowId, runMode: 'parallel', ...loginOptions }).unwrap()]
+        : await Promise.all(targetDeviceIds.map((deviceId) => runWorkflow({ deviceIds: [deviceId], workflowId, runMode: 'sequential' }).unwrap()))
 
       // The stop action already reports its result. Do not show a second
       // notification when the original long-running request resolves.
@@ -423,7 +429,9 @@ export default function DevicePage() {
         deviceIds={workflowTargetDeviceIds}
         workflowId={selectedWorkflowId}
         workflowOptions={workflowOptions}
-        loading={isLoadingWorkflows}
+        isAutoLoginWorkflow={isAutoLoginWorkflow}
+        scrollBodyRef={workflowRunBodyRef}
+        loading={isLoadingWorkflows || isLoadingFolders}
         onWorkflowChange={setSelectedWorkflowId}
         onRun={() => void handleRunWorkflow()}
         onClose={handleCloseWorkflowModal}

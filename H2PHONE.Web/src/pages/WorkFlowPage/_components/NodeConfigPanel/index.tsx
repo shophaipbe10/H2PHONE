@@ -56,6 +56,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
   const selectedCodeConfigId = Form.useWatch(['workflowCycle', 'codeConfigId'], form)
   const enableChildWorkflowTrigger = Form.useWatch(['workflowCycle', 'enableChildWorkflowTrigger'], form)
   const autoRestartAfterErrors = Form.useWatch(['workflowCycle', 'autoRestartAfterErrors'], form)
+  const defaultRunType = Form.useWatch(['workflowCycle', 'defaultRunType'], form)
   const { data: providerConfig } = useGetProviderConfigQuery(undefined, {
     skip: selectedNode?.data.type !== 'workflow_cycle',
   })
@@ -430,10 +431,9 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
             {nodeType === 'check_invite_code' && (
               <div className="flex flex-col gap-4">
                 <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
-                  Đọc dòng “Mã mời” trên app và so sánh với CODE kiểm tra. Nhấn Tab ở Mã fallback để dùng CODE đang bật trong Cấu hình hệ thống.
+                  Đọc dòng “Mã mời” trên app và so sánh với CODE kiểm tra. Dùng {'{{code}}'} để lấy CODE của flow hoặc Fallback khi flow chưa có CODE.
                 </div>
-                <FloatingField name="expectedCode" label="CODE kiểm tra" tabFillValue="{{linkCode}}" required style={STYLES.DEFAULT} />
-                <FloatingField name="fallbackCode" label="Mã fallback" tabFillValue="{{fallbackCode}}" required style={STYLES.DEFAULT} />
+                <FloatingField name="expectedCode" label="CODE kiểm tra" tabFillValue="{{code}}" required style={STYLES.DEFAULT} />
                 <FloatingField name="by" label="Tìm theo" type="select" options={clickByOptions} required style={STYLES.DEFAULT} />
                 <SelectorHelp by={selectedBy} />
                 <FloatingField name="value" label="Giá trị" type="textarea" required style={STYLES.DEFAULT} />
@@ -551,11 +551,10 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
             {nodeType === 'open_web' && (
               <div className="flex flex-col gap-4">
                 <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
-                  Nhập URL dạng https://domain.com/?code={'{{linkCode}}'}. Nhấn Tab ở Mã fallback để dùng CODE đang bật trong Cấu hình hệ thống.
+                  Nhập URL dạng https://domain.com/?code={'{{code}}'}. Khi flow chưa có CODE, {'{{code}}'} dùng nội dung trong tab Fallback.
                 </div>
 
                 <FloatingField name={['openWeb', 'url']} label="Link URL" required style={STYLES.DEFAULT} />
-                <FloatingField name={['openWeb', 'fallbackCode']} label="Mã fallback" tabFillValue="{{fallbackCode}}" required style={STYLES.DEFAULT} />
               </div>
             )}
 
@@ -619,13 +618,16 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                   </div>
                   <Form.Item name={['workflowCycle', 'defaultRunType']} label="Loại lượt mặc định" initialValue="reg">
                     <Radio.Group
-                      className="flex flex-wrap gap-x-6 gap-y-2"
+                      className="grid grid-cols-3 gap-1 text-xs sm:text-sm [&_.ant-radio-wrapper]:!m-0 [&_.ant-radio-wrapper]:whitespace-nowrap"
+                      onChange={(event) => { if (event.target.value === 'login' && !form.getFieldValue(['workflowCycle', 'loginAccountType'])) form.setFieldValue(['workflowCycle', 'loginAccountType'], 'gmail') }}
                       options={[
                         { label: 'Reg', value: 'reg' },
                         { label: 'No Reg', value: 'no_reg' },
+                        { label: 'Login', value: 'login' },
                       ]}
                     />
                   </Form.Item>
+                  {defaultRunType === 'login' && <FloatingField name={['workflowCycle', 'loginAccountType']} label="Loại tài khoản" type="select" options={[{ label: 'Gmail', value: 'gmail' }, { label: 'Phone', value: 'phone' }]} required style={STYLES.DEFAULT} />}
                   <FloatingField
                     name={['workflowCycle', 'defaultWorkflowId']}
                     label="Luồng mặc định"
@@ -634,14 +636,14 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                     required
                     style={STYLES.DEFAULT}
                   />
-                  <FloatingField
+                  {enableChildWorkflowTrigger && <FloatingField
                     name={['workflowCycle', 'defaultChildWorkflowId']}
                     label="Luồng con mặc định"
                     type="select"
                     options={workflowOptions}
-                    required={Boolean(enableChildWorkflowTrigger)}
+                    required
                     style={STYLES.DEFAULT}
-                  />
+                  />}
                   <div className="border-t border-[#AAD6FF] pt-4">
                     <div className="text-sm font-bold">Luồng chạy theo tên lượt</div>
                     <div className="mt-1 text-xs text-[var(--text-tertiary)]">Chọn tên lượt từ mẫu rồi gán luồng cần chạy.</div>
@@ -672,12 +674,17 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                               />
                               <Form.Item name={[ruleField.name, 'runType']} label="Loại lượt" initialValue="reg">
                                 <Radio.Group
-                                  className="flex flex-wrap gap-x-6 gap-y-2"
+                                  className="grid grid-cols-3 gap-1 text-xs sm:text-sm [&_.ant-radio-wrapper]:!m-0 [&_.ant-radio-wrapper]:whitespace-nowrap"
+                                  onChange={(event) => { if (event.target.value === 'login' && !form.getFieldValue(['workflowCycle', 'rules', ruleField.name, 'loginAccountType'])) form.setFieldValue(['workflowCycle', 'rules', ruleField.name, 'loginAccountType'], 'gmail') }}
                                   options={[
                                     { label: 'Reg', value: 'reg' },
                                     { label: 'No Reg', value: 'no_reg' },
+                                    { label: 'Login', value: 'login' },
                                   ]}
                                 />
+                              </Form.Item>
+                              <Form.Item noStyle shouldUpdate={(previous, current) => previous.workflowCycle?.rules?.[ruleField.name]?.runType !== current.workflowCycle?.rules?.[ruleField.name]?.runType}>
+                                {({ getFieldValue }) => getFieldValue(['workflowCycle', 'rules', ruleField.name, 'runType']) === 'login' && <FloatingField name={[ruleField.name, 'loginAccountType']} watchName={['workflowCycle', 'rules', ruleField.name, 'loginAccountType']} label="Loại tài khoản" type="select" options={[{ label: 'Gmail', value: 'gmail' }, { label: 'Phone', value: 'phone' }]} required style={STYLES.DEFAULT} />}
                               </Form.Item>
                               <FloatingField
                                 name={[ruleField.name, 'workflowId']}
@@ -688,15 +695,15 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                                 required
                                 style={STYLES.DEFAULT}
                               />
-                              <FloatingField
+                              {enableChildWorkflowTrigger && <FloatingField
                                 name={[ruleField.name, 'childWorkflowId']}
                                 watchName={['workflowCycle', 'rules', ruleField.name, 'childWorkflowId']}
                                 label="Luồng con"
                                 type="select"
                                 options={workflowOptions}
-                                required={Boolean(enableChildWorkflowTrigger)}
+                                required
                                 style={STYLES.DEFAULT}
-                              />
+                              />}
                               <ActionButton
                                 variant="danger"
                                 onClick={() =>
@@ -730,7 +737,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                 <section className="flex flex-col gap-4 rounded-2xl border border-[#AAD6FF] bg-white p-4">
                   <div className="inline-flex items-center gap-2">
                     <div className="text-sm font-bold">Luồng kích hoạt theo bước</div>
-                    <Tooltip title="Tên lượt được tính riêng cho từng link, không tính theo tổng lượt của vòng lặp. Đánh dấu đúng một node 'Mốc chạy luồng con' trong flow cha. Khi node đó hoàn thành, luồng con chạy ngay rồi flow cha mới tiếp tục. Nếu không đánh dấu, luồng con chạy sau khi flow cha kết thúc.">
+                    <Tooltip title="Bật để chạy luồng con đã chọn. Đánh dấu một node 'Mốc chạy luồng con' trong flow cha để chạy luồng con tại bước đó; nếu không có mốc, luồng con chạy sau khi flow cha kết thúc. Tắt tùy chọn này để không chạy luồng con.">
                       <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
                     </Tooltip>
                   </div>
@@ -798,14 +805,14 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                                 required
                                 style={STYLES.DEFAULT}
                               />
-                              <FloatingField
+                              {enableChildWorkflowTrigger && <FloatingField
                                 name={[linkField.name, 'defaultChildWorkflowId']}
                                 watchName={['workflowCycle', 'links', linkField.name, 'defaultChildWorkflowId']}
                                 label="Luồng con mặc định"
                                 type="select"
                                 options={workflowOptions}
                                 style={STYLES.DEFAULT}
-                              />
+                              />}
                               <div className="flex flex-col gap-4 border-t border-[#AAD6FF] pt-4">
                                 <div>
                                   <div className="text-xs font-semibold text-[var(--text-secondary)]">Gán luồng cho tên lượt</div>
@@ -836,7 +843,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                                             required
                                             style={STYLES.DEFAULT}
                                           />
-                                          <FloatingField
+                                          {enableChildWorkflowTrigger && <FloatingField
                                             name={[ruleField.name, 'childWorkflowId']}
                                             watchName={[
                                               'workflowCycle',
@@ -850,7 +857,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                                             type="select"
                                             options={workflowOptions}
                                             style={STYLES.DEFAULT}
-                                          />
+                                          />}
                                           <ActionButton
                                             variant="danger"
                                             onClick={() =>

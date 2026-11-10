@@ -269,22 +269,9 @@ namespace H2PHONE.Core.Services.WorkFlow
                 await WriteNoRegAsync(date, noRegProgress);
                 if (available.Count == 0) return null;
 
-                (string Url, int Remaining, int Completed, int Target, int LinkSequence, string RunType) selected = available[0];
-                if (!mode.Equals("sequential", StringComparison.OrdinalIgnoreCase))
-                {
-                    string randomScope = $"scheduled:{BuildRandomScope(date, defaultPlan.ConfiguredLinks)}";
-                    List<(string Url, int Remaining, int Completed, int Target, int LinkSequence, string RunType)> candidates = available;
-                    if (available.Count > 1 && _lastRandomUrlByScope.TryGetValue(randomScope, out string? lastUrl))
-                        candidates = available.Where(item => !item.Url.Equals(lastUrl, StringComparison.OrdinalIgnoreCase)).ToList();
-                    (string Url, int Remaining, int Completed, int Target, int LinkSequence, string RunType) leastComplete =
-                        candidates.Aggregate((best, item) =>
-                            (long)item.Completed * best.Target < (long)best.Completed * item.Target ? item : best);
-                    List<(string Url, int Remaining, int Completed, int Target, int LinkSequence, string RunType)> balanced = candidates
-                        .Where(item => (long)item.Completed * leastComplete.Target == (long)leastComplete.Completed * item.Target)
-                        .ToList();
-                    selected = balanced[Random.Shared.Next(balanced.Count)];
-                    _lastRandomUrlByScope[randomScope] = selected.Url;
-                }
+                string randomScope = $"scheduled:{BuildRandomScope(date, defaultPlan.ConfiguredLinks)}";
+                (string Url, int Remaining, int Completed, int Target, int LinkSequence, string RunType) selected =
+                    SelectScheduledCandidate(available, mode, randomScope);
 
                 Reservation reservation = new(
                     Guid.NewGuid().ToString("N"),
@@ -301,7 +288,58 @@ namespace H2PHONE.Core.Services.WorkFlow
             finally { _lock.Release(); }
         }
 
-        public async Task CommitStandaloneAsync(
+        public async Task<IReadOnlyList<string>> BuildLoginLinkScheduleAsync(
+            IReadOnlyList<LoginLinkProgress> links, string mode, string sourceDate)
+        {
+            await _lock.WaitAsync();
+            try
+            {
+                List<string> schedule = new();
+                int[] completed = new int[links.Count];
+                string scope = $"login:{sourceDate}:" + string.Join("|", links.Select(link => link.Url)
+                    .OrderBy(url => url, StringComparer.OrdinalIgnoreCase));
+                while (true)
+                {
+                    List<(string Url, int Remaining, int Completed, int Target, int LinkSequence, string RunType)> available =
+                        links.Select((link, index) => (link.Url, Remaining: link.Count - completed[index],
+                            Completed: completed[index], Target: link.Count, LinkSequence: completed[index] + 1,
+                            RunType: "login"))
+                        .Where(item => item.Remaining > 0)
+                        .ToList();
+                    if (available.Count == 0) return schedule;
+                    var selected = SelectScheduledCandidate(available, mode, scope);
+                    schedule.Add(selected.Url);
+                    int selectedIndex = -1;
+                    for (int index = 0; index < links.Count; index++)
+                        if (string.Equals(links[index].Url, selected.Url, StringComparison.OrdinalIgnoreCase))
+                        { selectedIndex = index; break; }
+                    completed[selectedIndex]++;
+                }
+            }
+            finally { _lock.Release(); }
+        }
+
+        private (string Url, int Remaining, int Completed, int Target, int LinkSequence, string RunType)
+            SelectScheduledCandidate(
+                List<(string Url, int Remaining, int Completed, int Target, int LinkSequence, string RunType)> available,
+                string mode, string randomScope)
+        {
+            if (mode.Equals("sequential", StringComparison.OrdinalIgnoreCase)) return available[0];
+            List<(string Url, int Remaining, int Completed, int Target, int LinkSequence, string RunType)> candidates = available;
+            if (available.Count > 1 && _lastRandomUrlByScope.TryGetValue(randomScope, out string? lastUrl))
+                candidates = available.Where(item => !item.Url.Equals(lastUrl, StringComparison.OrdinalIgnoreCase)).ToList();
+            var leastComplete = candidates.Aggregate((best, item) =>
+                (long)item.Completed * best.Target < (long)best.Completed * item.Target ? item : best);
+            var balanced = candidates.Where(item =>
+                (long)item.Completed * leastComplete.Target == (long)leastComplete.Completed * item.Target).ToList();
+            var selected = balanced[Random.Shared.Next(balanced.Count)];
+            _lastRandomUrlByScope[randomScope] = selected.Url;
+            return selected;
+        }
+
+        public sealed record LoginLinkProgress(string Url, int Count);
+
+        public async Task<string> CommitStandaloneAsync(
             string linkCode,
             string data,
             string deviceId,
@@ -343,20 +381,24 @@ namespace H2PHONE.Core.Services.WorkFlow
                     link.Target = GetCompletedCount(link);
 
                 await WriteAsync(date, progress);
+                return date;
             }
             finally { _lock.Release(); }
         }
 
-        public async Task<bool> IncrementActivityAsync(string account)
+        public async Task<bool> IncrementActivityAsync(string account, string? sourceDate, string? linkCode)
         {
-            if (string.IsNullOrWhiteSpace(account)) return false;
+            if (string.IsNullOrWhiteSpace(account) || string.IsNullOrWhiteSpace(sourceDate) ||
+                string.IsNullOrWhiteSpace(linkCode)) return false;
 
             await _lock.WaitAsync();
             try
             {
-                string date = DateTime.Now.ToString("yyyy-MM-dd");
+                string date = sourceDate.Trim();
                 LinkProgressFile progress = await ReadAsync(date);
-                SavedDataRecord? record = progress.Values
+                SavedDataRecord? record = progress
+                    .Where(link => link.Key.Equals(linkCode.Trim(), StringComparison.OrdinalIgnoreCase))
+                    .Select(link => link.Value)
                     .SelectMany(link => link.SavedData)
                     .Where(item => item.Account.Equals(account.Trim(), StringComparison.OrdinalIgnoreCase))
                     .OrderByDescending(item => item.CreatedAt)

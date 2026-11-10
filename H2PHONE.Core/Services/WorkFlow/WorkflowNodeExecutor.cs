@@ -7,7 +7,6 @@ using H2PHONE.Core.Services.Devices;
 using H2PHONE.Core.Services.RandomInfo;
 using H2PHONE.Core.Services.Network;
 using H2PHONE.Core.Services.Notifications;
-using H2PHONE.Core.Services.ProviderConfig;
 using H2PHONE.Core.Services.WorkFlow.Helpers;
 using H2PHONE.Core.Helpers;
 using System.Net;
@@ -34,7 +33,6 @@ namespace H2PHONE.Core.Services.WorkFlow
         private readonly LinkQuotaService _linkQuotaService;
         private readonly WifiInternetWatchdog _wifiInternetWatchdog;
         private readonly TelegramNotificationService _telegramNotificationService;
-        private readonly ProviderConfigService _providerConfigService;
         private readonly ConditionalWeakTable<
             Dictionary<string, object?>,
             WifiReconnectContextHolder
@@ -45,8 +43,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             WorkflowVariableService workflowVariableService,
             LinkQuotaService linkQuotaService,
             WifiInternetWatchdog wifiInternetWatchdog,
-            TelegramNotificationService telegramNotificationService,
-            ProviderConfigService providerConfigService
+            TelegramNotificationService telegramNotificationService
         )
         {
             _deviceConfigService = deviceConfigService;
@@ -54,7 +51,6 @@ namespace H2PHONE.Core.Services.WorkFlow
             _linkQuotaService = linkQuotaService;
             _wifiInternetWatchdog = wifiInternetWatchdog;
             _telegramNotificationService = telegramNotificationService;
-            _providerConfigService = providerConfigService;
         }
 
         public async Task ExecuteAsync(
@@ -329,7 +325,6 @@ namespace H2PHONE.Core.Services.WorkFlow
                     .Parse<OpenWebConfigWrapper>(node)?
                     .OpenWeb;
 
-            await EnsureFallbackLinkCodeAsync(config?.FallbackCode, variables);
 
             string url =
                 WorkflowVariableHelper
@@ -632,7 +627,7 @@ namespace H2PHONE.Core.Services.WorkFlow
 
             if (string.IsNullOrWhiteSpace(token))
             {
-                await _linkQuotaService.CommitStandaloneAsync(
+                variables["activitySourceDate"] = await _linkQuotaService.CommitStandaloneAsync(
                     linkCode,
                     data,
                     deviceId,
@@ -666,7 +661,6 @@ namespace H2PHONE.Core.Services.WorkFlow
         )
         {
             CheckInviteCodeConfig? config = WorkflowNodeConfigParser.Parse<CheckInviteCodeConfig>(node);
-            await EnsureFallbackLinkCodeAsync(config?.FallbackCode, variables);
             string by = config?.By?.Trim() ?? string.Empty;
             string value = config?.Value?.Trim() ?? string.Empty;
             string expectedCodeTemplate = config?.ExpectedCode?.Trim() ?? string.Empty;
@@ -688,24 +682,6 @@ namespace H2PHONE.Core.Services.WorkFlow
                 throw new Exception($"Không đọc được mã mời từ: {text}");
             if (!string.Equals(displayedCode, expectedCode, StringComparison.OrdinalIgnoreCase))
                 throw new Exception($"CODE trên app ({displayedCode}) khác CODE đang chạy ({expectedCode})");
-        }
-
-        private async Task EnsureFallbackLinkCodeAsync(string? legacyFallbackCode, Dictionary<string, object?> variables)
-        {
-            if (!string.IsNullOrWhiteSpace(WorkflowVariableHelper.GetText(variables, "linkCode")))
-                return;
-
-            string sharedFallback = (await _providerConfigService.GetProviderConfigAsync())
-                .FallbackCodes.FirstOrDefault(item => item.Enabled)?.Value?.Trim()
-                ?? string.Empty;
-            if (!string.IsNullOrWhiteSpace(sharedFallback))
-                variables["fallbackCode"] = sharedFallback;
-
-            string fallback = WorkflowVariableHelper.ReplaceVariables(legacyFallbackCode, variables).Trim();
-            if (string.IsNullOrWhiteSpace(fallback) || fallback.Contains("{{", StringComparison.Ordinal))
-                fallback = sharedFallback;
-            if (!string.IsNullOrWhiteSpace(fallback))
-                variables["linkCode"] = fallback;
         }
 
         private static async Task RunExtractElementNodeAsync(
@@ -2215,18 +2191,6 @@ namespace H2PHONE.Core.Services.WorkFlow
                 string.IsNullOrWhiteSpace(variables[variableName]?.ToString()))
                 throw new InvalidOperationException("CAPTCHA âm thanh không có văn bản");
 
-            if (!string.IsNullOrWhiteSpace(variables[variableName]?.ToString()))
-            {
-                string account = WorkflowVariableHelper.GetText(variables, "account").Trim();
-                try
-                {
-                    await _linkQuotaService.IncrementActivityAsync(account);
-                }
-                catch (Exception ex)
-                {
-                    onWarning?.Invoke($"Không cập nhật được thống kê Hoạt động: {ex.Message}");
-                }
-            }
         }
 
         private static RandomDeviceRequest

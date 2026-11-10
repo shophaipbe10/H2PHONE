@@ -12,7 +12,7 @@ export type CodeSetItem = {
 export type CodeSetConfig = { id: string; name: string; codes: CodeSetItem[] }
 export type ScheduleGroup = { id: string; name: string; positions: string }
 export type ScheduleConfig = { id: string; name: string; cycleLength: number; groups: ScheduleGroup[] }
-export type FallbackCodeItem = { id: string; value: string; enabled: boolean }
+export type FallbackItem = { id: string; variable: 'code' | 'account' | 'password'; value: string; enabled: boolean }
 
 export type ProviderApiKey = {
   id: string
@@ -107,8 +107,7 @@ export type PhoneProvider = BaseProvider & {
 }
 
 export type ProviderConfig = {
-  fallbackCodes: FallbackCodeItem[]
-  fallbackCode?: string
+  fallbacks: FallbackItem[]
   modem: { baseUrl: string; username: string; password: string }
   proxy: {
     providers: ProxyProvider[]
