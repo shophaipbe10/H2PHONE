@@ -600,8 +600,6 @@ namespace H2PHONE.Core.Services.ProviderConfig
             config.Phone ??= new PhoneSettings();
             config.Modem ??= new ModemSettings();
             config.Fallbacks ??= new List<FallbackItem>();
-            foreach (FallbackItem fallback in config.Fallbacks)
-                if (fallback.Variable == "linkCode") fallback.Variable = "code";
             config.CodeConfigs ??= new List<CodeSetConfig>();
             if (
                 config.CodeConfigs.Count == 0 &&
@@ -654,7 +652,6 @@ namespace H2PHONE.Core.Services.ProviderConfig
             {
                 code.Id = NormalizeId(code.Id);
                 code.Variable = code.Variable?.Trim() ?? string.Empty;
-                if (code.Variable == "linkCode") code.Variable = "code";
                 code.Value = code.Value?.Trim() ?? string.Empty;
             }
             foreach (CodeSetConfig codeConfig in config.CodeConfigs)

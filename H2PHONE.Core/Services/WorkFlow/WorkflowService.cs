@@ -15,7 +15,7 @@ namespace H2PHONE.Core.Services.WorkFlow
 {
     public sealed class WorkflowService
     {
-        private sealed record LoginWorkItem(string LinkCode, string Account, string Password, string WorkflowId, string SourceDate);
+        private sealed record LoginWorkItem(string Code, string Account, string Password, string WorkflowId, string SourceDate);
         private const string StopAllLoopsOnErrorKey = "stopAllLoopsOnErrorRequested";
         private readonly WorkflowSqliteService _workflowSqliteService;
         private readonly WorkflowNodeExecutor _workflowNodeExecutor;
@@ -315,11 +315,11 @@ namespace H2PHONE.Core.Services.WorkFlow
                 throw new ArgumentException("Không có tài khoản phù hợp trong thống kê ngày đã chọn");
             IReadOnlyList<string> linkSchedule = await _linkQuotaService.BuildLoginLinkScheduleAsync(
                 jobsByLink.Select(linkJobs => new LinkQuotaService.LoginLinkProgress(
-                    linkJobs[0].LinkCode, linkJobs.Count)).ToList(), cycle.Mode ?? "random", request.LoginDate);
+                    linkJobs[0].Code, linkJobs.Count)).ToList(), cycle.Mode ?? "random", request.LoginDate);
             Dictionary<string, Queue<LoginWorkItem>> accountsByLink = jobsByLink.ToDictionary(
-                linkJobs => linkJobs[0].LinkCode, linkJobs => new Queue<LoginWorkItem>(linkJobs),
+                linkJobs => linkJobs[0].Code, linkJobs => new Queue<LoginWorkItem>(linkJobs),
                 StringComparer.OrdinalIgnoreCase);
-            List<LoginWorkItem> jobs = linkSchedule.Select(linkCode => accountsByLink[linkCode].Dequeue()).ToList();
+            List<LoginWorkItem> jobs = linkSchedule.Select(code => accountsByLink[code].Dequeue()).ToList();
             return new ConcurrentQueue<LoginWorkItem>(jobs);
         }
 
@@ -450,10 +450,10 @@ namespace H2PHONE.Core.Services.WorkFlow
                             ? dateValue?.ToString() : null;
                         string account = variables.TryGetValue("account", out object? accountValue)
                             ? accountValue?.ToString() ?? string.Empty : string.Empty;
-                        string? linkCode = variables.TryGetValue("linkCode", out object? linkValue) ? linkValue?.ToString() : null;
-                        if (string.IsNullOrWhiteSpace(sourceDate) || string.IsNullOrWhiteSpace(linkCode))
+                        string? code = variables.TryGetValue("code", out object? linkValue) ? linkValue?.ToString() : null;
+                        if (string.IsNullOrWhiteSpace(sourceDate) || string.IsNullOrWhiteSpace(code))
                             onWarning?.Invoke("Không có ngày hoặc CODE của lượt đăng ký để tăng hoạt động");
-                        else if (!await _linkQuotaService.IncrementActivityAsync(account, sourceDate, linkCode))
+                        else if (!await _linkQuotaService.IncrementActivityAsync(account, sourceDate, code))
                             onWarning?.Invoke($"Không tìm thấy tài khoản {account} trong lượt đăng ký để tăng hoạt động");
                     }
                     if (nodeSucceeded && onNodeSucceeded != null)
@@ -614,10 +614,10 @@ namespace H2PHONE.Core.Services.WorkFlow
                     while (loginJobs.TryDequeue(out LoginWorkItem? job))
                     {
                         _workflowCancellationService.GetToken(deviceId).ThrowIfCancellationRequested();
-                        _workflowCancellationService.SetCurrentCode(deviceId, job.LinkCode);
+                        _workflowCancellationService.SetCurrentCode(deviceId, job.Code);
                         Dictionary<string, object?> loginVariables = new()
                         {
-                            ["linkCode"] = job.LinkCode,
+                            ["code"] = job.Code,
                             ["account"] = job.Account,
                             ["password"] = job.Password,
                             ["activitySourceDate"] = job.SourceDate,
@@ -633,7 +633,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                         catch (Exception exception)
                         {
                             failedLogins++;
-                            onError?.Invoke(exception, $"Login thất bại: deviceId={deviceId}, link={job.LinkCode}, account={job.Account}");
+                            onError?.Invoke(exception, $"Login thất bại: deviceId={deviceId}, link={job.Code}, account={job.Account}");
                         }
                     }
                 }
@@ -996,7 +996,7 @@ namespace H2PHONE.Core.Services.WorkFlow
 
                 Dictionary<string, object?> childVariables = new()
                 {
-                    ["linkCode"] = reservation.Url,
+                    ["code"] = reservation.Url,
                     ["activitySourceDate"] = reservation.Date,
                     ["linkQuotaToken"] = reservation.Token,
                     ["linkRunNumber"] = reservation.LinkSequence,
@@ -1107,7 +1107,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                     queuedAfterWorkflows.Clear();
                     childVariables = new Dictionary<string, object?>
                     {
-                        ["linkCode"] = reservation.Url,
+                        ["code"] = reservation.Url,
                         ["activitySourceDate"] = reservation.Date,
                         ["linkQuotaToken"] = reservation.Token,
                         ["linkRunNumber"] = reservation.LinkSequence,
@@ -1205,7 +1205,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                             {
                                 Dictionary<string, object?> notificationVariables = new()
                                 {
-                                    ["linkCode"] = reservation.Url
+                                    ["code"] = reservation.Url
                                 };
                                 await _telegramNotificationService.SendNodeErrorAsync(
                                     deviceId,
@@ -2319,7 +2319,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             string account = GetValue(variables, "account", "gmail");
             string otp = GetValue(variables, "otp");
             string password = GetValue(variables, "password");
-            string code = GetValue(variables, "linkCode", "code");
+            string code = GetValue(variables, "code");
 
             return
                 $"{message}{Environment.NewLine}" +

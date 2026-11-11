@@ -134,7 +134,7 @@ const normalizeBaseProvider = <T extends BaseProvider>(provider: T): T => ({
 })
 
 export const normalizeProviderConfig = (config?: ProviderConfig): ProviderConfig => ({
-  fallbacks: (config?.fallbacks ?? []).map((item) => ({ id: item.id, variable: (item.variable as string) === 'linkCode' ? 'code' : item.variable, value: item.value ?? '', enabled: item.enabled ?? true })),
+  fallbacks: (config?.fallbacks ?? []).map((item) => ({ id: item.id, variable: item.variable, value: item.value ?? '', enabled: item.enabled ?? true })),
   modem: { baseUrl: config?.modem?.baseUrl ?? '', username: config?.modem?.username ?? '', password: config?.modem?.password ?? '' },
   proxy: {
     providers: (config?.proxy?.providers ?? []).map((provider) => normalizeBaseProvider({

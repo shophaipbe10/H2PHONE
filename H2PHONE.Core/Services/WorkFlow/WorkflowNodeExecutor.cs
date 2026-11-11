@@ -620,7 +620,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             string account = WorkflowVariableHelper.GetText(variables, "account").Trim();
             string password = WorkflowVariableHelper.GetText(variables, "password").Trim();
             string token = variables.TryGetValue("linkQuotaToken", out object? tokenValue) ? tokenValue?.ToString() ?? string.Empty : string.Empty;
-            string linkCode = WorkflowVariableHelper.GetText(variables, "linkCode").Trim();
+            string code = WorkflowVariableHelper.GetText(variables, "code").Trim();
             string fallbackMarker = $"__fallbackValue:{variableName}";
             bool usedFallback = variables.TryGetValue(fallbackMarker, out object? fallbackValue) && fallbackValue is true;
             if (string.IsNullOrWhiteSpace(data)) throw new Exception($"Biến {{{{{variableName}}}}} chưa có dữ liệu");
@@ -628,7 +628,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             if (string.IsNullOrWhiteSpace(token))
             {
                 variables["activitySourceDate"] = await _linkQuotaService.CommitStandaloneAsync(
-                    linkCode,
+                    code,
                     data,
                     deviceId,
                     account,

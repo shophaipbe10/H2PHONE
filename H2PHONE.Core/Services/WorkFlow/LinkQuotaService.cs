@@ -340,7 +340,7 @@ namespace H2PHONE.Core.Services.WorkFlow
         public sealed record LoginLinkProgress(string Url, int Count);
 
         public async Task<string> CommitStandaloneAsync(
-            string linkCode,
+            string code,
             string data,
             string deviceId,
             string account,
@@ -348,9 +348,9 @@ namespace H2PHONE.Core.Services.WorkFlow
             bool skipDuplicateCheck = false
         )
         {
-            string normalizedLinkCode = linkCode.Trim();
-            if (string.IsNullOrWhiteSpace(normalizedLinkCode))
-                throw new Exception("Thiếu linkCode để lưu dữ liệu chạy độc lập");
+            string normalizedCode = code.Trim();
+            if (string.IsNullOrWhiteSpace(normalizedCode))
+                throw new Exception("Thiếu code để lưu dữ liệu chạy độc lập");
 
             await _lock.WaitAsync();
             try
@@ -362,10 +362,10 @@ namespace H2PHONE.Core.Services.WorkFlow
                     item.Data.Equals(data, StringComparison.OrdinalIgnoreCase)))
                     throw new Exception($"Dữ liệu đã tồn tại trong file tiến độ: {data}");
 
-                if (!progress.TryGetValue(normalizedLinkCode, out LinkProgress? link))
+                if (!progress.TryGetValue(normalizedCode, out LinkProgress? link))
                 {
                     link = new LinkProgress();
-                    progress[normalizedLinkCode] = link;
+                    progress[normalizedCode] = link;
                 }
 
                 link.SavedData.Add(new SavedDataRecord
@@ -386,10 +386,10 @@ namespace H2PHONE.Core.Services.WorkFlow
             finally { _lock.Release(); }
         }
 
-        public async Task<bool> IncrementActivityAsync(string account, string? sourceDate, string? linkCode)
+        public async Task<bool> IncrementActivityAsync(string account, string? sourceDate, string? code)
         {
             if (string.IsNullOrWhiteSpace(account) || string.IsNullOrWhiteSpace(sourceDate) ||
-                string.IsNullOrWhiteSpace(linkCode)) return false;
+                string.IsNullOrWhiteSpace(code)) return false;
 
             await _lock.WaitAsync();
             try
@@ -397,7 +397,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 string date = sourceDate.Trim();
                 LinkProgressFile progress = await ReadAsync(date);
                 SavedDataRecord? record = progress
-                    .Where(link => link.Key.Equals(linkCode.Trim(), StringComparison.OrdinalIgnoreCase))
+                    .Where(link => link.Key.Equals(code.Trim(), StringComparison.OrdinalIgnoreCase))
                     .Select(link => link.Value)
                     .SelectMany(link => link.SavedData)
                     .Where(item => item.Account.Equals(account.Trim(), StringComparison.OrdinalIgnoreCase))

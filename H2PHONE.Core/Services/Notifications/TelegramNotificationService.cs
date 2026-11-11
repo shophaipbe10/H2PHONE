@@ -67,10 +67,10 @@ namespace H2PHONE.Core.Services.Notifications
             }
             else messageLines.Add($"Lỗi: {errorText}");
 
-            string? linkCode = GetVariableText(variables, "linkCode");
-            if (!string.IsNullOrWhiteSpace(linkCode))
+            string? code = GetVariableText(variables, "code");
+            if (!string.IsNullOrWhiteSpace(code))
             {
-                messageLines.Add($"Link đang chạy: {linkCode}");
+                messageLines.Add($"Link đang chạy: {code}");
             }
 
             messageLines.Add($"Thời gian: {FormatTelegramTime()}");
