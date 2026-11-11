@@ -16,6 +16,47 @@ namespace H2PHONE.Core.Services.WorkFlow
     public sealed class WorkflowService
     {
         private sealed record LoginWorkItem(string Code, string Account, string Password, string WorkflowId, string SourceDate);
+        private sealed class LoginProgressState
+        {
+            private sealed class LinkProgress(int total)
+            {
+                public readonly SemaphoreSlim Lock = new(1, 1);
+                public readonly int Total = total;
+                public int Processed;
+                public int Succeeded;
+                public int Failed;
+            }
+
+            private readonly Dictionary<string, LinkProgress> _links;
+            private readonly string _sourceDate;
+            private readonly int _selectedPercent;
+
+            public LoginProgressState(IEnumerable<LoginWorkItem> jobs, string sourceDate, int selectedPercent)
+            {
+                _links = jobs.GroupBy(job => job.Code, StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(group => group.Key, group => new LinkProgress(group.Count()),
+                        StringComparer.OrdinalIgnoreCase);
+                _sourceDate = sourceDate;
+                _selectedPercent = selectedPercent;
+            }
+
+            public async Task ReportAsync(string code, bool succeeded, int interval,
+                TelegramNotificationService telegram, CancellationToken cancellationToken)
+            {
+                LinkProgress link = _links[code];
+                await link.Lock.WaitAsync(cancellationToken);
+                try
+                {
+                    link.Processed++;
+                    if (succeeded) link.Succeeded++;
+                    else link.Failed++;
+                    if (interval > 0 && link.Processed % interval == 0)
+                        await telegram.SendLoginProgressAsync(code, _sourceDate, _selectedPercent,
+                            link.Processed, link.Total, link.Succeeded, link.Failed, cancellationToken);
+                }
+                finally { link.Lock.Release(); }
+            }
+        }
         private const string StopAllLoopsOnErrorKey = "stopAllLoopsOnErrorRequested";
         private readonly WorkflowSqliteService _workflowSqliteService;
         private readonly WorkflowNodeExecutor _workflowNodeExecutor;
@@ -102,6 +143,8 @@ namespace H2PHONE.Core.Services.WorkFlow
 
             await LoadWorkflowDataAsync(request);
             ConcurrentQueue<LoginWorkItem>? loginJobs = await PrepareLoginJobsAsync(request);
+            LoginProgressState? loginProgress = loginJobs == null ? null :
+                new LoginProgressState(loginJobs.ToArray(), request.LoginDate!, request.LoginPercent);
 
             if (request.Nodes == null || request.Nodes.Count == 0)
             {
@@ -169,7 +212,11 @@ namespace H2PHONE.Core.Services.WorkFlow
                             onError,
                             onWarning,
                             deviceStatusChanged,
-                            loginJobs == null ? null : new Dictionary<string, object?> { ["loginJobs"] = loginJobs }
+                            loginJobs == null ? null : new Dictionary<string, object?>
+                            {
+                                ["loginJobs"] = loginJobs,
+                                ["loginProgress"] = loginProgress
+                            }
                         );
                     });
 
@@ -203,7 +250,11 @@ namespace H2PHONE.Core.Services.WorkFlow
                             onError,
                             onWarning,
                             deviceStatusChanged,
-                            loginJobs == null ? null : new Dictionary<string, object?> { ["loginJobs"] = loginJobs }
+                            loginJobs == null ? null : new Dictionary<string, object?>
+                            {
+                                ["loginJobs"] = loginJobs,
+                                ["loginProgress"] = loginProgress
+                            }
                         );
 
                     results.Add(result);
@@ -608,6 +659,8 @@ namespace H2PHONE.Core.Services.WorkFlow
             if (variables.TryGetValue("loginJobs", out object? jobsValue) &&
                 jobsValue is ConcurrentQueue<LoginWorkItem> loginJobs)
             {
+                LoginProgressState? progressState = variables.TryGetValue("loginProgress", out object? progressValue)
+                    ? progressValue as LoginProgressState : null;
                 int failedLogins = 0;
                 try
                 {
@@ -623,11 +676,12 @@ namespace H2PHONE.Core.Services.WorkFlow
                             ["activitySourceDate"] = job.SourceDate,
                             ["runType"] = "login"
                         };
+                        bool loginSucceeded = false;
                         try
                         {
-                            bool completed = await RunSavedWorkflowAsync(job.WorkflowId, deviceId, loginVariables,
+                            loginSucceeded = await RunSavedWorkflowAsync(job.WorkflowId, deviceId, loginVariables,
                                 randomDeviceInfoAsync, changeDeviceInfoAsync, onError, onWarning, onStatusChanged);
-                            if (!completed) failedLogins++;
+                            if (!loginSucceeded) failedLogins++;
                         }
                         catch (OperationCanceledException) { throw; }
                         catch (Exception exception)
@@ -635,11 +689,26 @@ namespace H2PHONE.Core.Services.WorkFlow
                             failedLogins++;
                             onError?.Invoke(exception, $"Login thất bại: deviceId={deviceId}, link={job.Code}, account={job.Account}");
                         }
+                        if (progressState != null)
+                        {
+                            try
+                            {
+                                await progressState.ReportAsync(job.Code, loginSucceeded,
+                                    config.TelegramProgressInterval, _telegramNotificationService,
+                                    _workflowCancellationService.GetToken(deviceId));
+                            }
+                            catch (OperationCanceledException) { throw; }
+                            catch (Exception exception)
+                            {
+                                onWarning?.Invoke($"Không gửi được tiến độ AUTO LOGIN lên Telegram: {exception.Message}");
+                            }
+                        }
                     }
                 }
                 finally
                 {
                     variables.Remove("loginJobs");
+                    variables.Remove("loginProgress");
                     _workflowCancellationService.SetCurrentCode(deviceId, null);
                 }
                 if (failedLogins > 0) throw new InvalidOperationException($"Có {failedLogins} tài khoản Login thất bại");
@@ -1301,6 +1370,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                                 providerNamesValue is List<string> providerNames
                                 ? providerNames
                                 : Array.Empty<string>(),
+                            reservation.RunType,
                             cancellationToken
                         );
                     }

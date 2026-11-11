@@ -99,6 +99,7 @@ namespace H2PHONE.Core.Services.Notifications
             IReadOnlyCollection<LinkQuotaService.ProgressSnapshot> linkProgress,
             int completedCycleCount,
             IReadOnlyCollection<string> providerNames,
+            string runType,
             CancellationToken cancellationToken = default
         )
         {
@@ -120,7 +121,9 @@ namespace H2PHONE.Core.Services.Notifications
             ];
             messageLines.AddRange(
             [
-                .. linkProgress.Select(item => $"• {item.Url}: {item.Current} / {item.Target} ({item.ActivityCount})"),
+                .. linkProgress.Select(item => string.Equals(runType, "no_reg", StringComparison.OrdinalIgnoreCase)
+                    ? $"• {item.Url}: {item.Current} / {item.Target}"
+                    : $"• {item.Url}: {item.Current} / {item.Target} ({item.ActivityCount})"),
                 $"Tổng tất cả link: {linkProgress.Sum(item => item.Current)} / {linkProgress.Sum(item => item.Target)} quota",
                 $"Thời gian: {FormatTelegramTime()}"
             ]);
@@ -137,6 +140,31 @@ namespace H2PHONE.Core.Services.Notifications
                 cancellationToken
             );
             response.EnsureSuccessStatusCode();
+        }
+
+        public Task SendLoginProgressAsync(
+            string linkCode,
+            string sourceDate,
+            int selectedPercent,
+            int processed,
+            int total,
+            int succeeded,
+            int failed,
+            CancellationToken cancellationToken = default
+        )
+        {
+            string date = DateOnly.ParseExact(sourceDate, "yyyy-MM-dd").ToString("dd/MM/yyyy");
+            string message = string.Join(Environment.NewLine,
+            [
+                "📊 H2 PHONE - Tiến độ AUTO LOGIN",
+                $"Link: {linkCode}",
+                $"Ngày tài khoản: {date}",
+                $"Tỷ lệ đã chọn: {selectedPercent}%",
+                $"Đã chạy: {processed} / {total} ({processed * 100.0 / total:0.#}%)",
+                $"Thành công: {succeeded} | Thất bại: {failed}",
+                $"Thời gian: {FormatTelegramTime()}"
+            ]);
+            return SendMessageAsync(message, QuotaStatisticsChatId, cancellationToken);
         }
 
         public Task SendDeviceConnectionChangedAsync(
