@@ -34,6 +34,14 @@ build/
 out/
 coverage/
 
+# Local test files and test projects
+**/*.test.*
+**/*.spec.*
+**/__tests__/
+**/tests/
+**/Tests/
+**/*.Tests.csproj
+
 .vite/
 .cache/
 .turbo/
