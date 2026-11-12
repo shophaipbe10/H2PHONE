@@ -209,7 +209,7 @@ export default function DeviceMirrorPage() {
         data-device-mirror-card={serial}
         className={grouped ? 'shrink-0' : undefined}
         style={grouped
-          ? { width: activeDevice === serial ? displaySettings.activeWidth + 6 : columnWidth, order: groupOrder * (devices.length + 1) + position + 1 }
+          ? { width: activeDevice === serial ? activeRequiredWidth : columnWidth, order: groupOrder * (devices.length + 1) + position + 1 }
           : moveActiveToNextRow ? { gridColumnStart: 1 } : undefined}
       >
         <DeviceMirrorCard
