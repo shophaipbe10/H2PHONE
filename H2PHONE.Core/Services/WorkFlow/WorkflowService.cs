@@ -49,7 +49,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                 try
                 {
                     link.Processed++;
-                    if (interval > 0 && link.Processed % interval == 0)
+                    if (interval > 0 &&
+                        (link.Processed % interval == 0 || link.Processed == link.Total))
                     {
                         List<(string Code, int Processed, int Total)> progress = _links
                             .OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase)

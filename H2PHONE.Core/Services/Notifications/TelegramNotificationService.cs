@@ -112,7 +112,7 @@ namespace H2PHONE.Core.Services.Notifications
 
             List<string> messageLines =
             [
-                $"✅ H2 PHONE - Hoàn thành {completedCycleCount} lượt vòng lặp",
+                $"{(string.Equals(runType, "no_reg", StringComparison.OrdinalIgnoreCase) ? "🟠" : "🟢")} H2 PHONE - Hoàn thành {completedCycleCount} lượt vòng lặp {(string.Equals(runType, "no_reg", StringComparison.OrdinalIgnoreCase) ? "NO REG" : "REG")}",
                 $"Device: {deviceId}",
                 $"Node: {node.ActionText.Trim()}",
                 $"Link vừa chạy: {activeLink}",
