@@ -12,6 +12,7 @@ import { getGroupedWorkflowOptions } from '@/utils/workflowOptions'
 import { getLoginRunOptions, isAutoLoginWorkflow as checkAutoLoginWorkflow } from '@/utils/workflowLogin'
 import { isFormValidateError, scrollToFirstError } from '@/utils/formScrollToError'
 import type { DeviceMirrorDisplaySettings } from '@/types/deviceMirror.types'
+import type { DeviceModelWithRealtime } from '@/types/devices.types'
 import { getDeviceKey } from '@/utils/device'
 import DeviceCommandModal from '../DevicePage/_components/DeviceCommandModal'
 import DeviceWorkflowLogDrawer from '../DevicePage/_components/DeviceWorkflowLogDrawer'
@@ -29,6 +30,7 @@ const defaultDisplaySettings: DeviceMirrorDisplaySettings = {
   deviceCodeVisible: true,
   deviceIdVisible: true,
   runningCodeVisible: true,
+  groupByWorkflow: false,
   screenGap: 16,
   smallScreenLayout: 'auto',
   fixedColumns: 4,
@@ -44,6 +46,20 @@ export default function DeviceMirrorPage() {
     () => Object.fromEntries(runningWorkflows.map((item) => [item.deviceId.toLowerCase(), item.currentCode?.trim() || ''])),
     [runningWorkflows],
   )
+  const workflowGroups = useMemo(() => {
+    const runningByDevice = new Map(runningWorkflows.map((item) => [item.deviceId.toLowerCase(), item]))
+    const groups = new Map<string, { name: string; entries: Array<{ device: DeviceModelWithRealtime; index: number }> }>()
+    devices.forEach((device, index) => {
+      const running = runningByDevice.get(getDeviceKey(device).toLowerCase())
+      const key = running ? running.workflowId || `name:${running.workflowName || 'unsaved'}` : 'idle'
+      const name = running ? running.workflowName?.trim() || 'Luồng chưa lưu' : 'Chưa chạy luồng'
+      if (!groups.has(key)) groups.set(key, { name, entries: [] })
+      groups.get(key)!.entries.push({ device, index })
+    })
+    return [...groups.entries()]
+      .sort(([first], [second]) => first === 'idle' ? 1 : second === 'idle' ? -1 : 0)
+      .map(([key, group]) => ({ key, ...group }))
+  }, [devices, runningWorkflows])
   const [deleteOfflineDevice] = useDeleteOfflineDeviceMutation()
   const { confirmDelete } = useDeleteConfirmAction()
   const [activeDevice, setActiveDevice] = useState<string | null>(null)
@@ -181,6 +197,46 @@ export default function DeviceMirrorPage() {
     })
   }, [confirmDelete, deleteOfflineDevice])
 
+  const renderDeviceCard = (device: DeviceModelWithRealtime, index: number, position: number, grouped: boolean) => {
+    const serial = getDeviceKey(device)
+    const deviceName = device.model || device.Model || serial
+    const naturalColumn = position % gridColumnCount
+    const availableWidthOnRight = deviceGridWidth - naturalColumn * (columnWidth + displaySettings.screenGap)
+    const moveActiveToNextRow = !grouped && activeDevice === serial && availableWidthOnRight < activeRequiredWidth
+    return (
+      <div
+        key={serial}
+        data-device-mirror-card={serial}
+        className={grouped ? 'shrink-0' : undefined}
+        style={grouped
+          ? { width: activeDevice === serial ? displaySettings.activeWidth + 6 : columnWidth }
+          : moveActiveToNextRow ? { gridColumnStart: 1 } : undefined}
+      >
+        <DeviceMirrorCard
+          serial={serial}
+          deviceName={deviceName}
+          deviceStatus={device.deviceStatus}
+          deviceStatusCode={device.status}
+          order={index + 1}
+          screenWidth={activeDevice === serial ? displaySettings.activeWidth : displaySettings.inactiveWidth}
+          labelOpacity={displaySettings.deviceLabelOpacity}
+          labelColor={displaySettings.deviceLabelColor}
+          deviceCodeVisible={displaySettings.deviceCodeVisible}
+          deviceIdVisible={displaySettings.deviceIdVisible}
+          runningCodeVisible={displaySettings.runningCodeVisible}
+          runningCode={runningCodes[serial.toLowerCase()]}
+          streamOptions={streamOptions}
+          active={activeDevice === serial}
+          selected={selectedDevices.includes(serial)}
+          onActiveChange={handleActiveChange}
+          onOpenAdb={handleOpenAdb}
+          onOpenWorkflow={handleOpenWorkflow}
+          onDelete={() => handleDeleteOfflineDevice(serial, deviceName)}
+        />
+      </div>
+    )
+  }
+
   return (
     <div>
       {isLoading ? (
@@ -232,48 +288,28 @@ export default function DeviceMirrorPage() {
             ) : (
               <div
                 ref={deviceGridRef}
-                className="grid content-start justify-start transition-[gap] duration-200"
-                style={{
-                  gap: displaySettings.screenGap,
-                  gridTemplateColumns: `repeat(auto-fill, ${columnWidth}px)`,
-                }}
+                className={displaySettings.groupByWorkflow
+                  ? 'flex w-full flex-col'
+                  : 'grid content-start justify-start transition-[gap] duration-200'}
+                style={displaySettings.groupByWorkflow
+                  ? { gap: Math.max(24, displaySettings.screenGap) }
+                  : { gap: displaySettings.screenGap, gridTemplateColumns: `repeat(auto-fill, ${columnWidth}px)` }}
               >
-                {devices.map((device, index) => {
-                  const serial = getDeviceKey(device)
-                  const deviceName = device.model || device.Model || serial
-                  const naturalColumn = index % gridColumnCount
-                  const availableWidthOnRight = deviceGridWidth - naturalColumn * (columnWidth + displaySettings.screenGap)
-                  const moveActiveToNextRow = activeDevice === serial && availableWidthOnRight < activeRequiredWidth
-                  return (
-                    <div
-                      key={serial}
-                      data-device-mirror-card={serial}
-                      style={moveActiveToNextRow ? { gridColumnStart: 1 } : undefined}
-                    >
-                    <DeviceMirrorCard
-                      serial={serial}
-                      deviceName={deviceName}
-                      deviceStatus={device.deviceStatus}
-                      deviceStatusCode={device.status}
-                      order={index + 1}
-                      screenWidth={activeDevice === serial ? displaySettings.activeWidth : displaySettings.inactiveWidth}
-                      labelOpacity={displaySettings.deviceLabelOpacity}
-                      labelColor={displaySettings.deviceLabelColor}
-                      deviceCodeVisible={displaySettings.deviceCodeVisible}
-                      deviceIdVisible={displaySettings.deviceIdVisible}
-                      runningCodeVisible={displaySettings.runningCodeVisible}
-                      runningCode={runningCodes[serial.toLowerCase()]}
-                      streamOptions={streamOptions}
-                      active={activeDevice === serial}
-                      selected={selectedDevices.includes(serial)}
-                      onActiveChange={handleActiveChange}
-                      onOpenAdb={handleOpenAdb}
-                      onOpenWorkflow={handleOpenWorkflow}
-                      onDelete={() => handleDeleteOfflineDevice(serial, deviceName)}
-                    />
-                    </div>
-                  )
-                })}
+                {displaySettings.groupByWorkflow
+                  ? workflowGroups.map((group) => (
+                      <section key={group.key} className="flex flex-col gap-3">
+                        <div className="flex items-center gap-2 border-b border-[#93C5FD] pb-2 text-sm font-semibold text-[var(--text-secondary)]">
+                          <span className="break-all">{group.name}</span>
+                          <span className="rounded-full border border-[#AAD6FF] bg-blue-50 px-2 py-0.5 text-xs text-blue-700">
+                            {group.entries.length} thiết bị
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-start" style={{ gap: displaySettings.screenGap }}>
+                          {group.entries.map(({ device, index }, position) => renderDeviceCard(device, index, position, true))}
+                        </div>
+                      </section>
+                    ))
+                  : devices.map((device, index) => renderDeviceCard(device, index, index, false))}
               </div>
             )}
           </div>

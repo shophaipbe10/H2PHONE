@@ -21,6 +21,7 @@ export type DeviceMirrorDisplaySettings = {
   deviceCodeVisible: boolean
   deviceIdVisible: boolean
   runningCodeVisible: boolean
+  groupByWorkflow: boolean
   screenGap: number
   smallScreenLayout: 'auto' | 'fixed'
   fixedColumns: number

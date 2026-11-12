@@ -674,11 +674,18 @@ namespace H2PHONE.Core.Services.WorkFlow
                 LoginProgressState? progressState = variables.TryGetValue("loginProgress", out object? progressValue)
                     ? progressValue as LoginProgressState : null;
                 int failedLogins = 0;
+                bool stopAfterCurrentLogin = false;
                 try
                 {
-                    while (loginJobs.TryDequeue(out LoginWorkItem? job))
+                    while (true)
                     {
                         _workflowCancellationService.GetToken(deviceId).ThrowIfCancellationRequested();
+                        if (_workflowCancellationService.ShouldStopAfterCurrentCycle(deviceId))
+                        {
+                            stopAfterCurrentLogin = true;
+                            break;
+                        }
+                        if (!loginJobs.TryDequeue(out LoginWorkItem? job)) break;
                         _workflowCancellationService.SetCurrentCode(deviceId, job.Code);
                         Dictionary<string, object?> loginVariables = new()
                         {
@@ -715,6 +722,11 @@ namespace H2PHONE.Core.Services.WorkFlow
                                 onWarning?.Invoke($"Không gửi được tiến độ AUTO LOGIN lên Telegram: {exception.Message}");
                             }
                         }
+                        if (_workflowCancellationService.ShouldStopAfterCurrentCycle(deviceId))
+                        {
+                            stopAfterCurrentLogin = true;
+                            break;
+                        }
                     }
                 }
                 finally
@@ -722,6 +734,12 @@ namespace H2PHONE.Core.Services.WorkFlow
                     variables.Remove("loginJobs");
                     variables.Remove("loginProgress");
                     _workflowCancellationService.SetCurrentCode(deviceId, null);
+                }
+                if (stopAfterCurrentLogin)
+                {
+                    await StatusNotifier.NotifyAsync(onStatusChanged,
+                        "Đã dừng AUTO LOGIN sau khi hoàn tất lượt hiện tại");
+                    return;
                 }
                 if (failedLogins > 0) throw new InvalidOperationException($"Có {failedLogins} tài khoản Login thất bại");
                 return;

@@ -37,16 +37,16 @@ type Props = {
 }
 
 const WORKFLOW_NAME_COLORS = [
-  'text-blue-700',
-  'text-violet-700',
   'text-emerald-700',
+  'text-violet-700',
   'text-rose-700',
   'text-amber-800',
-  'text-cyan-800',
   'text-fuchsia-700',
-  'text-teal-800',
-  'text-indigo-700',
   'text-orange-800',
+  'text-lime-800',
+  'text-purple-700',
+  'text-red-700',
+  'text-green-800',
 ] as const
 
 export default function DevicesTab({

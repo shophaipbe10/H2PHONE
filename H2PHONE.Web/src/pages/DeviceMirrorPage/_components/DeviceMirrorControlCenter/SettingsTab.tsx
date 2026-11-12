@@ -69,6 +69,13 @@ export default function SettingsTab({ value, onChange }: Props) {
         </div>
 
         <VisibilityRow
+          label="Hiển thị theo Luồng"
+          visible={value.groupByWorkflow}
+          onChange={(groupByWorkflow) => onChange({ ...value, groupByWorkflow })}
+          onText="Bật"
+          offText="Tắt"
+        />
+        <VisibilityRow
           label="Hiển thị mã máy"
           visible={value.deviceCodeVisible}
           onChange={(deviceCodeVisible) => onChange({ ...value, deviceCodeVisible })}
@@ -104,7 +111,13 @@ export default function SettingsTab({ value, onChange }: Props) {
   )
 }
 
-function VisibilityRow({ label, visible, onChange }: { label: string; visible: boolean; onChange: (visible: boolean) => void }) {
+function VisibilityRow({ label, visible, onChange, onText = 'Hiển thị', offText = 'Ẩn' }: {
+  label: string
+  visible: boolean
+  onChange: (visible: boolean) => void
+  onText?: string
+  offText?: string
+}) {
   return (
     <div className="grid grid-cols-[175px_1fr] items-center gap-3 p-3">
       <span className="text-sm text-[var(--text-secondary)]">{label}</span>
@@ -114,14 +127,14 @@ function VisibilityRow({ label, visible, onChange }: { label: string; visible: b
           onClick={() => onChange(true)}
           className={`rounded-l-lg border px-3 py-1.5 text-xs font-medium ${visible ? 'border-blue-600 bg-blue-600 text-white' : 'border-[#AAD6FF] bg-white text-slate-600'}`}
         >
-          Hiển thị
+          {onText}
         </button>
         <button
           type="button"
           onClick={() => onChange(false)}
           className={`rounded-r-lg border border-l-0 px-3 py-1.5 text-xs font-medium ${!visible ? 'border-blue-600 bg-blue-600 text-white' : 'border-[#AAD6FF] bg-white text-slate-600'}`}
         >
-          Ẩn
+          {offText}
         </button>
       </div>
     </div>
