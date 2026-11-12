@@ -20,6 +20,7 @@ type Props = {
   title: string
   description: string
   type: ProviderConfigTabKey
+  onReorder: (type: ProviderConfigTabKey) => void
 }
 
 type ProviderFieldsProps = {
@@ -34,7 +35,7 @@ type ProviderFieldsProps = {
 
 type RemoveListItem = (index: number | number[]) => void
 
-export default function ProviderList({ title, description, type }: Props) {
+export default function ProviderList({ title, description, type, onReorder }: Props) {
   const form = Form.useFormInstance<ProviderConfig>()
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
   const [dropIndex, setDropIndex] = useState<number | null>(null)
@@ -51,6 +52,7 @@ export default function ProviderList({ title, description, type }: Props) {
     const reordered = reorderProviderPriorities(providers as BaseProvider[], from, to)
     move(from, to)
     form.setFieldValue([type, 'providers'], reordered)
+    onReorder(type)
   }
 
   return (

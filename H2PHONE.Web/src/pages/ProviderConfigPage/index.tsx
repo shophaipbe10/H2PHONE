@@ -16,7 +16,7 @@ import {
   WifiOutlined,
 } from '@ant-design/icons'
 import { Form, message } from 'antd'
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import GmailConfigTab from './_components/GmailConfigTab'
 import PhoneConfigTab from './_components/PhoneConfigTab'
 import ProxyConfigTab from './_components/ProxyConfigTab'
@@ -37,6 +37,10 @@ type ProviderConfigPageTabKey = ProviderConfigTabKey | 'codes' | 'schedules' | '
 
 export default function ProviderConfigPage() {
   const [form] = Form.useForm<ProviderConfig>()
+  const reorderedTypes = useRef(new Set<ProviderConfigTabKey>())
+  const markReordered = useCallback((type: ProviderConfigTabKey) => {
+    reorderedTypes.current.add(type)
+  }, [])
 
   const [activeTab, setActiveTab] = useState<ProviderConfigPageTabKey>('proxy')
 
@@ -68,10 +72,24 @@ export default function ProviderConfigPage() {
     try {
       await form.validateFields()
       const payload = normalizeProviderConfig(form.getFieldsValue(true) as ProviderConfig)
+      for (const type of reorderedTypes.current) {
+        if (type === 'phone') payload.phone.providers = payload.phone.providers.map((provider, priority) => ({ ...provider, priority }))
+        if (type === 'gmail') payload.gmail.providers = payload.gmail.providers.map((provider, priority) => ({ ...provider, priority }))
+        if (type === 'proxy') payload.proxy.providers = payload.proxy.providers.map((provider, priority) => ({ ...provider, priority }))
+      }
       form.setFieldsValue(payload)
       const savedConfig = await saveProviderConfig(payload).unwrap()
 
+      for (const type of reorderedTypes.current) {
+        const requested = payload[type].providers.map((provider) => `${provider.name}:${provider.priority}`)
+        const saved = savedConfig[type].providers.map((provider) => `${provider.name}:${provider.priority}`)
+        if (!isDeepEqual(requested, saved)) {
+          throw new Error('Server chưa lưu đúng thứ tự provider. Vui lòng thử lại.')
+        }
+      }
+
       form.setFieldsValue(normalizeProviderConfig(savedConfig))
+      reorderedTypes.current.clear()
 
       message.success('Lưu cấu hình thành công')
     } catch (error: any) {
@@ -126,7 +144,7 @@ export default function ProviderConfigPage() {
                 icon: <ApiOutlined />,
                 count: proxyProviderCount,
 
-                children: <ProxyConfigTab />,
+                children: <ProxyConfigTab onReorder={markReordered} />,
               },
 
               {
@@ -135,7 +153,7 @@ export default function ProviderConfigPage() {
                 icon: <MailOutlined />,
                 count: gmailProviderCount,
 
-                children: <GmailConfigTab />,
+                children: <GmailConfigTab onReorder={markReordered} />,
               },
 
               {
@@ -144,7 +162,7 @@ export default function ProviderConfigPage() {
                 icon: <MobileOutlined />,
                 count: phoneProviderCount,
 
-                children: <PhoneConfigTab />,
+                children: <PhoneConfigTab onReorder={markReordered} />,
               },
               {
                 key: 'codes',
