@@ -12,6 +12,7 @@ import { HUBS } from '@/constants/hubs'
 import type { ApiResponse } from '@/types/apiResponse.type'
 import { patchDeviceActionStatus, patchDeviceConnectionStatus, patchDeviceModel } from '@/cache/deviceCache'
 import { getResponseData } from '@/utils/apiResponse'
+import { getDeviceKey } from '@/utils/device'
 
 export const devicesApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
@@ -23,6 +24,15 @@ export const devicesApi = baseApi.injectEndpoints({
       keepUnusedDataFor: 60 * 60,
       transformResponse: (response: ApiResponse<DeviceModelWithRealtime[]>) => {
         return getResponseData(response) || []
+      },
+      merge: (currentDevices, refreshedDevices) => {
+        const realtimeByDevice = new Map(currentDevices.map((device) => [getDeviceKey(device).toLowerCase(), device]))
+        return refreshedDevices.map((device) => {
+          const previous = realtimeByDevice.get(getDeviceKey(device).toLowerCase())
+          return previous && device.descriptionStatus == null
+            ? { ...device, descriptionStatus: previous.descriptionStatus, errorMessage: previous.errorMessage, updatedAt: previous.updatedAt }
+            : device
+        })
       },
       providesTags: ['Devices'],
 

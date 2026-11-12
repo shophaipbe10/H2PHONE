@@ -197,7 +197,7 @@ export default function DeviceMirrorPage() {
     })
   }, [confirmDelete, deleteOfflineDevice])
 
-  const renderDeviceCard = (device: DeviceModelWithRealtime, index: number, position: number, grouped: boolean) => {
+  const renderDeviceCard = (device: DeviceModelWithRealtime, index: number, position: number, grouped: boolean, groupOrder = 0) => {
     const serial = getDeviceKey(device)
     const deviceName = device.model || device.Model || serial
     const naturalColumn = position % gridColumnCount
@@ -209,7 +209,7 @@ export default function DeviceMirrorPage() {
         data-device-mirror-card={serial}
         className={grouped ? 'shrink-0' : undefined}
         style={grouped
-          ? { width: activeDevice === serial ? displaySettings.activeWidth + 6 : columnWidth }
+          ? { width: activeDevice === serial ? displaySettings.activeWidth + 6 : columnWidth, order: groupOrder * (devices.length + 1) + position + 1 }
           : moveActiveToNextRow ? { gridColumnStart: 1 } : undefined}
       >
         <DeviceMirrorCard
@@ -289,26 +289,22 @@ export default function DeviceMirrorPage() {
               <div
                 ref={deviceGridRef}
                 className={displaySettings.groupByWorkflow
-                  ? 'flex w-full flex-col'
+                  ? 'flex w-full flex-wrap content-start items-start'
                   : 'grid content-start justify-start transition-[gap] duration-200'}
                 style={displaySettings.groupByWorkflow
-                  ? { gap: Math.max(24, displaySettings.screenGap) }
+                  ? { gap: displaySettings.screenGap }
                   : { gap: displaySettings.screenGap, gridTemplateColumns: `repeat(auto-fill, ${columnWidth}px)` }}
               >
                 {displaySettings.groupByWorkflow
-                  ? workflowGroups.map((group) => (
-                      <section key={group.key} className="flex flex-col gap-3">
-                        <div className="flex items-center gap-2 border-b border-[#93C5FD] pb-2 text-sm font-semibold text-[var(--text-secondary)]">
+                  ? workflowGroups.flatMap((group, groupIndex) => [
+                      <div key={`group-${group.key}`} style={{ order: groupIndex * (devices.length + 1) }} className="flex w-full items-center gap-2 border-b border-[#93C5FD] pb-2 text-sm font-semibold text-[var(--text-secondary)]">
                           <span className="break-all">{group.name}</span>
                           <span className="rounded-full border border-[#AAD6FF] bg-blue-50 px-2 py-0.5 text-xs text-blue-700">
                             {group.entries.length} thiết bị
                           </span>
-                        </div>
-                        <div className="flex flex-wrap items-start" style={{ gap: displaySettings.screenGap }}>
-                          {group.entries.map(({ device, index }, position) => renderDeviceCard(device, index, position, true))}
-                        </div>
-                      </section>
-                    ))
+                      </div>,
+                      ...group.entries.map(({ device, index }, position) => renderDeviceCard(device, index, position, true, groupIndex)),
+                    ])
                   : devices.map((device, index) => renderDeviceCard(device, index, index, false))}
               </div>
             )}

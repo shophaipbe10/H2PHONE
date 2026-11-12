@@ -1,4 +1,5 @@
 ﻿using H2PHONE.Core.Models.WorkFlow;
+using System.Collections.Concurrent;
 using H2PHONE.Core.Requests.WorkFlow;
 using H2PHONE.Core.Services.WorkFlow;
 using H2PHONE.Server.Services.Devices;
@@ -90,6 +91,18 @@ namespace H2PHONE.Server.Services.WorkFlow
                 StringComparer.OrdinalIgnoreCase
             );
 
+            ConcurrentDictionary<string, byte> completedDevices = new(StringComparer.OrdinalIgnoreCase);
+
+            void CompleteDevice(string deviceId)
+            {
+                if (!cancellationSources.TryGetValue(deviceId, out CancellationTokenSource? source) ||
+                    !completedDevices.TryAdd(deviceId, 0))
+                    return;
+
+                _namedCycleRunNow.Complete(deviceId);
+                _workflowCancellationService.Complete(deviceId, source);
+            }
+
             try
             {
                 return await _workflowService.RunAsync(
@@ -159,16 +172,14 @@ namespace H2PHONE.Server.Services.WorkFlow
                     });
 
                     return Task.WhenAll(deviceStatusTask, workflowLogTask);
-                }
+                },
+                onDeviceFinished: CompleteDevice
                 );
             }
             finally
             {
-                foreach ((string deviceId, CancellationTokenSource source) in cancellationSources)
-                {
-                    _namedCycleRunNow.Complete(deviceId);
-                    _workflowCancellationService.Complete(deviceId, source);
-                }
+                foreach (string deviceId in deviceIds)
+                    CompleteDevice(deviceId);
             }
         }
 

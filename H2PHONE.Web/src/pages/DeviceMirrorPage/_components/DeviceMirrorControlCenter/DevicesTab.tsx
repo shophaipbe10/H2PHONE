@@ -197,7 +197,7 @@ export default function DevicesTab({
                 <span className={`block truncate text-base font-semibold ${isRunning && workflowName ? workflowNameColors.get(workflowName) : 'text-[var(--text-primary)]'}`}>
                   {device.model || device.Model || serial}
                 </span>
-                {isRunning && device.descriptionStatus && (
+                {device.descriptionStatus && (
                   <span className="mt-0.5 block truncate text-xs font-medium text-blue-600" title={device.descriptionStatus}>
                     {device.descriptionStatus}
                   </span>

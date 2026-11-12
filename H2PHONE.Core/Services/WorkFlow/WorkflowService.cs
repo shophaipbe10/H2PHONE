@@ -126,7 +126,8 @@ namespace H2PHONE.Core.Services.WorkFlow
             Func<string, DeviceModel, bool, Task> changeDeviceInfoAsync,
             Action<Exception, string>? onError = null,
             Action<string>? onWarning = null,
-            Func<string, string, string?, Task>? onStatusChanged = null
+            Func<string, string, string?, Task>? onStatusChanged = null,
+            Action<string>? onDeviceFinished = null
         )
         {
             ArgumentNullException.ThrowIfNull(request);
@@ -190,42 +191,39 @@ namespace H2PHONE.Core.Services.WorkFlow
             Dictionary<string, List<WorkflowEdgeRequest>> edgesBySource =
                 BuildEdgesBySourceDictionary(request.Edges);
 
+            async Task<object> RunOneDeviceAsync(string deviceId)
+            {
+                Func<string, string?, Task>? deviceStatusChanged =
+                    onStatusChanged == null
+                        ? null
+                        : (descriptionStatus, errorMessage) =>
+                            onStatusChanged(deviceId, descriptionStatus, errorMessage);
+
+                try
+                {
+                    return await RunDeviceWorkflowAsync(
+                        deviceId, startNode, nodeById, edgesBySource,
+                        randomDeviceInfoAsync, changeDeviceInfoAsync,
+                        onError, onWarning, deviceStatusChanged,
+                        loginJobs == null ? null : new Dictionary<string, object?>
+                        {
+                            ["loginJobs"] = loginJobs,
+                            ["loginProgress"] = loginProgress
+                        });
+                }
+                finally
+                {
+                    onDeviceFinished?.Invoke(deviceId);
+                }
+            }
+
             if (string.Equals(
                 request.RunMode,
                 "parallel",
                 StringComparison.OrdinalIgnoreCase
             ))
             {
-                IEnumerable<Task<object>> tasks =
-                    request.DeviceIds.Select(deviceId =>
-                    {
-                        Func<string, string?, Task>? deviceStatusChanged =
-                            onStatusChanged == null
-                                ? null
-                                : (descriptionStatus, errorMessage) =>
-                                    onStatusChanged(
-                                        deviceId,
-                                        descriptionStatus,
-                                        errorMessage
-                                    );
-
-                        return RunDeviceWorkflowAsync(
-                            deviceId,
-                            startNode,
-                            nodeById,
-                            edgesBySource,
-                            randomDeviceInfoAsync,
-                            changeDeviceInfoAsync,
-                            onError,
-                            onWarning,
-                            deviceStatusChanged,
-                            loginJobs == null ? null : new Dictionary<string, object?>
-                            {
-                                ["loginJobs"] = loginJobs,
-                                ["loginProgress"] = loginProgress
-                            }
-                        );
-                    });
+                IEnumerable<Task<object>> tasks = request.DeviceIds.Select(RunOneDeviceAsync);
 
                 object[] parallelResults =
                     await Task.WhenAll(tasks);
@@ -236,33 +234,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             {
                 foreach (string deviceId in request.DeviceIds)
                 {
-                    Func<string, string?, Task>? deviceStatusChanged =
-                        onStatusChanged == null
-                            ? null
-                            : (descriptionStatus, errorMessage) =>
-                                onStatusChanged(
-                                    deviceId,
-                                    descriptionStatus,
-                                    errorMessage
-                                );
-
-                    object result =
-                        await RunDeviceWorkflowAsync(
-                            deviceId,
-                            startNode,
-                            nodeById,
-                            edgesBySource,
-                            randomDeviceInfoAsync,
-                            changeDeviceInfoAsync,
-                            onError,
-                            onWarning,
-                            deviceStatusChanged,
-                            loginJobs == null ? null : new Dictionary<string, object?>
-                            {
-                                ["loginJobs"] = loginJobs,
-                                ["loginProgress"] = loginProgress
-                            }
-                        );
+                    object result = await RunOneDeviceAsync(deviceId);
 
                     results.Add(result);
                 }

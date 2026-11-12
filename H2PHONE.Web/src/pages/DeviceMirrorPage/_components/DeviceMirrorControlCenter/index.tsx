@@ -59,6 +59,7 @@ export default function DeviceMirrorControlCenter({
   const [workflowOpen, setWorkflowOpen] = useState(false)
   const [selectedWorkflowId, setSelectedWorkflowId] = useState<string>()
   const [startingWorkflowDeviceIds, setStartingWorkflowDeviceIds] = useState<string[]>([])
+  const [startingWorkflowNames, setStartingWorkflowNames] = useState<Record<string, string>>({})
   const [actionLoading, setActionLoading] = useState<DeviceActionLoading>(null)
 
   const { data: workflows = [], isLoading: workflowsLoading } = useGetWorkflowsQuery(undefined, { skip: !workflowOpen })
@@ -75,8 +76,11 @@ export default function DeviceMirrorControlCenter({
     [runningWorkflowDetails, startingWorkflowDeviceIds],
   )
   const runningWorkflowNames = useMemo(
-    () => Object.fromEntries(runningWorkflowDetails.map((item) => [item.deviceId.toLocaleLowerCase(), item.workflowName?.trim() || 'Luồng chưa lưu'])),
-    [runningWorkflowDetails],
+    () => ({
+      ...startingWorkflowNames,
+      ...Object.fromEntries(runningWorkflowDetails.map((item) => [item.deviceId.toLocaleLowerCase(), item.workflowName?.trim() || 'Luồng chưa lưu'])),
+    }),
+    [runningWorkflowDetails, startingWorkflowNames],
   )
   const namedCycleRuleDeviceIds = useMemo(
     () => runningWorkflowDetails.filter((item) => item.isNamedCycleRuleActive).map((item) => item.deviceId),
@@ -122,18 +126,38 @@ export default function DeviceMirrorControlCenter({
     }
     const workflowId = selectedWorkflowId
     const targetDeviceIds = [...selectedDevices]
+    const workflowName = workflows.find((item) => item.id === workflowId)?.name || 'Luồng chưa lưu'
     setStartingWorkflowDeviceIds((current) => [...new Set([...current, ...targetDeviceIds])])
+    setStartingWorkflowNames((current) => ({
+      ...current,
+      ...Object.fromEntries(targetDeviceIds.map((deviceId) => [deviceId.toLocaleLowerCase(), workflowName])),
+    }))
     setWorkflowOpen(false)
     setSelectedWorkflowId(undefined)
     workflowForm.resetFields()
     try {
       if (!isAutoLoginWorkflow) await registerRegPhoneRunNowDevices(targetDeviceIds).unwrap()
+      let requestError: unknown = null
       const results = isAutoLoginWorkflow
         ? [await runWorkflow({ deviceIds: targetDeviceIds, workflowId, runMode: 'parallel', ...loginOptions }).unwrap()]
-        : await Promise.all(targetDeviceIds.map((deviceId) =>
-            runWorkflow({ deviceIds: [deviceId], workflowId, runMode: 'sequential' }).unwrap(),
-          ))
+        : (await Promise.allSettled(targetDeviceIds.map(async (deviceId) => {
+            try {
+              return await runWorkflow({ deviceIds: [deviceId], workflowId, runMode: 'sequential' }).unwrap()
+            } finally {
+              setStartingWorkflowDeviceIds((current) => current.filter((id) => id !== deviceId))
+              setStartingWorkflowNames((current) => {
+                const next = { ...current }
+                delete next[deviceId.toLocaleLowerCase()]
+                return next
+              })
+            }
+          }))).flatMap((result) => {
+            if (result.status === 'fulfilled') return [result.value]
+            requestError ??= result.reason
+            return []
+          })
       const successfulCount = results.flatMap((result) => result.results).filter((item) => item.success).length
+      if (requestError) notiError(requestError, 'Chạy luồng thất bại trên một số thiết bị')
       if (successfulCount > 0) {
         message.success(`Đã chạy workflow thành công trên ${successfulCount}/${targetDeviceIds.length} thiết bị`)
       }
@@ -141,6 +165,11 @@ export default function DeviceMirrorControlCenter({
       notiError(error, 'Chạy luồng thất bại')
     } finally {
       setStartingWorkflowDeviceIds((current) => current.filter((deviceId) => !targetDeviceIds.includes(deviceId)))
+      setStartingWorkflowNames((current) => {
+        const next = { ...current }
+        targetDeviceIds.forEach((deviceId) => { delete next[deviceId.toLocaleLowerCase()] })
+        return next
+      })
     }
   }
 
@@ -154,6 +183,9 @@ export default function DeviceMirrorControlCenter({
       const results = await Promise.all(targetDeviceIds.map((deviceId) =>
         (afterCurrentCycle ? stopWorkflowAfterCycle(deviceId) : stopWorkflow(deviceId)).unwrap(),
       ))
+      const acceptedIds = new Set(targetDeviceIds.filter((_, index) => results[index]?.success).map((id) => id.toLocaleLowerCase()))
+      setStartingWorkflowDeviceIds((current) => current.filter((id) => !acceptedIds.has(id.toLocaleLowerCase())))
+      setStartingWorkflowNames((current) => Object.fromEntries(Object.entries(current).filter(([id]) => !acceptedIds.has(id))))
       const successfulCount = results.filter((result) => result.success).length
       showBulkWorkflowActionResult(action, successfulCount, targetDeviceIds.length)
     } catch (error) {
