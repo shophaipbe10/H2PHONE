@@ -2,6 +2,7 @@
   "name": "phonefarm-web",
   "private": true,
   "version": "0.0.0",
+  "packageManager": "yarn@1.22.22",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,6 +13,7 @@
   "dependencies": {
     "@ant-design/icons": "^6.2.5",
     "@ant-design/v5-patch-for-react-19": "^1.0.3",
+    "@dnd-kit/react": "^0.5.3",
     "@microsoft/signalr": "^10.0.0",
     "@reduxjs/toolkit": "^2.12.0",
     "@xyflow/react": "^12.11.0",

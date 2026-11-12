@@ -132,15 +132,9 @@ namespace H2PHONE.Core.Database
 
         private static void SeedWorkflowFolders(SQLiteConnection connection, SQLiteTransaction transaction)
         {
-            using SQLiteCommand countCommand = new(
-                "SELECT COUNT(*) FROM workflow_folder", connection, transaction);
-            if (Convert.ToInt32(countCommand.ExecuteScalar()) == 0)
-                Execute(connection, transaction, @"
-                INSERT INTO workflow_folder (id, name, sort_order) VALUES
-                    ('main', 'Luồng chính', 0),
-                    ('sub', 'Luồng phụ', 1),
-                    ('system', 'Luồng hệ thống', 2),
-                    ('archive', 'Bản thử hoặc cũ', 3);");
+            Execute(connection, transaction, @"
+                INSERT OR IGNORE INTO workflow_folder (id, name, sort_order)
+                VALUES ('', 'Chưa xếp', -1);");
 
         }
 

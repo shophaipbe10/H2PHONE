@@ -1,6 +1,7 @@
-import { useState, type DragEvent } from 'react'
+import { useState, type Ref } from 'react'
+import { DragDropProvider, useDraggable, useDroppable } from '@dnd-kit/react'
 import { Dropdown, message, Modal } from 'antd'
-import { CloseOutlined, DeleteOutlined, EditOutlined, FolderOutlined, MoreOutlined, PlusOutlined, RightOutlined } from '@ant-design/icons'
+import { CloseOutlined, DeleteOutlined, EditOutlined, FolderOutlined, HolderOutlined, MoreOutlined, PlusOutlined, RightOutlined } from '@ant-design/icons'
 import ActionButton from '@/components/ActionButton'
 import FloatingField from '@/components/FloatingField'
 import { STYLES } from '@/components/FloatingField/floating-presets'
@@ -24,13 +25,18 @@ type Props = {
   onClose?: () => void
 }
 
-const setWorkflowDragPreview = (event: DragEvent<HTMLElement>, name: string) => {
-  const preview = document.createElement('div')
-  preview.textContent = name
-  preview.style.cssText = 'position:fixed;top:0;left:0;z-index:9999;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:7px 12px;border:1px solid #60a5fa;border-radius:8px;background:#eff6ff;color:#1e40af;font:600 14px sans-serif;pointer-events:none;box-shadow:none;'
-  document.body.appendChild(preview)
-  event.dataTransfer.setDragImage(preview, 12, 16)
-  window.setTimeout(() => preview.remove(), 0)
+type DragItem = { kind: 'folder' | 'workflow'; id: string }
+
+function FolderDropRow({ id, children }: { id: string; children: (handleRef: Ref<HTMLButtonElement>) => React.ReactNode }) {
+  const { ref: dragRef, handleRef, isDragging } = useDraggable({ id: `folder:${id}`, data: { kind: 'folder', id } satisfies DragItem })
+  const { ref: dropRef, isDropTarget } = useDroppable({ id: `folder:${id}`, data: { kind: 'folder', id } satisfies DragItem })
+  return <div ref={(element) => { dragRef(element); dropRef(element) }} className={`flex items-center overflow-hidden rounded-lg border transition-colors ${isDragging ? 'opacity-60' : ''} ${isDropTarget ? 'border-blue-500 bg-blue-100 ring-1 ring-inset ring-blue-500' : 'border-transparent hover:border-blue-100 hover:bg-blue-50'}`}>{children(handleRef as Ref<HTMLButtonElement>)}</div>
+}
+
+function WorkflowDropRow({ id, selected, children }: { id: string; selected: boolean; children: (handleRef: Ref<HTMLButtonElement>) => React.ReactNode }) {
+  const { ref: dragRef, handleRef, isDragging } = useDraggable({ id: `workflow:${id}`, data: { kind: 'workflow', id } satisfies DragItem })
+  const { ref: dropRef, isDropTarget } = useDroppable({ id: `workflow:${id}`, data: { kind: 'workflow', id } satisfies DragItem, accept: (source) => source.data?.kind === 'workflow' })
+  return <div ref={(element) => { dragRef(element); dropRef(element) }} className={`group ml-5 flex items-center rounded-lg border px-2 py-1.5 text-sm transition-colors ${isDragging ? 'opacity-60' : ''} ${isDropTarget ? 'border-blue-500 bg-blue-100 ring-2 ring-inset ring-blue-500' : selected ? 'border-blue-400 bg-blue-50 font-semibold text-blue-800 shadow-sm' : 'border-transparent hover:border-blue-100 hover:bg-slate-50'}`}>{children(handleRef as Ref<HTMLButtonElement>)}</div>
 }
 
 export default function WorkflowFolderManager({ folders, workflows, selectedWorkflowId, onOpenWorkflow, onClose }: Props) {
@@ -39,9 +45,6 @@ export default function WorkflowFolderManager({ folders, workflows, selectedWork
   const [newFolderName, setNewFolderName] = useState('')
   const [editingFolderId, setEditingFolderId] = useState<string | null>(null)
   const [renameValue, setRenameValue] = useState('')
-  const [dropTargetId, setDropTargetId] = useState<string | null>(null)
-  const [dropWorkflowId, setDropWorkflowId] = useState<string | null>(null)
-  const [dropAfter, setDropAfter] = useState(false)
   const [createFolder, { isLoading: creating }] = useCreateWorkflowFolderMutation()
   const [renameFolder, { isLoading: renaming }] = useRenameWorkflowFolderMutation()
   const [deleteFolder] = useDeleteWorkflowFolderMutation()
@@ -49,7 +52,7 @@ export default function WorkflowFolderManager({ folders, workflows, selectedWork
   const [reorderFolders] = useReorderWorkflowFoldersMutation()
   const [reorderWorkflows] = useReorderWorkflowsMutation()
   const { confirmDelete } = useDeleteConfirmAction()
-  const allFolders = [{ id: '', name: 'Chưa xếp', sortOrder: -1 }, ...folders]
+  const allFolders = folders
 
   const toggleFolder = (folderId: string) => {
     setExpandedFolders((current) => {
@@ -109,7 +112,7 @@ export default function WorkflowFolderManager({ folders, workflows, selectedWork
   }
 
   const handleReorderFolder = async (sourceId: string, targetId: string, after: boolean) => {
-    if (!sourceId || sourceId === targetId) return
+    if (sourceId === targetId) return
     const ids = folders.map((folder) => folder.id).filter((id) => id !== sourceId)
     const targetIndex = ids.indexOf(targetId)
     if (targetIndex < 0) return
@@ -148,6 +151,22 @@ export default function WorkflowFolderManager({ folders, workflows, selectedWork
         </div>
       </div>
 
+      <DragDropProvider onDragEnd={(event) => {
+        if (event.canceled) return
+        const source = event.operation.source?.data as DragItem | undefined
+        const target = event.operation.target?.data as DragItem | undefined
+        if (!source || !target) return
+        const element = event.operation.target?.element
+        const after = element && event.nativeEvent instanceof PointerEvent
+          ? event.nativeEvent.clientY > element.getBoundingClientRect().top + element.getBoundingClientRect().height / 2
+          : false
+        if (source.kind === 'folder' && target.kind === 'folder') void handleReorderFolder(source.id, target.id, after)
+        if (source.kind === 'workflow' && target.kind === 'folder') void handleMove(source.id, target.id)
+        if (source.kind === 'workflow' && target.kind === 'workflow') {
+          const workflow = workflows.find((item) => item.id === target.id)
+          if (workflow) void handleReorderWorkflow(source.id, target.id, workflow.folderId || '', after)
+        }
+      }}>
       <div className="min-h-0 flex-1 overflow-y-auto p-2.5">
         {allFolders.map((folder) => {
           const folderWorkflows = workflows
@@ -156,30 +175,8 @@ export default function WorkflowFolderManager({ folders, workflows, selectedWork
           const isExpanded = expandedFolders.has(folder.id)
           return (
             <div key={folder.id || 'unfiled'} className="mb-1.5">
-              <div
-                draggable={folder.id !== ''}
-                onDragStart={(event) => {
-                  if (!folder.id) return
-                  event.dataTransfer.effectAllowed = 'move'
-                  event.dataTransfer.setData('application/x-h2phone-folder', folder.id)
-                }}
-                onDragOver={(event) => {
-                  if (event.dataTransfer.types.includes('application/x-h2phone-folder') && !folder.id) return
-                  event.preventDefault()
-                  setDropTargetId(folder.id)
-                  setDropAfter(event.clientY > event.currentTarget.getBoundingClientRect().top + event.currentTarget.clientHeight / 2)
-                }}
-                onDragLeave={() => setDropTargetId(null)}
-                onDrop={(event) => {
-                  event.preventDefault()
-                  setDropTargetId(null)
-                  const workflowId = event.dataTransfer.getData('application/x-h2phone-workflow')
-                  if (workflowId) void handleMove(workflowId, folder.id)
-                  const sourceFolderId = event.dataTransfer.getData('application/x-h2phone-folder')
-                  if (sourceFolderId) void handleReorderFolder(sourceFolderId, folder.id, event.clientY > event.currentTarget.getBoundingClientRect().top + event.currentTarget.clientHeight / 2)
-                }}
-                className={`flex items-center overflow-hidden rounded-lg border transition-colors ${dropTargetId === folder.id ? 'border-blue-500 bg-blue-100 ring-1 ring-inset ring-blue-500' : 'border-transparent hover:border-blue-100 hover:bg-blue-50'}`}
-              >
+              <FolderDropRow id={folder.id}>{(handleRef) => <>
+                <button ref={handleRef} type="button" aria-label={`Kéo sắp xếp thư mục ${folder.name}`} title="Kéo sắp xếp thư mục" className="flex h-9 w-7 shrink-0 touch-none cursor-grab items-center justify-center text-slate-400 hover:text-blue-600 active:cursor-grabbing"><HolderOutlined /></button>
                 <button
                   type="button"
                   onClick={() => toggleFolder(folder.id)}
@@ -195,50 +192,27 @@ export default function WorkflowFolderManager({ folders, workflows, selectedWork
                     trigger={['click']}
                     menu={{ items: [
                       { key: 'rename', label: 'Đổi tên', onClick: () => { setEditingFolderId(folder.id); setRenameValue(folder.name) } },
-                      ...(folder.id === 'main' ? [] : [{ key: 'delete', label: 'Xóa thư mục', icon: <DeleteOutlined />, onClick: () => handleDelete(folder) }]),
+                      { key: 'delete', label: 'Xóa thư mục', icon: <DeleteOutlined />, onClick: () => handleDelete(folder) },
                     ] }}
                   >
                     <button type="button" aria-label={`Tùy chọn thư mục ${folder.name}`} className="px-2 py-2 text-[var(--text-tertiary)] hover:text-blue-600"><MoreOutlined /></button>
                   </Dropdown>
                 )}
-              </div>
+              </>}</FolderDropRow>
 
               {isExpanded && folderWorkflows.map((workflow) => (
-                <div
-                  key={workflow.id}
-                  draggable
-                  onDragStart={(event) => {
-                    event.stopPropagation()
-                    setWorkflowDragPreview(event, workflow.name)
-                    event.dataTransfer.effectAllowed = 'move'
-                    event.dataTransfer.setData('application/x-h2phone-workflow', workflow.id)
-                  }}
-                  onDragOver={(event) => {
-                    if (!event.dataTransfer.types.includes('application/x-h2phone-workflow')) return
-                    event.preventDefault()
-                    event.stopPropagation()
-                    setDropWorkflowId(workflow.id)
-                    setDropAfter(event.clientY > event.currentTarget.getBoundingClientRect().top + event.currentTarget.clientHeight / 2)
-                  }}
-                  onDragLeave={() => setDropWorkflowId(null)}
-                  onDrop={(event) => {
-                    event.preventDefault()
-                    event.stopPropagation()
-                    setDropWorkflowId(null)
-                    const sourceId = event.dataTransfer.getData('application/x-h2phone-workflow')
-                    if (sourceId) void handleReorderWorkflow(sourceId, workflow.id, folder.id, event.clientY > event.currentTarget.getBoundingClientRect().top + event.currentTarget.clientHeight / 2)
-                  }}
-                  className={`group ml-5 flex items-center rounded-lg border px-2 py-1.5 text-sm transition-colors ${dropWorkflowId === workflow.id ? `border-blue-500 bg-blue-100 ${dropAfter ? 'border-b-2' : 'border-t-2'}` : selectedWorkflowId === workflow.id ? 'border-blue-400 bg-blue-50 font-semibold text-blue-800 shadow-sm' : 'border-transparent hover:border-blue-100 hover:bg-slate-50'}`}
-                >
+                <WorkflowDropRow key={workflow.id} id={workflow.id} selected={selectedWorkflowId === workflow.id}>{(handleRef) => <>
+                  <button ref={handleRef} type="button" aria-label={`Kéo sắp xếp luồng ${workflow.name}`} title="Kéo sắp xếp luồng" className="mr-1 flex h-7 w-5 shrink-0 touch-none cursor-grab items-center justify-center text-slate-400 hover:text-blue-600 active:cursor-grabbing"><HolderOutlined /></button>
                   <button type="button" className={`min-w-0 flex-1 truncate text-left ${selectedWorkflowId === workflow.id ? 'text-blue-800' : 'text-[var(--text-primary)]'}`} title={workflow.name} onClick={() => { onOpenWorkflow(workflow.id); onClose?.() }}>
                     {workflow.name}
                   </button>
-                </div>
+                </>}</WorkflowDropRow>
               ))}
             </div>
           )
         })}
       </div>
+      </DragDropProvider>
       <Modal
         rootClassName="workflow-folder-editor-modal"
         open={createOpen || editingFolderId !== null}

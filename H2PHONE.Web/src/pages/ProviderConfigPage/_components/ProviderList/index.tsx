@@ -1,6 +1,8 @@
 'use client'
 
 import { useState } from 'react'
+import { DragDropProvider } from '@dnd-kit/react'
+import { isSortable, useSortable } from '@dnd-kit/react/sortable'
 import ActionButton from '@/components/ActionButton'
 import Badge from '@/components/Badge'
 import FloatingField from '@/components/FloatingField'
@@ -28,23 +30,16 @@ type ProviderFieldsProps = {
   fieldName: number
   index: number
   onRemove: () => void
-  onDragStart: (event: React.DragEvent<HTMLButtonElement>) => void
-  onDragEnd: () => void
   onMove: (direction: -1 | 1) => void
+  handleRef: React.Ref<HTMLButtonElement>
 }
 
 type RemoveListItem = (index: number | number[]) => void
 
 export default function ProviderList({ title, description, type, onReorder }: Props) {
   const form = Form.useFormInstance<ProviderConfig>()
-  const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
-  const [dropIndex, setDropIndex] = useState<number | null>(null)
   const handleRemoveProvider = (fieldName: number, remove: RemoveListItem) => {
     remove(fieldName)
-  }
-  const clearDrag = () => {
-    setDraggedIndex(null)
-    setDropIndex(null)
   }
   const reorderProviders = (from: number, to: number, move: (from: number, to: number) => void) => {
     const providers = form.getFieldValue([type, 'providers']) as ProviderConfig[typeof type]['providers'] | undefined
@@ -85,38 +80,30 @@ export default function ProviderList({ title, description, type, onReorder }: Pr
                 Chưa có provider nào được cấu hình
               </div>
             ) : (
-              <div className="flex flex-col gap-5">
-                {fields.map((field, index) => (
-                  <div
-                    key={field.key}
-                    className={dropIndex === index && draggedIndex !== index ? 'rounded-2xl ring-2 ring-blue-500 ring-offset-2' : ''}
-                    onDragOver={(event) => {
-                      if (draggedIndex === null) return
-                      event.preventDefault()
-                      setDropIndex(index)
-                    }}
-                    onDrop={(event) => {
-                      event.preventDefault()
-                      if (draggedIndex !== null) reorderProviders(draggedIndex, index, move)
-                      clearDrag()
-                    }}
-                  >
-                    <ProviderFields
-                      type={type}
-                      fieldName={field.name}
-                      index={index}
-                      onRemove={() => handleRemoveProvider(field.name, remove)}
-                      onDragStart={(event) => {
-                        event.dataTransfer.effectAllowed = 'move'
-                        event.dataTransfer.setData('text/plain', String(index))
-                        setDraggedIndex(index)
-                      }}
-                      onDragEnd={clearDrag}
-                      onMove={(direction) => reorderProviders(index, index + direction, move)}
-                    />
-                  </div>
-                ))}
-              </div>
+              <DragDropProvider
+                onDragEnd={(event) => {
+                  if (event.canceled) return
+                  const { source } = event.operation
+                  if (isSortable(source)) reorderProviders(source.initialIndex, source.index, move)
+                }}
+              >
+                <div className="flex flex-col gap-5">
+                  {fields.map((field, index) => (
+                    <SortableProviderCard key={field.key} id={`${type}-${field.key}`} index={index} type={type}>
+                      {(handleRef) => (
+                        <ProviderFields
+                          type={type}
+                          fieldName={field.name}
+                          index={index}
+                          onRemove={() => handleRemoveProvider(field.name, remove)}
+                          onMove={(direction) => reorderProviders(index, index + direction, move)}
+                          handleRef={handleRef}
+                        />
+                      )}
+                    </SortableProviderCard>
+                  ))}
+                </div>
+              </DragDropProvider>
             )}
           </div>
         )}
@@ -125,14 +112,22 @@ export default function ProviderList({ title, description, type, onReorder }: Pr
   )
 }
 
-function ProviderFields({ type, fieldName, index, onRemove, onDragStart, onDragEnd, onMove }: ProviderFieldsProps) {
+function SortableProviderCard({ id, index, type, children }: { id: string; index: number; type: ProviderConfigTabKey; children: (handleRef: React.Ref<HTMLButtonElement>) => React.ReactNode }) {
+  const { ref, handleRef, isDragging, isDropTarget } = useSortable({ id, index, group: type })
+  return (
+    <div ref={ref} className={`${isDragging ? 'relative z-10 opacity-90' : ''} ${isDropTarget ? 'rounded-2xl ring-2 ring-blue-500 ring-offset-2' : ''}`}>
+      {children(handleRef as React.Ref<HTMLButtonElement>)}
+    </div>
+  )
+}
+
+function ProviderFields({ type, fieldName, index, onRemove, onMove, handleRef }: ProviderFieldsProps) {
   const form = Form.useFormInstance<ProviderConfig>()
   const { confirmDelete } = useDeleteConfirmAction()
   const [expanded, setExpanded] = useState(false)
 
   const providerName = Form.useWatch([type, 'providers', fieldName, 'name'], form)
   const providerEnabled = Form.useWatch([type, 'providers', fieldName, 'enabled'], form)
-  const providerPriority = Form.useWatch([type, 'providers', fieldName, 'priority'], form)
 
   return (
     <>
@@ -144,17 +139,15 @@ function ProviderFields({ type, fieldName, index, onRemove, onDragStart, onDragE
             <div className="flex min-w-0 items-center gap-2">
             <button
               type="button"
-              draggable
-              onDragStart={onDragStart}
-              onDragEnd={onDragEnd}
+              ref={handleRef}
               onKeyDown={(event) => {
                 if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
                 event.preventDefault()
                 onMove(event.key === 'ArrowUp' ? -1 : 1)
               }}
               aria-label={`Kéo sắp xếp ${providerName || `${type.toUpperCase()} Provider ${index + 1}`}; dùng phím lên hoặc xuống`}
-              title="Kéo để sắp xếp ưu tiên"
-              className="flex h-8 w-8 shrink-0 cursor-grab items-center justify-center rounded-lg text-slate-500 hover:bg-blue-50 hover:text-blue-600 active:cursor-grabbing"
+              title="Kéo cả thẻ để sắp xếp vị trí"
+              className="flex h-8 w-8 shrink-0 touch-none cursor-grab items-center justify-center rounded-lg text-slate-500 hover:bg-blue-50 hover:text-blue-600 active:cursor-grabbing"
             >
               <HolderOutlined />
             </button>
@@ -165,7 +158,6 @@ function ProviderFields({ type, fieldName, index, onRemove, onDragStart, onDragE
               className="flex min-w-0 items-center gap-3 text-left"
             >
               <Badge tone={providerEnabled ? 'success' : 'default'}>{providerEnabled ? 'Đang bật' : 'Đã tắt'}</Badge>
-              <Badge tone="blue">Ưu tiên: {providerPriority ?? 0}</Badge>
 
               <span className="min-w-0 truncate font-semibold text-[var(--text-primary)]">
                 {providerName || `${type.toUpperCase()} Provider ${index + 1}`}
@@ -206,7 +198,7 @@ function ProviderFields({ type, fieldName, index, onRemove, onDragStart, onDragE
           {expanded && (
             <div className="flex flex-col gap-4">
               <ConfigSection title="Thông tin provider">
-                <div className={`grid grid-cols-1 gap-4 md:grid-cols-2 ${type === 'proxy' ? 'xl:grid-cols-3' : 'xl:grid-cols-4'}`}>
+                <div className={`grid grid-cols-1 gap-4 md:grid-cols-2 ${type === 'proxy' ? 'xl:grid-cols-2' : 'xl:grid-cols-3'}`}>
                   <FloatingField
                     name={[fieldName, 'name']}
                     watchName={[type, 'providers', fieldName, 'name']}
@@ -230,15 +222,6 @@ function ProviderFields({ type, fieldName, index, onRemove, onDragStart, onDragE
                     />
                   )}
 
-                  <FloatingField
-                    name={[fieldName, 'priority']}
-                    label="Priority"
-                    type="number"
-                    required
-                    style={STYLES.DEFAULT}
-                    config={{ number: { min: 0 } }}
-                    watchName={[type, 'providers', fieldName, 'priority']}
-                  />
                 </div>
               </ConfigSection>
 

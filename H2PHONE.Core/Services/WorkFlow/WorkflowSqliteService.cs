@@ -329,7 +329,7 @@ namespace H2PHONE.Core.Services.WorkFlow
 
         public async Task<bool> DeleteFolderAsync(string id)
         {
-            if (id == "main") throw new ArgumentException("Không thể xóa thư mục Luồng chính");
+            if (id == "") throw new ArgumentException("Không thể xóa thư mục Chưa xếp");
             await _lock.WaitAsync();
             try
             {

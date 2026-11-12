@@ -7,7 +7,7 @@ export const getGroupedWorkflowOptions = (
   const folderById = new Map(folders.map((folder) => [folder.id, folder]))
   return workflows
     .map((workflow) => {
-      const folder = workflow.folderId ? folderById.get(workflow.folderId) : undefined
+      const folder = folderById.get(workflow.folderId || '')
       return {
         label: workflow.name,
         value: workflow.id,
