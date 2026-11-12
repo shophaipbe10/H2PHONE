@@ -6,7 +6,7 @@ import Badge from '@/components/Badge'
 import FloatingField from '@/components/FloatingField'
 import HiddenFormField from '@/components/FloatingField/components/HiddenFormField'
 import { STYLES } from '@/components/FloatingField/floating-presets'
-import type { ProviderApiKey, ProviderConfig, ProviderConfigTabKey } from '@/types/providerConfig.type'
+import type { BaseProvider, ProviderApiKey, ProviderConfig, ProviderConfigTabKey } from '@/types/providerConfig.type'
 import { DeleteOutlined, DownOutlined, HolderOutlined, PlusOutlined, SettingOutlined } from '@ant-design/icons'
 import { Button, Card, Divider, Form, Switch, Tooltip, message } from 'antd'
 import { createProviderApiKey, createProviderByType } from '../../providerConfig.factory'
@@ -14,6 +14,7 @@ import { ConfigSection, GmailProviderFields, PhoneProviderFields, ProviderGetMeF
 import { useDeleteConfirmAction } from '@/hooks/useDeleteConfirmAction'
 import { useGetDevicesQuery } from '@/services/devices.service'
 import { getDeviceKey } from '@/utils/device'
+import { reorderProviders as reorderProviderPriorities } from './reorderProviders'
 
 type Props = {
   title: string
@@ -47,8 +48,9 @@ export default function ProviderList({ title, description, type }: Props) {
   const reorderProviders = (from: number, to: number, move: (from: number, to: number) => void) => {
     const providers = form.getFieldValue([type, 'providers']) as ProviderConfig[typeof type]['providers'] | undefined
     if (!providers || from === to || from < 0 || to < 0 || from >= providers.length || to >= providers.length) return
+    const reordered = reorderProviderPriorities(providers as BaseProvider[], from, to)
     move(from, to)
-    providers.forEach((_, index) => form.setFieldValue([type, 'providers', index, 'priority'], index))
+    form.setFieldValue([type, 'providers'], reordered)
   }
 
   return (
