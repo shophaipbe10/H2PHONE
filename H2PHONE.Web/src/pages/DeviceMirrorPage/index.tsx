@@ -30,7 +30,7 @@ const defaultDisplaySettings: DeviceMirrorDisplaySettings = {
   deviceCodeVisible: true,
   deviceIdVisible: true,
   runningCodeVisible: true,
-  groupByWorkflow: false,
+  groupByWorkflow: true,
   screenGap: 16,
   smallScreenLayout: 'auto',
   fixedColumns: 4,
