@@ -36,6 +36,19 @@ type Props = {
   onOpenLogs: () => void
 }
 
+const WORKFLOW_NAME_COLORS = [
+  'text-blue-700',
+  'text-violet-700',
+  'text-emerald-700',
+  'text-rose-700',
+  'text-amber-800',
+  'text-cyan-800',
+  'text-fuchsia-700',
+  'text-teal-800',
+  'text-indigo-700',
+  'text-orange-800',
+] as const
+
 export default function DevicesTab({
   devices,
   selectedDevices,
@@ -62,6 +75,10 @@ export default function DevicesTab({
   const gracefulStopDeviceSet = useMemo(() => new Set(gracefulStopDeviceIds), [gracefulStopDeviceIds])
   const namedCycleRuleDeviceSet = useMemo(() => new Set(namedCycleRuleDeviceIds), [namedCycleRuleDeviceIds])
   const pendingImmediateStopDeviceSet = useMemo(() => new Set(pendingImmediateStopDeviceIds), [pendingImmediateStopDeviceIds])
+  const workflowNameColors = useMemo(() => {
+    const names = [...new Set(Object.values(runningWorkflowNames))].sort((first, second) => first.localeCompare(second, 'vi'))
+    return new Map(names.map((name, index) => [name, WORKFLOW_NAME_COLORS[index % WORKFLOW_NAME_COLORS.length]]))
+  }, [runningWorkflowNames])
   const allSelected = deviceIds.length > 0 && deviceIds.every((deviceId) => selectedDeviceSet.has(deviceId))
 
   return (
@@ -177,7 +194,7 @@ export default function DevicesTab({
               />
               <span className="w-6 text-sm font-semibold text-blue-700">{String(index + 1).padStart(2, '0')}</span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-base font-semibold text-[var(--text-primary)]">
+                <span className={`block truncate text-base font-semibold ${isRunning && workflowName ? workflowNameColors.get(workflowName) : 'text-[var(--text-primary)]'}`}>
                   {device.model || device.Model || serial}
                 </span>
                 {isRunning && device.descriptionStatus && (
