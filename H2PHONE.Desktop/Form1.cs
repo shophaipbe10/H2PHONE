@@ -316,14 +316,29 @@ public partial class Form1 : Form
                 int? runningWorkflowCount = await _serverService
                     .GetRunningWorkflowCountAsync();
 
-                if (runningWorkflowCount > 0)
+                if (runningWorkflowCount is null or > 0)
                 {
                     string message = JsonSerializer.Serialize(new
                     {
                         type = "confirm-app-close",
-                        runningWorkflowCount
+                        runningWorkflowCount = runningWorkflowCount ?? -1
                     });
-                    _webView.CoreWebView2?.PostWebMessageAsJson(message);
+                    if (_webView.CoreWebView2 is null)
+                    {
+                        DialogResult result = MessageBox.Show(
+                            "Không kiểm tra được workflow đang chạy. Tắt H2PHONE có thể dừng các workflow. Bạn vẫn muốn tắt?",
+                            "Xác nhận tắt H2PHONE",
+                            MessageBoxButtons.YesNo,
+                            MessageBoxIcon.Warning
+                        );
+                        if (result == DialogResult.Yes)
+                        {
+                            _closeConfirmed = true;
+                            BeginInvoke(Close);
+                        }
+                        return;
+                    }
+                    _webView.CoreWebView2.PostWebMessageAsJson(message);
                     return;
                 }
 

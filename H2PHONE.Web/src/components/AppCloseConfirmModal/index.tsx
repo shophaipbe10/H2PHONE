@@ -74,9 +74,13 @@ export default function AppCloseConfirmModal({
     >
       <div className="bg-slate-50 px-5 py-5">
         <section className="flex flex-col gap-3 rounded-2xl border border-[#AAD6FF] bg-white p-4 text-sm leading-6 text-[var(--text-secondary)] shadow-[0px_4px_4px_0px_#ACC9FF99]">
-          <p className="m-0">
-            Đang có <strong className="text-red-600">{runningWorkflowCount} thiết bị</strong> chạy workflow.
-          </p>
+          {runningWorkflowCount < 0 ? (
+            <p className="m-0">Không kiểm tra được số workflow đang chạy.</p>
+          ) : (
+            <p className="m-0">
+              Đang có <strong className="text-red-600">{runningWorkflowCount} thiết bị</strong> chạy workflow.
+            </p>
+          )}
           <p className="m-0">Tắt H2PHONE sẽ dừng toàn bộ workflow đang chạy. Bạn vẫn muốn tắt?</p>
         </section>
       </div>

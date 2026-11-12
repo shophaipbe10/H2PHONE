@@ -8,7 +8,7 @@ public sealed class ServerProcessService : IDisposable
 
     private readonly HttpClient _httpClient = new()
     {
-        Timeout = TimeSpan.FromSeconds(1)
+        Timeout = TimeSpan.FromSeconds(5)
     };
 
     private Process? _serverProcess;
@@ -28,6 +28,10 @@ public sealed class ServerProcessService : IDisposable
             return deviceIds?.Length ?? 0;
         }
         catch (HttpRequestException)
+        {
+            return null;
+        }
+        catch (System.Text.Json.JsonException)
         {
             return null;
         }

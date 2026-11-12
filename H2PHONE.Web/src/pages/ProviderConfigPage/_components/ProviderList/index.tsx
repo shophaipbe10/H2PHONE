@@ -29,6 +29,8 @@ type ProviderFieldsProps = {
   type: ProviderConfigTabKey
   fieldName: number
   index: number
+  providerName?: string
+  providerEnabled?: boolean
   onRemove: () => void
   onMove: (direction: -1 | 1) => void
   handleRef: React.Ref<HTMLButtonElement>
@@ -95,6 +97,8 @@ export default function ProviderList({ title, description, type, onReorder }: Pr
                           type={type}
                           fieldName={field.name}
                           index={index}
+                          providerName={form.getFieldValue([type, 'providers', field.name, 'name'])}
+                          providerEnabled={form.getFieldValue([type, 'providers', field.name, 'enabled'])}
                           onRemove={() => handleRemoveProvider(field.name, remove)}
                           onMove={(direction) => reorderProviders(index, index + direction, move)}
                           handleRef={handleRef}
@@ -121,13 +125,11 @@ function SortableProviderCard({ id, index, type, children }: { id: string; index
   )
 }
 
-function ProviderFields({ type, fieldName, index, onRemove, onMove, handleRef }: ProviderFieldsProps) {
+function ProviderFields({ type, fieldName, index, providerName, providerEnabled, onRemove, onMove, handleRef }: ProviderFieldsProps) {
   const form = Form.useFormInstance<ProviderConfig>()
   const { confirmDelete } = useDeleteConfirmAction()
   const [expanded, setExpanded] = useState(false)
 
-  const providerName = Form.useWatch([type, 'providers', fieldName, 'name'], form)
-  const providerEnabled = Form.useWatch([type, 'providers', fieldName, 'enabled'], form)
 
   return (
     <>
@@ -159,9 +161,13 @@ function ProviderFields({ type, fieldName, index, onRemove, onMove, handleRef }:
             >
               <Badge tone={providerEnabled ? 'success' : 'default'}>{providerEnabled ? 'Đang bật' : 'Đã tắt'}</Badge>
 
-              <span className="min-w-0 truncate font-semibold text-[var(--text-primary)]">
-                {providerName || `${type.toUpperCase()} Provider ${index + 1}`}
-              </span>
+              <Form.Item noStyle shouldUpdate>
+                {({ getFieldValue }) => (
+                  <span className="min-w-0 truncate font-semibold text-[var(--text-primary)]">
+                    {getFieldValue([type, 'providers', fieldName, 'name']) || providerName || `${type.toUpperCase()} Provider ${index + 1}`}
+                  </span>
+                )}
+              </Form.Item>
               <DownOutlined
                 className={`shrink-0 text-xs text-[var(--theme-primary)] transition-transform ${expanded ? 'rotate-180' : ''}`}
               />
