@@ -146,24 +146,30 @@ namespace H2PHONE.Core.Services.Notifications
             string linkCode,
             string sourceDate,
             int selectedPercent,
-            int processed,
-            int total,
-            int succeeded,
-            int failed,
+            IReadOnlyCollection<(string Code, int Processed, int Total)> linkProgress,
             CancellationToken cancellationToken = default
         )
         {
             string date = DateOnly.ParseExact(sourceDate, "yyyy-MM-dd").ToString("dd/MM/yyyy");
-            string message = string.Join(Environment.NewLine,
+            int totalProcessed = linkProgress.Sum(item => item.Processed);
+            int totalSelected = linkProgress.Sum(item => item.Total);
+            List<string> lines =
             [
                 "📊 H2 PHONE - Tiến độ AUTO LOGIN",
-                $"Link: {linkCode}",
+                $"Link vừa chạy: {linkCode}",
                 $"Ngày tài khoản: {date}",
                 $"Tỷ lệ đã chọn: {selectedPercent}%",
-                $"Đã chạy: {processed} / {total} ({processed * 100.0 / total:0.#}%)",
-                $"Thành công: {succeeded} | Thất bại: {failed}",
+                "Thống kê toàn bộ link:"
+            ];
+            lines.AddRange(linkProgress.Select(item =>
+                $"• {item.Code}: {item.Processed} / {item.Total} " +
+                $"({(item.Total == 0 ? 0 : item.Processed * 100.0 / item.Total):0.#}%)"));
+            lines.AddRange(
+            [
+                $"Tổng tất cả link: {totalProcessed} / {totalSelected} ({totalProcessed * 100.0 / totalSelected:0.#}%)",
                 $"Thời gian: {FormatTelegramTime()}"
             ]);
+            string message = string.Join(Environment.NewLine, lines);
             return SendMessageAsync(message, QuotaStatisticsChatId, cancellationToken);
         }
 
