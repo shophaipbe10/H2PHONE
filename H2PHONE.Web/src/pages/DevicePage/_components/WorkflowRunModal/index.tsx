@@ -5,6 +5,7 @@ import Badge from '@/components/Badge'
 import FloatingField from '@/components/FloatingField'
 import { STYLES } from '@/components/FloatingField/floating-presets'
 import { useEffect, type RefObject } from 'react'
+import dayjs from 'dayjs'
 
 type WorkflowOption = {
   label: string
@@ -41,7 +42,10 @@ export default function WorkflowRunModal({
   onClose,
 }: Props) {
   useEffect(() => {
-    if (open && isAutoLoginWorkflow && form.getFieldValue('loginPercent') == null)
+    if (!open || !isAutoLoginWorkflow) return
+    if (form.getFieldValue('loginDate') == null)
+      form.setFieldValue('loginDate', dayjs().subtract(1, 'day'))
+    if (form.getFieldValue('loginPercent') == null)
       form.setFieldValue('loginPercent', 50)
   }, [form, open, isAutoLoginWorkflow])
   return (
