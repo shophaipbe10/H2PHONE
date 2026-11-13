@@ -7,8 +7,10 @@ export function isAutoLoginWorkflow(
   folders: ReadonlyArray<WorkflowFolderItem>,
 ): boolean {
   const workflow = workflows.find((item) => item.id === workflowId)
-  return Boolean(workflow && folders.some((folder) =>
-    folder.id === workflow.folderId && folder.name.trim().toUpperCase() === 'AUTO LOGIN'))
+  return Boolean(workflow
+    && workflow.nodes.some((node) => node.type === 'workflow_cycle')
+    && folders.some((folder) =>
+      folder.id === workflow.folderId && folder.name.trim().toUpperCase() === 'AUTO LOGIN'))
 }
 
 export function getLoginRunOptions(values: { loginDate?: Dayjs }, enabled: boolean) {

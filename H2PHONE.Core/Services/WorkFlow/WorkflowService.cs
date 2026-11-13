@@ -224,31 +224,83 @@ namespace H2PHONE.Core.Services.WorkFlow
                 }
                 finally
                 {
-                    onDeviceFinished?.Invoke(deviceId);
+                    if (loginPlan == null)
+                        onDeviceFinished?.Invoke(deviceId);
                 }
             }
 
-            if (string.Equals(
+            bool isParallel = string.Equals(
                 request.RunMode,
                 "parallel",
                 StringComparison.OrdinalIgnoreCase
-            ))
+            );
+            DateTime loginRunDate = DateTime.Now.Date;
+            bool gracefulStopped = false;
+            try
             {
-                IEnumerable<Task<object>> tasks = request.DeviceIds.Select(RunOneDeviceAsync);
-
-                object[] parallelResults =
-                    await Task.WhenAll(tasks);
-
-                results.AddRange(parallelResults);
-            }
-            else
-            {
-                foreach (string deviceId in request.DeviceIds)
+                while (true)
                 {
-                    object result = await RunOneDeviceAsync(deviceId);
+                    results.Clear();
+                    if (isParallel)
+                    {
+                        IEnumerable<Task<object>> tasks = request.DeviceIds.Select(RunOneDeviceAsync);
 
-                    results.Add(result);
+                        object[] parallelResults = await Task.WhenAll(tasks);
+
+                        results.AddRange(parallelResults);
+                    }
+                    else
+                    {
+                        foreach (string deviceId in request.DeviceIds)
+                            results.Add(await RunOneDeviceAsync(deviceId));
+                    }
+
+                    gracefulStopped = request.DeviceIds.Any(_workflowCancellationService.ShouldStopAfterCurrentCycle);
+                    if (loginPlan == null || results.Any(result =>
+                        result.GetType().GetProperty("stopped")?.GetValue(result) is true) || gracefulStopped)
+                        break;
+
+                    if (onStatusChanged != null)
+                        foreach (string deviceId in request.DeviceIds)
+                            await onStatusChanged(deviceId, "AUTO LOGIN đang chờ sang ngày mới", null);
+                    while (DateTime.Now.Date == loginRunDate)
+                    {
+                        foreach (string deviceId in request.DeviceIds)
+                            _workflowCancellationService.GetToken(deviceId).ThrowIfCancellationRequested();
+                        if (request.DeviceIds.Any(_workflowCancellationService.ShouldStopAfterCurrentCycle))
+                            break;
+                        TimeSpan untilNextDay = loginRunDate.AddDays(1) - DateTime.Now;
+                        await Task.Delay(untilNextDay < TimeSpan.FromSeconds(30)
+                            ? untilNextDay : TimeSpan.FromSeconds(30));
+                    }
+                    if (request.DeviceIds.Any(_workflowCancellationService.ShouldStopAfterCurrentCycle))
+                    {
+                        gracefulStopped = true;
+                        break;
+                    }
+
+                    loginRunDate = DateTime.Now.Date;
+                    request.LoginDate = DateOnly.FromDateTime(loginRunDate.AddDays(-1)).ToString("yyyy-MM-dd");
+                    if (onStatusChanged != null)
+                        foreach (string deviceId in request.DeviceIds)
+                            await onStatusChanged(deviceId, $"AUTO LOGIN tiếp tục với tài khoản ngày {request.LoginDate}", null);
+                    loginPlan = await PrepareLoginJobsAsync(request, allowEmpty: true)
+                        ?? throw new InvalidOperationException("Không thể tạo danh sách Login cho ngày mới");
+                    loginJobs = loginPlan.Jobs;
+                    loginProgress = new LoginProgressState(loginPlan.Jobs.ToArray(), loginPlan.Codes,
+                        loginPlan.Selections, request.LoginDate);
                 }
+            }
+            catch (OperationCanceledException)
+            {
+                return new { success = false, hasError = false, stopped = true,
+                    message = "Đã dừng workflow", total = request.DeviceIds.Count, results };
+            }
+            finally
+            {
+                if (loginPlan != null)
+                    foreach (string deviceId in request.DeviceIds)
+                        onDeviceFinished?.Invoke(deviceId);
             }
 
             bool hasError = results.Any(result =>
@@ -260,7 +312,7 @@ namespace H2PHONE.Core.Services.WorkFlow
 
                 return value is true;
             });
-            bool stopped = results.Any(result =>
+            bool stopped = gracefulStopped || results.Any(result =>
             {
                 object? value = result.GetType().GetProperty("stopped")?.GetValue(result);
                 return value is true;
@@ -306,7 +358,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             request.Edges = workflow.Edges;
         }
 
-        private async Task<LoginWorkPlan?> PrepareLoginJobsAsync(RunWorkflowRequest request)
+        private async Task<LoginWorkPlan?> PrepareLoginJobsAsync(RunWorkflowRequest request, bool allowEmpty = false)
         {
             if (string.IsNullOrWhiteSpace(request.LoginDate)) return null;
             if (string.IsNullOrWhiteSpace(request.WorkflowId)) throw new ArgumentException("Login cần workflow đã lưu");
@@ -380,6 +432,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                     item.Account, item.Password, workflowId, request.LoginDate)).ToList();
                 if (linkJobs.Count > 0) jobsByLink.Add(linkJobs);
             }
+            if (jobsByLink.Count == 0 && allowEmpty)
+                return new LoginWorkPlan(new ConcurrentQueue<LoginWorkItem>(), configuredCodes, selections);
             if (jobsByLink.Count == 0)
                 throw new ArgumentException("Không có tài khoản phù hợp trong thống kê ngày đã chọn");
             IReadOnlyList<string> linkSchedule = await _linkQuotaService.BuildLoginLinkScheduleAsync(
