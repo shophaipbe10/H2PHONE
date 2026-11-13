@@ -97,11 +97,11 @@ namespace H2PHONE.Core.Services.WorkFlow
                         .Where(item => !existing.Contains(item.Account))
                         .OrderBy(_ => Random.Shared.Next())
                         .ToList();
-                    int nextMinimum = Math.Max(0, code.QuotaMin ?? code.Quota);
-                    int nextMaximum = Math.Max(nextMinimum, code.QuotaMax ?? code.Quota);
-                    int batchSize = link.PreparedRuns == 0
+                    bool mayFillTarget = link.PreparedRuns == 0 ||
+                        date == DateTime.Now.ToString("yyyy-MM-dd");
+                    int batchSize = mayFillTarget
                         ? Math.Max(0, link.Target - link.Accounts.Count)
-                        : Random.Shared.Next(nextMinimum, nextMaximum + 1);
+                        : 0;
                     foreach (SavedDataRecord record in eligible.Take(batchSize))
                         link.Accounts.Add(new LoginAccount
                         {
