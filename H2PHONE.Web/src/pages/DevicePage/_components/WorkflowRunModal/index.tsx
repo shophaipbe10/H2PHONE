@@ -44,7 +44,7 @@ export default function WorkflowRunModal({
   useEffect(() => {
     if (!open || !isAutoLoginWorkflow) return
     if (form.getFieldValue('loginDate') == null)
-      form.setFieldValue('loginDate', dayjs())
+      form.setFieldValue('loginDate', dayjs().subtract(1, 'day'))
   }, [form, open, isAutoLoginWorkflow])
   return (
     <Modal
