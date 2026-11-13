@@ -24,6 +24,31 @@ namespace H2PHONE.Core.Services.Notifications
             !string.IsNullOrWhiteSpace(SystemChatId) &&
             !string.IsNullOrWhiteSpace(QuotaStatisticsChatId);
 
+        public async Task SendProviderSwitchAsync(
+            string deviceId, string providerType, string api, string providerName,
+            int failedCalls, Exception error, IReadOnlyDictionary<string, object?> variables,
+            CancellationToken cancellationToken = default)
+        {
+            if (!IsConfigured) return;
+            string? workflowName = GetVariableText(variables, "workflowName");
+            string message = string.Join(Environment.NewLine, new[]
+            {
+                "H2 PHONE - Đổi Provider sau khi API lỗi",
+                $"Device: {deviceId}",
+                $"Flow: {workflowName ?? "--"}",
+                $"Loại: {providerType}",
+                $"Provider lỗi: {providerName}",
+                $"API: {api}",
+                $"Số lần lỗi liên tiếp: {failedCalls}",
+                $"Lỗi cuối: {error.Message}",
+                $"Thời gian: {FormatTelegramTime()}"
+            });
+            string endpoint = $"https://api.telegram.org/bot{BotToken.Trim()}/sendMessage";
+            using HttpResponseMessage response = await _httpClient.PostAsJsonAsync(
+                endpoint, new { chat_id = SystemChatId.Trim(), text = message }, cancellationToken);
+            response.EnsureSuccessStatusCode();
+        }
+
         public async Task SendNodeErrorAsync(
             string deviceId,
             WorkflowNodeRequest node,

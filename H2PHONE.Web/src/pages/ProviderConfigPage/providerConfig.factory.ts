@@ -22,6 +22,7 @@ export const createBaseProvider = (name = ''): BaseProvider => ({
   priority: 0,
   baseUrl: '',
   switchProviderWhenFailed: true,
+  failedCallsBeforeSwitch: 2,
   balanceEnabled: false,
   getBalanceMethod: 'GET',
   getBalanceUrl: '',
@@ -66,7 +67,6 @@ export const createGmailProvider = (name = ''): GmailProvider => ({
   getAccountDelaySeconds: 3,
   getOtpRetryPerProvider: 10,
   getOtpDelaySeconds: 5,
-  getOtpFailedCyclesBeforeSwitch: 1,
 })
 
 export const createPhoneProvider = (name = ''): PhoneProvider => ({
@@ -131,6 +131,7 @@ const normalizeBaseProvider = <T extends BaseProvider>(provider: T): T => ({
   getBalanceBody: provider.getBalanceBody ?? '',
   balanceResponsePath: provider.balanceResponsePath ?? 'data.balance',
   balanceCurrency: provider.balanceCurrency ?? 'VND',
+  failedCallsBeforeSwitch: provider.failedCallsBeforeSwitch ?? 1,
 })
 
 export const normalizeProviderConfig = (config?: ProviderConfig): ProviderConfig => ({
@@ -145,15 +146,15 @@ export const normalizeProviderConfig = (config?: ProviderConfig): ProviderConfig
   },
   gmail: {
     providers: (config?.gmail?.providers ?? []).map((provider) => {
-      const legacyProvider = provider as GmailProvider & { apiKeys?: ProviderApiKey[] }
-      const { apiKeys: legacyApiKeys, ...providerWithoutLegacyKeys } = legacyProvider
+      const legacyProvider = provider as GmailProvider & { apiKeys?: ProviderApiKey[]; getOtpFailedCyclesBeforeSwitch?: number }
+      const { apiKeys: legacyApiKeys, getOtpFailedCyclesBeforeSwitch, ...providerWithoutLegacyKeys } = legacyProvider
 
       return normalizeBaseProvider({
         ...providerWithoutLegacyKeys,
         apiKey: provider.apiKey || legacyApiKeys?.[0]?.apiKey || '',
         getAccountMethod: provider.getAccountMethod ?? 'GET',
         getOtpMethod: provider.getOtpMethod ?? 'GET',
-        getOtpFailedCyclesBeforeSwitch: provider.getOtpFailedCyclesBeforeSwitch ?? 1,
+        failedCallsBeforeSwitch: provider.failedCallsBeforeSwitch ?? getOtpFailedCyclesBeforeSwitch ?? 1,
       })
     }),
   },

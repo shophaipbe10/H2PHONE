@@ -301,11 +301,43 @@ namespace H2PHONE.Core.Services.ProviderConfig
                         _jsonOptions
                     );
 
+                if (config != null)
+                    MigrateLegacyGmailSwitchThreshold(configJson, config);
+
                 return NormalizeState(config);
             }
             catch (JsonException)
             {
                 return CreateEmptyConfig();
+            }
+        }
+
+        private static void MigrateLegacyGmailSwitchThreshold(
+            string configJson,
+            global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config)
+        {
+            using JsonDocument document = JsonDocument.Parse(configJson);
+            JsonElement root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object ||
+                !root.TryGetProperty("gmail", out JsonElement gmail) ||
+                gmail.ValueKind != JsonValueKind.Object ||
+                !gmail.TryGetProperty("providers", out JsonElement providers) ||
+                providers.ValueKind != JsonValueKind.Array ||
+                config.Gmail?.Providers == null)
+                return;
+
+            int count = Math.Min(providers.GetArrayLength(), config.Gmail.Providers.Count);
+            for (int index = 0; index < count; index++)
+            {
+                JsonElement savedProvider = providers[index];
+                if (savedProvider.ValueKind != JsonValueKind.Object ||
+                    savedProvider.TryGetProperty("failedCallsBeforeSwitch", out _) ||
+                    !savedProvider.TryGetProperty("getOtpFailedCyclesBeforeSwitch", out JsonElement legacyValue) ||
+                    legacyValue.ValueKind != JsonValueKind.Number ||
+                    !legacyValue.TryGetInt32(out int threshold))
+                    continue;
+
+                config.Gmail.Providers[index].FailedCallsBeforeSwitch = threshold;
             }
         }
 
@@ -595,9 +627,9 @@ namespace H2PHONE.Core.Services.ProviderConfig
         {
             config ??= CreateEmptyConfig();
 
-            config.Proxy ??= new ProxySettings();
-            config.Gmail ??= new GmailSettings();
-            config.Phone ??= new PhoneSettings();
+            config.Proxy ??= new ProviderSettings<ProxyProvider>();
+            config.Gmail ??= new ProviderSettings<GmailProvider>();
+            config.Phone ??= new ProviderSettings<PhoneProvider>();
             config.Modem ??= new ModemSettings();
             config.Fallbacks ??= new List<FallbackItem>();
             config.CodeConfigs ??= new List<CodeSetConfig>();
@@ -960,6 +992,9 @@ namespace H2PHONE.Core.Services.ProviderConfig
             BaseProvider provider
         )
         {
+            if (provider.FailedCallsBeforeSwitch < 1)
+                throw new Exception("Số lần lỗi để đổi Provider phải lớn hơn hoặc bằng 1");
+
             if (string.IsNullOrWhiteSpace(provider.Name))
             {
                 throw new Exception(
@@ -1193,12 +1228,6 @@ namespace H2PHONE.Core.Services.ProviderConfig
                 provider.GetOtpDelaySeconds,
                 "lấy OTP Gmail"
             );
-            if (provider.GetOtpFailedCyclesBeforeSwitch < 1)
-            {
-                throw new Exception(
-                    "Số lượt OTP Gmail lỗi để đổi Provider phải lớn hơn hoặc bằng 1"
-                );
-            }
         }
 
         private static void ValidatePhoneProvider(

@@ -4,11 +4,11 @@ namespace H2PHONE.Core.Models.ProviderConfig
 {
     public sealed class ProviderConfig
     {
-        public ProxySettings Proxy { get; set; } = new();
+        public ProviderSettings<ProxyProvider> Proxy { get; set; } = new();
 
-        public GmailSettings Gmail { get; set; } = new();
+        public ProviderSettings<GmailProvider> Gmail { get; set; } = new();
 
-        public PhoneSettings Phone { get; set; } = new();
+        public ProviderSettings<PhoneProvider> Phone { get; set; } = new();
 
         public ModemSettings Modem { get; set; } = new();
 
@@ -74,19 +74,9 @@ namespace H2PHONE.Core.Models.ProviderConfig
         public string Positions { get; set; } = string.Empty;
     }
 
-    public sealed class ProxySettings
+    public class ProviderSettings<TProvider> where TProvider : BaseProvider
     {
-        public List<ProxyProvider> Providers { get; set; } = new();
-    }
-
-    public sealed class GmailSettings
-    {
-        public List<GmailProvider> Providers { get; set; } = new();
-    }
-
-    public sealed class PhoneSettings
-    {
-        public List<PhoneProvider> Providers { get; set; } = new();
+        public List<TProvider> Providers { get; set; } = new();
     }
 
     public sealed class ProviderApiKey
@@ -113,6 +103,8 @@ namespace H2PHONE.Core.Models.ProviderConfig
         public string BaseUrl { get; set; } = string.Empty;
 
         public bool SwitchProviderWhenFailed { get; set; } = true;
+
+        public int FailedCallsBeforeSwitch { get; set; } = 1;
 
         public bool BalanceEnabled { get; set; }
 
@@ -149,7 +141,7 @@ namespace H2PHONE.Core.Models.ProviderConfig
         public int GetProxyDelaySeconds { get; set; }
     }
 
-    public sealed class GmailProvider : BaseProvider
+    public abstract class OtpProvider : BaseProvider
     {
         public string ApiKey { get; set; } = string.Empty;
 
@@ -159,6 +151,25 @@ namespace H2PHONE.Core.Models.ProviderConfig
 
         public string ServiceCode { get; set; } = string.Empty;
 
+        public string GetOtpMethod { get; set; } = "GET";
+
+        public string GetOtpBearerToken { get; set; } = string.Empty;
+
+        public string GetOtpHeaders { get; set; } = string.Empty;
+
+        public string GetOtpBody { get; set; } = string.Empty;
+
+        public string GetOtpUrl { get; set; } = string.Empty;
+
+        public string OtpResponsePath { get; set; } = string.Empty;
+
+        public int GetOtpRetryPerProvider { get; set; } = 1;
+
+        public int GetOtpDelaySeconds { get; set; }
+    }
+
+    public sealed class GmailProvider : OtpProvider
+    {
         public string GetAccountMethod { get; set; } = "GET";
         public string GetAccountBearerToken { get; set; } = string.Empty;
         public string GetAccountHeaders { get; set; } = string.Empty;
@@ -166,40 +177,17 @@ namespace H2PHONE.Core.Models.ProviderConfig
 
         public string GetAccountUrl { get; set; } = string.Empty;
 
-        public string GetOtpMethod { get; set; } = "GET";
-        public string GetOtpBearerToken { get; set; } = string.Empty;
-        public string GetOtpHeaders { get; set; } = string.Empty;
-        public string GetOtpBody { get; set; } = string.Empty;
-
-        public string GetOtpUrl { get; set; } = string.Empty;
-
         public string AccountResponsePath { get; set; } = string.Empty;
 
         public string GetAccountRequestIdResponsePath { get; set; } = string.Empty;
 
-        public string OtpResponsePath { get; set; } = string.Empty;
-
         public int GetAccountRetryPerProvider { get; set; } = 1;
 
         public int GetAccountDelaySeconds { get; set; }
-
-        public int GetOtpRetryPerProvider { get; set; } = 1;
-
-        public int GetOtpDelaySeconds { get; set; }
-
-        public int GetOtpFailedCyclesBeforeSwitch { get; set; } = 1;
     }
 
-    public sealed class PhoneProvider : BaseProvider
+    public sealed class PhoneProvider : OtpProvider
     {
-        public string ApiKey { get; set; } = string.Empty;
-
-        [JsonPropertyName("apiKeys")]
-        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        public List<ProviderApiKey>? LegacyApiKeys { get; set; }
-
-        public string ServiceCode { get; set; } = string.Empty;
-
         public string GetPhoneMethod { get; set; } = "GET";
         public string GetPhoneBearerToken { get; set; } = string.Empty;
         public string GetPhoneHeaders { get; set; } = string.Empty;
@@ -207,25 +195,12 @@ namespace H2PHONE.Core.Models.ProviderConfig
 
         public string GetPhoneUrl { get; set; } = string.Empty;
 
-        public string GetOtpMethod { get; set; } = "GET";
-        public string GetOtpBearerToken { get; set; } = string.Empty;
-        public string GetOtpHeaders { get; set; } = string.Empty;
-        public string GetOtpBody { get; set; } = string.Empty;
-
-        public string GetOtpUrl { get; set; } = string.Empty;
-
         public string PhoneResponsePath { get; set; } = string.Empty;
 
         public string GetPhoneRequestIdResponsePath { get; set; } = string.Empty;
 
-        public string OtpResponsePath { get; set; } = string.Empty;
-
         public int GetPhoneRetryPerProvider { get; set; } = 1;
 
         public int GetPhoneDelaySeconds { get; set; }
-
-        public int GetOtpRetryPerProvider { get; set; } = 1;
-
-        public int GetOtpDelaySeconds { get; set; }
     }
 }

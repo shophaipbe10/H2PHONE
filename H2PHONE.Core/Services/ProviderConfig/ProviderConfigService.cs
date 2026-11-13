@@ -24,9 +24,9 @@ namespace H2PHONE.Core.Services.ProviderConfig
         {
             ArgumentNullException.ThrowIfNull(request);
 
-            request.Proxy ??= new ProxySettings();
-            request.Gmail ??= new GmailSettings();
-            request.Phone ??= new PhoneSettings();
+            request.Proxy ??= new ProviderSettings<ProxyProvider>();
+            request.Gmail ??= new ProviderSettings<GmailProvider>();
+            request.Phone ??= new ProviderSettings<PhoneProvider>();
             request.Modem ??= new ModemSettings();
             request.Fallbacks ??= new List<FallbackItem>();
             request.CodeConfigs ??= new List<CodeSetConfig>();

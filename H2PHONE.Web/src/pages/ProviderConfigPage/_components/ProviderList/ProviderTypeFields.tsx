@@ -54,6 +54,7 @@ export function ProxyProviderFields({ fieldName }: ProviderFieldProps) {
         delayName="getProxyDelaySeconds"
         delayLabel="Delay lấy proxy seconds"
       />
+      <SwitchConditionFields providerType="proxy" fieldName={fieldName} description="API lấy proxy" />
     </>
   )
 }
@@ -123,17 +124,7 @@ export function GmailProviderFields({ fieldName }: ProviderFieldProps) {
         delayName="getOtpDelaySeconds"
         delayLabel="Delay lấy OTP seconds"
       />
-      <ConfigSection title="Điều kiện đổi Provider Gmail">
-        <FloatingField
-          name={[fieldName, 'getOtpFailedCyclesBeforeSwitch']}
-          watchName={['gmail', 'providers', fieldName, 'getOtpFailedCyclesBeforeSwitch']}
-          label="Số lượt OTP lỗi liên tiếp để đổi Provider"
-          type="number"
-          required
-          style={STYLES.DEFAULT}
-          config={{ number: { min: 1 } }}
-        />
-      </ConfigSection>
+      <SwitchConditionFields providerType="gmail" fieldName={fieldName} description="API lấy Gmail/account hoặc OTP" />
     </>
   )
 }
@@ -203,6 +194,7 @@ export function PhoneProviderFields({ fieldName }: ProviderFieldProps) {
         delayName="getOtpDelaySeconds"
         delayLabel="Delay lấy OTP seconds"
       />
+      <SwitchConditionFields providerType="phone" fieldName={fieldName} description="API lấy số hoặc OTP" />
     </>
   )
 }
@@ -320,6 +312,22 @@ function RetryFields({ providerType, fieldName, retryName, retryLabel, delayName
           watchName={[providerType, 'providers', fieldName, delayName]}
         />
       </div>
+    </ConfigSection>
+  )
+}
+
+function SwitchConditionFields({ providerType, fieldName, description }: ProviderFieldProps & { providerType: ProviderConfigTabKey; description: string }) {
+  return (
+    <ConfigSection title={`Điều kiện đổi Provider ${providerType === 'proxy' ? 'Proxy' : providerType === 'gmail' ? 'Gmail' : 'Điện thoại / OTP'}`}>
+      <FloatingField
+        name={[fieldName, 'failedCallsBeforeSwitch']}
+        watchName={[providerType, 'providers', fieldName, 'failedCallsBeforeSwitch']}
+        label={`Số lần ${description} lỗi liên tiếp để đổi Provider`}
+        type="number"
+        required
+        style={STYLES.DEFAULT}
+        config={{ number: { min: 1 } }}
+      />
     </ConfigSection>
   )
 }

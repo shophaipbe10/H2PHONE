@@ -28,6 +28,7 @@ export type BaseProvider = {
   priority: number
   baseUrl: string
   switchProviderWhenFailed: boolean
+  failedCallsBeforeSwitch: number
   balanceEnabled: boolean
   getBalanceMethod: ProviderHttpMethod
   getBalanceUrl: string
@@ -36,17 +37,6 @@ export type BaseProvider = {
   getBalanceBody: string
   balanceResponsePath: string
   balanceCurrency: string
-}
-
-export type ProviderBalance = {
-  providerId: string
-  providerName: string
-  providerType: ProviderConfigTabKey
-  balance?: number | null
-  currency: string
-  success: boolean
-  errorMessage: string
-  checkedAt: string
 }
 
 export type ProxyProvider = BaseProvider & {
@@ -61,64 +51,65 @@ export type ProxyProvider = BaseProvider & {
   getProxyDelaySeconds: number
 }
 
-export type GmailProvider = BaseProvider & {
+export type OtpProvider = BaseProvider & {
   apiKey: string
   serviceCode: string
+  getOtpMethod: ProviderHttpMethod
+  getOtpBearerToken: string
+  getOtpHeaders: string
+  getOtpBody: string
+  getOtpUrl: string
+  otpResponsePath: string
+  getOtpRetryPerProvider: number
+  getOtpDelaySeconds: number
+}
+
+export type GmailProvider = OtpProvider & {
   getAccountMethod: ProviderHttpMethod
   getAccountBearerToken: string
   getAccountHeaders: string
   getAccountBody: string
   getAccountUrl: string
-  getOtpMethod: ProviderHttpMethod
-  getOtpBearerToken: string
-  getOtpHeaders: string
-  getOtpBody: string
-  getOtpUrl: string
   accountResponsePath: string
   getAccountRequestIdResponsePath: string
-  otpResponsePath: string
   getAccountRetryPerProvider: number
   getAccountDelaySeconds: number
-  getOtpRetryPerProvider: number
-  getOtpDelaySeconds: number
-  getOtpFailedCyclesBeforeSwitch: number
 }
 
-export type PhoneProvider = BaseProvider & {
-  apiKey: string
-  serviceCode: string
+export type PhoneProvider = OtpProvider & {
   getPhoneMethod: ProviderHttpMethod
   getPhoneBearerToken: string
   getPhoneHeaders: string
   getPhoneBody: string
   getPhoneUrl: string
-  getOtpMethod: ProviderHttpMethod
-  getOtpBearerToken: string
-  getOtpHeaders: string
-  getOtpBody: string
-  getOtpUrl: string
   phoneResponsePath: string
   getPhoneRequestIdResponsePath: string
-  otpResponsePath: string
   getPhoneRetryPerProvider: number
   getPhoneDelaySeconds: number
-  getOtpRetryPerProvider: number
-  getOtpDelaySeconds: number
+}
+
+export type ProviderSettings<TProvider extends BaseProvider> = {
+  providers: TProvider[]
 }
 
 export type ProviderConfig = {
   fallbacks: FallbackItem[]
   modem: { baseUrl: string; username: string; password: string }
-  proxy: {
-    providers: ProxyProvider[]
-  }
-  gmail: {
-    providers: GmailProvider[]
-  }
-  phone: {
-    providers: PhoneProvider[]
-  }
+  proxy: ProviderSettings<ProxyProvider>
+  gmail: ProviderSettings<GmailProvider>
+  phone: ProviderSettings<PhoneProvider>
   codeConfigs: CodeSetConfig[]
   scheduleConfigs: ScheduleConfig[]
+}
+
+export type ProviderBalance = {
+  providerId: string
+  providerName: string
+  providerType: ProviderConfigTabKey
+  balance?: number | null
+  currency: string
+  success: boolean
+  errorMessage: string
+  checkedAt: string
 }
 

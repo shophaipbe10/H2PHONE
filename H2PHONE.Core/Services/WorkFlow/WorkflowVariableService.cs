@@ -2,6 +2,7 @@ using H2PHONE.Core.Models.ProviderConfig;
 using H2PHONE.Core.Models.WorkFlow;
 using H2PHONE.Core.Requests.WorkFlow;
 using H2PHONE.Core.Services.ProviderConfig;
+using H2PHONE.Core.Services.Notifications;
 using H2PHONE.Core.Services.WorkFlow.Helpers;
 using System.Collections.Concurrent;
 using System.Net.Http;
@@ -30,19 +31,24 @@ namespace H2PHONE.Core.Services.WorkFlow
         }
 
         private static readonly HttpClient HttpClient = new();
-        private readonly ConcurrentDictionary<string, int> _gmailOtpFailedCycles =
+        private readonly ConcurrentDictionary<string, int> _failedProviderCalls =
+            new(StringComparer.OrdinalIgnoreCase);
+        private readonly ConcurrentDictionary<string, byte> _providersToRotate =
             new(StringComparer.OrdinalIgnoreCase);
 
         private readonly ProviderConfigService _providerConfigService;
         private readonly WorkflowCancellationService _workflowCancellationService;
+        private readonly TelegramNotificationService _telegramNotificationService;
 
         public WorkflowVariableService(
             ProviderConfigService providerConfigService,
-            WorkflowCancellationService workflowCancellationService
+            WorkflowCancellationService workflowCancellationService,
+            TelegramNotificationService telegramNotificationService
         )
         {
             _providerConfigService = providerConfigService;
             _workflowCancellationService = workflowCancellationService;
+            _telegramNotificationService = telegramNotificationService;
         }
 
         public async Task GetVariableAsync(
@@ -161,6 +167,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             List<ProxyProvider> providers =
                 await _providerConfigService
                     .GetEnabledProxyProvidersAsync();
+            providers = RotateProviders(providers, deviceId, "proxy");
 
             (
                 ProxyResult result,
@@ -214,9 +221,10 @@ namespace H2PHONE.Core.Services.WorkFlow
                             }
                         );
 
+                    ResetProviderFailure(deviceId, "proxy", currentProvider.Id, "proxy");
                     return result;
                 },
-                (_, _) => Task.CompletedTask
+                (currentProvider, error) => OnProviderFailedAsync(deviceId, "proxy", "proxy", currentProvider, error, providers.Count, variables)
             );
 
             variables["proxy"] =
@@ -247,6 +255,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             List<PhoneProvider> providers =
                 await _providerConfigService
                     .GetEnabledPhoneProvidersAsync();
+            providers = RotateProviders(providers, deviceId, "phone");
 
             (
                 PhoneAccountResult result,
@@ -307,9 +316,10 @@ namespace H2PHONE.Core.Services.WorkFlow
                             }
                         );
 
+                    ResetProviderFailure(deviceId, "phone", currentProvider.Id, "number");
                     return result;
                 },
-                (_, _) => Task.CompletedTask
+                (currentProvider, error) => OnProviderFailedAsync(deviceId, "phone", "number", currentProvider, error, providers.Count, variables)
             );
 
             variables["account"] =
@@ -343,7 +353,8 @@ namespace H2PHONE.Core.Services.WorkFlow
             string providerId =
                 WorkflowVariableHelper.GetText(
                     variables,
-                    "providerId"
+                    "providerId",
+                    required: true
                 );
 
             List<PhoneProvider> providers =
@@ -354,6 +365,9 @@ namespace H2PHONE.Core.Services.WorkFlow
                 providers,
                 providerId
             );
+            int phoneProviderCount = providers.Count;
+            // The OTP request ID belongs to the provider that supplied the number.
+            providers = providers.Where(provider => string.Equals(provider.Id, providerId, StringComparison.OrdinalIgnoreCase)).ToList();
 
             (
                 OtpResult result,
@@ -400,9 +414,10 @@ namespace H2PHONE.Core.Services.WorkFlow
                             }
                         );
 
+                    ResetProviderFailure(deviceId, "phone", currentProvider.Id, "otp");
                     return result;
                 },
-                (_, _) => Task.CompletedTask
+                (currentProvider, error) => OnProviderFailedAsync(deviceId, "phone", "otp", currentProvider, error, phoneProviderCount, variables)
             );
 
             variables["otp"] =
@@ -427,36 +442,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 await _providerConfigService
                     .GetEnabledGmailProvidersAsync();
 
-            GmailProvider? providerToSwitch = providers.FirstOrDefault(provider =>
-                _gmailOtpFailedCycles.TryGetValue(
-                    BuildGmailOtpFailureKey(deviceId, provider.Id),
-                    out int failedCycles
-                ) &&
-                failedCycles >= Math.Max(1, provider.GetOtpFailedCyclesBeforeSwitch)
-            );
-
-            if (providerToSwitch != null && providers.Count > 1)
-            {
-                _gmailOtpFailedCycles.TryRemove(
-                    BuildGmailOtpFailureKey(deviceId, providerToSwitch.Id),
-                    out _
-                );
-
-                providers = providers
-                    .Where(provider =>
-                        !string.Equals(
-                            provider.Id,
-                            providerToSwitch.Id,
-                            StringComparison.OrdinalIgnoreCase
-                        ))
-                    .Concat(providers.Where(provider =>
-                        string.Equals(
-                            provider.Id,
-                            providerToSwitch.Id,
-                            StringComparison.OrdinalIgnoreCase
-                        )))
-                    .ToList();
-            }
+            providers = RotateProviders(providers, deviceId, "gmail");
 
             (
                 GmailAccountResult result,
@@ -518,9 +504,10 @@ namespace H2PHONE.Core.Services.WorkFlow
                             }
                         );
 
+                    ResetProviderFailure(deviceId, "gmail", currentProvider.Id, "account");
                     return result;
                 },
-                (_, _) => Task.CompletedTask
+                (currentProvider, error) => OnProviderFailedAsync(deviceId, "gmail", "account", currentProvider, error, providers.Count, variables)
             );
 
             variables["account"] =
@@ -563,6 +550,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             List<GmailProvider> providers =
                 await _providerConfigService
                     .GetEnabledGmailProvidersAsync();
+            int gmailProviderCount = providers.Count;
 
             GmailProvider? accountProvider =
                 providers.FirstOrDefault(
@@ -588,9 +576,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             OtpResult result;
             GmailProvider provider;
 
-            try
-            {
-                (result, provider) = await ExecuteProvidersAsync(
+            (result, provider) = await ExecuteProvidersAsync(
                     providers,
                     async currentProvider =>
                     {
@@ -634,27 +620,10 @@ namespace H2PHONE.Core.Services.WorkFlow
 
                         return otpResult;
                     },
-                    (_, _) => Task.CompletedTask
+                    (currentProvider, error) => OnProviderFailedAsync(deviceId, "gmail", "otp", currentProvider, error, gmailProviderCount, variables)
                 );
-            }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch
-            {
-                _gmailOtpFailedCycles.AddOrUpdate(
-                    BuildGmailOtpFailureKey(deviceId, accountProvider.Id),
-                    1,
-                    (_, failedCycles) => failedCycles + 1
-                );
-                throw;
-            }
 
-            _gmailOtpFailedCycles.TryRemove(
-                BuildGmailOtpFailureKey(deviceId, accountProvider.Id),
-                out _
-            );
+            ResetProviderFailure(deviceId, "gmail", accountProvider.Id, "otp");
 
             variables["otp"] =
                 result.Otp;
@@ -668,10 +637,45 @@ namespace H2PHONE.Core.Services.WorkFlow
         }
 
 
-        private static string BuildGmailOtpFailureKey(
-            string deviceId,
-            string providerId
-        ) => $"{deviceId}\u001f{providerId}";
+        private static string BuildFailureKey(string deviceId, string type, string providerId, string api) =>
+            $"{deviceId}\u001f{type}\u001f{providerId}\u001f{api}";
+
+        private void ResetProviderFailure(string deviceId, string type, string providerId, string api) =>
+            _failedProviderCalls.TryRemove(BuildFailureKey(deviceId, type, providerId, api), out _);
+
+        private List<TProvider> RotateProviders<TProvider>(List<TProvider> providers, string deviceId, string type)
+            where TProvider : BaseProvider
+        {
+            if (providers.Count < 2) return providers;
+            TProvider? providerToRotate = providers.FirstOrDefault(provider =>
+                _providersToRotate.TryRemove(BuildFailureKey(deviceId, type, provider.Id, "rotation"), out _));
+            return providerToRotate == null ? providers :
+                providers.Where(provider => !string.Equals(provider.Id, providerToRotate.Id, StringComparison.OrdinalIgnoreCase))
+                    .Append(providerToRotate).ToList();
+        }
+
+        private async Task<bool> OnProviderFailedAsync(
+            string deviceId, string type, string api, BaseProvider provider, Exception error,
+            int providerCount, Dictionary<string, object?> variables)
+        {
+            int failures = _failedProviderCalls.AddOrUpdate(
+                BuildFailureKey(deviceId, type, provider.Id, api), 1, (_, count) => count + 1);
+            int threshold = Math.Max(1, provider.FailedCallsBeforeSwitch);
+            if (failures < threshold || !provider.SwitchProviderWhenFailed || providerCount < 2)
+                return false;
+
+            _failedProviderCalls.TryRemove(BuildFailureKey(deviceId, type, provider.Id, api), out _);
+            _providersToRotate[BuildFailureKey(deviceId, type, provider.Id, "rotation")] = 1;
+            try
+            {
+                await _telegramNotificationService.SendProviderSwitchAsync(deviceId, type, api,
+                    provider.Name, failures, error, variables,
+                    _workflowCancellationService.GetToken(deviceId));
+            }
+            catch (OperationCanceledException) { throw; }
+            catch { /* Telegram failures must not hide the provider error. */ }
+            return api != "otp";
+        }
 
         private static ProviderApiKey ResolveProviderApiKey(
             ProxyProvider provider,
@@ -750,7 +754,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             ExecuteProvidersAsync<TProvider, TResult>(
                 List<TProvider> providers,
                 Func<TProvider, Task<TResult>> action,
-                Func<TProvider, Exception, Task> onProviderFailed
+                Func<TProvider, Exception, Task<bool>> onProviderFailed
             )
             where TProvider : BaseProvider
         {
@@ -779,9 +783,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 {
                     errors.Add($"{provider.Name}: {ex.Message}");
 
-                    await onProviderFailed(provider, ex);
-
-                    if (!provider.SwitchProviderWhenFailed)
+                    if (!await onProviderFailed(provider, ex))
                     {
                         break;
                     }
