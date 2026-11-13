@@ -6,10 +6,7 @@ import { useInstallDeviceApkMutation, useRunDeviceCommandMutation } from '@/serv
 import type { DeviceMirrorActionKey, DeviceMirrorStreamOptions, MirrorControlPoint } from '@/types/deviceMirror.types'
 import { axiosInstance } from '@/utils/axiosInstance'
 import { notiError } from '@/utils/notiError'
-import {
-  DEVICE_SCREEN_POWER_TOGGLED_EVENT,
-  type DeviceScreenPowerEventDetail,
-} from '@/utils/deviceScreenPowerEvent'
+import { DEVICE_SCREEN_POWER_TOGGLED_EVENT, type DeviceScreenPowerEventDetail } from '@/utils/deviceScreenPowerEvent'
 import DeviceActionPanel from '../DeviceActionPanel'
 
 type Props = {
@@ -142,12 +139,15 @@ function DeviceMirrorCard({
     return () => window.removeEventListener(DEVICE_SCREEN_POWER_TOGGLED_EVENT, handleScreenPowerToggled)
   }, [serial])
 
-  const enqueueControl = useCallback((body: object) => {
-    keyboardQueue.current = keyboardQueue.current
-      .catch(() => undefined)
-      .then(() => control(body))
-      .then(() => undefined)
-  }, [control])
+  const enqueueControl = useCallback(
+    (body: object) => {
+      keyboardQueue.current = keyboardQueue.current
+        .catch(() => undefined)
+        .then(() => control(body))
+        .then(() => undefined)
+    },
+    [control],
+  )
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLCanvasElement>) => {
     if (!active || event.nativeEvent.isComposing || event.ctrlKey || event.metaKey || event.altKey) return
@@ -183,7 +183,11 @@ function DeviceMirrorCard({
 
     const handlePaste = (event: ClipboardEvent) => {
       const target = event.target
-      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || (target instanceof HTMLElement && target.isContentEditable)) {
+      if (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        (target instanceof HTMLElement && target.isContentEditable)
+      ) {
         return
       }
 
@@ -362,13 +366,13 @@ function DeviceMirrorCard({
         style={{ width: cardWidth + 6 }}
         onDoubleClick={() => onActiveChange(serial, true)}
       >
-        <div className="relative mx-auto w-full overflow-hidden rounded-[20px] bg-blue-50" style={{ maxWidth: cardWidth }}>
+        <div className="relative mx-auto w-full overflow-hidden rounded-[20px] bg-slate-950" style={{ maxWidth: cardWidth }}>
           <div
-            className="relative flex w-full items-center justify-center overflow-hidden bg-blue-50"
+            className="relative flex w-full items-center justify-center overflow-hidden bg-slate-950"
             style={{ aspectRatio: screenAspectRatio }}
           >
             {state === 'connecting' && (
-              <div className="flex flex-col items-center gap-3 text-sm text-[var(--text-secondary)]">
+              <div className="flex flex-col items-center gap-3 text-sm text-slate-300">
                 <Spin />
                 <span>Đang mở màn hình thiết bị...</span>
               </div>
@@ -399,7 +403,9 @@ function DeviceMirrorCard({
                 pointerStart.current = getPoint(event)
               }}
               onPointerUp={handlePointerUp}
-              onPointerCancel={() => { pointerStart.current = null }}
+              onPointerCancel={() => {
+                pointerStart.current = null
+              }}
               onContextMenu={(event) => event.preventDefault()}
               onKeyDown={handleKeyDown}
               onDoubleClick={(event) => {
