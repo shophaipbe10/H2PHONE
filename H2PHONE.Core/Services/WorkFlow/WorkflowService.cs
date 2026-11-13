@@ -1771,6 +1771,13 @@ namespace H2PHONE.Core.Services.WorkFlow
                         changeDeviceInfoAsync, onError, onWarning, onStatusChanged,
                         requireCompletionNode: false
                     );
+                    await StatusNotifier.NotifyAsync(
+                        onStatusChanged,
+                        $"Lặp reCAPTCHA - đang kiểm tra lượt {attempt}/{config.MaxAttempts}" +
+                        (_workflowCancellationService.ShouldStopAfterCurrentCycle(deviceId)
+                            ? " (sẽ dừng sau lượt hiện tại)"
+                            : string.Empty)
+                    );
                     if (variables.Remove(StopAllLoopsOnErrorKey))
                         throw new InvalidOperationException("Đã dừng toàn bộ Lặp ReCatpcha vì node con lỗi");
                     // A failed child attempt belongs to this loop, not to an outer workflow cycle.
