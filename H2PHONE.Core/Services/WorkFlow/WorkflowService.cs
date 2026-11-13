@@ -46,7 +46,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                 _sourceDate = sourceDate;
             }
 
-            public async Task ReportAsync(string code, int interval,
+            public async Task ReportAsync(string code, int interval, string deviceId,
+                WorkflowNodeRequest node, IReadOnlyCollection<string> providerNames,
                 TelegramNotificationService telegram, CancellationToken cancellationToken)
             {
                 LinkProgress link = _links[code];
@@ -62,8 +63,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                             .Select(item => (item.Key, Volatile.Read(ref item.Value.Processed),
                                 item.Value.Total, item.Value.Selected, item.Value.SourceTotal))
                             .ToList();
-                        await telegram.SendLoginProgressAsync(code, _sourceDate,
-                            progress, cancellationToken);
+                        await telegram.SendLoginProgressAsync(deviceId, node, code, providerNames,
+                            _sourceDate, progress, cancellationToken);
                     }
                 }
                 finally { link.Lock.Release(); }
@@ -780,7 +781,12 @@ namespace H2PHONE.Core.Services.WorkFlow
                             try
                             {
                                 await progressState.ReportAsync(job.Code,
-                                    config.TelegramProgressInterval, _telegramNotificationService,
+                                    config.TelegramProgressInterval, deviceId, node,
+                                    loginVariables.TryGetValue("cycleProviderNames", out object? providerNamesValue) &&
+                                        providerNamesValue is List<string> providerNames
+                                        ? providerNames
+                                        : Array.Empty<string>(),
+                                    _telegramNotificationService,
                                     _workflowCancellationService.GetToken(deviceId));
                             }
                             catch (OperationCanceledException) { throw; }

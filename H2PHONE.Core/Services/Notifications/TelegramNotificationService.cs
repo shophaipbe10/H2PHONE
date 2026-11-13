@@ -171,7 +171,10 @@ namespace H2PHONE.Core.Services.Notifications
         }
 
         public Task SendLoginProgressAsync(
+            string deviceId,
+            WorkflowNodeRequest node,
             string linkCode,
+            IReadOnlyCollection<string> providerNames,
             string sourceDate,
             IReadOnlyCollection<(string Code, int Processed, int Total, int Selected, int SourceTotal)> linkProgress,
             CancellationToken cancellationToken = default
@@ -180,24 +183,22 @@ namespace H2PHONE.Core.Services.Notifications
             string date = DateOnly.ParseExact(sourceDate, "yyyy-MM-dd").ToString("dd/MM/yyyy");
             int totalProcessed = linkProgress.Sum(item => item.Processed);
             int totalSelected = linkProgress.Sum(item => item.Total);
-            int totalLoginAccounts = linkProgress.Sum(item => item.Selected);
-            int totalRegAccounts = linkProgress.Sum(item => item.SourceTotal);
             List<string> lines =
             [
                 "📊 H2 PHONE - Tiến độ AUTO LOGIN",
+                $"Device: {deviceId}",
+                $"Node: {node.ActionText.Trim()}",
                 $"Link vừa chạy: {linkCode}",
+                $"Provider: {(providerNames.Count == 0 ? "--" : string.Join(", ", providerNames))}",
                 $"Ngày tài khoản: {date}",
                 "Thống kê toàn bộ link:"
             ];
             lines.AddRange(linkProgress.Select(item =>
-                $"• {item.Code}: Đã xử lý {item.Processed} / {item.Total}; " +
-                $"Tỷ lệ lấy {item.Selected} / {item.SourceTotal} " +
+                $"• {item.Code}: {item.Processed} / {item.Total} " +
                 $"({(item.SourceTotal == 0 ? 0 : item.Selected * 100.0 / item.SourceTotal):0.#}%)"));
             lines.AddRange(
             [
-                $"Tổng tất cả link: Đã xử lý {totalProcessed} / {totalSelected}; " +
-                $"Tỷ lệ lấy {totalLoginAccounts} / {totalRegAccounts} " +
-                $"({(totalRegAccounts == 0 ? 0 : totalLoginAccounts * 100.0 / totalRegAccounts):0.#}%)",
+                $"Tổng tất cả link: {totalProcessed} / {totalSelected}",
                 $"Thời gian: {FormatTelegramTime()}"
             ]);
             string message = string.Join(Environment.NewLine, lines);
