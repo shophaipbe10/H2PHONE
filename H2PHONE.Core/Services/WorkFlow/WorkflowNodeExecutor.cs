@@ -860,11 +860,17 @@ namespace H2PHONE.Core.Services.WorkFlow
                 throw new InvalidOperationException("Chưa nhập tên file APK cần kiểm tra.");
 
             string output = ADBService.GetNotificationDump(deviceId);
+            string fileNamePattern = Regex.Escape(fileName);
+            if (fileName.EndsWith(".apk", StringComparison.OrdinalIgnoreCase))
+            {
+                fileNamePattern = Regex.Escape(fileName.Substring(0, fileName.Length - 4))
+                    + @"(?: \((?:[1-9]|10)\))?\.apk";
+            }
             // Match the notification title, not a channel name or another notification's progress.
             bool found = output.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None)
                 .Any(line => Regex.IsMatch(
                     line,
-                    @"^\s*android\.title=String \(" + Regex.Escape(fileName) + @"\)\s*$",
+                    @"^\s*android\.title=String \(" + fileNamePattern + @"\)\s*$",
                     RegexOptions.IgnoreCase
                 ));
 

@@ -11,8 +11,8 @@ export function isAutoLoginWorkflow(
     folder.id === workflow.folderId && folder.name.trim().toUpperCase() === 'AUTO LOGIN'))
 }
 
-export function getLoginRunOptions(values: { loginDate?: Dayjs; loginPercent?: number }, enabled: boolean) {
+export function getLoginRunOptions(values: { loginDate?: Dayjs }, enabled: boolean) {
   return enabled
-    ? { loginDate: values.loginDate?.format('YYYY-MM-DD'), loginPercent: Number(values.loginPercent ?? 50) }
+    ? { loginDate: values.loginDate?.format('YYYY-MM-DD') }
     : {}
 }

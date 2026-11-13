@@ -7,6 +7,8 @@ export type LinkQuotaSavedData = {
   createdAt: string
   activityCount: number
   activityDates: Record<string, number>
+  loginStatus?: 'pending' | 'running' | 'completed'
+  loginRunAt?: string | null
 }
 
 export type LinkQuotaStatistics = {
@@ -21,7 +23,7 @@ export type LinkQuotaStatistics = {
 
 export type LinkQuotaDailyStatistics = {
   date: string
-  runType: 'reg' | 'no_reg'
+  runType: 'reg' | 'no_reg' | 'login'
   totalLinks: number
   totalTarget: number
   totalCompleted: number

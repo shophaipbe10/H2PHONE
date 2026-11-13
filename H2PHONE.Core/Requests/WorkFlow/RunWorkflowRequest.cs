@@ -14,7 +14,6 @@ namespace H2PHONE.Core.Requests.WorkFlow
 
         public string RunMode { get; set; } = "sequential";
         public string? LoginDate { get; set; }
-        public int LoginPercent { get; set; } = 50;
     }
 
     public class WorkflowNodeRequest

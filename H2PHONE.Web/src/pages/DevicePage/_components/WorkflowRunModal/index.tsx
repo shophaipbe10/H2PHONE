@@ -44,9 +44,7 @@ export default function WorkflowRunModal({
   useEffect(() => {
     if (!open || !isAutoLoginWorkflow) return
     if (form.getFieldValue('loginDate') == null)
-      form.setFieldValue('loginDate', dayjs().subtract(1, 'day'))
-    if (form.getFieldValue('loginPercent') == null)
-      form.setFieldValue('loginPercent', 50)
+      form.setFieldValue('loginDate', dayjs())
   }, [form, open, isAutoLoginWorkflow])
   return (
     <Modal
@@ -134,7 +132,6 @@ export default function WorkflowRunModal({
             />
             {isAutoLoginWorkflow && <>
               <FloatingField name="loginDate" label="Chọn ngày" type="date" required style={STYLES.DEFAULT} />
-              <FloatingField name="loginPercent" label="Tỷ lệ login (%)" type="number" required rules={[{ required: true }, { type: 'number', min: 1, max: 100, message: 'Nhập tỷ lệ từ 1 đến 100%' }]} style={STYLES.DEFAULT} />
             </>}
           </section>
         </Form>

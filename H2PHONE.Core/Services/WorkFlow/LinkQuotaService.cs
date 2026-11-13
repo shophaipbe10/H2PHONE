@@ -6,7 +6,7 @@ using H2PHONE.Core.Services.Files;
 
 namespace H2PHONE.Core.Services.WorkFlow
 {
-    public sealed class LinkQuotaService
+    public sealed partial class LinkQuotaService
     {
         private static readonly JsonSerializerOptions JsonOptions = new()
         {
@@ -865,7 +865,11 @@ namespace H2PHONE.Core.Services.WorkFlow
             DateTimeOffset CreatedAt,
             int ActivityCount,
             IReadOnlyDictionary<string, int> ActivityDates
-        );
+        )
+        {
+            public string? LoginStatus { get; init; }
+            public DateTimeOffset? LoginRunAt { get; init; }
+        }
         private sealed class LinkProgressFile : Dictionary<string, LinkProgress> { }
         private static int GetCompletedCount(LinkProgress link) =>
             link.SavedData.Count + Math.Max(0, link.CompletedCycles);

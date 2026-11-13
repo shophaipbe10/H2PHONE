@@ -26,6 +26,11 @@ namespace H2PHONE.Server.Controllers
         {
             try
             {
+                if (string.Equals(runType, "login", StringComparison.OrdinalIgnoreCase))
+                {
+                    var loginDate = date ?? DateTime.Now.ToString("yyyy-MM-dd");
+                    return Ok(await _linkQuotaService.GetLoginStatisticsAsync(loginDate));
+                }
                 var statistics = await _linkQuotaService.GetDailyStatisticsAsync(date, mode, runType);
                 var config = await _providerConfigService.GetProviderConfigAsync();
                 var preferredSetName = statistics.RunType == "no_reg" ? "NO_REG" : "REG";
@@ -69,6 +74,11 @@ namespace H2PHONE.Server.Controllers
         {
             try
             {
+                if (string.Equals(request.RunType, "login", StringComparison.OrdinalIgnoreCase))
+                {
+                    return Ok(await _linkQuotaService.UpdateLoginTargetAsync(
+                        request.Date, request.Url, request.Target));
+                }
                 return Ok(await _linkQuotaService.UpdateTargetAsync(
                     request.Date,
                     request.RunType,

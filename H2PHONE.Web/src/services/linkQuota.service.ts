@@ -5,7 +5,7 @@ export const linkQuotaApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getLinkQuotaStatistics: builder.query<
       LinkQuotaDailyStatistics,
-      { date: string; mode: 'all' | 'auto' | 'manual'; runType: 'reg' | 'no_reg' }
+      { date: string; mode: 'all' | 'auto' | 'manual'; runType: 'reg' | 'no_reg' | 'login' }
     >({
       query: ({ date, mode, runType }) => ({
         url: '/link-quota',
@@ -15,8 +15,8 @@ export const linkQuotaApi = baseApi.injectEndpoints({
       providesTags: ['LinkQuota'],
     }),
     updateLinkQuotaTarget: builder.mutation<
-      LinkQuotaStatistics,
-      { date: string; runType: 'reg' | 'no_reg'; url: string; target: number }
+      LinkQuotaStatistics | LinkQuotaDailyStatistics,
+      { date: string; runType: 'reg' | 'no_reg' | 'login'; url: string; target: number }
     >({
       query: (body) => ({
         url: '/link-quota/target',

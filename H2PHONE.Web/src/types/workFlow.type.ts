@@ -433,7 +433,6 @@ export type WorkflowFolderItem = {
 export type RunWorkflowPayload = {
   deviceIds: string[]
   loginDate?: string
-  loginPercent?: number
   workflowId?: string
   nodes?: AdbWorkflowNode[]
   edges?: AdbWorkflowEdge[]

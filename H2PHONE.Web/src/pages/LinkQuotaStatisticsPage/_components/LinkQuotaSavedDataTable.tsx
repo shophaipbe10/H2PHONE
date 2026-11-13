@@ -11,7 +11,7 @@ type LinkQuotaSavedDataTableProps = {
   dataSource: LinkQuotaSavedData[]
 }
 
-const getRowKey = (record: LinkQuotaSavedData) => `${record.data}:${record.deviceId}:${record.createdAt}`
+const getRowKey = (record: LinkQuotaSavedData) => `${record.data}:${record.deviceId}:${record.account}:${record.createdAt}`
 
 export default function LinkQuotaSavedDataTable({ columns, dataSource }: LinkQuotaSavedDataTableProps) {
   const isDesktop = useMediaQuery('(min-width: 768px)')

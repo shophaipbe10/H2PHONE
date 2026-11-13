@@ -128,20 +128,18 @@ export default function DevicePage() {
   }, [])
 
   const handleOpenWorkflowModal = useCallback((device: DeviceModelWithRealtime) => {
-    workflowForm.setFieldValue('loginPercent', 50)
     setWorkflowTargetDeviceIds([getDeviceKey(device)].filter(Boolean))
     setSelectedWorkflowId(undefined)
     setWorkflowModalOpen(true)
-  }, [workflowForm])
+  }, [])
 
   const handleOpenBulkWorkflowModal = useCallback(() => {
     if (selectedDeviceIds.length === 0) return
-    workflowForm.setFieldValue('loginPercent', 50)
 
     setWorkflowTargetDeviceIds(selectedDeviceIds)
     setSelectedWorkflowId(undefined)
     setWorkflowModalOpen(true)
-  }, [selectedDeviceIds, workflowForm])
+  }, [selectedDeviceIds])
 
   const handleCloseWorkflowModal = useCallback(() => {
     setWorkflowModalOpen(false)

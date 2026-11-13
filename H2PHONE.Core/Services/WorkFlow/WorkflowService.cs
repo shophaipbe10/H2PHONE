@@ -16,29 +16,34 @@ namespace H2PHONE.Core.Services.WorkFlow
     public sealed class WorkflowService
     {
         private sealed record LoginWorkItem(string Code, string Account, string Password, string WorkflowId, string SourceDate);
-        private sealed record LoginWorkPlan(ConcurrentQueue<LoginWorkItem> Jobs, IReadOnlyList<string> Codes);
+        private sealed record LoginSelection(int Selected, int SourceTotal);
+        private sealed record LoginWorkPlan(ConcurrentQueue<LoginWorkItem> Jobs, IReadOnlyList<string> Codes,
+            IReadOnlyDictionary<string, LoginSelection> Selections);
         private sealed class LoginProgressState
         {
-            private sealed class LinkProgress(int total)
+            private sealed class LinkProgress(int total, int selected, int sourceTotal)
             {
                 public readonly SemaphoreSlim Lock = new(1, 1);
                 public readonly int Total = total;
+                public readonly int Selected = selected;
+                public readonly int SourceTotal = sourceTotal;
                 public int Processed;
             }
 
             private readonly Dictionary<string, LinkProgress> _links;
             private readonly string _sourceDate;
-            private readonly int _selectedPercent;
 
             public LoginProgressState(IEnumerable<LoginWorkItem> jobs, IEnumerable<string> codes,
-                string sourceDate, int selectedPercent)
+                IReadOnlyDictionary<string, LoginSelection> selections, string sourceDate)
             {
                 Dictionary<string, int> counts = jobs.GroupBy(job => job.Code, StringComparer.OrdinalIgnoreCase)
                     .ToDictionary(group => group.Key, group => group.Count(), StringComparer.OrdinalIgnoreCase);
                 _links = codes.ToDictionary(code => code,
-                    code => new LinkProgress(counts.GetValueOrDefault(code)), StringComparer.OrdinalIgnoreCase);
+                    code => new LinkProgress(counts.GetValueOrDefault(code),
+                        selections.GetValueOrDefault(code)?.Selected ?? 0,
+                        selections.GetValueOrDefault(code)?.SourceTotal ?? 0),
+                    StringComparer.OrdinalIgnoreCase);
                 _sourceDate = sourceDate;
-                _selectedPercent = selectedPercent;
             }
 
             public async Task ReportAsync(string code, int interval,
@@ -52,11 +57,12 @@ namespace H2PHONE.Core.Services.WorkFlow
                     if (interval > 0 &&
                         (link.Processed % interval == 0 || link.Processed == link.Total))
                     {
-                        List<(string Code, int Processed, int Total)> progress = _links
+                        List<(string Code, int Processed, int Total, int Selected, int SourceTotal)> progress = _links
                             .OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase)
-                            .Select(item => (item.Key, Volatile.Read(ref item.Value.Processed), item.Value.Total))
+                            .Select(item => (item.Key, Volatile.Read(ref item.Value.Processed),
+                                item.Value.Total, item.Value.Selected, item.Value.SourceTotal))
                             .ToList();
-                        await telegram.SendLoginProgressAsync(code, _sourceDate, _selectedPercent,
+                        await telegram.SendLoginProgressAsync(code, _sourceDate,
                             progress, cancellationToken);
                     }
                 }
@@ -149,11 +155,14 @@ namespace H2PHONE.Core.Services.WorkFlow
             }
 
             await LoadWorkflowDataAsync(request);
+            string? rootWorkflowName = string.IsNullOrWhiteSpace(request.WorkflowId)
+                ? null
+                : (await _workflowSqliteService.GetByIdAsync(request.WorkflowId))?.Name;
             LoginWorkPlan? loginPlan = await PrepareLoginJobsAsync(request);
             ConcurrentQueue<LoginWorkItem>? loginJobs = loginPlan?.Jobs;
             LoginProgressState? loginProgress = loginPlan == null ? null :
-                new LoginProgressState(loginPlan.Jobs.ToArray(), loginPlan.Codes,
-                    request.LoginDate!, request.LoginPercent);
+                new LoginProgressState(loginPlan.Jobs.ToArray(), loginPlan.Codes, loginPlan.Selections,
+                    request.LoginDate!);
 
             if (request.Nodes == null || request.Nodes.Count == 0)
             {
@@ -206,8 +215,9 @@ namespace H2PHONE.Core.Services.WorkFlow
                         deviceId, startNode, nodeById, edgesBySource,
                         randomDeviceInfoAsync, changeDeviceInfoAsync,
                         onError, onWarning, deviceStatusChanged,
-                        loginJobs == null ? null : new Dictionary<string, object?>
+                        new Dictionary<string, object?>
                         {
+                            ["workflowName"] = rootWorkflowName,
                             ["loginJobs"] = loginJobs,
                             ["loginProgress"] = loginProgress
                         });
@@ -307,7 +317,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 string.Equals(folder.Name.Trim(), "AUTO LOGIN", StringComparison.OrdinalIgnoreCase)))
                 throw new ArgumentException("Chỉ workflow trong thư mục AUTO LOGIN được chọn ngày Login");
             if (!DateOnly.TryParseExact(request.LoginDate, "yyyy-MM-dd", CultureInfo.InvariantCulture,
-                DateTimeStyles.None, out _) || request.LoginPercent is < 1 or > 100)
+                DateTimeStyles.None, out _))
                 throw new ArgumentException("Ngày Login hoặc tỷ lệ Login không hợp lệ");
             WorkflowCycleConfig? cycle = workflow.Nodes
                 .Where(node => node.Type.Equals("workflow_cycle", StringComparison.OrdinalIgnoreCase))
@@ -316,14 +326,37 @@ namespace H2PHONE.Core.Services.WorkFlow
                     (config.DefaultRunType == "login" || config.Rules.Any(rule => rule.RunType == "login")));
             if (cycle == null) throw new ArgumentException("Workflow AUTO LOGIN cần node chu kỳ chọn Login");
             var provider = await _providerConfigService.GetProviderConfigAsync();
-            CodeSetConfig codeSet = provider.CodeConfigs.FirstOrDefault(item => item.Id == cycle.CodeConfigId)
-                ?? throw new ArgumentException("Không tìm thấy bộ code Login");
+            CodeSetConfig codeSet = provider.CodeConfigs.FirstOrDefault(item =>
+                string.Equals(item.Name.Trim(), "AUTO LOGIN", StringComparison.OrdinalIgnoreCase))
+                ?? throw new ArgumentException("Chưa cấu hình bộ code AUTO LOGIN");
             List<string> configuredCodes = codeSet.Codes
                 .Where(item => item.Enabled && !string.IsNullOrWhiteSpace(item.Value))
                 .Select(item => item.Value.Trim())
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList();
-            LinkQuotaService.DailyStatistics statistics = await _linkQuotaService.GetDailyStatisticsAsync(request.LoginDate);
+            Dictionary<string, string> accountTypes = configuredCodes.ToDictionary(code => code, code =>
+            {
+                WorkflowCycleRule? rule = cycle.Rules.FirstOrDefault(item => item.Enabled && item.RunType == "login" &&
+                    (string.IsNullOrWhiteSpace(item.CodeValue) || item.CodeValue == "__all_codes__" ||
+                     string.Equals(item.CodeValue, code, StringComparison.OrdinalIgnoreCase)));
+                return rule?.LoginAccountType ?? cycle.LoginAccountType;
+            }, StringComparer.OrdinalIgnoreCase);
+            LinkQuotaService.DailyStatistics statistics = await _linkQuotaService.PrepareLoginStatisticsAsync(
+                request.LoginDate, codeSet, accountTypes);
+            LinkQuotaService.DailyStatistics regStatistics = await _linkQuotaService.GetDailyStatisticsAsync(
+                request.LoginDate, "all", "reg");
+            Dictionary<string, LoginSelection> selections = configuredCodes.ToDictionary(code => code, code =>
+            {
+                int selected = statistics.Links.FirstOrDefault(link =>
+                    string.Equals(link.Url, code, StringComparison.OrdinalIgnoreCase))?.SavedData.Count ?? 0;
+                int sourceTotal = regStatistics.Links.FirstOrDefault(link =>
+                    string.Equals(link.Url, code, StringComparison.OrdinalIgnoreCase))?.SavedData
+                    .Where(item => !string.IsNullOrWhiteSpace(item.Account))
+                    .Select(item => item.Account)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Count() ?? 0;
+                return new LoginSelection(selected, sourceTotal);
+            }, StringComparer.OrdinalIgnoreCase);
             List<List<LoginWorkItem>> jobsByLink = new();
             foreach (string code in configuredCodes)
             {
@@ -336,14 +369,14 @@ namespace H2PHONE.Core.Services.WorkFlow
                 string accountType = rule?.LoginAccountType ?? cycle.LoginAccountType;
                 string workflowId = rule?.WorkflowId ?? cycle.DefaultWorkflowId ?? string.Empty;
                 if (string.IsNullOrWhiteSpace(workflowId)) throw new ArgumentException($"Link {code} chưa chọn luồng Login");
-                var accounts = link.SavedData.Where(item => !string.IsNullOrWhiteSpace(item.Account) &&
+                var accounts = link.SavedData.Where(item => item.LoginStatus == "pending" &&
+                    !string.IsNullOrWhiteSpace(item.Account) &&
                     (accountType == "gmail" ? item.Account.Contains('@') : !item.Account.Contains('@')))
                     .GroupBy(item => item.Account, StringComparer.OrdinalIgnoreCase)
                     .Select(group => group.OrderByDescending(item => item.CreatedAt).First())
                     .ToList();
                 Shuffle(accounts);
-                int count = (int)Math.Ceiling(accounts.Count * request.LoginPercent / 100.0);
-                List<LoginWorkItem> linkJobs = accounts.Take(count).Select(item => new LoginWorkItem(code,
+                List<LoginWorkItem> linkJobs = accounts.Select(item => new LoginWorkItem(code,
                     item.Account, item.Password, workflowId, request.LoginDate)).ToList();
                 if (linkJobs.Count > 0) jobsByLink.Add(linkJobs);
             }
@@ -356,7 +389,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 linkJobs => linkJobs[0].Code, linkJobs => new Queue<LoginWorkItem>(linkJobs),
                 StringComparer.OrdinalIgnoreCase);
             List<LoginWorkItem> jobs = linkSchedule.Select(code => accountsByLink[code].Dequeue()).ToList();
-            return new LoginWorkPlan(new ConcurrentQueue<LoginWorkItem>(jobs), configuredCodes);
+            return new LoginWorkPlan(new ConcurrentQueue<LoginWorkItem>(jobs), configuredCodes, selections);
         }
 
         private static void Shuffle<T>(IList<T> items)
@@ -659,6 +692,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                             break;
                         }
                         if (!loginJobs.TryDequeue(out LoginWorkItem? job)) break;
+                        if (!await _linkQuotaService.TryClaimLoginAsync(job.SourceDate, job.Code, job.Account))
+                            continue;
                         _workflowCancellationService.SetCurrentCode(deviceId, job.Code);
                         Dictionary<string, object?> loginVariables = new()
                         {
@@ -680,6 +715,11 @@ namespace H2PHONE.Core.Services.WorkFlow
                         {
                             failedLogins++;
                             onError?.Invoke(exception, $"Login thất bại: deviceId={deviceId}, link={job.Code}, account={job.Account}");
+                        }
+                        finally
+                        {
+                            await _linkQuotaService.FinishLoginAsync(job.SourceDate, job.Code,
+                                job.Account, loginSucceeded);
                         }
                         if (progressState != null)
                         {
@@ -1277,7 +1317,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                             {
                                 Dictionary<string, object?> notificationVariables = new()
                                 {
-                                    ["code"] = reservation.Url
+                                    ["code"] = reservation.Url,
+                                    ["workflowName"] = variables.GetValueOrDefault("workflowName")
                                 };
                                 await _telegramNotificationService.SendNodeErrorAsync(
                                     deviceId,
@@ -1515,12 +1556,22 @@ namespace H2PHONE.Core.Services.WorkFlow
                     await onNodeSucceeded(completedNode);
             }
 
-            await RunDeviceWorkflowAsync(
-                deviceId, start, BuildNodeDictionary(workflow.Nodes),
-                BuildEdgesBySourceDictionary(workflow.Edges), randomDeviceInfoAsync,
-                changeDeviceInfoAsync, onError, onWarning, onStatusChanged, variables,
-                HandleNodeSucceededAsync
-            );
+            bool hadParentWorkflowName = variables.TryGetValue("workflowName", out object? parentWorkflowName);
+            variables["workflowName"] = workflow.Name;
+            try
+            {
+                await RunDeviceWorkflowAsync(
+                    deviceId, start, BuildNodeDictionary(workflow.Nodes),
+                    BuildEdgesBySourceDictionary(workflow.Edges), randomDeviceInfoAsync,
+                    changeDeviceInfoAsync, onError, onWarning, onStatusChanged, variables,
+                    HandleNodeSucceededAsync
+                );
+            }
+            finally
+            {
+                if (hadParentWorkflowName) variables["workflowName"] = parentWorkflowName;
+                else variables.Remove("workflowName");
+            }
             if (variables.Remove("stopWorkflowImmediately", out object? stopReason))
                 throw new InvalidOperationException(
                     stopReason?.ToString() ?? "Workflow đã dừng do thiết bị ADB offline"

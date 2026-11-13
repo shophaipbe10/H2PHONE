@@ -43,20 +43,20 @@ export default function LinkQuotaStatisticsPage() {
   const [targetAdjustmentMode, setTargetAdjustmentMode] = useState<'increase' | 'decrease'>('increase')
   const [selectedDate, setSelectedDate] = useState(getToday)
   const [selectedMode, setSelectedMode] = useState<'all' | 'auto' | 'manual'>('all')
-  const [selectedRunType, setSelectedRunType] = useState<'reg' | 'no_reg'>('reg')
+  const [selectedRunType, setSelectedRunType] = useState<'reg' | 'no_reg' | 'login'>('reg')
   const [expandedLinkUrl, setExpandedLinkUrl] = useState<string | null>(null)
   const [editingTarget, setEditingTarget] = useState<{ url: string; target: number } | null>(null)
   const [updateTarget, { isLoading: isUpdatingTarget }] = useUpdateLinkQuotaTargetMutation()
   const { data, isLoading, isFetching, refetch } = useGetLinkQuotaStatisticsQuery({
     date: selectedDate,
-    mode: selectedRunType === 'no_reg' ? 'auto' : selectedMode,
+    mode: selectedRunType === 'reg' ? selectedMode : 'auto',
     runType: selectedRunType,
-  })
+  }, { pollingInterval: selectedRunType === 'login' ? 5000 : 0 })
   const { data: providerConfig, isLoading: isLoadingProviderConfig } = useGetProviderConfigQuery()
   const deferredData = useDeferredRenderValue(data)
   const resolvedData = useMemo(() => {
     if (!deferredData || !providerConfig) return undefined
-    const preferredSetName = selectedRunType === 'no_reg' ? 'NO_REG' : 'REG'
+    const preferredSetName = selectedRunType === 'no_reg' ? 'NO_REG' : selectedRunType === 'login' ? 'AUTO LOGIN' : 'REG'
     const codesByValue = new Map<string, Array<{ enabled: boolean; tag?: string; setName: string }>>()
     for (const codeSet of providerConfig.codeConfigs) {
       for (const code of codeSet.codes) {
@@ -307,6 +307,25 @@ export default function LinkQuotaStatisticsPage() {
     [],
   )
 
+  const loginColumns = useMemo<ListCardColumn<LinkQuotaSavedData>[]>(() => [
+    { title: '#', key: 'index', width: 64, mobile: { visible: true },
+      render: (_: unknown, _record, index) => index + 1 },
+    { title: 'Tài khoản', dataIndex: 'account', key: 'account', mobile: { visible: true },
+      render: (value: string) => <span className="break-all font-semibold">{value}</span> },
+    { title: 'Mật khẩu', dataIndex: 'password', key: 'password', mobile: { visible: true },
+      render: (value: string) => <span className="break-all">{value}</span> },
+    { title: 'Thời gian chạy', dataIndex: 'loginRunAt', key: 'loginRunAt', width: 190,
+      mobile: { visible: true },
+      render: (value: string | null | undefined) =>
+        <span className="whitespace-nowrap">{value ? formatDate(value, 'date-time') : '--'}</span> },
+    { title: 'Trạng thái', dataIndex: 'loginStatus', key: 'loginStatus', width: 160,
+      align: 'right', mobile: { visible: true },
+      render: (value: LinkQuotaSavedData['loginStatus']) =>
+        <Badge tone={value === 'completed' ? 'success' : value === 'running' ? 'warning' : 'default'}>
+          {value === 'completed' ? 'Đã chạy' : value === 'running' ? 'Đang chạy' : 'Chưa chạy'}
+        </Badge> },
+  ], [])
+
   return (
     <div className="link-quota-statistics-page flex flex-col gap-5">
       <PageSectionHeader
@@ -341,10 +360,11 @@ export default function LinkQuotaStatisticsPage() {
                 options={[
                   { label: 'REG', value: 'reg' },
                   { label: 'NO REG', value: 'no_reg' },
+                  { label: 'AUTO LOGIN', value: 'login' },
                 ]}
                 onChange={(value) => {
                   setExpandedLinkUrl(null)
-                  setSelectedRunType(value === 'no_reg' ? 'no_reg' : 'reg')
+                  setSelectedRunType(value === 'no_reg' ? 'no_reg' : value === 'login' ? 'login' : 'reg')
                 }}
               />
             </Form>
@@ -472,13 +492,13 @@ export default function LinkQuotaStatisticsPage() {
                     <div className="link-quota-stat-metrics flex min-w-0 flex-wrap items-center gap-2">
                       <div className="flex items-center gap-1.5">
                         <Badge tone="default">Mục tiêu: {link.target}</Badge>
-                        {selectedMode !== 'manual' && targetEditButton(link.url, link.target)}
-                        {copyLinkDataButton(link.savedData)}
+                        {(selectedRunType === 'login' || selectedMode !== 'manual') && targetEditButton(link.url, link.target)}
+                        {selectedRunType === 'reg' && copyLinkDataButton(link.savedData)}
                       </div>
                       <Badge tone="success">Hoàn thành: {link.completed}</Badge>
                       <Badge tone="blue">SĐT: {phoneCount}</Badge>
                       <Badge tone="purple">Gmail: {gmailCount}</Badge>
-                      <Badge tone="blue">Hoạt động: {activeCount}</Badge>
+                      {selectedRunType === 'reg' && <Badge tone="blue">Hoạt động: {activeCount}</Badge>}
                       <Badge tone="warning">Giữ chỗ: {link.reserved}</Badge>
                       <Badge tone="processing">Còn: {link.remaining}</Badge>
                       <ProgressPercentBadge completed={link.completed} target={link.target} />
@@ -499,7 +519,7 @@ export default function LinkQuotaStatisticsPage() {
                   ) : (
                     <LinkQuotaSavedDataTable
                       key={`${selectedDate}:${selectedMode}:${selectedRunType}:${link.url}`}
-                      columns={columns}
+                      columns={selectedRunType === 'login' ? loginColumns : columns}
                       dataSource={link.savedData}
                     />
                   ))}
@@ -620,7 +640,7 @@ export default function LinkQuotaStatisticsPage() {
                   {(editingTarget?.target ?? 0) + (targetAdjustmentMode === 'increase' ? targetAdjustment : -targetAdjustment)}
                 </Badge>
                 <Badge tone="processing">Ngày: {formatDate(selectedDate, 'dmy')}</Badge>
-                <Badge tone="blue">{selectedRunType === 'no_reg' ? 'NO REG' : 'REG'}</Badge>
+                <Badge tone="blue">{selectedRunType === 'no_reg' ? 'NO REG' : selectedRunType === 'login' ? 'AUTO LOGIN' : 'REG'}</Badge>
               </div>
             </section>
           </Form>

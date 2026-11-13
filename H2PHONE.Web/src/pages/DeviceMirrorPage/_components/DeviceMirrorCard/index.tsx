@@ -362,13 +362,13 @@ function DeviceMirrorCard({
         style={{ width: cardWidth + 6 }}
         onDoubleClick={() => onActiveChange(serial, true)}
       >
-        <div className="relative mx-auto w-full overflow-hidden rounded-[20px] bg-slate-950" style={{ maxWidth: cardWidth }}>
+        <div className="relative mx-auto w-full overflow-hidden rounded-[20px] bg-blue-50" style={{ maxWidth: cardWidth }}>
           <div
-            className="relative flex w-full items-center justify-center overflow-hidden bg-slate-950"
+            className="relative flex w-full items-center justify-center overflow-hidden bg-blue-50"
             style={{ aspectRatio: screenAspectRatio }}
           >
             {state === 'connecting' && (
-              <div className="flex flex-col items-center gap-3 text-sm text-slate-300">
+              <div className="flex flex-col items-center gap-3 text-sm text-[var(--text-secondary)]">
                 <Spin />
                 <span>Đang mở màn hình thiết bị...</span>
               </div>
