@@ -245,17 +245,7 @@ function ProviderFields({ type, fieldName, index, providerName, providerEnabled,
 
               <ProviderGetMeFields providerType={type} fieldName={fieldName} />
 
-              <ConfigSection title="Điều kiện chuyển provider">
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                  <Form.Item
-                    name={[fieldName, 'switchProviderWhenFailed']}
-                    label={<Label text="Đổi provider khi hết số lần retry" />}
-                    valuePropName="checked"
-                  >
-                    <Switch />
-                  </Form.Item>
-                </div>
-              </ConfigSection>
+              <ProviderSwitchCondition type={type} fieldName={fieldName} />
             </div>
           )}
 
@@ -291,6 +281,35 @@ function ProviderFields({ type, fieldName, index, providerName, providerEnabled,
         </div>
       </div>
     </>
+  )
+}
+
+function ProviderSwitchCondition({ type, fieldName }: { type: ProviderConfigTabKey; fieldName: number }) {
+  const form = Form.useFormInstance<ProviderConfig>()
+  const enabled = Form.useWatch([type, 'providers', fieldName, 'switchProviderWhenFailed'], form)
+  const apiLabel = type === 'proxy' ? 'API lấy proxy' : type === 'gmail' ? 'API lấy Gmail/account hoặc OTP' : 'API lấy số hoặc OTP'
+
+  return (
+    <ConfigSection title="Đổi provider khi API lỗi đủ số lần">
+      <Form.Item
+        name={[fieldName, 'switchProviderWhenFailed']}
+        valuePropName="checked"
+        className="!mb-0"
+      >
+        <Switch />
+      </Form.Item>
+      {enabled && (
+        <FloatingField
+          name={[fieldName, 'failedCallsBeforeSwitch']}
+          watchName={[type, 'providers', fieldName, 'failedCallsBeforeSwitch']}
+          label={`Số lần ${apiLabel} lỗi liên tiếp để đổi Provider`}
+          type="number"
+          required
+          style={STYLES.DEFAULT}
+          config={{ number: { min: 1 } }}
+        />
+      )}
+    </ConfigSection>
   )
 }
 
@@ -400,6 +419,3 @@ function SingleProviderApiKey({ type, fieldName }: { type: ProviderConfigTabKey;
   )
 }
 
-function Label({ text }: { text: string }) {
-  return <span className="font-semibold text-[var(--text-primary)]">{text}</span>
-}

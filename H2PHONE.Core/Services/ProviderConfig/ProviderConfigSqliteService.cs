@@ -992,7 +992,7 @@ namespace H2PHONE.Core.Services.ProviderConfig
             BaseProvider provider
         )
         {
-            if (provider.FailedCallsBeforeSwitch < 1)
+            if (provider.SwitchProviderWhenFailed && provider.FailedCallsBeforeSwitch < 1)
                 throw new Exception("Số lần lỗi để đổi Provider phải lớn hơn hoặc bằng 1");
 
             if (string.IsNullOrWhiteSpace(provider.Name))
