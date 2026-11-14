@@ -406,7 +406,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             if (string.IsNullOrWhiteSpace(rawApkPath))
             {
                 throw new Exception(
-                    "Cài ứng dụng thiếu đường dẫn APK"
+                    "Cài ứng dụng thiếu tên file APK"
                 );
             }
 
@@ -415,12 +415,9 @@ namespace H2PHONE.Core.Services.WorkFlow
             try
             {
                 apkPath =
-                    Path.GetFullPath(
-                        rawApkPath.Replace(
-                            '/',
-                            Path.DirectorySeparatorChar
-                        )
-                    );
+                    Path.GetFullPath(Path.IsPathFullyQualified(rawApkPath)
+                        ? rawApkPath
+                        : Path.Combine(AppContext.BaseDirectory, "APK", rawApkPath));
             }
             catch (Exception exception)
             {

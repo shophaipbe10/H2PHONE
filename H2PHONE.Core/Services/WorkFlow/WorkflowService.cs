@@ -16,56 +16,68 @@ namespace H2PHONE.Core.Services.WorkFlow
     public sealed class WorkflowService
     {
         private sealed record LoginWorkItem(string Code, string Account, string Password, string WorkflowId, string SourceDate);
-        private sealed record LoginSelection(int Selected, int SourceTotal);
+        private sealed record LoginSelection(int Selected, int SourceTotal, int Completed);
         private sealed record LoginWorkPlan(ConcurrentQueue<LoginWorkItem> Jobs, IReadOnlyList<string> Codes,
             IReadOnlyDictionary<string, LoginSelection> Selections);
         private sealed class LoginProgressState
         {
-            private sealed class LinkProgress(int total, int selected, int sourceTotal)
+            private sealed class LinkProgress(int selected, int sourceTotal, int completed)
             {
                 public readonly SemaphoreSlim Lock = new(1, 1);
-                public readonly int Total = total;
                 public readonly int Selected = selected;
                 public readonly int SourceTotal = sourceTotal;
-                public int Processed;
+                public int LastObservedCompleted = completed;
             }
 
             private readonly Dictionary<string, LinkProgress> _links;
+            private readonly IReadOnlyList<string> _codes;
             private readonly string _sourceDate;
 
-            public LoginProgressState(IEnumerable<LoginWorkItem> jobs, IEnumerable<string> codes,
+            public LoginProgressState(IEnumerable<string> codes,
                 IReadOnlyDictionary<string, LoginSelection> selections, string sourceDate)
             {
-                Dictionary<string, int> counts = jobs.GroupBy(job => job.Code, StringComparer.OrdinalIgnoreCase)
-                    .ToDictionary(group => group.Key, group => group.Count(), StringComparer.OrdinalIgnoreCase);
-                _links = codes.ToDictionary(code => code,
-                    code => new LinkProgress(counts.GetValueOrDefault(code),
-                        selections.GetValueOrDefault(code)?.Selected ?? 0,
-                        selections.GetValueOrDefault(code)?.SourceTotal ?? 0),
+                _codes = codes.ToList();
+                _links = _codes.ToDictionary(code => code,
+                    code => new LinkProgress(selections.GetValueOrDefault(code)?.Selected ?? 0,
+                        selections.GetValueOrDefault(code)?.SourceTotal ?? 0,
+                        selections.GetValueOrDefault(code)?.Completed ?? 0),
                     StringComparer.OrdinalIgnoreCase);
                 _sourceDate = sourceDate;
             }
 
-            public async Task ReportAsync(string code, int interval, string deviceId,
+            public async Task ReportAsync(string code, int interval, bool succeeded, string deviceId,
                 WorkflowNodeRequest node, IReadOnlyCollection<string> providerNames,
-                TelegramNotificationService telegram, CancellationToken cancellationToken)
+                TelegramNotificationService telegram, LinkQuotaService quota,
+                CancellationToken cancellationToken)
             {
+                if (!succeeded || interval <= 0) return;
                 LinkProgress link = _links[code];
                 await link.Lock.WaitAsync(cancellationToken);
                 try
                 {
-                    link.Processed++;
-                    if (interval > 0 &&
-                        (link.Processed % interval == 0 || link.Processed == link.Total))
+                    LinkQuotaService.DailyStatistics statistics = await quota.GetLoginStatisticsAsync(_sourceDate);
+                    LinkQuotaService.LinkStatistics? active = statistics.Links.FirstOrDefault(item =>
+                        string.Equals(item.Url, code, StringComparison.OrdinalIgnoreCase));
+                    if (active != null && active.Completed > link.LastObservedCompleted &&
+                        (active.Completed / interval > link.LastObservedCompleted / interval ||
+                            active.Completed == active.Target))
                     {
-                        List<(string Code, int Processed, int Total, int Selected, int SourceTotal)> progress = _links
-                            .OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase)
-                            .Select(item => (item.Key, Volatile.Read(ref item.Value.Processed),
-                                item.Value.Total, item.Value.Selected, item.Value.SourceTotal))
+                        link.LastObservedCompleted = active.Completed;
+                        List<(string Code, int Processed, int Total, int Selected, int SourceTotal)> progress = _codes
+                            .Select(code =>
+                            {
+                                LinkQuotaService.LinkStatistics? saved = statistics.Links.FirstOrDefault(link =>
+                                    string.Equals(link.Url, code, StringComparison.OrdinalIgnoreCase));
+                                LinkProgress item = _links[code];
+                                return (code, saved?.Completed ?? 0,
+                                    saved?.Target ?? 0, item.Selected, item.SourceTotal);
+                            })
                             .ToList();
                         await telegram.SendLoginProgressAsync(deviceId, node, code, providerNames,
                             _sourceDate, progress, cancellationToken);
                     }
+                    if (active != null)
+                        link.LastObservedCompleted = Math.Max(link.LastObservedCompleted, active.Completed);
                 }
                 finally { link.Lock.Release(); }
             }
@@ -162,7 +174,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             LoginWorkPlan? loginPlan = await PrepareLoginJobsAsync(request);
             ConcurrentQueue<LoginWorkItem>? loginJobs = loginPlan?.Jobs;
             LoginProgressState? loginProgress = loginPlan == null ? null :
-                new LoginProgressState(loginPlan.Jobs.ToArray(), loginPlan.Codes, loginPlan.Selections,
+                new LoginProgressState(loginPlan.Codes, loginPlan.Selections,
                     request.LoginDate!);
 
             if (request.Nodes == null || request.Nodes.Count == 0)
@@ -288,7 +300,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                     loginPlan = await PrepareLoginJobsAsync(request, allowEmpty: true)
                         ?? throw new InvalidOperationException("Không thể tạo danh sách Login cho ngày mới");
                     loginJobs = loginPlan.Jobs;
-                    loginProgress = new LoginProgressState(loginPlan.Jobs.ToArray(), loginPlan.Codes,
+                    loginProgress = new LoginProgressState(loginPlan.Codes,
                         loginPlan.Selections, request.LoginDate);
                 }
             }
@@ -408,7 +420,9 @@ namespace H2PHONE.Core.Services.WorkFlow
                     .Select(item => item.Account)
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .Count() ?? 0;
-                return new LoginSelection(selected, sourceTotal);
+                int completed = statistics.Links.FirstOrDefault(link =>
+                    string.Equals(link.Url, code, StringComparison.OrdinalIgnoreCase))?.Completed ?? 0;
+                return new LoginSelection(selected, sourceTotal, completed);
             }, StringComparer.OrdinalIgnoreCase);
             List<List<LoginWorkItem>> jobsByLink = new();
             foreach (string code in configuredCodes)
@@ -781,12 +795,12 @@ namespace H2PHONE.Core.Services.WorkFlow
                             try
                             {
                                 await progressState.ReportAsync(job.Code,
-                                    config.TelegramProgressInterval, deviceId, node,
+                                    config.TelegramProgressInterval, loginSucceeded, deviceId, node,
                                     loginVariables.TryGetValue("cycleProviderNames", out object? providerNamesValue) &&
                                         providerNamesValue is List<string> providerNames
                                         ? providerNames
                                         : Array.Empty<string>(),
-                                    _telegramNotificationService,
+                                    _telegramNotificationService, _linkQuotaService,
                                     _workflowCancellationService.GetToken(deviceId));
                             }
                             catch (OperationCanceledException) { throw; }

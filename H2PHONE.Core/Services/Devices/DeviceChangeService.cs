@@ -171,7 +171,7 @@ namespace H2PHONE.Core.Services.Devices
             {
                 await StatusNotifier.NotifyAsync(onStatusChanged, DeviceActionStatus.Wipe);
 
-                string workFolder = AppStoragePathService.Default.GetPath(
+                string workFolder = AppStoragePathService.Default.GetDevicePath(
                     deviceModel.DeviceId
                 );
 

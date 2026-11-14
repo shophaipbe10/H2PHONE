@@ -21,14 +21,13 @@ namespace H2PHONE.Core.Services.Files
         public string GetDirectoryPath(string directoryName) =>
             GetPath(directoryName);
 
+        public string GetDevicePath(string deviceId, params string[] pathSegments) =>
+            GetPath(["Devices", deviceId, .. pathSegments]);
+
         public string GetPath(params string[] pathSegments) =>
-            Path.Combine(new[] { _baseDirectory }.Concat(pathSegments).ToArray());
+            Path.Combine([_baseDirectory, .. pathSegments]);
 
         public string GetUserProfilePath(params string[] pathSegments) =>
-            Path.Combine(
-                new[] { Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) }
-                    .Concat(pathSegments)
-                    .ToArray()
-            );
+            Path.Combine([Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), .. pathSegments]);
     }
 }

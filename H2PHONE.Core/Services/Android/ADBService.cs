@@ -764,7 +764,7 @@ namespace H2PHONE.Core.Services.Android
             bool result;
             try
             {
-                string path = AppStoragePathService.Default.GetPath(deviceSerial);
+                string path = AppStoragePathService.Default.GetDevicePath(deviceSerial);
                 if (!Directory.Exists(path))
                 {
                     Directory.CreateDirectory(path);
@@ -782,7 +782,7 @@ namespace H2PHONE.Core.Services.Android
         {
             try
             {
-                string path = AppStoragePathService.Default.GetPath(
+                string path = AppStoragePathService.Default.GetDevicePath(
                     deviceSerial
                 );
 
@@ -803,7 +803,7 @@ namespace H2PHONE.Core.Services.Android
         {
             try
             {
-                string deviceFolder = AppStoragePathService.Default.GetPath(
+                string deviceFolder = AppStoragePathService.Default.GetDevicePath(
                     deviceSerial
                 );
                 string filePath = Path.GetFullPath(
@@ -834,7 +834,7 @@ namespace H2PHONE.Core.Services.Android
             Dictionary<string, string> newValues
         )
         {
-            string localBuildPropPath = AppStoragePathService.Default.GetPath(deviceSerial, "build.prop");
+            string localBuildPropPath = AppStoragePathService.Default.GetDevicePath(deviceSerial, "build.prop");
 
             PullOrPushFile(
                 FileTransferAction.PULL,
@@ -1011,7 +1011,7 @@ namespace H2PHONE.Core.Services.Android
 
         private static bool ReplaceBuildPropInTWRPFile(string deviceSerial, string androidBuildPropPath, Dictionary<string, string> buildInfo)
         {
-            string localBuildPropPath = AppStoragePathService.Default.GetPath(deviceSerial, "build.prop");
+            string localBuildPropPath = AppStoragePathService.Default.GetDevicePath(deviceSerial, "build.prop");
 
             PullOrPushFile(FileTransferAction.PULL, androidBuildPropPath, localBuildPropPath, deviceSerial);
 
@@ -1064,7 +1064,7 @@ namespace H2PHONE.Core.Services.Android
 
         private static bool ReplaceBuildPropInTWRPFileStrict(string deviceSerial, string androidBuildPropPath, Dictionary<string, string> buildInfo)
         {
-            string localBuildPropPath = AppStoragePathService.Default.GetPath(deviceSerial, "build.prop");
+            string localBuildPropPath = AppStoragePathService.Default.GetDevicePath(deviceSerial, "build.prop");
 
             PullOrPushFile(
                 FileTransferAction.PULL,
@@ -1735,9 +1735,9 @@ namespace H2PHONE.Core.Services.Android
         public static void WipePackagesChanger(string[] packages, string deviceId)
         {
             string sourcePath = "/data/system/packages.xml";
-            Directory.CreateDirectory(AppStoragePathService.Default.GetPath(deviceId));
-            string localPackagesXmlPath = AppStoragePathService.Default.GetPath(deviceId, "packages.xml");
-            PullOrPushFile(FileTransferAction.PULL, sourcePath, AppStoragePathService.Default.GetPath(deviceId), deviceId);
+            Directory.CreateDirectory(AppStoragePathService.Default.GetDevicePath(deviceId));
+            string localPackagesXmlPath = AppStoragePathService.Default.GetDevicePath(deviceId, "packages.xml");
+            PullOrPushFile(FileTransferAction.PULL, sourcePath, AppStoragePathService.Default.GetDevicePath(deviceId), deviceId);
             packages = packages.Concat(new string[]
             {
                 "com.google.android.gms",
@@ -1769,7 +1769,7 @@ namespace H2PHONE.Core.Services.Android
             UpdateFileDateTimeModification("./etc/security/otacerts.zip", deviceId);
             PutSetting(Constants.GlobalAndroidSettings.ANDROID_ID, RandomService.RandomAndroidId(), deviceId, "global");
             File.Delete(localPackagesXmlPath);
-            Directory.Delete(AppStoragePathService.Default.GetPath(deviceId), true);
+            Directory.Delete(AppStoragePathService.Default.GetDevicePath(deviceId), true);
         }
         public static void RestartDevice(string deviceId)
         {
@@ -2161,7 +2161,7 @@ namespace H2PHONE.Core.Services.Android
 
             CreateTempFolder(deviceId);
             string remoteGlobalSettingsPath = "/data/system/users/0/settings_global.xml";
-            string localGlobalSettingsPath = AppStoragePathService.Default.GetPath(deviceId, "settings_global.xml");
+            string localGlobalSettingsPath = AppStoragePathService.Default.GetDevicePath(deviceId, "settings_global.xml");
             PullOrPushFile(FileTransferAction.PULL, remoteGlobalSettingsPath, localGlobalSettingsPath, deviceId);
             if (File.Exists(localGlobalSettingsPath))
             {
@@ -2186,7 +2186,7 @@ namespace H2PHONE.Core.Services.Android
             if (!string.IsNullOrEmpty(device.AndroidId))
             {
                 string remoteSecureSettingsPath = "/data/system/users/0/settings_secure.xml";
-                string localSecureSettingsPath = AppStoragePathService.Default.GetPath(deviceId, "settings_secure.xml");
+                string localSecureSettingsPath = AppStoragePathService.Default.GetDevicePath(deviceId, "settings_secure.xml");
                 PullOrPushFile(FileTransferAction.PULL, remoteSecureSettingsPath, localSecureSettingsPath, deviceId);
                 if (File.Exists(localSecureSettingsPath))
                 {
@@ -2203,7 +2203,7 @@ namespace H2PHONE.Core.Services.Android
         public static void FakeSIMInfoAdr9(DeviceModel device, string deviceId)
         {
             FakeSIMInfo(device, deviceId);
-            string xmlPath = AppStoragePathService.Default.GetPath(deviceId, "settings_global.xml");
+            string xmlPath = AppStoragePathService.Default.GetDevicePath(deviceId, "settings_global.xml");
             XmlService.AddOrEditSettingsValue(xmlPath, Constants.GlobalAndroidSettings.SIM_OPERATOR_NUMERIC, "value", device.SimOperatorNumeric);
             XmlService.AddOrEditSettingsValue(xmlPath, Constants.GlobalAndroidSettings.SIM_OPERATOR_COUNTRY, "value", device.SimOperatorCountry);
             XmlService.AddOrEditSettingsValue(xmlPath, Constants.GlobalAndroidSettings.SIM_OPERATOR_NAME, "value", device.SimOperatorName);
@@ -2273,7 +2273,7 @@ namespace H2PHONE.Core.Services.Android
         }
         public static void DeleteSIMInfoAdr9(string deviceId)
         {
-            string localGlobalSettingsPath = AppStoragePathService.Default.GetPath(deviceId, "settings_global.xml");
+            string localGlobalSettingsPath = AppStoragePathService.Default.GetDevicePath(deviceId, "settings_global.xml");
             if (File.Exists(localGlobalSettingsPath))
             {
                 XmlService.DeleteSettingsByName(localGlobalSettingsPath, Constants.GlobalAndroidSettings.SIM_OPERATOR_NUMERIC);
@@ -4032,7 +4032,7 @@ namespace H2PHONE.Core.Services.Android
         {
             CreateTempFolder(deviceId);
             string remoteGlobalSettingsPath = "/data/system/users/0/settings_global.xml";
-            string localGlobalSettingsPath = AppStoragePathService.Default.GetPath(deviceId, "settings_global.xml");
+            string localGlobalSettingsPath = AppStoragePathService.Default.GetDevicePath(deviceId, "settings_global.xml");
             try
             {
                 PullOrPushFile(FileTransferAction.PULL, remoteGlobalSettingsPath, localGlobalSettingsPath, deviceId);
@@ -4051,7 +4051,7 @@ namespace H2PHONE.Core.Services.Android
             {
             }
             string remoteSecureSettingsPath = "/data/system/users/0/settings_secure.xml";
-            string localSecureSettingsPath = AppStoragePathService.Default.GetPath(deviceId, "settings_secure.xml");
+            string localSecureSettingsPath = AppStoragePathService.Default.GetDevicePath(deviceId, "settings_secure.xml");
             try
             {
                 PullOrPushFile(FileTransferAction.PULL, remoteSecureSettingsPath, localSecureSettingsPath, deviceId);

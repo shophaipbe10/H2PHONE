@@ -100,7 +100,7 @@ namespace H2PHONE.Core.Services.Android
 
             string scrcpyPath = GetScrcpyPath();
             ADBService.CreateTempFolder(deviceId);
-            string deviceFolder = AppStoragePathService.Default.GetPath(deviceId);
+            string deviceFolder = AppStoragePathService.Default.GetDevicePath(deviceId);
             string audioPath = Path.Combine(deviceFolder, "phone-audio.wav");
 
 

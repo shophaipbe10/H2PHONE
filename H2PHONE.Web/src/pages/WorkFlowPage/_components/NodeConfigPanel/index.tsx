@@ -987,11 +987,11 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
             {nodeType === 'install_app' && (
               <div className="flex flex-col gap-4">
                 <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
-                  Nhập đường dẫn APK trong thư mục tài nguyên. Ví dụ APK/fb.apk. Hệ thống sẽ chờ ADB trả về thành công rồi mới chạy bước
+                  Nhập tên file trong thư mục APK của Server, ví dụ Bromite.apk. Hệ thống sẽ chờ ADB trả về thành công rồi mới chạy bước
                   tiếp theo.
                 </div>
 
-                <FloatingField name={['installApp', 'apkPath']} label="Đường dẫn APK" required style={STYLES.DEFAULT} />
+                <FloatingField name={['installApp', 'apkPath']} label="Tên file APK" required style={STYLES.DEFAULT} />
               </div>
             )}
 
