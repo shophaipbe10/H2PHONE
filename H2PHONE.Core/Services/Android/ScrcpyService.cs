@@ -192,6 +192,7 @@ namespace H2PHONE.Core.Services.Android
                 throw new IOException("Scrcpy không tạo file âm thanh: " + audioPath);
             }
 
+            WavVolumeService.AmplifyQuietRecording(audioPath);
             return audioPath;
         }
 

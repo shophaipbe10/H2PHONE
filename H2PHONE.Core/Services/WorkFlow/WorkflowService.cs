@@ -1785,6 +1785,10 @@ namespace H2PHONE.Core.Services.WorkFlow
                 for (int attempt = 1; attempt <= config.MaxAttempts; attempt++)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
+                    await StatusNotifier.NotifyAsync(
+                        onStatusChanged,
+                        $"Lặp reCAPTCHA - bắt đầu lượt {attempt}/{config.MaxAttempts}"
+                    );
                     if (stopOnText) variables.Remove(stopValue);
                     bool childSucceeded = await RunSavedWorkflowAsync(
                         workflowId, deviceId, variables, randomDeviceInfoAsync,
@@ -1793,7 +1797,9 @@ namespace H2PHONE.Core.Services.WorkFlow
                     );
                     await StatusNotifier.NotifyAsync(
                         onStatusChanged,
-                        $"Lặp reCAPTCHA - đang kiểm tra lượt {attempt}/{config.MaxAttempts}" +
+                        $"Lặp reCAPTCHA - lượt {attempt}/{config.MaxAttempts} " +
+                        (childSucceeded ? "đang kiểm tra kết quả" :
+                            attempt < config.MaxAttempts ? "thất bại, chuẩn bị thử lại" : "thất bại") +
                         (_workflowCancellationService.ShouldStopAfterCurrentCycle(deviceId)
                             ? " (sẽ dừng sau lượt hiện tại)"
                             : string.Empty)

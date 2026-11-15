@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ReloadOutlined } from '@ant-design/icons'
-import { Button, Image, Skeleton, Tooltip } from 'antd'
+import { Image, Skeleton, Tooltip } from 'antd'
 import { IMAGES } from '@/constants/IMAGES'
 import Badge from '@/components/Badge'
 import type { ProviderBalance } from '@/types/providerConfig.type'
@@ -70,15 +69,27 @@ export default function ProviderBalanceCard({ balances, loading, refreshing, pol
           </div>
         </div>
         <Tooltip title="Làm mới số dư">
-          <Button
-            type="text"
-            size="small"
+          <button
+            type="button"
             aria-label="Làm mới số dư nhà cung cấp"
-            icon={<ReloadOutlined spin={refreshing} />}
             disabled={refreshing}
             onClick={onRefresh}
-            className="!inline-flex !h-8 !w-8 !min-w-8 !items-center !justify-center !rounded-full !border !border-blue-100 !bg-white/80 !text-[var(--theme-primary)] !shadow-sm"
-          />
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-blue-100 bg-white/80 text-[var(--theme-primary)] shadow-sm disabled:opacity-60"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className={`block h-4 w-4 ${refreshing ? 'animate-spin' : ''}`}
+            >
+              <path d="M20 11a8 8 0 1 0-2.35 5.65" />
+              <path d="M20 4v7h-7" />
+            </svg>
+          </button>
         </Tooltip>
       </div>
 

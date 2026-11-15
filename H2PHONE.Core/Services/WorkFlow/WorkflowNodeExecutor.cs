@@ -2187,6 +2187,14 @@ namespace H2PHONE.Core.Services.WorkFlow
                 );
             }
 
+            string captchaText = variables[variableName]?.ToString()?.Trim() ?? string.Empty;
+            await StatusNotifier.NotifyAsync(
+                onStatusChanged,
+                string.IsNullOrWhiteSpace(captchaText)
+                    ? "CAPTCHA âm thanh - không nhận được văn bản"
+                    : $"CAPTCHA âm thanh - văn bản nhận được: {captchaText}"
+            );
+
             NodeBaseConfig? nodeConfig = WorkflowNodeConfigParser.Parse<NodeBaseConfig>(node);
             if ((nodeConfig?.RestartCycleOnError == true ||
                  nodeConfig?.StopAllLoopsOnError == true ||
