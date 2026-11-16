@@ -14,6 +14,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             public string Tag { get; set; } = string.Empty;
             public string AccountType { get; set; } = "all";
             public int PreparedRuns { get; set; }
+            public string LastPreparedDate { get; set; } = string.Empty;
             public List<LoginAccount> Accounts { get; set; } = new();
         }
 
@@ -85,6 +86,40 @@ namespace H2PHONE.Core.Services.WorkFlow
                     if (accountTypes != null && accountTypes.TryGetValue(url, out string? currentType))
                         link.AccountType = currentType;
                     if (!reg.TryGetValue(url, out LinkProgress? source)) continue;
+                    string today = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                    bool rotate = link.Accounts.Count > 0 &&
+                        date != today && link.LastPreparedDate != today;
+                    if (rotate)
+                    {
+                        List<LoginAccount> previous = link.Accounts.ToList();
+                        int keepCount = (previous.Count + 1) / 2;
+                        List<LoginAccount> retained = previous.OrderBy(_ => Random.Shared.Next())
+                            .Take(keepCount)
+                            .Select(item => new LoginAccount
+                            {
+                                Account = item.Account, Password = item.Password,
+                                CreatedAt = item.CreatedAt
+                            }).ToList();
+                        string type = link.AccountType;
+                        List<SavedDataRecord> sourceCandidates = source.SavedData
+                            .Where(item => !string.IsNullOrWhiteSpace(item.Account) &&
+                                (type == "gmail" ? item.Account.Contains('@') :
+                                    type == "phone" ? !item.Account.Contains('@') : true))
+                            .GroupBy(item => item.Account, StringComparer.OrdinalIgnoreCase)
+                            .Select(group => group.OrderByDescending(item => item.CreatedAt).First())
+                            .Where(item => !retained.Any(old => old.Account.Equals(item.Account,
+                                StringComparison.OrdinalIgnoreCase)))
+                            .OrderBy(_ => Random.Shared.Next())
+                            .ToList();
+                        List<LoginAccount> replacements = sourceCandidates
+                            .Take(Math.Max(0, link.Target - retained.Count))
+                            .Select(item => new LoginAccount
+                            {
+                                Account = item.Account, Password = item.Password,
+                                CreatedAt = item.CreatedAt
+                            }).ToList();
+                        link.Accounts = retained.Concat(replacements).ToList();
+                    }
                     HashSet<string> existing = link.Accounts.Select(item => item.Account)
                         .ToHashSet(StringComparer.OrdinalIgnoreCase);
                     string accountType = link.AccountType;
@@ -109,6 +144,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                         });
                     link.Target = Math.Max(link.Target, link.Accounts.Count);
                     link.PreparedRuns++;
+                    link.LastPreparedDate = today;
                 }
                 await WriteLoginAsync(date, login);
                 return BuildLoginStatistics(date, login);
