@@ -54,7 +54,8 @@ function getLoginDateColor(loginDate: string): string | undefined {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(loginDate)) return undefined
   const day = Date.parse(`${loginDate}T00:00:00Z`) / 86_400_000
   if (!Number.isFinite(day)) return undefined
-  return `hsl(${Math.round((day * 137.508) % 360)} 72% 33%)`
+  const colors = ['#047857', '#7c3aed', '#be123c', '#92400e', '#a21caf', '#c2410c', '#4d7c0f', '#6d28d9']
+  return colors[((day % colors.length) + colors.length) % colors.length]
 }
 
 export default function DevicesTab({
