@@ -270,8 +270,24 @@ namespace H2PHONE.Core.Services.WorkFlow
 
                     gracefulStopped = request.DeviceIds.Any(_workflowCancellationService.ShouldStopAfterCurrentCycle);
                     if (loginPlan == null || results.Any(result =>
-                        result.GetType().GetProperty("stopped")?.GetValue(result) is true) || gracefulStopped)
+                        result.GetType().GetProperty("stopped")?.GetValue(result) is true ||
+                        result.GetType().GetProperty("hasError")?.GetValue(result) is true) || gracefulStopped)
                         break;
+
+                    LinkQuotaService.DailyStatistics loginStatistics =
+                        await _linkQuotaService.GetLoginStatisticsAsync(request.LoginDate!);
+                    int unfinishedLogins = loginStatistics.Links.Sum(link =>
+                        link.SavedData.Count(account => account.LoginStatus != "completed"));
+                    if (unfinishedLogins > 0)
+                    {
+                        if (onStatusChanged != null)
+                            foreach (string deviceId in request.DeviceIds)
+                                await onStatusChanged(deviceId,
+                                    $"AUTO LOGIN ngày {request.LoginDate} còn {unfinishedLogins} tài khoản chưa hoàn thành", null);
+                        return new { success = false, hasError = true, stopped = false,
+                            message = $"AUTO LOGIN ngày {request.LoginDate} còn {unfinishedLogins} tài khoản chưa hoàn thành",
+                            total = request.DeviceIds.Count, results };
+                    }
 
                     if (onStatusChanged != null)
                         foreach (string deviceId in request.DeviceIds)
