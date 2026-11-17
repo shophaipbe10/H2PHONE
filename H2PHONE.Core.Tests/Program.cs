@@ -4,6 +4,14 @@ using H2PHONE.Core.Services.Files;
 using H2PHONE.Core.Services.WorkFlow;
 using H2PHONE.Core.Services.Box;
 
+int wifiChecks = 0;
+bool wifiConnected = await WorkflowNodeExecutor.WaitForWifiConnectionAsync(
+    _ => Task.FromResult(++wifiChecks == 4),
+    (_, _) => Task.CompletedTask,
+    CancellationToken.None);
+Check(wifiConnected && wifiChecks == 4,
+    "Wi-Fi connection initiated must keep polling until Android confirms the requested network");
+
 Check(BoxProtocol.Request(2).SequenceEqual(new byte[] { 0xDC, 0xAC, 0x00, 0x01, 0x01, 0x02, 0x4B, 0x24 }),
     "P30 UART connect packet must match the packet accepted by COM3");
 var p30Status = new byte[76];

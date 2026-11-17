@@ -1194,6 +1194,22 @@ namespace H2PHONE.Core.Services.WorkFlow
                     cancellationToken: cancellationToken
                 );
 
+                // "Connection initiated" is only an acknowledgement from Android.
+                // Give the supplicant time to associate before deleting the network
+                // and starting another reconnect attempt.
+                bool wifiConnected = await WaitForWifiConnectionAsync(
+                    async token =>
+                    {
+                        wifiStatus = await ADBCommandService.ExecuteAdbAsync(
+                            deviceId, ["shell", "cmd", "wifi", "status"], cancellationToken: token);
+                        return await IsConnectedToWifiAsync(deviceId, wifiStatus, ssid, token);
+                    },
+                    Task.Delay,
+                    cancellationToken
+                );
+                if (!wifiConnected)
+                    continue;
+
                 for (int internetAttempt = 1; internetAttempt <= internetCheckAttempts; internetAttempt++)
                 {
                     await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
@@ -1261,6 +1277,21 @@ namespace H2PHONE.Core.Services.WorkFlow
                 $"Không thể kết nối đúng Wi-Fi {ssid}. " +
                 $"Kết quả: {connectOutput.Trim()}"
             );
+        }
+
+        internal static async Task<bool> WaitForWifiConnectionAsync(
+            Func<CancellationToken, Task<bool>> isConnected,
+            Func<TimeSpan, CancellationToken, Task> delay,
+            CancellationToken cancellationToken)
+        {
+            const int maxChecks = 15;
+            for (int check = 0; check < maxChecks; check++)
+            {
+                if (await isConnected(cancellationToken)) return true;
+                if (check + 1 < maxChecks)
+                    await delay(TimeSpan.FromSeconds(2), cancellationToken);
+            }
+            return false;
         }
 
         private static async Task ForgetSavedWifiNetworksAsync(
