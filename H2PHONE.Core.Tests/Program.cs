@@ -4,11 +4,37 @@ using H2PHONE.Core.Services.Files;
 using H2PHONE.Core.Services.WorkFlow;
 using H2PHONE.Core.Services.Box;
 using H2PHONE.Core.Models.WorkFlow;
+using H2PHONE.Core.Requests.WorkFlow;
+using H2PHONE.Core.Services.Notifications;
 
 var joinedFlows = JsonSerializer.Deserialize<JoinFlowConfig>("{\"workflowIds\":[\"download\",\"reg-gmail\"]}",
     new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
 Check(joinedFlows?.WorkflowIds.SequenceEqual(new[] { "download", "reg-gmail" }) == true,
     "Nối Flow must preserve the selected flow order");
+
+var telegramHandler = new CaptureTelegramHandler();
+var telegram = new TelegramNotificationService(new HttpClient(telegramHandler));
+await telegram.SendNodeErrorAsync("device-test", new WorkflowNodeRequest
+{
+    Id = "node-test", Type = "check_apk_download", ActionText = "Kiểm tra tải APK"
+}, new Exception("Test error"), new Dictionary<string, object?>
+{
+    ["rootWorkflowName"] = "Flow cha",
+    ["workflowName"] = "Mở Link"
+});
+Check(telegramHandler.Message?.Contains("Flow cha ngoài cùng: Flow cha") == true &&
+    telegramHandler.Message.Contains("Flow đang chạy: Mở Link"),
+    "Nested node error notification must include both root and current workflow names");
+await telegram.SendProviderSwitchAsync("device-test", "proxy", "API test", "Provider test", 2,
+    new Exception("Test error"), new Dictionary<string, object?>
+    {
+        ["rootWorkflowName"] = "Flow cha",
+        ["workflowName"] = "NO_REG"
+    });
+Check(telegramHandler.Message?.Contains("🔄 H2 PHONE - Đổi Provider") == true &&
+    telegramHandler.Message.Contains("Flow cha ngoài cùng: Flow cha") &&
+    telegramHandler.Message.Contains("Flow đang chạy: NO_REG"),
+    "Provider switch notification must include an icon and both workflow names");
 
 int wifiChecks = 0;
 bool wifiConnected = await WorkflowNodeExecutor.WaitForWifiConnectionAsync(
@@ -106,4 +132,16 @@ finally
 static void Check(bool condition, string message)
 {
     if (!condition) throw new Exception(message);
+}
+
+sealed class CaptureTelegramHandler : HttpMessageHandler
+{
+    public string? Message { get; private set; }
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        using JsonDocument body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));
+        Message = body.RootElement.GetProperty("text").GetString();
+        return new HttpResponseMessage(System.Net.HttpStatusCode.OK);
+    }
 }

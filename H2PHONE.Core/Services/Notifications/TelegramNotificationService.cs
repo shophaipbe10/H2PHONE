@@ -31,18 +31,26 @@ namespace H2PHONE.Core.Services.Notifications
         {
             if (!IsConfigured) return;
             string? workflowName = GetVariableText(variables, "workflowName");
-            string message = string.Join(Environment.NewLine, new[]
-            {
-                "H2 PHONE - Đổi Provider sau khi API lỗi",
-                $"Device: {deviceId}",
-                $"Flow: {workflowName ?? "--"}",
+            string? rootWorkflowName = GetVariableText(variables, "rootWorkflowName");
+            List<string> messageLines =
+            [
+                "🔄 H2 PHONE - Đổi Provider sau khi API lỗi",
+                $"Device: {deviceId}"
+            ];
+            if (!string.IsNullOrWhiteSpace(rootWorkflowName) &&
+                !string.Equals(rootWorkflowName, workflowName, StringComparison.OrdinalIgnoreCase))
+                messageLines.Add($"Flow cha ngoài cùng: {rootWorkflowName}");
+            messageLines.AddRange(
+            [
+                $"Flow đang chạy: {workflowName ?? "--"}",
                 $"Loại: {providerType}",
                 $"Provider lỗi: {providerName}",
                 $"API: {api}",
                 $"Số lần lỗi liên tiếp: {failedCalls}",
                 $"Lỗi cuối: {error.Message}",
                 $"Thời gian: {FormatTelegramTime()}"
-            });
+            ]);
+            string message = string.Join(Environment.NewLine, messageLines);
             string endpoint = $"https://api.telegram.org/bot{BotToken.Trim()}/sendMessage";
             using HttpResponseMessage response = await _httpClient.PostAsJsonAsync(
                 endpoint, new { chat_id = SystemChatId.Trim(), text = message }, cancellationToken);
@@ -86,8 +94,12 @@ namespace H2PHONE.Core.Services.Notifications
                 $"Node ID: {node.Id}"
             ];
             string? workflowName = GetVariableText(variables, "workflowName");
+            string? rootWorkflowName = GetVariableText(variables, "rootWorkflowName");
             if (!string.IsNullOrWhiteSpace(workflowName))
                 messageLines.Insert(2, $"Flow đang chạy: {workflowName}");
+            if (!string.IsNullOrWhiteSpace(rootWorkflowName) &&
+                !string.Equals(rootWorkflowName, workflowName, StringComparison.OrdinalIgnoreCase))
+                messageLines.Insert(2, $"Flow cha ngoài cùng: {rootWorkflowName}");
             if (providerErrors.Length > 1)
             {
                 messageLines.Add("Lỗi:");

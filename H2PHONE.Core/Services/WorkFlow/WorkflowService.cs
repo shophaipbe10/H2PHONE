@@ -232,6 +232,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                         new Dictionary<string, object?>
                         {
                             ["workflowName"] = rootWorkflowName,
+                            ["rootWorkflowName"] = rootWorkflowName,
                             ["__currentWorkflowId"] = request.WorkflowId,
                             ["loginJobs"] = loginJobs,
                             ["loginProgress"] = loginProgress
@@ -406,8 +407,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                 .Where(node => node.Type.Equals("workflow_cycle", StringComparison.OrdinalIgnoreCase))
                 .Select(node => WorkflowNodeConfigParser.Parse<WorkflowCycleConfigWrapper>(node)?.WorkflowCycle)
                 .FirstOrDefault(config => config != null &&
-                    (config.DefaultRunType == "login" || config.Rules.Any(rule => rule.RunType == "login")));
-            if (cycle == null) throw new ArgumentException("Workflow AUTO LOGIN cần node chu kỳ chọn Login");
+                    (config.DefaultRunType == "login" || config.Rules.Any(rule => rule.Enabled && rule.RunType == "login")));
+            if (cycle == null) throw new ArgumentException("Workflow cần node chu kỳ chọn Login để chọn ngày Login");
             var provider = await _providerConfigService.GetProviderConfigAsync();
             CodeSetConfig codeSet = provider.CodeConfigs.FirstOrDefault(item =>
                 string.Equals(item.Name.Trim(), "AUTO LOGIN", StringComparison.OrdinalIgnoreCase))
@@ -793,6 +794,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                             ["account"] = job.Account,
                             ["password"] = job.Password,
                             ["activitySourceDate"] = job.SourceDate,
+                            ["rootWorkflowName"] = variables.GetValueOrDefault("rootWorkflowName"),
                             ["runType"] = "login"
                         };
                         bool loginSucceeded = false;
@@ -1214,6 +1216,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                     ["linkQuotaTarget"] = reservation.Target,
                     ["linkQuotaConfiguredLinks"] = activePlan.ConfiguredLinks,
                     ["runType"] = reservation.RunType,
+                    ["rootWorkflowName"] = variables.GetValueOrDefault("rootWorkflowName"),
                     ["cyclePosition"] = position,
                     ["canFallbackToDefaultWorkflow"] = isNamedCycleRuleActive,
                     ["deferLinkQuotaRelease"] = true,
@@ -1325,6 +1328,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                         ["linkQuotaTarget"] = reservation.Target,
                         ["linkQuotaConfiguredLinks"] = defaultPlan.ConfiguredLinks,
                         ["runType"] = reservation.RunType,
+                        ["rootWorkflowName"] = variables.GetValueOrDefault("rootWorkflowName"),
                         ["cyclePosition"] = position,
                         ["canFallbackToDefaultWorkflow"] = false,
                         ["deferLinkQuotaRelease"] = true,
@@ -1417,7 +1421,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                                 Dictionary<string, object?> notificationVariables = new()
                                 {
                                     ["code"] = reservation.Url,
-                                    ["workflowName"] = variables.GetValueOrDefault("workflowName")
+                                    ["workflowName"] = variables.GetValueOrDefault("workflowName"),
+                                    ["rootWorkflowName"] = variables.GetValueOrDefault("rootWorkflowName")
                                 };
                                 await _telegramNotificationService.SendNodeErrorAsync(
                                     deviceId,
