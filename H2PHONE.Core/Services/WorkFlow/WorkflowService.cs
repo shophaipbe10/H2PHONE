@@ -396,10 +396,6 @@ namespace H2PHONE.Core.Services.WorkFlow
             if (string.IsNullOrWhiteSpace(request.WorkflowId)) throw new ArgumentException("Login cần workflow đã lưu");
             WorkflowFileItem workflow = await _workflowSqliteService.GetByIdAsync(request.WorkflowId)
                 ?? throw new KeyNotFoundException("Không tìm thấy workflow Login");
-            IReadOnlyList<WorkflowFolderItem> folders = await _workflowSqliteService.GetFoldersAsync();
-            if (!folders.Any(folder => folder.Id == workflow.FolderId &&
-                string.Equals(folder.Name.Trim(), "AUTO LOGIN", StringComparison.OrdinalIgnoreCase)))
-                throw new ArgumentException("Chỉ workflow trong thư mục AUTO LOGIN được chọn ngày Login");
             if (!DateOnly.TryParseExact(request.LoginDate, "yyyy-MM-dd", CultureInfo.InvariantCulture,
                 DateTimeStyles.None, out _))
                 throw new ArgumentException("Ngày Login hoặc tỷ lệ Login không hợp lệ");

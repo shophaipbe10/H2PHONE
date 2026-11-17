@@ -96,7 +96,7 @@ export default function DeviceMirrorPage() {
     () => getGroupedWorkflowOptions(workflows, folders),
     [workflows, folders],
   )
-  const isAutoLoginWorkflow = checkAutoLoginWorkflow(selectedWorkflowId, workflows, folders)
+  const isAutoLoginWorkflow = checkAutoLoginWorkflow(selectedWorkflowId, workflows)
   const handleActiveChange = useCallback((serial: string, active: boolean) => {
     setActiveDevice(active ? serial : null)
   }, [])

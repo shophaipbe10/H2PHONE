@@ -112,7 +112,7 @@ export default function DeviceMirrorControlCenter({
     return gracefulStopDeviceIds.filter((deviceId) => runningDeviceIdSet.has(deviceId))
   }, [gracefulStopDeviceIds, runningWorkflowDeviceIds])
   const workflowOptions = useMemo(() => getGroupedWorkflowOptions(workflows, folders), [workflows, folders])
-  const isAutoLoginWorkflow = checkAutoLoginWorkflow(selectedWorkflowId, workflows, folders)
+  const isAutoLoginWorkflow = checkAutoLoginWorkflow(selectedWorkflowId, workflows)
 
   const togglePinned = () => {
     const nextPinned = !pinned

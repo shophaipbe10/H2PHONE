@@ -117,7 +117,7 @@ export default function DevicePage() {
   const workflowOptions = useMemo(() => {
     return getGroupedWorkflowOptions(workflows, folders)
   }, [workflows, folders])
-  const isAutoLoginWorkflow = checkAutoLoginWorkflow(selectedWorkflowId, workflows, folders)
+  const isAutoLoginWorkflow = checkAutoLoginWorkflow(selectedWorkflowId, workflows)
 
   const handleOpenRandom = useCallback((device: DeviceModelWithRealtime) => {
     const deviceId = getDeviceKey(device)
