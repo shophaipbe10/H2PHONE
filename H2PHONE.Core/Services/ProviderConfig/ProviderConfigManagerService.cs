@@ -1,20 +1,19 @@
 using H2PHONE.Core.Models.ProviderConfig;
+using H2PHONE.Core.Services.WorkFlow;
+using ProviderConfigModel = H2PHONE.Core.Models.ProviderConfig.ProviderConfig;
 
-using CoreProviderConfigService =
-    H2PHONE.Core.Services.ProviderConfig.ProviderConfigService;
-
-namespace H2PHONE.Server.Services.ProviderConfig
+namespace H2PHONE.Core.Services.ProviderConfig
 {
     public sealed class ProviderConfigManagerService
     {
-        private readonly CoreProviderConfigService _providerConfigService;
-        private readonly H2PHONE.Core.Services.ProviderConfig.ProviderBalanceService _providerBalanceService;
-        private readonly H2PHONE.Core.Services.WorkFlow.LinkQuotaService _linkQuotaService;
+        private readonly ProviderConfigService _providerConfigService;
+        private readonly ProviderBalanceService _providerBalanceService;
+        private readonly LinkQuotaService _linkQuotaService;
 
         public ProviderConfigManagerService(
-            CoreProviderConfigService providerConfigService,
-            H2PHONE.Core.Services.ProviderConfig.ProviderBalanceService providerBalanceService,
-            H2PHONE.Core.Services.WorkFlow.LinkQuotaService linkQuotaService
+            ProviderConfigService providerConfigService,
+            ProviderBalanceService providerBalanceService,
+            LinkQuotaService linkQuotaService
         )
         {
             _providerConfigService = providerConfigService;
@@ -22,13 +21,13 @@ namespace H2PHONE.Server.Services.ProviderConfig
             _linkQuotaService = linkQuotaService;
         }
 
-        public Task<global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig> GetProviderConfigAsync()
+        public Task<ProviderConfigModel> GetProviderConfigAsync()
         {
             return _providerConfigService.GetProviderConfigAsync();
         }
 
-        public async Task<global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig> SaveProviderConfigAsync(
-            global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig request
+        public async Task<ProviderConfigModel> SaveProviderConfigAsync(
+            ProviderConfigModel request
         )
         {
             var saved = await _providerConfigService.SaveProviderConfigAsync(request);

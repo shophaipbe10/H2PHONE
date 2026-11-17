@@ -1,6 +1,14 @@
 import { ROUTES } from '@/constants/routes'
 import { IMAGES } from '@/constants/IMAGES'
-import { AppstoreOutlined, BarChartOutlined, CodeOutlined, PlayCircleOutlined, ReloadOutlined, SettingOutlined } from '@ant-design/icons'
+import {
+  AppstoreOutlined,
+  BarChartOutlined,
+  CodeOutlined,
+  HddOutlined,
+  PlayCircleOutlined,
+  ReloadOutlined,
+  SettingOutlined,
+} from '@ant-design/icons'
 import { Drawer, Image, Layout, Menu, Switch, Tooltip, message } from 'antd'
 import { useState } from 'react'
 import ModemRebootConfirmModal from '@/components/ModemRebootConfirmModal'
@@ -65,6 +73,11 @@ const menuItems = [
     key: ROUTES.PROVIDER_CONFIG,
     icon: <SettingOutlined />,
     label: <Link to={ROUTES.PROVIDER_CONFIG}>Cấu hình</Link>,
+  },
+  {
+    key: ROUTES.BOX,
+    icon: <HddOutlined />,
+    label: <Link to={ROUTES.BOX}>BOX P30</Link>,
   },
 ]
 

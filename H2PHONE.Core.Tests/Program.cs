@@ -2,6 +2,28 @@ using System.Text.Json;
 using H2PHONE.Core.Models.ProviderConfig;
 using H2PHONE.Core.Services.Files;
 using H2PHONE.Core.Services.WorkFlow;
+using H2PHONE.Core.Services.Box;
+
+Check(BoxProtocol.Request(2).SequenceEqual(new byte[] { 0xDC, 0xAC, 0x00, 0x01, 0x01, 0x02, 0x4B, 0x24 }),
+    "P30 UART connect packet must match the packet accepted by COM3");
+var p30Status = new byte[76];
+p30Status[54] = 0x11; // USB with board
+p30Status[55] = 0x01; // USB without board
+Check(BoxProtocol.ReadBoardPresence(p30Status)[0] && !BoxProtocol.ReadBoardPresence(p30Status)[1],
+    "P30 status must distinguish a plugged board from a channel mode");
+p30Status[52] = 2; // default OTG
+p30Status[53] = 3; // high fan speed
+Check(BoxProtocol.ReadDefaultMode(p30Status) == 2 && BoxProtocol.ReadFanSpeed(p30Status) == 3,
+    "P30 settings must come from the ReadSys response");
+var p30Telemetry = new byte[125];
+p30Telemetry[4] = 0;
+p30Telemetry[5] = 8;
+p30Telemetry[6] = 0x11;
+BitConverter.GetBytes(12.5f).CopyTo(p30Telemetry, 106);
+BitConverter.GetBytes(35.2f).CopyTo(p30Telemetry, 115);
+Check(BoxProtocol.TryReadTelemetry(p30Telemetry, out float temperature, out float voltage, out bool[] boards)
+    && Math.Abs(temperature - 35.2f) < 0.01f && Math.Abs(voltage - 12.5f) < 0.01f && boards[0],
+    "P30 telemetry must decode temperature, voltage and board presence");
 
 string root = Path.Combine(Path.GetTempPath(), "h2phone-login-rotation-" + Guid.NewGuid());
 const string sourceDate = "2020-01-16";

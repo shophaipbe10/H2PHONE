@@ -1,7 +1,7 @@
 using System.Text;
 using H2PHONE.Core.Services.Android;
 
-namespace H2PHONE.Server.Services.Devices
+namespace H2PHONE.Core.Services.Devices
 {
     public sealed class DeviceCommandService
     {

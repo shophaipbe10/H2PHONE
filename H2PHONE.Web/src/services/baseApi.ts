@@ -3,6 +3,8 @@ import { axiosBaseQuery } from '@/utils/baseQuery'
 
 export const apiTagTypes = [
   'Devices',
+  'Box',
+  'BoxLogs',
   'DeviceConfig',
   'WorkFlow',
   'WorkflowLogs',

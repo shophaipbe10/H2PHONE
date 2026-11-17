@@ -1,5 +1,5 @@
 using H2PHONE.Core.Models.ProviderConfig;
-using H2PHONE.Server.Services.ProviderConfig;
+using H2PHONE.Core.Services.ProviderConfig;
 using Microsoft.AspNetCore.Mvc;
 
 namespace H2PHONE.Server.Controllers

@@ -5,7 +5,7 @@ using H2PHONE.Core.Services.Network;
 using H2PHONE.Core.Services.ProviderConfig;
 using H2PHONE.Core.Models.ProviderConfig;
 
-namespace H2PHONE.Server.Services.Network
+namespace H2PHONE.Core.Services.Network
 {
     public sealed class Ac1000FModemRebootService : IModemRebootService, IDisposable
     {

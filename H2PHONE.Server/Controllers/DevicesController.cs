@@ -2,6 +2,7 @@
 using H2PHONE.Core.Models.Devices;
 using H2PHONE.Core.Requests.Devices;
 using H2PHONE.Core.Services.Android;
+using H2PHONE.Core.Services.Devices;
 using H2PHONE.Server.Requests.Devices;
 using H2PHONE.Server.Services.Devices;
 

@@ -2,6 +2,7 @@ import { ROUTES } from '@/constants/routes'
 import MainLayout from '@/layouts/MainLayout'
 import ProviderConfigPage from '@/pages/ProviderConfigPage'
 import DevicePage from '@/pages/DevicePage'
+import BoxPage from '@/pages/BoxPage'
 import WorkFlowPage from '@/pages/WorkFlowPage'
 import LinkQuotaStatisticsPage from '@/pages/LinkQuotaStatisticsPage'
 import { Navigate, Route, Routes } from 'react-router-dom'
@@ -21,6 +22,7 @@ export default function AppRouter() {
         <Route index element={<Navigate to={ROUTES.DEVICE_MIRROR} replace />} />
         <Route path={ROUTES.STATISTICS} element={<LinkQuotaStatisticsPage />} />
         <Route path={ROUTES.DEVICES} element={<DevicePage />} />
+        <Route path={ROUTES.BOX} element={<BoxPage />} />
         <Route path={ROUTES.DEVICE_MIRROR} element={null} />
         <Route path={ROUTES.WORKFLOW} element={<WorkFlowPage />} />
         <Route path={ROUTES.PROVIDER_CONFIG} element={<ProviderConfigPage />} />

@@ -688,7 +688,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                     errors
                 };
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 variables["workflowRunSucceeded"] = false;
                 await StatusNotifier.NotifyAsync(onStatusChanged, "Đã dừng workflow");
@@ -803,6 +803,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                         }
                         finally
                         {
+                            if (_workflowCancellationService.GetToken(deviceId).IsCancellationRequested)
+                                loginSucceeded = false;
                             await _linkQuotaService.FinishLoginAsync(job.SourceDate, job.Code,
                                 job.Account, loginSucceeded);
                         }
@@ -1650,12 +1652,15 @@ namespace H2PHONE.Core.Services.WorkFlow
             variables["workflowName"] = workflow.Name;
             try
             {
-                await RunDeviceWorkflowAsync(
+                object childResult = await RunDeviceWorkflowAsync(
                     deviceId, start, BuildNodeDictionary(workflow.Nodes),
                     BuildEdgesBySourceDictionary(workflow.Edges), randomDeviceInfoAsync,
                     changeDeviceInfoAsync, onError, onWarning, onStatusChanged, variables,
                     HandleNodeSucceededAsync
                 );
+                if (childResult.GetType().GetProperty("stopped")?.GetValue(childResult) is true)
+                    throw new OperationCanceledException(_workflowCancellationService.GetToken(deviceId));
+                _workflowCancellationService.GetToken(deviceId).ThrowIfCancellationRequested();
             }
             finally
             {
@@ -2050,7 +2055,7 @@ namespace H2PHONE.Core.Services.WorkFlow
 
                     return true;
                 }
-                catch (OperationCanceledException)
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
                     throw;
                 }
