@@ -86,7 +86,8 @@ namespace H2PHONE.Server.Services.WorkFlow
                 deviceId => _workflowCancellationService.Start(
                     deviceId,
                     request.WorkflowId,
-                    workflowName
+                    workflowName,
+                    request.LoginDate
                 ),
                 StringComparer.OrdinalIgnoreCase
             );

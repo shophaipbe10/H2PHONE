@@ -36,6 +36,18 @@ Check(telegramHandler.Message?.Contains("🔄 H2 PHONE - Đổi Provider") == tr
     telegramHandler.Message.Contains("Flow đang chạy: NO_REG"),
     "Provider switch notification must include an icon and both workflow names");
 
+var runningWorkflows = new WorkflowCancellationService();
+using var firstLoginRun = runningWorkflows.Start("device-a", "login-flow", "LOGIN_AUTO_GMAIL", "2026-11-17");
+using var secondLoginRun = runningWorkflows.Start("device-b", "login-flow", "LOGIN_AUTO_GMAIL", "2026-11-18");
+Check(runningWorkflows.GetRunningWorkflows().Single(item => item.DeviceId == "device-a").LoginDate == "2026-11-17" &&
+    runningWorkflows.GetRunningWorkflows().Single(item => item.DeviceId == "device-b").LoginDate == "2026-11-18",
+    "Running workflows must expose each device's selected Login date");
+runningWorkflows.SetLoginDate("device-a", "2026-11-18");
+Check(runningWorkflows.GetRunningWorkflows().Single(item => item.DeviceId == "device-a").LoginDate == "2026-11-18",
+    "Running workflow Login date must update when AUTO LOGIN advances to the next day");
+runningWorkflows.Complete("device-a", firstLoginRun);
+runningWorkflows.Complete("device-b", secondLoginRun);
+
 int wifiChecks = 0;
 bool wifiConnected = await WorkflowNodeExecutor.WaitForWifiConnectionAsync(
     _ => Task.FromResult(++wifiChecks == 4),

@@ -20,6 +20,7 @@ type Props = {
   selectedDevices: string[]
   runningWorkflowDeviceIds: string[]
   runningWorkflowNames: Record<string, string>
+  runningLoginDates: Record<string, string>
   namedCycleRuleDeviceIds: string[]
   pendingImmediateStopDeviceIds: string[]
   waitingWorkflowNames: Record<string, string>
@@ -49,11 +50,19 @@ const WORKFLOW_NAME_COLORS = [
   'text-green-800',
 ] as const
 
+function getLoginDateColor(loginDate: string): string | undefined {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(loginDate)) return undefined
+  const day = Date.parse(`${loginDate}T00:00:00Z`) / 86_400_000
+  if (!Number.isFinite(day)) return undefined
+  return `hsl(${Math.round((day * 137.508) % 360)} 72% 33%)`
+}
+
 export default function DevicesTab({
   devices,
   selectedDevices,
   runningWorkflowDeviceIds,
   runningWorkflowNames,
+  runningLoginDates,
   namedCycleRuleDeviceIds,
   pendingImmediateStopDeviceIds,
   waitingWorkflowNames,
@@ -175,6 +184,8 @@ export default function DevicesTab({
           const isNamedCycleRuleActive = namedCycleRuleDeviceSet.has(serial)
           const waitingWorkflowName = waitingWorkflowNames[serial.toLocaleLowerCase()]
           const workflowName = runningWorkflowNames[serial.toLocaleLowerCase()]
+          const loginDate = runningLoginDates[serial.toLowerCase()]
+          const loginDateColor = isRunning && loginDate ? getLoginDateColor(loginDate) : undefined
           const workflowStatusText = isImmediateStopRequested || isGracefulStopRequested ? 'Chờ dừng' : 'Đang chạy'
           const workflowBadgeText = waitingWorkflowName
             ? `Đang chờ ngày mới - ${waitingWorkflowName}`
@@ -194,7 +205,7 @@ export default function DevicesTab({
               />
               <span className="w-6 text-sm font-semibold text-blue-700">{String(index + 1).padStart(2, '0')}</span>
               <span className="min-w-0 flex-1">
-                <span className={`block truncate text-base font-semibold ${isRunning && workflowName ? workflowNameColors.get(workflowName) : 'text-[var(--text-primary)]'}`}>
+                <span className={`block truncate text-base font-semibold ${isRunning && workflowName && !loginDateColor ? workflowNameColors.get(workflowName) : 'text-[var(--text-primary)]'}`} style={loginDateColor ? { color: loginDateColor } : undefined} title={loginDate ? `Ngày Login: ${loginDate}` : undefined}>
                   {device.model || device.Model || serial}
                 </span>
                 {device.descriptionStatus && (

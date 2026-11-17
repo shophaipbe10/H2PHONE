@@ -313,6 +313,8 @@ namespace H2PHONE.Core.Services.WorkFlow
 
                     loginRunDate = DateTime.Now.Date;
                     request.LoginDate = DateOnly.FromDateTime(loginRunDate.AddDays(-1)).ToString("yyyy-MM-dd");
+                    foreach (string deviceId in request.DeviceIds)
+                        _workflowCancellationService.SetLoginDate(deviceId, request.LoginDate);
                     if (onStatusChanged != null)
                         foreach (string deviceId in request.DeviceIds)
                             await onStatusChanged(deviceId, $"AUTO LOGIN tiếp tục với tài khoản ngày {request.LoginDate}", null);

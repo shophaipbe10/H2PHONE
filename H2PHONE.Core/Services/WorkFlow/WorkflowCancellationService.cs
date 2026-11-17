@@ -11,7 +11,8 @@ namespace H2PHONE.Core.Services.WorkFlow
             bool IsNamedCycleRuleActive,
             string? WaitingWorkflowName,
             bool IsStopRequested,
-            string? CurrentCode
+            string? CurrentCode,
+            string? LoginDate
         );
 
         private sealed record RunningWorkflowRegistration(
@@ -20,7 +21,8 @@ namespace H2PHONE.Core.Services.WorkFlow
             string? WorkflowName,
             bool IsNamedCycleRuleActive,
             string? WaitingWorkflowName,
-            string? CurrentCode
+            string? CurrentCode,
+            string? LoginDate
         );
 
         private readonly ConcurrentDictionary<string, CancellationTokenSource> _sources =
@@ -33,7 +35,8 @@ namespace H2PHONE.Core.Services.WorkFlow
         public CancellationTokenSource Start(
             string deviceId,
             string? workflowId = null,
-            string? workflowName = null
+            string? workflowName = null,
+            string? loginDate = null
         )
         {
             CancellationTokenSource source = new();
@@ -49,7 +52,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                 workflowName,
                 false,
                 null,
-                null
+                null,
+                loginDate
             );
             return source;
         }
@@ -119,7 +123,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                     item.Value.IsNamedCycleRuleActive,
                     item.Value.WaitingWorkflowName,
                     item.Value.Source.IsCancellationRequested,
-                    item.Value.CurrentCode
+                    item.Value.CurrentCode,
+                    item.Value.LoginDate
                 ))
                 .OrderBy(item => item.DeviceId, StringComparer.OrdinalIgnoreCase)
                 .ToList();
@@ -143,6 +148,19 @@ namespace H2PHONE.Core.Services.WorkFlow
                     return;
 
                 if (_runningWorkflows.TryUpdate(deviceId, current with { CurrentCode = code }, current))
+                    return;
+            }
+        }
+
+        public void SetLoginDate(string deviceId, string? loginDate)
+        {
+            while (_runningWorkflows.TryGetValue(deviceId, out RunningWorkflowRegistration? current))
+            {
+                if (!_sources.TryGetValue(deviceId, out CancellationTokenSource? source) ||
+                    !ReferenceEquals(source, current.Source))
+                    return;
+
+                if (_runningWorkflows.TryUpdate(deviceId, current with { LoginDate = loginDate }, current))
                     return;
             }
         }

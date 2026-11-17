@@ -90,6 +90,14 @@ export default function DeviceMirrorControlCenter({
     }),
     [runningWorkflowDetails, startingWorkflowNames],
   )
+  const runningLoginDates = useMemo(
+    () => Object.fromEntries(
+      runningWorkflowDetails
+        .filter((item) => item.loginDate)
+        .map((item) => [item.deviceId.toLowerCase(), item.loginDate!]),
+    ),
+    [runningWorkflowDetails],
+  )
   const namedCycleRuleDeviceIds = useMemo(
     () => runningWorkflowDetails.filter((item) => item.isNamedCycleRuleActive).map((item) => item.deviceId),
     [runningWorkflowDetails],
@@ -274,6 +282,7 @@ export default function DeviceMirrorControlCenter({
             selectedDevices={selectedDevices}
             runningWorkflowDeviceIds={runningWorkflowDeviceIds}
             runningWorkflowNames={runningWorkflowNames}
+            runningLoginDates={runningLoginDates}
             namedCycleRuleDeviceIds={namedCycleRuleDeviceIds}
             pendingImmediateStopDeviceIds={pendingImmediateStopDeviceIds}
             waitingWorkflowNames={waitingWorkflowNames}

@@ -406,6 +406,7 @@ export type RunningWorkflowInfo = {
   currentCode?: string | null
   workflowId?: string | null
   workflowName?: string | null
+  loginDate?: string | null
   isNamedCycleRuleActive: boolean
   waitingWorkflowName?: string | null
   isStopRequested: boolean
