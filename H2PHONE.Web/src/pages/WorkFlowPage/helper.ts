@@ -1,5 +1,5 @@
 import type { Edge, Node } from '@xyflow/react'
-import type { AdbFlowNodeData, AdbNodeType, AdbWorkflowEdge, AdbWorkflowNode } from '@/types/workFlow.type'
+import type { AdbFlowNodeData, AdbNodeConfig, AdbNodeType, AdbWorkflowEdge, AdbWorkflowNode } from '@/types/workFlow.type'
 import type { ArrangeColumnCount } from './_components/FlowToolbar'
 import { getNodeLabel } from './constants'
 
@@ -113,6 +113,11 @@ export const arrangeNodes = (nodes: WorkflowNode[], edges: Edge[], columnCount: 
 
 export const isRemovedNodeType = (type?: string) => type === 'delay'
 
+export const normalizeJoinFlowConfig = (config: AdbNodeConfig): AdbNodeConfig => ({
+  delaySeconds: config.delaySeconds,
+  joinFlow: config.joinFlow,
+})
+
 export const normalizeNodeConfigForPayload = (config: any = {}) => {
   const nextConfig = { ...config }
   delete nextConfig.delayMs
@@ -210,7 +215,9 @@ export const buildWorkflowPayload = (nodes: WorkflowNode[], edges: Edge[]) => {
     type: node.data.type,
     actionText: node.data.actionText?.trim() || getNodeLabel(node.data.type, node.data.config),
     position: node.position,
-    config: normalizeNodeConfigForPayload(node.data.config || {}),
+    config: normalizeNodeConfigForPayload(node.data.type === 'join_flow'
+      ? normalizeJoinFlowConfig(node.data.config || {})
+      : node.data.config || {}),
   }))
   const workflowEdges: AdbWorkflowEdge[] = activeGraph.edges.map((edge) => ({
     id: edge.id,
@@ -222,7 +229,7 @@ export const buildWorkflowPayload = (nodes: WorkflowNode[], edges: Edge[]) => {
   return { nodes: workflowNodes, edges: workflowEdges, error: ordered.error }
 }
 
-export const getWorkflowValidationError = (nodes: WorkflowNode[], edges: Edge[]) => {
+export const getWorkflowValidationError = (nodes: WorkflowNode[], edges: Edge[], currentWorkflowId?: string) => {
   const activeGraph = getActiveGraph(nodes, edges)
   const hasStart = activeGraph.nodes.some((node) => node.data.type === 'start')
 
@@ -234,6 +241,15 @@ export const getWorkflowValidationError = (nodes: WorkflowNode[], edges: Edge[])
   if (!startNode) return 'Không tìm thấy bước bắt đầu'
   if (!activeGraph.edges.some((edge) => edge.source === startNode.id)) {
     return 'Bước bắt đầu chưa được nối với bước tiếp theo'
+  }
+
+  for (const node of activeGraph.nodes) {
+    if (node.data.type !== 'join_flow') continue
+    const workflowIds = node.data.config?.joinFlow?.workflowIds
+    if (!workflowIds?.length || workflowIds.length > 20 || workflowIds.some((id) => !id?.trim()))
+      return 'Node Nối Flow cần chọn từ 1 đến 20 flow hợp lệ'
+    if (currentWorkflowId && workflowIds.includes(currentWorkflowId))
+      return 'Node Nối Flow không thể chọn chính flow đang chỉnh sửa'
   }
 
   const sourceCount = new Map<string, number>()

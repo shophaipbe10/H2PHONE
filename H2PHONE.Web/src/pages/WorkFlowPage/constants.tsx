@@ -96,6 +96,11 @@ export const ADB_NODE_OPTIONS: {
     icon: <SwapOutlined />,
   },
   {
+    type: 'join_flow',
+    label: 'Nối Flow',
+    icon: <SwapOutlined />,
+  },
+  {
     type: 'repeat_recaptcha',
     label: 'Lặp ReCatpcha',
     icon: <SwapOutlined />,
@@ -272,6 +277,11 @@ export const DEFAULT_NODE_CONFIG: Record<AdbNodeType, any> = {
       delayBetweenAttemptsSeconds: 1,
       pressBackBeforeRetry: false,
     },
+  },
+
+  join_flow: {
+    delaySeconds: 0,
+    joinFlow: { workflowIds: [''] },
   },
 
   extract_element: {

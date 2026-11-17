@@ -109,6 +109,16 @@
         public RepeatRecaptchaConfig? RepeatRecaptcha { get; set; }
     }
 
+    public class JoinFlowConfigWrapper : NodeBaseConfig
+    {
+        public JoinFlowConfig? JoinFlow { get; set; }
+    }
+
+    public class JoinFlowConfig
+    {
+        public List<string> WorkflowIds { get; set; } = new();
+    }
+
     public class RepeatRecaptchaConfig
     {
         public string? WorkflowId { get; set; }

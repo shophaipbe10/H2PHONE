@@ -15,6 +15,7 @@ namespace H2PHONE.Core.Services.WorkFlow
 {
     public sealed class WorkflowService
     {
+        private sealed class WorkflowImmediateStopException(string message) : InvalidOperationException(message);
         private sealed record LoginWorkItem(string Code, string Account, string Password, string WorkflowId, string SourceDate);
         private sealed record LoginSelection(int Selected, int SourceTotal, int Completed);
         private sealed record LoginWorkPlan(ConcurrentQueue<LoginWorkItem> Jobs, IReadOnlyList<string> Codes,
@@ -231,6 +232,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                         new Dictionary<string, object?>
                         {
                             ["workflowName"] = rootWorkflowName,
+                            ["__currentWorkflowId"] = request.WorkflowId,
                             ["loginJobs"] = loginJobs,
                             ["loginProgress"] = loginProgress
                         });
@@ -505,6 +507,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 (await _providerConfigService.GetProviderConfigAsync()).Fallbacks,
                 variables);
             List<object> errors = new();
+            bool stoppedByFailedJoin = false;
             CancellationToken cancellationToken = _workflowCancellationService.GetToken(deviceId);
 
             try
@@ -586,7 +589,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                         changeDeviceInfoAsync,
                         onError,
                         onWarning,
-                        onStatusChanged
+                        onStatusChanged,
+                        onNodeSucceeded
                     );
 
                     bool hasCaptchaText = true;
@@ -598,6 +602,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                         hasCaptchaText = !string.IsNullOrWhiteSpace(WorkflowVariableHelper.GetText(variables, captchaVariable));
                     }
                     if (nodeSucceeded && hasCaptchaText &&
+                        !currentNode.Type.Equals("join_flow", StringComparison.OrdinalIgnoreCase) &&
                         WorkflowNodeConfigParser.Parse<NodeBaseConfig>(currentNode)?.IncrementAccountActivity == true)
                     {
                         string? sourceDate = variables.TryGetValue("activitySourceDate", out object? dateValue)
@@ -610,7 +615,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                         else if (!await _linkQuotaService.IncrementActivityAsync(account, sourceDate, code))
                             onWarning?.Invoke($"Không tìm thấy tài khoản {account} trong lượt đăng ký để tăng hoạt động");
                     }
-                    if (nodeSucceeded && onNodeSucceeded != null)
+                    if (nodeSucceeded && onNodeSucceeded != null &&
+                        !currentNode.Type.Equals("join_flow", StringComparison.OrdinalIgnoreCase))
                         await onNodeSucceeded(currentNode);
 
                     if (variables.ContainsKey(StopAllLoopsOnErrorKey))
@@ -642,13 +648,11 @@ namespace H2PHONE.Core.Services.WorkFlow
 
                     if (
                         !nodeSucceeded &&
-                        string.Equals(
-                            currentNode.Type,
-                            "install_app",
-                            StringComparison.OrdinalIgnoreCase
-                        )
+                        (string.Equals(currentNode.Type, "install_app", StringComparison.OrdinalIgnoreCase) ||
+                         string.Equals(currentNode.Type, "join_flow", StringComparison.OrdinalIgnoreCase))
                     )
                     {
+                        stoppedByFailedJoin = currentNode.Type.Equals("join_flow", StringComparison.OrdinalIgnoreCase);
                         break;
                     }
 
@@ -680,6 +684,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                     deviceId,
                     success = !hasError,
                     hasError,
+                    stoppedByFailedJoin,
                     errorCount = errors.Count,
                     message = hasError
                         ? "Run workflow completed with errors"
@@ -691,7 +696,8 @@ namespace H2PHONE.Core.Services.WorkFlow
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 variables["workflowRunSucceeded"] = false;
-                await StatusNotifier.NotifyAsync(onStatusChanged, "Đã dừng workflow");
+                if (onNodeSucceeded == null)
+                    await StatusNotifier.NotifyAsync(onStatusChanged, "Đã dừng workflow");
 
                 return new
                 {
@@ -726,6 +732,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                     deviceId,
                     success = false,
                     hasError = true,
+                    fatalError = true,
                     errorCount = errors.Count,
                     message = exception.Message,
                     variables,
@@ -1610,6 +1617,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 item.Type.Equals("workflow_cycle", StringComparison.OrdinalIgnoreCase)))
                 throw new Exception("Workflow con không được chứa node vòng lặp");
             int childWorkflowTriggerNodeCount = workflow.Nodes.Count(item =>
+                !item.Type.Equals("join_flow", StringComparison.OrdinalIgnoreCase) &&
                 WorkflowNodeConfigParser.Parse<NodeBaseConfig>(item)?.IsChildWorkflowTriggerNode == true);
             if (childWorkflowTriggerNodeCount > 1)
                 throw new Exception($"Workflow {workflow.Name} chỉ được có một Node làm mốc chạy luồng con");
@@ -1617,6 +1625,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             if (requireCompletionNode)
             {
                 int completionNodeCount = workflow.Nodes.Count(item =>
+                    !item.Type.Equals("join_flow", StringComparison.OrdinalIgnoreCase) &&
                     WorkflowNodeConfigParser.Parse<NodeBaseConfig>(item)?.IsCycleCompletionNode == true);
                 if (completionNodeCount > 1)
                     throw new Exception($"Workflow con {workflow.Name} chỉ được có một Node hoàn thành lượt");
@@ -1649,10 +1658,13 @@ namespace H2PHONE.Core.Services.WorkFlow
             }
 
             bool hadParentWorkflowName = variables.TryGetValue("workflowName", out object? parentWorkflowName);
+            bool hadParentWorkflowId = variables.TryGetValue("__currentWorkflowId", out object? parentWorkflowId);
             variables["workflowName"] = workflow.Name;
+            variables["__currentWorkflowId"] = workflowId;
+            object childResult;
             try
             {
-                object childResult = await RunDeviceWorkflowAsync(
+                childResult = await RunDeviceWorkflowAsync(
                     deviceId, start, BuildNodeDictionary(workflow.Nodes),
                     BuildEdgesBySourceDictionary(workflow.Edges), randomDeviceInfoAsync,
                     changeDeviceInfoAsync, onError, onWarning, onStatusChanged, variables,
@@ -1666,20 +1678,24 @@ namespace H2PHONE.Core.Services.WorkFlow
             {
                 if (hadParentWorkflowName) variables["workflowName"] = parentWorkflowName;
                 else variables.Remove("workflowName");
+                if (hadParentWorkflowId) variables["__currentWorkflowId"] = parentWorkflowId;
+                else variables.Remove("__currentWorkflowId");
             }
             if (variables.Remove("stopWorkflowImmediately", out object? stopReason))
-                throw new InvalidOperationException(
+                throw new WorkflowImmediateStopException(
                     stopReason?.ToString() ?? "Workflow đã dừng do thiết bị ADB offline"
                 );
             bool workflowRunSucceeded =
                 variables.TryGetValue("workflowRunSucceeded", out object? succeededValue) &&
                 succeededValue is true;
+            bool fatalError = childResult.GetType().GetProperty("fatalError")?.GetValue(childResult) is true;
+            bool failedJoin = childResult.GetType().GetProperty("stoppedByFailedJoin")?.GetValue(childResult) is true;
             variables.Remove("workflowRunSucceeded");
             // Khi workflow có node chốt lượt, việc node đó chạy thành công là kết quả
             // cuối cùng của lượt. Các lỗi trước đó có thể thuộc nhánh xử lý/retry nhưng
             // không được làm tăng bộ đếm lỗi liên tiếp sau khi lượt đã được chốt.
             return requireCompletionNode
-                ? variables.ContainsKey("cycleCompleted")
+                ? !fatalError && !failedJoin && variables.ContainsKey("cycleCompleted")
                 : workflowRunSucceeded;
         }
 
@@ -1888,6 +1904,119 @@ namespace H2PHONE.Core.Services.WorkFlow
             throw new TimeoutException($"Flow phụ không đạt điều kiện dừng sau {config.MaxAttempts} lượt");
         }
 
+        private async Task RunJoinedFlowsAsync(
+            string deviceId,
+            WorkflowNodeRequest node,
+            Dictionary<string, object?> variables,
+            Func<string, RandomDeviceRequest, Task<DeviceModel?>> randomDeviceInfoAsync,
+            Func<string, DeviceModel, bool, Task> changeDeviceInfoAsync,
+            Action<Exception, string>? onError,
+            Action<string>? onWarning,
+            Func<string, string?, Task>? onStatusChanged,
+            CancellationToken cancellationToken,
+            Func<WorkflowNodeRequest, Task>? onNodeSucceeded)
+        {
+            List<string>? workflowIds = WorkflowNodeConfigParser.Parse<JoinFlowConfigWrapper>(node)?
+                .JoinFlow?.WorkflowIds;
+            if (workflowIds == null || workflowIds.Count == 0 ||
+                workflowIds.Count > 20 || workflowIds.Any(string.IsNullOrWhiteSpace))
+                throw new InvalidOperationException("Nối Flow cần chọn từ 1 đến 20 flow hợp lệ");
+
+            const string stackKey = "__activeJoinedFlowIds";
+            HashSet<string> active = variables.TryGetValue(stackKey, out object? stackValue) &&
+                stackValue is HashSet<string> existing
+                ? existing
+                : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            variables[stackKey] = active;
+            WorkflowNodeRequest? joinedCompletionNode = null;
+            bool joinedHasChildTrigger = false;
+            try
+            {
+                for (int index = 0; index < workflowIds.Count; index++)
+                {
+                    string workflowId = workflowIds[index];
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (string.Equals(variables.GetValueOrDefault("__currentWorkflowId")?.ToString(),
+                        workflowId, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException($"Flow {workflowId} không thể nối chính nó");
+                    if (!active.Add(workflowId))
+                        throw new InvalidOperationException($"Nối Flow bị gọi vòng lặp tại flow {workflowId}");
+                    bool hadTriggerFlag = variables.TryGetValue("hasChildWorkflowTriggerNode", out object? triggerFlag);
+                    // Each saved flow owns these markers while it runs. Restore the
+                    // enclosing cycle's markers before moving to the next flow.
+                    bool hadCompletionFlag = variables.TryGetValue("cycleCompleted", out object? completionFlag);
+                    bool hadEndFallback = variables.TryGetValue("useParentEndAsCycleCompletion", out object? endFallback);
+                    try
+                    {
+                        variables.Remove("lastWorkflowNodeError");
+                        variables.Remove("lastFailedNodeAction");
+                        variables.Remove("lastFailedNodeType");
+                        variables.Remove("lastFailedNodeId");
+                        WorkflowFileItem? selectedWorkflow = await _workflowSqliteService.GetByIdAsync(workflowId);
+                        if (selectedWorkflow == null)
+                            throw new InvalidOperationException($"Không tìm thấy flow được nối: {workflowId}");
+                        string joinedFlowName = selectedWorkflow.Name;
+                        await StatusNotifier.NotifyAsync(onStatusChanged,
+                            $"Nối Flow - chạy {joinedFlowName} ({index + 1}/{workflowIds.Count})");
+                        bool succeeded = await RunSavedWorkflowAsync(workflowId, deviceId, variables,
+                            randomDeviceInfoAsync, changeDeviceInfoAsync, onError, onWarning,
+                            onStatusChanged,
+                            onNodeSucceeded: onNodeSucceeded == null ? null : async completedNode =>
+                            {
+                                NodeBaseConfig? completedConfig =
+                                    WorkflowNodeConfigParser.Parse<NodeBaseConfig>(completedNode);
+                                if (completedConfig?.IsCycleCompletionNode == true)
+                                    joinedCompletionNode = completedNode;
+                                if (completedConfig?.IsChildWorkflowTriggerNode == true)
+                                    await onNodeSucceeded(completedNode);
+                            });
+                        if (variables.ContainsKey(StopAllLoopsOnErrorKey))
+                            throw new InvalidOperationException($"Flow được nối {joinedFlowName} yêu cầu dừng toàn bộ vòng lặp");
+                        if (variables.ContainsKey("restartWorkflowCycleRequested"))
+                            throw new InvalidOperationException($"Flow được nối {joinedFlowName} yêu cầu chạy lượt mới");
+                        if (!succeeded)
+                        {
+                            string failedAction = variables.GetValueOrDefault("lastFailedNodeAction")?.ToString()
+                                ?? "chưa đến bước hoàn thành";
+                            string failedReason = variables.GetValueOrDefault("lastWorkflowNodeError")?.ToString()
+                                ?? "flow chưa hoàn thành";
+                            throw new InvalidOperationException(
+                                $"Flow được nối {joinedFlowName} thất bại tại {failedAction}: {failedReason}");
+                        }
+                        await StatusNotifier.NotifyAsync(onStatusChanged,
+                            $"Nối Flow - hoàn thành {joinedFlowName} ({index + 1}/{workflowIds.Count})");
+                        if (variables.TryGetValue("workflowQuotaCompleted", out object? quotaCompleted) &&
+                            quotaCompleted is true)
+                            break;
+                    }
+                    catch (WorkflowImmediateStopException exception)
+                    {
+                        variables["stopWorkflowImmediately"] = exception.Message;
+                        throw;
+                    }
+                    finally
+                    {
+                        joinedHasChildTrigger |= variables.GetValueOrDefault("hasChildWorkflowTriggerNode") is true;
+                        active.Remove(workflowId);
+                        if (hadTriggerFlag) variables["hasChildWorkflowTriggerNode"] = triggerFlag;
+                        else variables.Remove("hasChildWorkflowTriggerNode");
+                        if (hadCompletionFlag) variables["cycleCompleted"] = completionFlag;
+                        else variables.Remove("cycleCompleted");
+                        if (hadEndFallback) variables["useParentEndAsCycleCompletion"] = endFallback;
+                        else variables.Remove("useParentEndAsCycleCompletion");
+                    }
+                }
+                if (joinedHasChildTrigger)
+                    variables["hasChildWorkflowTriggerNode"] = true;
+                if (joinedCompletionNode != null && onNodeSucceeded != null)
+                    await onNodeSucceeded(joinedCompletionNode);
+            }
+            finally
+            {
+                if (active.Count == 0) variables.Remove(stackKey);
+            }
+        }
+
         private async Task<bool> RunNodeSafeAsync(
             string deviceId,
             WorkflowNodeRequest node,
@@ -1897,13 +2026,16 @@ namespace H2PHONE.Core.Services.WorkFlow
             Func<string, DeviceModel, bool, Task> changeDeviceInfoAsync,
             Action<Exception, string>? onError,
             Action<string>? onWarning,
-            Func<string, string?, Task>? onStatusChanged = null
+            Func<string, string?, Task>? onStatusChanged = null,
+            Func<WorkflowNodeRequest, Task>? onNodeSucceeded = null
         )
         {
             string actionText =
                 node.ActionText.Trim();
             NodeBaseConfig? config =
-                WorkflowNodeConfigParser.Parse<NodeBaseConfig>(node);
+                node.Type.Equals("join_flow", StringComparison.OrdinalIgnoreCase)
+                    ? new NodeBaseConfig()
+                    : WorkflowNodeConfigParser.Parse<NodeBaseConfig>(node);
             CancellationToken cancellationToken =
                 _workflowCancellationService.GetToken(deviceId);
             bool finishBeforeStopping = string.Equals(
@@ -2026,6 +2158,12 @@ namespace H2PHONE.Core.Services.WorkFlow
                             onStatusChanged, cancellationToken
                         );
                     }
+                    else if (node.Type.Equals("join_flow", StringComparison.OrdinalIgnoreCase))
+                    {
+                        await RunJoinedFlowsAsync(deviceId, node, variables,
+                            randomDeviceInfoAsync, changeDeviceInfoAsync, onError, onWarning,
+                            onStatusChanged, cancellationToken, onNodeSucceeded);
+                    }
                     else await _workflowNodeExecutor.ExecuteAsync(
                         deviceId,
                         node,
@@ -2073,7 +2211,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                         continue;
                     }
 
-                    if (IsAdbConnectionFailure(exception))
+                    if (exception is not WorkflowImmediateStopException && IsAdbConnectionFailure(exception))
                     {
                         await WaitForDeviceReadyAsync(
                             deviceId,
@@ -2121,6 +2259,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                     // Report every occurrence even when the node has already emitted
                     // the same error, and do not depend on the node notification flag.
                     bool isMissingProviderApiKey =
+                        !node.Type.Equals("join_flow", StringComparison.OrdinalIgnoreCase) &&
                         IsMissingProviderApiKeyFailure(exception);
                     bool isChangeDeviceTimeout =
                         exception is TimeoutException &&
@@ -2163,7 +2302,12 @@ namespace H2PHONE.Core.Services.WorkFlow
                         }
                     }
 
-                    bool runDefaultOnError = config?.RunDefaultWorkflowOnError == true &&
+                    bool joinedControlRequested = node.Type.Equals("join_flow", StringComparison.OrdinalIgnoreCase) &&
+                        (variables.ContainsKey(StopAllLoopsOnErrorKey) ||
+                         variables.ContainsKey("restartWorkflowCycleRequested") ||
+                         variables.ContainsKey("stopWorkflowImmediately"));
+                    bool runDefaultOnError = !joinedControlRequested &&
+                        config?.RunDefaultWorkflowOnError == true &&
                         variables.TryGetValue("canFallbackToDefaultWorkflow", out object? canFallback) &&
                         canFallback is true &&
                         string.Equals(node.Type, "get_variable", StringComparison.OrdinalIgnoreCase) &&
@@ -2178,17 +2322,17 @@ namespace H2PHONE.Core.Services.WorkFlow
                         variables["runDefaultWorkflowOnNextCycle"] = true;
                         variables["restartWorkflowCycle"] = true;
                     }
-                    else if (config?.StopAllLoopsOnError == true)
+                    else if (!joinedControlRequested && config?.StopAllLoopsOnError == true)
                     {
                         variables[StopAllLoopsOnErrorKey] = true;
                     }
-                    else if (config?.RestartCycleOnError == true ||
+                    else if (!joinedControlRequested && (config?.RestartCycleOnError == true ||
                         (node.Type.Equals("captcha", StringComparison.OrdinalIgnoreCase) &&
-                         WorkflowNodeConfigParser.Parse<CaptchaConfigWrapper>(node)?.Captcha?.FailOnEmpty == true))
+                         WorkflowNodeConfigParser.Parse<CaptchaConfigWrapper>(node)?.Captcha?.FailOnEmpty == true)))
                     {
                         variables["restartWorkflowCycle"] = true;
                     }
-                    else if (config?.RetryUntilSuccess == true &&
+                    else if (!joinedControlRequested && config?.RetryUntilSuccess == true &&
                         !node.Type.Equals("repeat_recaptcha", StringComparison.OrdinalIgnoreCase))
                     {
                         await StatusNotifier.NotifyAsync(

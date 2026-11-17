@@ -3,6 +3,12 @@ using H2PHONE.Core.Models.ProviderConfig;
 using H2PHONE.Core.Services.Files;
 using H2PHONE.Core.Services.WorkFlow;
 using H2PHONE.Core.Services.Box;
+using H2PHONE.Core.Models.WorkFlow;
+
+var joinedFlows = JsonSerializer.Deserialize<JoinFlowConfig>("{\"workflowIds\":[\"download\",\"reg-gmail\"]}",
+    new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+Check(joinedFlows?.WorkflowIds.SequenceEqual(new[] { "download", "reg-gmail" }) == true,
+    "Nối Flow must preserve the selected flow order");
 
 int wifiChecks = 0;
 bool wifiConnected = await WorkflowNodeExecutor.WaitForWifiConnectionAsync(

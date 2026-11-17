@@ -5,6 +5,7 @@ export type AdbNodeType =
   | 'open_web'
   | 'save_data'
   | 'workflow_cycle'
+  | 'join_flow'
   | 'repeat_recaptcha'
   | 'install_app'
   | 'check_apk_download'
@@ -123,6 +124,10 @@ export type RepeatRecaptchaConfig = {
   retryClickValue?: string
 }
 
+export type JoinFlowConfig = {
+  workflowIds?: string[]
+}
+
 export type SetProxyConfig = {
   proxy?: string
 }
@@ -232,6 +237,7 @@ export type AdbNodeConfig = {
   openWeb?: OpenWebConfig
   saveData?: SaveDataConfig
   workflowCycle?: WorkflowCycleConfig
+  joinFlow?: JoinFlowConfig
   repeatRecaptcha?: RepeatRecaptchaConfig
 
   /** Install App */

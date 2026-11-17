@@ -1,6 +1,8 @@
 import { Checkbox, Form, Radio, Tooltip } from 'antd'
-import { QuestionCircleOutlined } from '@ant-design/icons'
-import { useDeferredValue, useEffect, useMemo, useRef } from 'react'
+import { DeleteOutlined, HolderOutlined, QuestionCircleOutlined } from '@ant-design/icons'
+import { DragDropProvider } from '@dnd-kit/react'
+import { isSortable, useSortable } from '@dnd-kit/react/sortable'
+import { useDeferredValue, useEffect, useMemo, useRef, type Ref, type ReactNode } from 'react'
 import type { Node } from '@xyflow/react'
 import FloatingField from '@/components/FloatingField'
 import { STYLES } from '@/components/FloatingField/floating-presets'
@@ -20,8 +22,18 @@ import {
 } from './NodeConfigCommon'
 import { useDeleteConfirmAction } from '@/hooks/useDeleteConfirmAction'
 import { isDeepEqual } from '@/utils/isDeepEqual'
+import { normalizeJoinFlowConfig } from '../../helper'
 
 type WorkflowNode = Node<AdbFlowNodeData, 'adbNode'>
+
+function SortableJoinedFlow({ id, index, children }: { id: string; index: number; children: (handleRef: Ref<HTMLButtonElement>) => ReactNode }) {
+  const { ref, handleRef, isDragging, isDropTarget } = useSortable({ id, index, group: 'joined-flows' })
+  return (
+    <div ref={ref} className={`${isDragging ? 'relative z-10 opacity-90' : ''} ${isDropTarget ? 'rounded-xl ring-2 ring-blue-500 ring-offset-2' : ''}`}>
+      {children(handleRef as Ref<HTMLButtonElement>)}
+    </div>
+  )
+}
 
 type NodeConfigFormValues = AdbNodeConfig & {
   actionText?: string
@@ -94,7 +106,9 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
       return
     }
 
-    const storedConfig = selectedNode.data.config || {}
+    const storedConfig = selectedNode.data.type === 'join_flow'
+      ? normalizeJoinFlowConfig(selectedNode.data.config || {})
+      : selectedNode.data.config || {}
     const legacyCaptchaConfig = storedConfig.captcha as (typeof storedConfig.captcha & { failOnEmpty?: boolean }) | undefined
     const captchaConfig = legacyCaptchaConfig ? { ...legacyCaptchaConfig } : undefined
     if (captchaConfig) delete captchaConfig.failOnEmpty
@@ -154,12 +168,10 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
 
     const { actionText, ...configValues } = currentFormValues
 
+    const nextConfig = { ...(currentNode.data.config || {}), ...configValues }
     onChangeNodeRef.current(currentNode.id, {
       actionText: actionText?.trimStart() || '',
-      config: {
-        ...(currentNode.data.config || {}),
-        ...configValues,
-      },
+      config: currentNode.data.type === 'join_flow' ? normalizeJoinFlowConfig(nextConfig) : nextConfig,
     })
   }, [deferredFormValues, form])
 
@@ -220,7 +232,52 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
           <Form className="flex flex-col gap-4 [&_.ant-form-item]:mb-0" form={form} layout="vertical">
             <FloatingField name="actionText" label="Nội dung hành động" type="textarea" style={STYLES.DEFAULT} />
 
-            {nodeType !== 'workflow_cycle' && nodeType !== 'repeat_recaptcha' && <NodeBehaviorOptions nodeType={nodeType} />}
+            {nodeType !== 'workflow_cycle' && nodeType !== 'repeat_recaptcha' && nodeType !== 'join_flow' && <NodeBehaviorOptions nodeType={nodeType} />}
+
+            {nodeType === 'join_flow' && (
+              <div className="flex flex-col gap-4 rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3">
+                <p className="m-0 text-sm text-[var(--text-secondary)]">Các flow chạy lần lượt từ trên xuống. Flow trước hoàn thành thì flow sau mới bắt đầu. Nếu dùng luồng con theo bước, chỉ đặt một mốc chạy luồng con trong chuỗi.</p>
+                <Form.List name={['joinFlow', 'workflowIds']}>
+                  {(fields, { add, remove, move }) => (
+                    <div className="flex flex-col gap-3">
+                      <DragDropProvider onDragEnd={(event) => {
+                        if (event.canceled) return
+                        const { source } = event.operation
+                        if (isSortable(source) && source.initialIndex !== source.index)
+                          move(source.initialIndex, source.index)
+                      }}>
+                        <div className="flex flex-col gap-3">
+                          {fields.map((field, index) => (
+                            <SortableJoinedFlow key={field.key} id={`joined-flow-${field.key}`} index={index}>
+                              {(handleRef) => (
+                                <div className="flex flex-col gap-2 rounded-xl border border-[var(--border-default)] bg-white p-3">
+                                  <div className="flex items-center justify-between">
+                                    <button ref={handleRef} type="button" aria-label={`Kéo để sắp xếp Flow ${index + 1}`} className="shrink-0 cursor-grab touch-none rounded-md p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-layout)] active:cursor-grabbing">
+                                      <HolderOutlined />
+                                    </button>
+                                    <ActionButton htmlType="button" variant="danger" size="sm" icon={<DeleteOutlined />} aria-label={`Xóa Flow ${index + 1}`} title={`Xóa Flow ${index + 1}`} disabled={fields.length === 1} onClick={() => remove(field.name)} className="!h-9 !w-9 !p-0" />
+                                  </div>
+                                  <FloatingField
+                                    name={field.name}
+                                    watchName={['joinFlow', 'workflowIds', field.name]}
+                                    label={`Flow ${index + 1}`}
+                                    type="select"
+                                    options={workflowOptions}
+                                    required
+                                    style={STYLES.DEFAULT}
+                                  />
+                                </div>
+                              )}
+                            </SortableJoinedFlow>
+                          ))}
+                        </div>
+                      </DragDropProvider>
+                      <ActionButton htmlType="button" variant="secondary" size="sm" disabled={fields.length >= 20} onClick={() => add('')}>Thêm flow</ActionButton>
+                    </div>
+                  )}
+                </Form.List>
+              </div>
+            )}
 
             {nodeType === 'start_app' && (
               <div className="flex flex-col gap-4">

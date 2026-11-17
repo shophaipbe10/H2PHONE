@@ -281,7 +281,7 @@ export default function WorkFlowPage() {
   }
 
   const validateWorkflow = () => {
-    const error = getWorkflowValidationError(nodesRef.current, edgesRef.current)
+    const error = getWorkflowValidationError(nodesRef.current, edgesRef.current, selectedWorkflowId)
     if (error) message.error(error)
     return !error
   }

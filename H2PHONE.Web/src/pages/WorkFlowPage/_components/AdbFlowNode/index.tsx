@@ -31,6 +31,7 @@ const iconMap: Record<AdbNodeType, ReactNode> = {
   open_web: <GlobalOutlined />,
   save_data: <TagsOutlined />,
   workflow_cycle: <SwapOutlined />,
+  join_flow: <SwapOutlined />,
   repeat_recaptcha: <SwapOutlined />,
   install_app: <AppstoreAddOutlined />,
   check_apk_download: <DownloadOutlined />,
@@ -55,6 +56,7 @@ const iconMap: Record<AdbNodeType, ReactNode> = {
 const subTextMap: Record<AdbNodeType, string> = {
   save_data: 'Ghi dữ liệu và tăng bộ đếm',
   workflow_cycle: 'Tự chọn mã và luồng theo lượt',
+  join_flow: 'Chạy các flow đã chọn theo thứ tự',
   repeat_recaptcha: 'Lặp reCAPTCHA đến khi đạt điều kiện',
   start: 'Bắt đầu',
   end: 'Kết thúc',
