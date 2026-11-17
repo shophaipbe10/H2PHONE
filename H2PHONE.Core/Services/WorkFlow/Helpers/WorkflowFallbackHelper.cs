@@ -9,7 +9,7 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
             foreach (FallbackItem item in fallbacks)
             {
                 if (!item.Enabled || string.IsNullOrWhiteSpace(item.Value) ||
-                    item.Variable is not ("code" or "account" or "password"))
+                    item.Variable is not ("code" or "account" or "password" or "proxy"))
                     continue;
 
                 if (string.IsNullOrWhiteSpace(WorkflowVariableHelper.GetText(variables, item.Variable)))

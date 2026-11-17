@@ -26,10 +26,21 @@ import { normalizeJoinFlowConfig } from '../../helper'
 
 type WorkflowNode = Node<AdbFlowNodeData, 'adbNode'>
 
-function SortableJoinedFlow({ id, index, children }: { id: string; index: number; children: (handleRef: Ref<HTMLButtonElement>) => ReactNode }) {
+function SortableJoinedFlow({
+  id,
+  index,
+  children,
+}: {
+  id: string
+  index: number
+  children: (handleRef: Ref<HTMLButtonElement>) => ReactNode
+}) {
   const { ref, handleRef, isDragging, isDropTarget } = useSortable({ id, index, group: 'joined-flows' })
   return (
-    <div ref={ref} className={`${isDragging ? 'relative z-10 opacity-90' : ''} ${isDropTarget ? 'rounded-xl ring-2 ring-blue-500 ring-offset-2' : ''}`}>
+    <div
+      ref={ref}
+      className={`${isDragging ? 'relative z-10 opacity-90' : ''} ${isDropTarget ? 'rounded-xl ring-2 ring-blue-500 ring-offset-2' : ''}`}
+    >
       {children(handleRef as Ref<HTMLButtonElement>)}
     </div>
   )
@@ -62,6 +73,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
   const sampleOutput = Form.useWatch('sampleOutput', form)
   const selectedBy = Form.useWatch('by', form)
   const repeatStopBy = Form.useWatch(['repeatRecaptcha', 'stopBy'], form)
+  const proxyAction = Form.useWatch(['proxy', 'action'], form)
   const retryClickBy = Form.useWatch(['repeatRecaptcha', 'retryClickBy'], form)
   const pressBackBeforeRetry = Form.useWatch(['repeatRecaptcha', 'pressBackBeforeRetry'], form)
   const selectedScheduleId = Form.useWatch(['workflowCycle', 'scheduleConfigId'], form)
@@ -106,9 +118,8 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
       return
     }
 
-    const storedConfig = selectedNode.data.type === 'join_flow'
-      ? normalizeJoinFlowConfig(selectedNode.data.config || {})
-      : selectedNode.data.config || {}
+    const storedConfig =
+      selectedNode.data.type === 'join_flow' ? normalizeJoinFlowConfig(selectedNode.data.config || {}) : selectedNode.data.config || {}
     const legacyCaptchaConfig = storedConfig.captcha as (typeof storedConfig.captcha & { failOnEmpty?: boolean }) | undefined
     const captchaConfig = legacyCaptchaConfig ? { ...legacyCaptchaConfig } : undefined
     if (captchaConfig) delete captchaConfig.failOnEmpty
@@ -232,30 +243,51 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
           <Form className="flex flex-col gap-4 [&_.ant-form-item]:mb-0" form={form} layout="vertical">
             <FloatingField name="actionText" label="Nội dung hành động" type="textarea" style={STYLES.DEFAULT} />
 
-            {nodeType !== 'workflow_cycle' && nodeType !== 'repeat_recaptcha' && nodeType !== 'join_flow' && <NodeBehaviorOptions nodeType={nodeType} />}
+            {nodeType !== 'workflow_cycle' && nodeType !== 'repeat_recaptcha' && nodeType !== 'join_flow' && (
+              <NodeBehaviorOptions nodeType={nodeType} />
+            )}
 
             {nodeType === 'join_flow' && (
               <div className="flex flex-col gap-4 rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3">
-                <p className="m-0 text-sm text-[var(--text-secondary)]">Các flow chạy lần lượt từ trên xuống. Flow trước hoàn thành thì flow sau mới bắt đầu. Nếu dùng luồng con theo bước, chỉ đặt một mốc chạy luồng con trong chuỗi.</p>
+                <p className="m-0 text-sm text-[var(--text-secondary)]">
+                  Các flow chạy lần lượt từ trên xuống. Flow trước hoàn thành thì flow sau mới bắt đầu. Nếu dùng luồng con theo bước, chỉ
+                  đặt một mốc chạy luồng con trong chuỗi.
+                </p>
                 <Form.List name={['joinFlow', 'workflowIds']}>
                   {(fields, { add, remove, move }) => (
                     <div className="flex flex-col gap-3">
-                      <DragDropProvider onDragEnd={(event) => {
-                        if (event.canceled) return
-                        const { source } = event.operation
-                        if (isSortable(source) && source.initialIndex !== source.index)
-                          move(source.initialIndex, source.index)
-                      }}>
+                      <DragDropProvider
+                        onDragEnd={(event) => {
+                          if (event.canceled) return
+                          const { source } = event.operation
+                          if (isSortable(source) && source.initialIndex !== source.index) move(source.initialIndex, source.index)
+                        }}
+                      >
                         <div className="flex flex-col gap-3">
                           {fields.map((field, index) => (
                             <SortableJoinedFlow key={field.key} id={`joined-flow-${field.key}`} index={index}>
                               {(handleRef) => (
                                 <div className="flex flex-col gap-2 rounded-xl border border-[var(--border-default)] bg-white p-3">
                                   <div className="flex items-center justify-between">
-                                    <button ref={handleRef} type="button" aria-label={`Kéo để sắp xếp Flow ${index + 1}`} className="shrink-0 cursor-grab touch-none rounded-md p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-layout)] active:cursor-grabbing">
+                                    <button
+                                      ref={handleRef}
+                                      type="button"
+                                      aria-label={`Kéo để sắp xếp Flow ${index + 1}`}
+                                      className="shrink-0 cursor-grab touch-none rounded-md p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-layout)] active:cursor-grabbing"
+                                    >
                                       <HolderOutlined />
                                     </button>
-                                    <ActionButton htmlType="button" variant="danger" size="sm" icon={<DeleteOutlined />} aria-label={`Xóa Flow ${index + 1}`} title={`Xóa Flow ${index + 1}`} disabled={fields.length === 1} onClick={() => remove(field.name)} className="!h-9 !w-9 !p-0" />
+                                    <ActionButton
+                                      htmlType="button"
+                                      variant="danger"
+                                      size="sm"
+                                      icon={<DeleteOutlined />}
+                                      aria-label={`Xóa Flow ${index + 1}`}
+                                      title={`Xóa Flow ${index + 1}`}
+                                      disabled={fields.length === 1}
+                                      onClick={() => remove(field.name)}
+                                      className="!h-9 !w-9 !p-0"
+                                    />
                                   </div>
                                   <FloatingField
                                     name={field.name}
@@ -272,7 +304,9 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                           ))}
                         </div>
                       </DragDropProvider>
-                      <ActionButton htmlType="button" variant="secondary" size="sm" disabled={fields.length >= 20} onClick={() => add('')}>Thêm flow</ActionButton>
+                      <ActionButton htmlType="button" variant="secondary" size="sm" disabled={fields.length >= 20} onClick={() => add('')}>
+                        Thêm flow
+                      </ActionButton>
                     </div>
                   )}
                 </Form.List>
@@ -488,14 +522,22 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
             {nodeType === 'check_invite_code' && (
               <div className="flex flex-col gap-4">
                 <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
-                  Đọc dòng “Mã mời” trên app và so sánh với CODE kiểm tra. Dùng {'{{code}}'} để lấy CODE của flow hoặc Fallback khi flow chưa có CODE.
+                  Đọc dòng “Mã mời” trên app và so sánh với CODE kiểm tra. Dùng {'{{code}}'} để lấy CODE của flow hoặc Fallback khi flow
+                  chưa có CODE.
                 </div>
                 <FloatingField name="expectedCode" label="CODE kiểm tra" tabFillValue="{{code}}" required style={STYLES.DEFAULT} />
                 <FloatingField name="by" label="Tìm theo" type="select" options={clickByOptions} required style={STYLES.DEFAULT} />
                 <SelectorHelp by={selectedBy} />
                 <FloatingField name="value" label="Giá trị" type="textarea" required style={STYLES.DEFAULT} />
                 <FloatingField name="timeoutSeconds" label="Thời gian tìm phần tử (giây)" type="number" style={STYLES.DEFAULT} />
-                <FloatingField name="scrollAttempts" label="Số lần cuộn tối đa" type="number" required rules={[{ type: 'number', min: 0, max: 20, message: 'Số lần cuộn phải từ 0 đến 20' }]} style={STYLES.DEFAULT} />
+                <FloatingField
+                  name="scrollAttempts"
+                  label="Số lần cuộn tối đa"
+                  type="number"
+                  required
+                  rules={[{ type: 'number', min: 0, max: 20, message: 'Số lần cuộn phải từ 0 đến 20' }]}
+                  style={STYLES.DEFAULT}
+                />
               </div>
             )}
 
@@ -559,24 +601,74 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
             {nodeType === 'repeat_recaptcha' && (
               <div className="flex flex-col gap-4">
                 <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
-                  Chạy flow phụ theo số lượt tối đa. Nếu chọn “Biến có văn bản”, node xóa giá trị cũ trước mỗi lượt và đi tiếp ngay khi biến có nội dung. Hết lượt thì dừng với lỗi.
+                  Chạy flow phụ theo số lượt tối đa. Nếu chọn “Biến có văn bản”, node xóa giá trị cũ trước mỗi lượt và đi tiếp ngay khi biến
+                  có nội dung. Hết lượt thì dừng với lỗi.
                 </div>
-                <FloatingField name={['repeatRecaptcha', 'workflowId']} label="Flow phụ" type="select" options={workflowOptions} required style={STYLES.DEFAULT} />
-                <FloatingField name={['repeatRecaptcha', 'maxAttempts']} label="Số lượt tối đa" type="number" required rules={[{ type: 'number', min: 1, max: 100 }]} style={STYLES.DEFAULT} />
-                <FloatingField name={['repeatRecaptcha', 'stopBy']} label="Điều kiện dừng" type="select" options={[{ label: 'Biến có văn bản', value: 'variableNotEmpty' }, ...clickByOptions]} required style={STYLES.DEFAULT} />
-                <FloatingField name={['repeatRecaptcha', 'stopValue']} label={repeatStopBy === 'variableNotEmpty' ? 'Tên biến văn bản' : 'Giá trị phần tử'} required style={STYLES.DEFAULT} />
+                <FloatingField
+                  name={['repeatRecaptcha', 'workflowId']}
+                  label="Flow phụ"
+                  type="select"
+                  options={workflowOptions}
+                  required
+                  style={STYLES.DEFAULT}
+                />
+                <FloatingField
+                  name={['repeatRecaptcha', 'maxAttempts']}
+                  label="Số lượt tối đa"
+                  type="number"
+                  required
+                  rules={[{ type: 'number', min: 1, max: 100 }]}
+                  style={STYLES.DEFAULT}
+                />
+                <FloatingField
+                  name={['repeatRecaptcha', 'stopBy']}
+                  label="Điều kiện dừng"
+                  type="select"
+                  options={[{ label: 'Biến có văn bản', value: 'variableNotEmpty' }, ...clickByOptions]}
+                  required
+                  style={STYLES.DEFAULT}
+                />
+                <FloatingField
+                  name={['repeatRecaptcha', 'stopValue']}
+                  label={repeatStopBy === 'variableNotEmpty' ? 'Tên biến văn bản' : 'Giá trị phần tử'}
+                  required
+                  style={STYLES.DEFAULT}
+                />
                 <Form.Item name={['repeatRecaptcha', 'pressBackBeforeRetry']} valuePropName="checked">
-                  <Checkbox onChange={(event) => {
-                    if (!event.target.checked) return
-                    form.setFieldValue(['repeatRecaptcha', 'retryClickBy'], undefined)
-                    form.setFieldValue(['repeatRecaptcha', 'retryClickValue'], undefined)
-                  }}>Bấm phím Back trước lượt tiếp theo</Checkbox>
+                  <Checkbox
+                    onChange={(event) => {
+                      if (!event.target.checked) return
+                      form.setFieldValue(['repeatRecaptcha', 'retryClickBy'], undefined)
+                      form.setFieldValue(['repeatRecaptcha', 'retryClickValue'], undefined)
+                    }}
+                  >
+                    Bấm phím Back trước lượt tiếp theo
+                  </Checkbox>
                 </Form.Item>
-                <FloatingField name={['repeatRecaptcha', 'delayBetweenAttemptsSeconds']} label="Chờ giữa các lượt (giây)" type="number" rules={[{ type: 'number', min: 0, max: 300 }]} style={STYLES.DEFAULT} />
+                <FloatingField
+                  name={['repeatRecaptcha', 'delayBetweenAttemptsSeconds']}
+                  label="Chờ giữa các lượt (giây)"
+                  type="number"
+                  rules={[{ type: 'number', min: 0, max: 300 }]}
+                  style={STYLES.DEFAULT}
+                />
                 {!pressBackBeforeRetry && (
                   <>
-                    <FloatingField name={['repeatRecaptcha', 'retryClickBy']} label="Nút lùi khi không có kết quả: tìm theo" type="select" options={clickByOptions} style={STYLES.DEFAULT} />
-                    {retryClickBy && <FloatingField name={['repeatRecaptcha', 'retryClickValue']} label="Nút lùi: giá trị" required style={STYLES.DEFAULT} />}
+                    <FloatingField
+                      name={['repeatRecaptcha', 'retryClickBy']}
+                      label="Nút lùi khi không có kết quả: tìm theo"
+                      type="select"
+                      options={clickByOptions}
+                      style={STYLES.DEFAULT}
+                    />
+                    {retryClickBy && (
+                      <FloatingField
+                        name={['repeatRecaptcha', 'retryClickValue']}
+                        label="Nút lùi: giá trị"
+                        required
+                        style={STYLES.DEFAULT}
+                      />
+                    )}
                   </>
                 )}
               </div>
@@ -601,7 +693,6 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                 <Form.Item name={['captcha', 'playAudioOnComputer']} valuePropName="checked" initialValue={false}>
                   <Checkbox>Phát âm thanh CAPTCHA trên máy tính</Checkbox>
                 </Form.Item>
-
               </div>
             )}
 
@@ -676,7 +767,10 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                   <Form.Item name={['workflowCycle', 'defaultRunType']} label="Loại lượt mặc định" initialValue="reg">
                     <Radio.Group
                       className="grid grid-cols-3 gap-1 text-xs sm:text-sm [&_.ant-radio-wrapper]:!m-0 [&_.ant-radio-wrapper]:whitespace-nowrap"
-                      onChange={(event) => { if (event.target.value === 'login' && !form.getFieldValue(['workflowCycle', 'loginAccountType'])) form.setFieldValue(['workflowCycle', 'loginAccountType'], 'gmail') }}
+                      onChange={(event) => {
+                        if (event.target.value === 'login' && !form.getFieldValue(['workflowCycle', 'loginAccountType']))
+                          form.setFieldValue(['workflowCycle', 'loginAccountType'], 'gmail')
+                      }}
                       options={[
                         { label: 'Reg', value: 'reg' },
                         { label: 'No Reg', value: 'no_reg' },
@@ -684,7 +778,19 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                       ]}
                     />
                   </Form.Item>
-                  {defaultRunType === 'login' && <FloatingField name={['workflowCycle', 'loginAccountType']} label="Loại tài khoản" type="select" options={[{ label: 'Gmail', value: 'gmail' }, { label: 'Phone', value: 'phone' }]} required style={STYLES.DEFAULT} />}
+                  {defaultRunType === 'login' && (
+                    <FloatingField
+                      name={['workflowCycle', 'loginAccountType']}
+                      label="Loại tài khoản"
+                      type="select"
+                      options={[
+                        { label: 'Gmail', value: 'gmail' },
+                        { label: 'Phone', value: 'phone' },
+                      ]}
+                      required
+                      style={STYLES.DEFAULT}
+                    />
+                  )}
                   <FloatingField
                     name={['workflowCycle', 'defaultWorkflowId']}
                     label="Luồng mặc định"
@@ -693,14 +799,16 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                     required
                     style={STYLES.DEFAULT}
                   />
-                  {enableChildWorkflowTrigger && <FloatingField
-                    name={['workflowCycle', 'defaultChildWorkflowId']}
-                    label="Luồng con mặc định"
-                    type="select"
-                    options={workflowOptions}
-                    required
-                    style={STYLES.DEFAULT}
-                  />}
+                  {enableChildWorkflowTrigger && (
+                    <FloatingField
+                      name={['workflowCycle', 'defaultChildWorkflowId']}
+                      label="Luồng con mặc định"
+                      type="select"
+                      options={workflowOptions}
+                      required
+                      style={STYLES.DEFAULT}
+                    />
+                  )}
                   <div className="border-t border-[#AAD6FF] pt-4">
                     <div className="text-sm font-bold">Luồng chạy theo tên lượt</div>
                     <div className="mt-1 text-xs text-[var(--text-tertiary)]">Chọn tên lượt từ mẫu rồi gán luồng cần chạy.</div>
@@ -732,7 +840,13 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                               <Form.Item name={[ruleField.name, 'runType']} label="Loại lượt" initialValue="reg">
                                 <Radio.Group
                                   className="grid grid-cols-3 gap-1 text-xs sm:text-sm [&_.ant-radio-wrapper]:!m-0 [&_.ant-radio-wrapper]:whitespace-nowrap"
-                                  onChange={(event) => { if (event.target.value === 'login' && !form.getFieldValue(['workflowCycle', 'rules', ruleField.name, 'loginAccountType'])) form.setFieldValue(['workflowCycle', 'rules', ruleField.name, 'loginAccountType'], 'gmail') }}
+                                  onChange={(event) => {
+                                    if (
+                                      event.target.value === 'login' &&
+                                      !form.getFieldValue(['workflowCycle', 'rules', ruleField.name, 'loginAccountType'])
+                                    )
+                                      form.setFieldValue(['workflowCycle', 'rules', ruleField.name, 'loginAccountType'], 'gmail')
+                                  }}
                                   options={[
                                     { label: 'Reg', value: 'reg' },
                                     { label: 'No Reg', value: 'no_reg' },
@@ -740,8 +854,29 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                                   ]}
                                 />
                               </Form.Item>
-                              <Form.Item noStyle shouldUpdate={(previous, current) => previous.workflowCycle?.rules?.[ruleField.name]?.runType !== current.workflowCycle?.rules?.[ruleField.name]?.runType}>
-                                {({ getFieldValue }) => getFieldValue(['workflowCycle', 'rules', ruleField.name, 'runType']) === 'login' && <FloatingField name={[ruleField.name, 'loginAccountType']} watchName={['workflowCycle', 'rules', ruleField.name, 'loginAccountType']} label="Loại tài khoản" type="select" options={[{ label: 'Gmail', value: 'gmail' }, { label: 'Phone', value: 'phone' }]} required style={STYLES.DEFAULT} />}
+                              <Form.Item
+                                noStyle
+                                shouldUpdate={(previous, current) =>
+                                  previous.workflowCycle?.rules?.[ruleField.name]?.runType !==
+                                  current.workflowCycle?.rules?.[ruleField.name]?.runType
+                                }
+                              >
+                                {({ getFieldValue }) =>
+                                  getFieldValue(['workflowCycle', 'rules', ruleField.name, 'runType']) === 'login' && (
+                                    <FloatingField
+                                      name={[ruleField.name, 'loginAccountType']}
+                                      watchName={['workflowCycle', 'rules', ruleField.name, 'loginAccountType']}
+                                      label="Loại tài khoản"
+                                      type="select"
+                                      options={[
+                                        { label: 'Gmail', value: 'gmail' },
+                                        { label: 'Phone', value: 'phone' },
+                                      ]}
+                                      required
+                                      style={STYLES.DEFAULT}
+                                    />
+                                  )
+                                }
                               </Form.Item>
                               <FloatingField
                                 name={[ruleField.name, 'workflowId']}
@@ -752,15 +887,17 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                                 required
                                 style={STYLES.DEFAULT}
                               />
-                              {enableChildWorkflowTrigger && <FloatingField
-                                name={[ruleField.name, 'childWorkflowId']}
-                                watchName={['workflowCycle', 'rules', ruleField.name, 'childWorkflowId']}
-                                label="Luồng con"
-                                type="select"
-                                options={workflowOptions}
-                                required
-                                style={STYLES.DEFAULT}
-                              />}
+                              {enableChildWorkflowTrigger && (
+                                <FloatingField
+                                  name={[ruleField.name, 'childWorkflowId']}
+                                  watchName={['workflowCycle', 'rules', ruleField.name, 'childWorkflowId']}
+                                  label="Luồng con"
+                                  type="select"
+                                  options={workflowOptions}
+                                  required
+                                  style={STYLES.DEFAULT}
+                                />
+                              )}
                               <ActionButton
                                 variant="danger"
                                 onClick={() =>
@@ -862,14 +999,16 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                                 required
                                 style={STYLES.DEFAULT}
                               />
-                              {enableChildWorkflowTrigger && <FloatingField
-                                name={[linkField.name, 'defaultChildWorkflowId']}
-                                watchName={['workflowCycle', 'links', linkField.name, 'defaultChildWorkflowId']}
-                                label="Luồng con mặc định"
-                                type="select"
-                                options={workflowOptions}
-                                style={STYLES.DEFAULT}
-                              />}
+                              {enableChildWorkflowTrigger && (
+                                <FloatingField
+                                  name={[linkField.name, 'defaultChildWorkflowId']}
+                                  watchName={['workflowCycle', 'links', linkField.name, 'defaultChildWorkflowId']}
+                                  label="Luồng con mặc định"
+                                  type="select"
+                                  options={workflowOptions}
+                                  style={STYLES.DEFAULT}
+                                />
+                              )}
                               <div className="flex flex-col gap-4 border-t border-[#AAD6FF] pt-4">
                                 <div>
                                   <div className="text-xs font-semibold text-[var(--text-secondary)]">Gán luồng cho tên lượt</div>
@@ -900,21 +1039,23 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                                             required
                                             style={STYLES.DEFAULT}
                                           />
-                                          {enableChildWorkflowTrigger && <FloatingField
-                                            name={[ruleField.name, 'childWorkflowId']}
-                                            watchName={[
-                                              'workflowCycle',
-                                              'links',
-                                              linkField.name,
-                                              'rules',
-                                              ruleField.name,
-                                              'childWorkflowId',
-                                            ]}
-                                            label="Luồng con"
-                                            type="select"
-                                            options={workflowOptions}
-                                            style={STYLES.DEFAULT}
-                                          />}
+                                          {enableChildWorkflowTrigger && (
+                                            <FloatingField
+                                              name={[ruleField.name, 'childWorkflowId']}
+                                              watchName={[
+                                                'workflowCycle',
+                                                'links',
+                                                linkField.name,
+                                                'rules',
+                                                ruleField.name,
+                                                'childWorkflowId',
+                                              ]}
+                                              label="Luồng con"
+                                              type="select"
+                                              options={workflowOptions}
+                                              style={STYLES.DEFAULT}
+                                            />
+                                          )}
                                           <ActionButton
                                             variant="danger"
                                             onClick={() =>
@@ -1067,24 +1208,44 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
               </div>
             )}
 
-            {nodeType === 'set_proxy' && (
+            {nodeType === 'proxy' && (
               <div className="flex flex-col gap-4">
-                <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
-                  Bắt buộc nhập biến proxy, ví dụ {'{{proxy}}'}, hoặc nhập :0 để xoá proxy.
-                </div>
-
                 <FloatingField
-                  name={['setProxy', 'proxy']}
-                  label="Proxy"
-                  required
-                  rules={[
-                    {
-                      pattern: /^(?:\{\{[^{}]+\}\}|:0)$/,
-                      message: 'Chỉ được nhập biến proxy dạng {{proxy}} hoặc :0',
-                    },
+                  name={['proxy', 'action']}
+                  label="Thao tác proxy"
+                  type="select"
+                  options={[
+                    { label: 'Lấy proxy', value: 'get' },
+                    { label: 'Gắn proxy', value: 'set' },
                   ]}
+                  onChange={(action) => {
+                    const actionText = form.getFieldValue('actionText')
+                    if (actionText === 'Proxy' || actionText === 'Lấy proxy' || actionText === 'Gắn proxy')
+                      form.setFieldValue('actionText', action === 'set' ? 'Gắn proxy' : 'Lấy proxy')
+                  }}
+                  required
                   style={STYLES.DEFAULT}
                 />
+                {proxyAction === 'get' && (
+                  <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
+                    Gọi API nhà cung cấp và lưu kết quả vào {'{{proxy}}'}.
+                  </div>
+                )}
+                {proxyAction === 'set' && (
+                  <>
+                    <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
+                      Nhập biến như {'{{proxy}}'}, địa chỉ IP:port, hoặc :0 để xoá proxy. Nhấn Tab khi ô trống để điền {'{{proxy}}'}.
+                    </div>
+                    <FloatingField
+                      name={['proxy', 'value']}
+                      label="Proxy"
+                      tabFillValue="{{proxy}}"
+                      required
+                      rules={[{ required: true, message: 'Vui lòng nhập proxy, biến hoặc :0' }]}
+                      style={STYLES.DEFAULT}
+                    />
+                  </>
+                )}
               </div>
             )}
 

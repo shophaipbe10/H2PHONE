@@ -1052,7 +1052,7 @@ namespace H2PHONE.Core.Services.ProviderConfig
 
         private static void ValidateWorkflowConfigs(global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config)
         {
-            if (config.Fallbacks.Any(item => item.Variable is not ("code" or "account" or "password")))
+            if (config.Fallbacks.Any(item => item.Variable is not ("code" or "account" or "password" or "proxy")))
                 throw new Exception("Biến Fallback không hợp lệ");
             if (config.Fallbacks.Any(item => string.IsNullOrWhiteSpace(item.Value)))
                 throw new Exception("Nội dung Fallback không được để trống");

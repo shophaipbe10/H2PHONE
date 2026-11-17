@@ -203,14 +203,19 @@ namespace H2PHONE.Core.Services.WorkFlow
                     await _workflowVariableService.GetVariableAsync(deviceId, node, variables).WaitAsync(cancellationToken);
                     return;
 
-                case "set_proxy":
-                    await RunSetProxyNodeAsync(
-                        deviceId,
-                        node,
-                        variables,
-                        onStatusChanged,
-                        cancellationToken
-                    );
+                case "proxy":
+                    ProxyNodeConfig? proxyConfig = WorkflowNodeConfigParser.Parse<ProxyNodeConfigWrapper>(node)?.Proxy;
+                    if (string.Equals(proxyConfig?.Action, "get", StringComparison.OrdinalIgnoreCase))
+                    {
+                        bool notifyTelegramOnError = WorkflowNodeConfigParser.Parse<NodeBaseConfig>(node)?.NotifyTelegramOnError == true;
+                        await _workflowVariableService.FetchProxyAsync(deviceId, variables, node, notifyTelegramOnError)
+                            .WaitAsync(cancellationToken);
+                    }
+                    else if (string.Equals(proxyConfig?.Action, "set", StringComparison.OrdinalIgnoreCase))
+                    {
+                        await RunAttachProxyNodeAsync(deviceId, node, variables, onStatusChanged, cancellationToken);
+                    }
+                    else throw new InvalidOperationException("Node Proxy cần chọn Lấy hoặc Gắn");
                     return;
 
                 case "connect_wifi":
@@ -1544,7 +1549,7 @@ namespace H2PHONE.Core.Services.WorkFlow
         private static string QuoteAndroidShellArgument(string value) =>
             $"'{value.Replace("'", "'\\''", StringComparison.Ordinal)}'";
 
-        private async Task RunSetProxyNodeAsync(
+        private async Task RunAttachProxyNodeAsync(
             string deviceId,
             WorkflowNodeRequest node,
             Dictionary<string, object?> variables,
@@ -1552,20 +1557,9 @@ namespace H2PHONE.Core.Services.WorkFlow
             CancellationToken cancellationToken
         )
         {
-            SetProxyConfig? config =
-                WorkflowNodeConfigParser
-                    .Parse<SetProxyConfigWrapper>(node)?
-                    .SetProxy;
-
-            string proxyInput = config?.Proxy?.Trim() ?? string.Empty;
+            string proxyInput = WorkflowNodeConfigParser.Parse<ProxyNodeConfigWrapper>(node)?.Proxy?.Value?.Trim() ?? string.Empty;
             if (string.IsNullOrWhiteSpace(proxyInput))
-                throw new Exception("Proxy không được để trống. Hãy nhập biến {{proxy}} hoặc :0");
-            if (
-                !string.Equals(proxyInput, ":0", StringComparison.OrdinalIgnoreCase) &&
-                !(proxyInput.StartsWith("{{", StringComparison.Ordinal) &&
-                  proxyInput.EndsWith("}}", StringComparison.Ordinal))
-            )
-                throw new Exception("Chỉ được nhập biến proxy dạng {{proxy}} hoặc :0");
+                throw new Exception("Proxy không được để trống. Hãy nhập biến {{proxy}}, IP:port hoặc :0");
 
             string proxy =
                 WorkflowVariableHelper
@@ -2403,7 +2397,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 .SaveConfigForDevice(deviceConfig);
         }
 
-        private static string NormalizeProxyEndpoint(
+        internal static string NormalizeProxyEndpoint(
             string proxy
         )
         {
@@ -2421,19 +2415,28 @@ namespace H2PHONE.Core.Services.WorkFlow
                     ? raw
                     : $"http://{raw}";
 
+            int portSeparator = raw.LastIndexOf(':');
+            bool hasExplicitPort = portSeparator > 0 &&
+                int.TryParse(raw[(portSeparator + 1)..], out int explicitPort) &&
+                explicitPort is > 0 and <= 65535;
             if (
+                !hasExplicitPort ||
                 !Uri.TryCreate(
                     uriValue,
                     UriKind.Absolute,
                     out Uri? uri
                 ) ||
                 string.IsNullOrWhiteSpace(uri.Host) ||
+                !string.IsNullOrEmpty(uri.UserInfo) ||
+                uri.AbsolutePath != "/" ||
+                !string.IsNullOrEmpty(uri.Query) ||
+                !string.IsNullOrEmpty(uri.Fragment) ||
                 uri.Port <= 0 ||
                 uri.Port > 65535
             )
             {
                 throw new Exception(
-                    $"Proxy không đúng định dạng host:port: {proxy}"
+                    "Proxy không đúng định dạng host:port"
                 );
             }
 

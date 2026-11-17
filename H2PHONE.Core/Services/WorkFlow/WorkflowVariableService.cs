@@ -77,15 +77,6 @@ namespace H2PHONE.Core.Services.WorkFlow
 
             switch (variableType)
             {
-                case "proxy":
-                    await GetProxyAsync(
-                        deviceId,
-                        variables,
-                        node,
-                        configWrapper?.NotifyTelegramOnError == true
-                    );
-                    return;
-
                 case "phone":
                     await GetPhoneAsync(
                         deviceId,
@@ -156,6 +147,13 @@ namespace H2PHONE.Core.Services.WorkFlow
                 required: true
             );
         }
+
+        public Task FetchProxyAsync(
+            string deviceId,
+            Dictionary<string, object?> variables,
+            WorkflowNodeRequest node,
+            bool notifyTelegramOnError = false
+        ) => GetProxyAsync(deviceId, variables, node, notifyTelegramOnError);
 
         private async Task GetProxyAsync(
             string deviceId,

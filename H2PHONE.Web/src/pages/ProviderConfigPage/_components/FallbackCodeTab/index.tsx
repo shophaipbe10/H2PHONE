@@ -10,6 +10,7 @@ const variableOptions = [
   { label: '{{code}}', value: 'code' },
   { label: '{{account}}', value: 'account' },
   { label: '{{password}}', value: 'password' },
+  { label: '{{proxy}}', value: 'proxy' },
 ]
 
 export default function FallbackCodeTab() {

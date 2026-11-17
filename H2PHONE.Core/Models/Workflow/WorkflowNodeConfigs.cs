@@ -62,18 +62,15 @@
         public string? FileName { get; set; }
     }
 
-    public class SetProxyConfigWrapper : NodeBaseConfig
+    public class ProxyNodeConfigWrapper : NodeBaseConfig
     {
-        public SetProxyConfig? SetProxy { get; set; }
+        public ProxyNodeConfig? Proxy { get; set; }
     }
 
-    public class SetProxyConfig
+    public class ProxyNodeConfig
     {
-        /// <summary>
-        /// Có thể nhập {{proxy}}, host:port hoặc :0 để xoá proxy.
-        /// Bỏ trống thì workflow tự lấy proxy từ provider.
-        /// </summary>
-        public string? Proxy { get; set; }
+        public string? Action { get; set; }
+        public string? Value { get; set; }
     }
 
     public class ConnectWifiConfigWrapper : NodeBaseConfig

@@ -146,8 +146,8 @@ export const ADB_NODE_OPTIONS: {
     icon: <DownloadOutlined />,
   },
   {
-    type: 'set_proxy',
-    label: 'Gắn proxy',
+    type: 'proxy',
+    label: 'Proxy',
     icon: <WifiOutlined />,
   },
   {
@@ -185,6 +185,7 @@ export const ADB_NODE_OPTIONS: {
 export const getNodeLabel = (type: AdbNodeType, config?: AdbNodeConfig) => {
   if (type === 'start') return 'Bắt đầu'
   if (type === 'end') return 'Kết thúc'
+  if (type === 'proxy') return 'Proxy'
 
   if (type === 'get_variable') {
     const variableType = config?.getVariable?.variableType
@@ -341,11 +342,9 @@ export const DEFAULT_NODE_CONFIG: Record<AdbNodeType, any> = {
     },
   },
 
-  set_proxy: {
+  proxy: {
     delaySeconds: 1,
-    setProxy: {
-      proxy: '{{proxy}}',
-    },
+    proxy: { action: 'get', value: '' },
   },
 
   connect_wifi: {

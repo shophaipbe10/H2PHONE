@@ -6,11 +6,41 @@ using H2PHONE.Core.Services.Box;
 using H2PHONE.Core.Models.WorkFlow;
 using H2PHONE.Core.Requests.WorkFlow;
 using H2PHONE.Core.Services.Notifications;
+using H2PHONE.Core.Services.WorkFlow.Helpers;
 
 var joinedFlows = JsonSerializer.Deserialize<JoinFlowConfig>("{\"workflowIds\":[\"download\",\"reg-gmail\"]}",
     new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
 Check(joinedFlows?.WorkflowIds.SequenceEqual(new[] { "download", "reg-gmail" }) == true,
     "Nối Flow must preserve the selected flow order");
+
+var proxyFallback = new FallbackItem { Variable = "proxy", Value = "192.0.2.10:8080", Enabled = true };
+var fallbackVariables = new Dictionary<string, object?>();
+WorkflowFallbackHelper.Apply([proxyFallback], fallbackVariables);
+Check(fallbackVariables["proxy"]?.ToString() == "192.0.2.10:8080",
+    "Proxy fallback must fill an unset proxy variable");
+fallbackVariables["proxy"] = "192.0.2.20:8080";
+WorkflowFallbackHelper.Apply([proxyFallback], fallbackVariables);
+Check(fallbackVariables["proxy"]?.ToString() == "192.0.2.20:8080",
+    "Proxy fallback must not replace a proxy already fetched from a provider");
+Check(WorkflowNodeExecutor.NormalizeProxyEndpoint("192.0.2.10:8080") == "192.0.2.10:8080",
+    "Proxy node must accept a direct IP:port endpoint");
+var proxyNode = new WorkflowNodeRequest
+{
+    Id = "proxy-test",
+    Type = "proxy",
+    Config = JsonSerializer.SerializeToElement(new { proxy = new { action = "set", value = "{{proxy}}" } })
+};
+var parsedProxy = WorkflowNodeConfigParser.Parse<ProxyNodeConfigWrapper>(proxyNode)?.Proxy;
+Check(parsedProxy?.Action == "set" && parsedProxy.Value == "{{proxy}}",
+    "Unified Proxy node must preserve its selected action and variable input");
+try
+{
+    WorkflowNodeExecutor.NormalizeProxyEndpoint("http://user:password@192.0.2.10:8080");
+    throw new Exception("Proxy credentials must not be silently discarded");
+}
+catch (Exception exception) when (exception.Message == "Proxy không đúng định dạng host:port")
+{
+}
 
 var telegramHandler = new CaptureTelegramHandler();
 var telegram = new TelegramNotificationService(new HttpClient(telegramHandler));

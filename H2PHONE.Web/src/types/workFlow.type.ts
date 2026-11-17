@@ -21,7 +21,7 @@ export type AdbNodeType =
   | 'api_request'
   | 'set_variable'
   | 'get_variable'
-  | 'set_proxy'
+  | 'proxy'
   | 'connect_wifi'
   | 'random_text'
   | 'captcha'
@@ -73,7 +73,7 @@ export type SetVariableConfig = {
   value?: string
 }
 
-export type GetVariableType = 'proxy' | 'phone' | 'phone_otp' | 'gmail' | 'gmail_otp'
+export type GetVariableType = 'phone' | 'phone_otp' | 'gmail' | 'gmail_otp'
 
 export type GetVariableConfig = {
   variableType?: GetVariableType
@@ -128,8 +128,9 @@ export type JoinFlowConfig = {
   workflowIds?: string[]
 }
 
-export type SetProxyConfig = {
-  proxy?: string
+export type ProxyNodeConfig = {
+  action?: 'get' | 'set'
+  value?: string
 }
 
 export type ConnectWifiConfig = {
@@ -292,8 +293,7 @@ export type AdbNodeConfig = {
   /** Get Variable */
   getVariable?: GetVariableConfig
 
-  /** Set Proxy */
-  setProxy?: SetProxyConfig
+  proxy?: ProxyNodeConfig
   connectWifi?: ConnectWifiConfig
 
   /** Random Text */
