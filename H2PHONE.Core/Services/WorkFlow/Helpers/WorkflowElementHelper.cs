@@ -65,29 +65,8 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
                 bool receivedDumpHierarchy = false;
                 bool receivedActivityHierarchy = false;
 
-                if (normalizedBy is "resourceId" or "resourceIdContains")
-                {
-                    DateTime activityStartedAt = DateTime.UtcNow;
-                    while ((DateTime.UtcNow - activityStartedAt).TotalSeconds < safeTimeoutSeconds)
-                    {
-                        (bool hierarchyAvailable, ElementBounds? activityBounds) = await FindResourceIdInActivityDumpAsync(
-                            deviceId,
-                            normalizedBy,
-                            normalizedValue,
-                            cancellationToken
-                        );
-                        if (activityBounds != null)
-                        {
-                            return activityBounds;
-                        }
-                        if (!hierarchyAvailable) break;
-                        receivedActivityHierarchy = true;
-                        await Task.Delay(FindRetryDelayMilliseconds, cancellationToken);
-                    }
-                }
-
-                // Cây View không có ID hoặc không đọc được: thử uiautomator dump
-                // thêm một lượt trước khi báo lỗi hoặc cuộn sang vị trí tiếp theo.
+                // UI dump reflects the visible screen; Activity dumps can include
+                // duplicate views from inactive fragments with stale coordinates.
                 DateTime dumpDeadline = DateTime.UtcNow.AddSeconds(safeTimeoutSeconds);
                 while (DateTime.UtcNow < dumpDeadline)
                 {
@@ -116,6 +95,15 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
                     }
 
                     await Task.Delay(FindRetryDelayMilliseconds, cancellationToken);
+                }
+
+                if (normalizedBy is "resourceId" or "resourceIdContains")
+                {
+                    (bool hierarchyAvailable, ElementBounds? activityBounds) = await FindResourceIdInActivityDumpAsync(
+                        deviceId, normalizedBy, normalizedValue, cancellationToken
+                    );
+                    receivedActivityHierarchy = hierarchyAvailable;
+                    if (activityBounds != null) return activityBounds;
                 }
 
                 if (!receivedDumpHierarchy)
@@ -272,7 +260,9 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
                 string fullId = resourceId.Groups["id"].Value.Replace("app:id/", $"{packageName}:id/");
                 bool matched = by == "resourceId"
                     ? fullId.Equals(value, StringComparison.OrdinalIgnoreCase)
-                    : fullId.Contains(value, StringComparison.OrdinalIgnoreCase);
+                    : value.StartsWith(":id/", StringComparison.OrdinalIgnoreCase)
+                        ? fullId.EndsWith(value, StringComparison.OrdinalIgnoreCase)
+                        : fullId.Contains(value, StringComparison.OrdinalIgnoreCase);
                 if (matched && x1 < screenWidth && y1 < screenHeight && x2 > 0 && y2 > 0)
                     return (true, new ElementBounds { X1 = x1, Y1 = y1, X2 = x2, Y2 = y2 });
             }
@@ -729,10 +719,9 @@ namespace H2PHONE.Core.Services.WorkFlow.Helpers
                     ),
 
                 "resourceIdContains" =>
-                    resourceId.Contains(
-                        value,
-                        StringComparison.OrdinalIgnoreCase
-                    ),
+                    value.StartsWith(":id/", StringComparison.OrdinalIgnoreCase)
+                        ? resourceId.EndsWith(value, StringComparison.OrdinalIgnoreCase)
+                        : resourceId.Contains(value, StringComparison.OrdinalIgnoreCase),
 
                 "contentDesc" =>
                     contentDesc.Equals(
