@@ -17,7 +17,7 @@ import DeviceRandomModal from './_components/DeviceRandomModal'
 import DeviceWorkflowLogDrawer from './_components/DeviceWorkflowLogDrawer'
 import DeviceCommandModal from './_components/DeviceCommandModal'
 import WorkflowRunModal from './_components/WorkflowRunModal'
-import { useGetCarriersQuery, useGetCountriesQuery } from '@/services/options.service'
+import { useGetCarriersQuery, useGetCountriesQuery, useOpenAdbCmdMutation } from '@/services/options.service'
 import { useDeleteOfflineDeviceMutation, useGetDeviceConfigQuery, useGetDevicesQuery } from '@/services/devices.service'
 import {
   useGetRunningWorkflowsQuery,
@@ -84,6 +84,7 @@ export default function DevicePage() {
   const [stopWorkflowAfterCycle, { isLoading: isStoppingWorkflowAfterCycle }] = useStopWorkflowAfterCycleMutation()
   const [continueWorkflowAfterCycle, { isLoading: isContinuingWorkflow }] = useContinueWorkflowAfterCycleMutation()
   const [deleteOfflineDevice] = useDeleteOfflineDeviceMutation()
+  const [openAdbCmd, { isLoading: openingAdbCmd }] = useOpenAdbCmdMutation()
   const { confirmDelete } = useDeleteConfirmAction()
 
   const {
@@ -362,6 +363,19 @@ export default function DevicePage() {
               onClick={() => setCommandDrawerOpen(true)}
             >
               Lệnh ADB
+            </ActionButton>
+            <ActionButton
+              variant="secondary"
+              icon={<CodeOutlined />}
+              loading={openingAdbCmd}
+              onClick={() => {
+                void openAdbCmd()
+                  .unwrap()
+                  .then(() => message.success('Đã mở CMD tại thư mục ADB'))
+                  .catch((error) => notiError(error, 'Không thể mở CMD'))
+              }}
+            >
+              Mở CMD
             </ActionButton>
           </div>
 

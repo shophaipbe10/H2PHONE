@@ -3,7 +3,6 @@ import { IMAGES } from '@/constants/IMAGES'
 import {
   AppstoreOutlined,
   BarChartOutlined,
-  CodeOutlined,
   HddOutlined,
   PlayCircleOutlined,
   ReloadOutlined,
@@ -24,7 +23,6 @@ import ProviderBalanceCard from './_components/ProviderBalanceCard'
 import {
   useGetModemAutoRebootQuery,
   useRebootModemMutation,
-  useOpenAdbCmdMutation,
   useGetRegPhoneQuery,
   useGetRegPhoneRunNowQuery,
   useSetModemAutoRebootMutation,
@@ -95,7 +93,6 @@ export default function Sidebar({ collapsed, mobileOpen, onMobileClose }: Sideba
   const realtimeStatus = useSignalRStatus(HUBS.devices)
   const mirrorWebSocketStatus = useDeviceMirrorWebSocketStatus()
   const [rebootModem, { isLoading: modemRebooting }] = useRebootModemMutation()
-  const [openAdbCmd, { isLoading: openingAdbCmd }] = useOpenAdbCmdMutation()
   const { data: modemAutoReboot, isLoading: modemAutoRebootLoading } = useGetModemAutoRebootQuery()
   const [setModemAutoReboot, { isLoading: modemAutoRebootUpdating }] = useSetModemAutoRebootMutation()
   const [rebootConfirmOpen, setRebootConfirmOpen] = useState(false)
@@ -218,23 +215,6 @@ export default function Sidebar({ collapsed, mobileOpen, onMobileClose }: Sideba
               )}
             </div>
           </div>
-        )}
-        {!isCollapsed && (
-          <ActionButton
-            variant="secondary"
-            size="sm"
-            icon={<CodeOutlined />}
-            loading={openingAdbCmd}
-            className="mb-4 w-full"
-            onClick={() => {
-              void openAdbCmd()
-                .unwrap()
-                .then(() => message.success('Đã mở CMD tại thư mục ADB'))
-                .catch((error) => notiError(error, 'Không thể mở CMD'))
-            }}
-          >
-            Mở CMD
-          </ActionButton>
         )}
         <Menu
           mode="inline"

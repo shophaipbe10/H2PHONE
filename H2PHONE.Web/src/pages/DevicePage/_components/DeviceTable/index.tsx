@@ -119,6 +119,14 @@ function DeviceTable({
 
   const columns: ListCardColumn<DeviceModelWithRealtime>[] = [
     {
+      title: 'STT',
+      key: 'index',
+      width: 72,
+      align: 'center',
+      mobile: { visible: true },
+      render: (_: unknown, _record, index) => (currentPage - 1) * pageSize + index + 1,
+    },
+    {
       title: 'Mã thiết bị',
       dataIndex: 'deviceId',
       key: 'deviceId',

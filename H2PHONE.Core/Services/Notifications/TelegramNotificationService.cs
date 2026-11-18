@@ -39,7 +39,7 @@ namespace H2PHONE.Core.Services.Notifications
             ];
             if (!string.IsNullOrWhiteSpace(rootWorkflowName) &&
                 !string.Equals(rootWorkflowName, workflowName, StringComparison.OrdinalIgnoreCase))
-                messageLines.Add($"Flow cha ngoài cùng: {rootWorkflowName}");
+                messageLines.Add($"Flow ngoài cùng: {rootWorkflowName}");
             messageLines.AddRange(
             [
                 $"Flow đang chạy: {workflowName ?? "--"}",
@@ -99,7 +99,7 @@ namespace H2PHONE.Core.Services.Notifications
                 messageLines.Insert(2, $"Flow đang chạy: {workflowName}");
             if (!string.IsNullOrWhiteSpace(rootWorkflowName) &&
                 !string.Equals(rootWorkflowName, workflowName, StringComparison.OrdinalIgnoreCase))
-                messageLines.Insert(2, $"Flow cha ngoài cùng: {rootWorkflowName}");
+                messageLines.Insert(2, $"Flow ngoài cùng: {rootWorkflowName}");
             if (providerErrors.Length > 1)
             {
                 messageLines.Add("Lỗi:");

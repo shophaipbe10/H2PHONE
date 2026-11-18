@@ -52,7 +52,7 @@ await telegram.SendNodeErrorAsync("device-test", new WorkflowNodeRequest
     ["rootWorkflowName"] = "Flow cha",
     ["workflowName"] = "Mở Link"
 });
-Check(telegramHandler.Message?.Contains("Flow cha ngoài cùng: Flow cha") == true &&
+Check(telegramHandler.Message?.Contains("Flow ngoài cùng: Flow cha") == true &&
     telegramHandler.Message.Contains("Flow đang chạy: Mở Link"),
     "Nested node error notification must include both root and current workflow names");
 await telegram.SendProviderSwitchAsync("device-test", "proxy", "API test", "Provider test", 2,
@@ -62,7 +62,7 @@ await telegram.SendProviderSwitchAsync("device-test", "proxy", "API test", "Prov
         ["workflowName"] = "NO_REG"
     });
 Check(telegramHandler.Message?.Contains("🔄 H2 PHONE - Đổi Provider") == true &&
-    telegramHandler.Message.Contains("Flow cha ngoài cùng: Flow cha") &&
+    telegramHandler.Message.Contains("Flow ngoài cùng: Flow cha") &&
     telegramHandler.Message.Contains("Flow đang chạy: NO_REG"),
     "Provider switch notification must include an icon and both workflow names");
 
