@@ -49,7 +49,7 @@ export default function BoxPage() {
       : `Đã chuyển cổng ${String(channel).padStart(2, '0')} sang ${modeLabel(mode)}`)
   }
 
-  return <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-4 pb-6">
+  return <div className="flex w-full min-w-0 flex-col gap-4 pb-6">
     <PageSectionHeader icon={<HddOutlined />} title="Quản lý BOX P30"
       description="Điều khiển 20 cổng qua COM: USB, OTG, Tắt và Khởi động lại." />
 
@@ -68,7 +68,7 @@ export default function BoxPage() {
                 config={{ loading: loadingPorts, allowClear: false, select: { showSearch: true } }} />
             </Form>
             <div className="grid grid-cols-2 gap-3">
-              <ActionButton variant="neutral" className="w-full" disabled={busy} loading={loadingPorts}
+              <ActionButton variant="secondary" className="w-full" disabled={busy} loading={loadingPorts}
                 onClick={() => void reloadPorts()}>Quét cổng</ActionButton>
               {connected ?
                 <ActionButton variant="danger" className="w-full" disabled={busy} loading={disconnecting}
