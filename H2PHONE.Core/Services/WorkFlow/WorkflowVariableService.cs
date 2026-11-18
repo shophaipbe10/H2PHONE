@@ -317,7 +317,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                     ResetProviderFailure(deviceId, "phone", currentProvider.Id, "number");
                     return result;
                 },
-                (currentProvider, error) => OnProviderFailedAsync(deviceId, "phone", "number", currentProvider, error, providers.Count, variables)
+                (currentProvider, error) => OnProviderFailedAsync(deviceId, "phone", "number", currentProvider, error, providers.Count, variables),
+                continueAfterFailure: true
             );
 
             variables["account"] =
@@ -748,11 +749,12 @@ namespace H2PHONE.Core.Services.WorkFlow
                 .ToList();
         }
 
-        private static async Task<(TResult Result, TProvider Provider)>
+        internal static async Task<(TResult Result, TProvider Provider)>
             ExecuteProvidersAsync<TProvider, TResult>(
                 List<TProvider> providers,
                 Func<TProvider, Task<TResult>> action,
-                Func<TProvider, Exception, Task<bool>> onProviderFailed
+                Func<TProvider, Exception, Task<bool>> onProviderFailed,
+                bool continueAfterFailure = false
             )
             where TProvider : BaseProvider
         {
@@ -781,7 +783,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                 {
                     errors.Add($"{provider.Name}: {ex.Message}");
 
-                    if (!await onProviderFailed(provider, ex))
+                    bool shouldContinue = await onProviderFailed(provider, ex);
+                    if (!shouldContinue && !continueAfterFailure)
                     {
                         break;
                     }

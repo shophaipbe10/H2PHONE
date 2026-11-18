@@ -8,6 +8,47 @@ using H2PHONE.Core.Requests.WorkFlow;
 using H2PHONE.Core.Services.Notifications;
 using H2PHONE.Core.Services.WorkFlow.Helpers;
 
+var phoneAttempts = new List<string>();
+var phoneProviders = new List<PhoneProvider>
+{
+    new() { Id = "first", Name = "First" },
+    new() { Id = "second", Name = "Second" }
+};
+var (phoneResult, phoneProvider) = await WorkflowVariableService.ExecuteProvidersAsync(
+    phoneProviders,
+    provider =>
+    {
+        phoneAttempts.Add(provider.Id);
+        return provider.Id == "first"
+            ? Task.FromException<string>(new Exception("API failed"))
+            : Task.FromResult("phone acquired");
+    },
+    (_, _) => Task.FromResult(false),
+    continueAfterFailure: true);
+Check(phoneResult == "phone acquired" && phoneProvider.Id == "second" &&
+    phoneAttempts.SequenceEqual(new[] { "first", "second" }),
+    "Phone lookup must try the next enabled provider before falling back to the default workflow");
+phoneAttempts.Clear();
+try
+{
+    await WorkflowVariableService.ExecuteProvidersAsync<PhoneProvider, string>(
+        phoneProviders,
+        provider =>
+        {
+            phoneAttempts.Add(provider.Id);
+            return Task.FromException<string>(new Exception("API failed"));
+        },
+        (_, _) => Task.FromResult(false),
+        continueAfterFailure: true);
+    throw new Exception("All failed phone providers must propagate an error");
+}
+catch (Exception exception) when (exception.Message.Contains("First: API failed") &&
+    exception.Message.Contains("Second: API failed"))
+{
+}
+Check(phoneAttempts.SequenceEqual(new[] { "first", "second" }),
+    "Phone lookup must exhaust enabled providers before reporting failure");
+
 var joinedFlows = JsonSerializer.Deserialize<JoinFlowConfig>("{\"workflowIds\":[\"download\",\"reg-gmail\"]}",
     new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
 Check(joinedFlows?.WorkflowIds.SequenceEqual(new[] { "download", "reg-gmail" }) == true,
