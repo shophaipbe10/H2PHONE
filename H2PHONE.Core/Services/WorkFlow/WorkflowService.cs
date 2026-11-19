@@ -283,6 +283,15 @@ namespace H2PHONE.Core.Services.WorkFlow
                     int unfinishedLogins = loginStatistics.TotalRemaining;
                     if (unfinishedLogins > 0)
                     {
+                        loginPlan = await PrepareLoginJobsAsync(request, allowEmpty: true)
+                            ?? throw new InvalidOperationException("Không thể tạo lại danh sách AUTO LOGIN");
+                        if (loginPlan.Jobs.IsEmpty)
+                        {
+                            if (onStatusChanged != null)
+                                foreach (string deviceId in request.DeviceIds)
+                                    await onStatusChanged(deviceId, "AUTO LOGIN đã hết tài khoản phù hợp, dừng luồng", null);
+                            break;
+                        }
                         if (onStatusChanged != null)
                             foreach (string deviceId in request.DeviceIds)
                                 await onStatusChanged(deviceId,
@@ -290,11 +299,6 @@ namespace H2PHONE.Core.Services.WorkFlow
                         using (var retryCancellation = CancellationTokenSource.CreateLinkedTokenSource(
                             request.DeviceIds.Select(_workflowCancellationService.GetToken).ToArray()))
                             await Task.Delay(TimeSpan.FromSeconds(10), retryCancellation.Token);
-                        loginPlan = await PrepareLoginJobsAsync(request, allowEmpty: true)
-                            ?? throw new InvalidOperationException("Không thể tạo lại danh sách AUTO LOGIN");
-                        if (loginPlan.Jobs.IsEmpty)
-                            throw new InvalidOperationException(
-                                $"AUTO LOGIN còn {unfinishedLogins} tài khoản nhưng không có tài khoản phù hợp để chạy");
                         loginJobs = loginPlan.Jobs;
                         loginProgress = new LoginProgressState(loginPlan.Codes,
                             loginPlan.Selections, request.LoginDate!);
