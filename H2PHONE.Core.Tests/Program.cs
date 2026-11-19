@@ -7,6 +7,10 @@ using H2PHONE.Core.Models.WorkFlow;
 using H2PHONE.Core.Requests.WorkFlow;
 using H2PHONE.Core.Services.Notifications;
 using H2PHONE.Core.Services.WorkFlow.Helpers;
+using H2PHONE.Core.Services.Proxy;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
 
 var phoneAttempts = new List<string>();
 var phoneProviders = new List<PhoneProvider>
@@ -65,6 +69,40 @@ Check(fallbackVariables["proxy"]?.ToString() == "192.0.2.20:8080",
     "Proxy fallback must not replace a proxy already fetched from a provider");
 Check(WorkflowNodeExecutor.NormalizeProxyEndpoint("192.0.2.10:8080") == "192.0.2.10:8080",
     "Proxy node must accept a direct IP:port endpoint");
+Check(WorkflowNodeExecutor.TryParseAuthenticatedProxy("192.0.2.10:8080:user:secret", out var authHost,
+    out var authPort, out var authUser, out var authPassword) && authHost == "192.0.2.10" &&
+    authPort == 8080 && authUser == "user" && authPassword == "secret",
+    "Proxy node must parse host:port:user:password without discarding credentials");
+Check(!WorkflowNodeExecutor.TryParseAuthenticatedProxy("192.0.2.10:8080", out _, out _, out _, out _),
+    "Unauthenticated proxies must continue through the direct path");
+Check(ProxyFormatNormalizer.Normalize("user:secret@192.0.2.10:8080", "username:password@host:port") ==
+    "192.0.2.10:8080:user:secret", "Provider format must normalize user:password@host:port");
+Check(ProxyFormatNormalizer.Normalize("user|secret|192.0.2.10|8080",
+    "{username}|{password}|{host}|{port}") == "192.0.2.10:8080:user:secret",
+    "Custom provider format must normalize alternate separators");
+Check(ProxyFormatNormalizer.Normalize("192.0.2.10:8080:user:secret", "ip:port:username:password") ==
+    "192.0.2.10:8080:user:secret", "Previously saved ip format must still work");
+using (var upstreamListener = new TcpListener(IPAddress.Loopback, 0))
+{
+    upstreamListener.Start();
+    int upstreamPort = ((IPEndPoint)upstreamListener.LocalEndpoint).Port;
+    using var relay = new AuthenticatedProxyRelay("127.0.0.1", upstreamPort, "user", "secret");
+    using var downstream = new TcpClient();
+    await downstream.ConnectAsync(IPAddress.Loopback, relay.LocalPort);
+    var request = "GET http://example.com/ HTTP/1.1\r\nHost: example.com\r\nConnection: close\r\n\r\n";
+    await downstream.GetStream().WriteAsync(Encoding.ASCII.GetBytes(request));
+    using var upstream = await upstreamListener.AcceptTcpClientAsync().WaitAsync(TimeSpan.FromSeconds(5));
+    using var reader = new StreamReader(upstream.GetStream(), Encoding.ASCII, leaveOpen: true);
+    var received = new List<string>();
+    string? line;
+    while (!string.IsNullOrEmpty(line = await reader.ReadLineAsync())) received.Add(line);
+    Check(received.Contains("Proxy-Authorization: Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes("user:secret"))),
+        "Relay must authenticate HTTP requests to the upstream proxy");
+    await upstream.GetStream().WriteAsync(Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n"));
+    using var responseReader = new StreamReader(downstream.GetStream(), Encoding.ASCII, leaveOpen: true);
+    Check(await responseReader.ReadLineAsync() == "HTTP/1.1 200 OK",
+        "Relay must pass upstream responses back to the device");
+}
 var proxyNode = new WorkflowNodeRequest
 {
     Id = "proxy-test",

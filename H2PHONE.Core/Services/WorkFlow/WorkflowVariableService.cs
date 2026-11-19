@@ -4,6 +4,7 @@ using H2PHONE.Core.Requests.WorkFlow;
 using H2PHONE.Core.Services.ProviderConfig;
 using H2PHONE.Core.Services.Notifications;
 using H2PHONE.Core.Services.WorkFlow.Helpers;
+using H2PHONE.Core.Services.Proxy;
 using System.Collections.Concurrent;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -210,6 +211,12 @@ namespace H2PHONE.Core.Services.WorkFlow
                                             .ProxyResponsePath,
                                         "proxy"
                                     );
+
+                                if (currentProvider.ProxyAuthenticationEnabled)
+                                    proxy = ProxyFormatNormalizer.Normalize(proxy,
+                                        currentProvider.ProxyFormat == "custom"
+                                            ? currentProvider.ProxyCustomFormat
+                                            : currentProvider.ProxyFormat);
 
                                 return new ProxyResult
                                 {

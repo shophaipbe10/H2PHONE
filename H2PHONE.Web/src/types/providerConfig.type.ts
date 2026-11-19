@@ -41,6 +41,9 @@ export type BaseProvider = {
 
 export type ProxyProvider = BaseProvider & {
   apiKeys: ProviderApiKey[]
+  proxyAuthenticationEnabled: boolean
+  proxyFormat: string
+  proxyCustomFormat: string
   getProxyMethod: ProviderHttpMethod
   getProxyBearerToken: string
   getProxyHeaders: string

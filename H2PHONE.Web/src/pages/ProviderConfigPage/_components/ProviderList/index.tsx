@@ -9,7 +9,15 @@ import FloatingField from '@/components/FloatingField'
 import HiddenFormField from '@/components/FloatingField/components/HiddenFormField'
 import { STYLES } from '@/components/FloatingField/floating-presets'
 import type { BaseProvider, ProviderApiKey, ProviderConfig, ProviderConfigTabKey } from '@/types/providerConfig.type'
-import { DeleteOutlined, DownOutlined, HolderOutlined, PlusOutlined, SettingOutlined } from '@ant-design/icons'
+import {
+  CloseOutlined,
+  DeleteOutlined,
+  DownOutlined,
+  HolderOutlined,
+  ImportOutlined,
+  PlusOutlined,
+  SettingOutlined,
+} from '@ant-design/icons'
 import { Button, Card, Divider, Form, Input, Modal, Switch, Tooltip, message } from 'antd'
 import { createProviderApiKey, createProviderByType } from '../../providerConfig.factory'
 import { ConfigSection, GmailProviderFields, PhoneProviderFields, ProviderGetMeFields, ProxyProviderFields } from './ProviderTypeFields'
@@ -116,10 +124,23 @@ export default function ProviderList({ title, description, type, onReorder }: Pr
   )
 }
 
-function SortableProviderCard({ id, index, type, children }: { id: string; index: number; type: ProviderConfigTabKey; children: (handleRef: React.Ref<HTMLButtonElement>) => React.ReactNode }) {
+function SortableProviderCard({
+  id,
+  index,
+  type,
+  children,
+}: {
+  id: string
+  index: number
+  type: ProviderConfigTabKey
+  children: (handleRef: React.Ref<HTMLButtonElement>) => React.ReactNode
+}) {
   const { ref, handleRef, isDragging, isDropTarget } = useSortable({ id, index, group: type })
   return (
-    <div ref={ref} className={`${isDragging ? 'relative z-10 opacity-90' : ''} ${isDropTarget ? 'rounded-2xl ring-2 ring-blue-500 ring-offset-2' : ''}`}>
+    <div
+      ref={ref}
+      className={`${isDragging ? 'relative z-10 opacity-90' : ''} ${isDropTarget ? 'rounded-2xl ring-2 ring-blue-500 ring-offset-2' : ''}`}
+    >
       {children(handleRef as React.Ref<HTMLButtonElement>)}
     </div>
   )
@@ -127,9 +148,9 @@ function SortableProviderCard({ id, index, type, children }: { id: string; index
 
 function ProviderFields({ type, fieldName, index, providerName, providerEnabled, onRemove, onMove, handleRef }: ProviderFieldsProps) {
   const form = Form.useFormInstance<ProviderConfig>()
+  const proxyFormat = Form.useWatch(['proxy', 'providers', fieldName, 'proxyFormat'], form)
   const { confirmDelete } = useDeleteConfirmAction()
   const [expanded, setExpanded] = useState(false)
-
 
   return (
     <>
@@ -139,39 +160,41 @@ function ProviderFields({ type, fieldName, index, providerName, providerEnabled,
         <div className="flex flex-col gap-5">
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div className="flex min-w-0 items-center gap-2">
-            <button
-              type="button"
-              ref={handleRef}
-              onKeyDown={(event) => {
-                if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
-                event.preventDefault()
-                onMove(event.key === 'ArrowUp' ? -1 : 1)
-              }}
-              aria-label={`Kéo sắp xếp ${providerName || `${type.toUpperCase()} Provider ${index + 1}`}; dùng phím lên hoặc xuống`}
-              title="Kéo cả thẻ để sắp xếp vị trí"
-              className="flex h-8 w-8 shrink-0 touch-none cursor-grab items-center justify-center rounded-lg text-slate-500 hover:bg-blue-50 hover:text-blue-600 active:cursor-grabbing"
-            >
-              <HolderOutlined />
-            </button>
-            <button
-              type="button"
-              aria-expanded={expanded}
-              onClick={() => setExpanded((current) => !current)}
-              className="flex min-w-0 items-center gap-3 text-left"
-            >
-              <Badge tone={providerEnabled ? 'success' : 'default'}>{providerEnabled ? 'Đang bật' : 'Đã tắt'}</Badge>
+              <button
+                type="button"
+                ref={handleRef}
+                onKeyDown={(event) => {
+                  if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+                  event.preventDefault()
+                  onMove(event.key === 'ArrowUp' ? -1 : 1)
+                }}
+                aria-label={`Kéo sắp xếp ${providerName || `${type.toUpperCase()} Provider ${index + 1}`}; dùng phím lên hoặc xuống`}
+                title="Kéo cả thẻ để sắp xếp vị trí"
+                className="flex h-8 w-8 shrink-0 touch-none cursor-grab items-center justify-center rounded-lg text-slate-500 hover:bg-blue-50 hover:text-blue-600 active:cursor-grabbing"
+              >
+                <HolderOutlined />
+              </button>
+              <button
+                type="button"
+                aria-expanded={expanded}
+                onClick={() => setExpanded((current) => !current)}
+                className="flex min-w-0 items-center gap-3 text-left"
+              >
+                <Badge tone={providerEnabled ? 'success' : 'default'}>{providerEnabled ? 'Đang bật' : 'Đã tắt'}</Badge>
 
-              <Form.Item noStyle shouldUpdate>
-                {({ getFieldValue }) => (
-                  <span className="min-w-0 truncate font-semibold text-[var(--text-primary)]">
-                    {getFieldValue([type, 'providers', fieldName, 'name']) || providerName || `${type.toUpperCase()} Provider ${index + 1}`}
-                  </span>
-                )}
-              </Form.Item>
-              <DownOutlined
-                className={`shrink-0 text-xs text-[var(--theme-primary)] transition-transform ${expanded ? 'rotate-180' : ''}`}
-              />
-            </button>
+                <Form.Item noStyle shouldUpdate>
+                  {({ getFieldValue }) => (
+                    <span className="min-w-0 truncate font-semibold text-[var(--text-primary)]">
+                      {getFieldValue([type, 'providers', fieldName, 'name']) ||
+                        providerName ||
+                        `${type.toUpperCase()} Provider ${index + 1}`}
+                    </span>
+                  )}
+                </Form.Item>
+                <DownOutlined
+                  className={`shrink-0 text-xs text-[var(--theme-primary)] transition-transform ${expanded ? 'rotate-180' : ''}`}
+                />
+              </button>
             </div>
 
             <div className="flex items-center gap-2">
@@ -204,7 +227,7 @@ function ProviderFields({ type, fieldName, index, providerName, providerEnabled,
           {expanded && (
             <div className="flex flex-col gap-4">
               <ConfigSection title="Thông tin provider">
-                <div className={`grid grid-cols-1 gap-4 md:grid-cols-2 ${type === 'proxy' ? 'xl:grid-cols-2' : 'xl:grid-cols-3'}`}>
+                <div className={`grid grid-cols-1 gap-4 md:grid-cols-2 ${type === 'proxy' && proxyFormat === 'custom' ? 'xl:grid-cols-4' : 'xl:grid-cols-3'}`}>
                   <FloatingField
                     name={[fieldName, 'name']}
                     watchName={[type, 'providers', fieldName, 'name']}
@@ -219,6 +242,39 @@ function ProviderFields({ type, fieldName, index, providerName, providerEnabled,
                     style={STYLES.DEFAULT}
                   />
 
+                  {type === 'proxy' && (
+                    <>
+                      <HiddenFormField name={[fieldName, 'proxyAuthenticationEnabled']} component={Switch} valuePropName="checked" />
+                      <FloatingField
+                        name={[fieldName, 'proxyFormat']}
+                        watchName={['proxy', 'providers', fieldName, 'proxyFormat']}
+                        label="Xác thực"
+                        type="select"
+                        required
+                        style={STYLES.DEFAULT}
+                        onChange={(value) =>
+                          form.setFieldValue(['proxy', 'providers', fieldName, 'proxyAuthenticationEnabled'], value !== 'none')
+                        }
+                        options={[
+                          { label: 'Không có', value: 'none' },
+                          { label: 'host:port:user:pass', value: 'host:port:username:password' },
+                          { label: 'user:pass@host:port', value: 'username:password@host:port' },
+                          { label: 'user:pass:host:port', value: 'username:password:host:port' },
+                          { label: 'Tùy chỉnh', value: 'custom' },
+                        ]}
+                      />
+                      {proxyFormat === 'custom' && (
+                        <FloatingField
+                          name={[fieldName, 'proxyCustomFormat']}
+                          watchName={['proxy', 'providers', fieldName, 'proxyCustomFormat']}
+                          label="Mẫu, ví dụ {host}:{port}:{username}:{password}"
+                          required
+                          style={STYLES.DEFAULT}
+                        />
+                      )}
+                    </>
+                  )}
+
                   {type !== 'proxy' && (
                     <FloatingField
                       name={[fieldName, 'serviceCode']}
@@ -227,7 +283,6 @@ function ProviderFields({ type, fieldName, index, providerName, providerEnabled,
                       style={STYLES.DEFAULT}
                     />
                   )}
-
                 </div>
               </ConfigSection>
 
@@ -256,7 +311,10 @@ function ProviderFields({ type, fieldName, index, providerName, providerEnabled,
               <SettingOutlined />
               <span className="flex flex-wrap gap-x-1">
                 <span>Có thể dùng biến trong URL:</span>
-                {(type === 'proxy' ? ['baseUrl', 'apiKey', 'deviceId'] : ['baseUrl', 'apiKey', 'serviceCode', 'deviceId', 'requestId', 'account', 'otp']).map((name, index, names) => (
+                {(type === 'proxy'
+                  ? ['baseUrl', 'apiKey', 'deviceId']
+                  : ['baseUrl', 'apiKey', 'serviceCode', 'deviceId', 'requestId', 'account', 'otp']
+                ).map((name, index, names) => (
                   <Tooltip key={name} title="Nhấn để sao chép" rootClassName="provider-variable-tooltip">
                     <button
                       type="button"
@@ -291,11 +349,7 @@ function ProviderSwitchCondition({ type, fieldName }: { type: ProviderConfigTabK
 
   return (
     <ConfigSection title="Đổi provider khi API lỗi đủ số lần">
-      <Form.Item
-        name={[fieldName, 'switchProviderWhenFailed']}
-        valuePropName="checked"
-        className="!mb-0"
-      >
+      <Form.Item name={[fieldName, 'switchProviderWhenFailed']} valuePropName="checked" className="!mb-0">
         <Switch />
       </Form.Item>
       {enabled && (
@@ -329,7 +383,10 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
     remove(keyFieldName)
   }
   const handleImportKeys = () => {
-    const keys = keyList.split(/\r?\n/).map((key) => key.trim()).filter(Boolean)
+    const keys = keyList
+      .split(/\r?\n/)
+      .map((key) => key.trim())
+      .filter(Boolean)
     if (!keys.length) {
       message.warning('Vui lòng nhập ít nhất một API key')
       return
@@ -337,7 +394,8 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
 
     const path: ['proxy', 'providers', number, 'apiKeys'] = ['proxy', 'providers', fieldName, 'apiKeys']
     const currentKeys: ProviderApiKey[] = form.getFieldValue(path) ?? []
-    const availableDevices = deviceOptions.map((option) => option.value)
+    const availableDevices = deviceOptions
+      .map((option) => option.value)
       .filter((deviceId) => !currentKeys.some((key) => key.deviceId === deviceId))
     if (keys.length > availableDevices.length) {
       message.warning(`Chỉ còn ${availableDevices.length} thiết bị chưa gán. Cần ${keys.length} thiết bị để import.`)
@@ -439,20 +497,73 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
         </Form.List>
       </ConfigSection>
       {type === 'proxy' && (
-        <Modal rootClassName="proxy-key-import-modal" open={importOpen} title="Import danh sách API key"
-          width={520} centered destroyOnClose onCancel={() => setImportOpen(false)} footer={
-            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-              <ActionButton variant="neutral" onClick={() => setImportOpen(false)}>Hủy</ActionButton>
-              <ActionButton variant="primary" disabled={devicesLoading} onClick={handleImportKeys}>Import và tự gán thiết bị</ActionButton>
+        <Modal
+          rootClassName="proxy-key-import-modal"
+          open={importOpen}
+          width={520}
+          centered
+          destroyOnClose
+          closable={false}
+          onCancel={() => setImportOpen(false)}
+          title={
+            <div className="flex items-center justify-between gap-4 border-b border-[#AAD6FF] bg-gradient-to-r from-blue-50 to-cyan-50 px-5 py-4">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-blue-500 text-xl text-white shadow-lg shadow-blue-100">
+                  <ImportOutlined />
+                </div>
+                <h3 className="m-0 min-w-0 text-lg font-bold text-[var(--text-primary)]">Import danh sách API key</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setImportOpen(false)}
+                aria-label="Đóng modal import API key"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-100 text-blue-700 transition hover:bg-blue-200"
+              >
+                <CloseOutlined />
+              </button>
             </div>
-          }>
-          <div className="flex flex-col gap-3 py-3">
-            <label htmlFor={`proxy-keys-${fieldName}`} className="text-sm font-medium text-[var(--text-secondary)]">
-              Dán danh sách API key, mỗi dòng một key
-            </label>
-            <Input.TextArea id={`proxy-keys-${fieldName}`} value={keyList}
-              onChange={(event) => setKeyList(event.target.value)} rows={8} className="!border-[#A3CCFF]" />
-            <p className="m-0 text-sm text-[var(--text-tertiary)]">Mỗi key sẽ tự gán với một thiết bị chưa được gán.</p>
+          }
+          footer={
+            <div className="flex flex-col-reverse gap-3 border-t border-[#AAD6FF] bg-white px-5 py-4 shadow-[0px_-2px_4px_0px_#C0E0FF] sm:flex-row sm:justify-end">
+              <ActionButton
+                variant="neutral"
+                className="w-full border border-[#AAD6FF] hover:border-[#2350DB] sm:w-auto"
+                onClick={() => setImportOpen(false)}
+              >
+                Hủy
+              </ActionButton>
+              <ActionButton
+                variant="primary"
+                icon={<ImportOutlined />}
+                className="w-full sm:w-auto"
+                disabled={devicesLoading}
+                onClick={handleImportKeys}
+              >
+                Import và tự gán thiết bị
+              </ActionButton>
+            </div>
+          }
+          styles={{
+            header: { padding: 0, marginBottom: 0, borderBottom: 'none', background: 'transparent' },
+            content: { padding: 0, overflow: 'hidden', borderRadius: 20, background: '#fff' },
+            body: { padding: 0 },
+            footer: { padding: 0, marginTop: 0, borderTop: 'none' },
+          }}
+        >
+          <div className="bg-slate-50 px-5 py-5">
+            <section className="flex flex-col gap-3 rounded-2xl border border-[#AAD6FF] bg-white p-4 shadow-[0px_4px_4px_0px_#ACC9FF99]">
+              <label htmlFor={`proxy-keys-${fieldName}`} className="text-sm font-medium text-[var(--text-secondary)]">
+                Dán danh sách API key, mỗi dòng một key
+              </label>
+              <Input.TextArea
+                id={`proxy-keys-${fieldName}`}
+                value={keyList}
+                onChange={(event) => setKeyList(event.target.value)}
+                rows={8}
+                className="!border-[#A3CCFF]"
+              />
+              <p className="m-0 text-sm text-[var(--text-tertiary)]">Mỗi key sẽ tự gán với một thiết bị chưa được gán.</p>
+            </section>
           </div>
         </Modal>
       )}
@@ -474,4 +585,3 @@ function SingleProviderApiKey({ type, fieldName }: { type: ProviderConfigTabKey;
     </ConfigSection>
   )
 }
-

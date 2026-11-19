@@ -6,6 +6,7 @@ using H2PHONE.Core.Services.Android;
 using H2PHONE.Core.Services.Devices;
 using H2PHONE.Core.Services.RandomInfo;
 using H2PHONE.Core.Services.Network;
+using H2PHONE.Core.Services.Proxy;
 using H2PHONE.Core.Services.Notifications;
 using H2PHONE.Core.Services.WorkFlow.Helpers;
 using H2PHONE.Core.Helpers;
@@ -1601,6 +1602,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                     ":0",
                     deviceId
                 );
+                await AuthenticatedProxyRelay.DetachAsync(deviceId, cancellationToken);
 
                 string currentProxy = string.Empty;
 
@@ -1654,8 +1656,19 @@ namespace H2PHONE.Core.Services.WorkFlow
                 return;
             }
 
-            string normalizedProxy =
-                NormalizeProxyEndpoint(proxy);
+            string normalizedProxy;
+            if (TryParseAuthenticatedProxy(proxy, out string proxyHost, out int proxyPort,
+                out string proxyUser, out string proxyPassword))
+            {
+                normalizedProxy = await AuthenticatedProxyRelay.AttachAsync(
+                    deviceId, proxyHost, proxyPort, proxyUser, proxyPassword, cancellationToken);
+            }
+            else
+            {
+                normalizedProxy = NormalizeProxyEndpoint(proxy);
+                if (!AuthenticatedProxyRelay.IsAttachedEndpoint(deviceId, normalizedProxy))
+                    await AuthenticatedProxyRelay.DetachAsync(deviceId, cancellationToken);
+            }
 
             ADBService.ChangeHttpProxy(
                 normalizedProxy,
@@ -2441,6 +2454,37 @@ namespace H2PHONE.Core.Services.WorkFlow
             }
 
             return $"{uri.Host}:{uri.Port}";
+        }
+
+        internal static bool TryParseAuthenticatedProxy(string value, out string host, out int port,
+            out string user, out string password)
+        {
+            host = user = password = string.Empty;
+            port = 0;
+            string raw = value.Trim();
+            if (raw.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!Uri.TryCreate(raw, UriKind.Absolute, out var uri) ||
+                    uri.Scheme != Uri.UriSchemeHttp || string.IsNullOrEmpty(uri.UserInfo) ||
+                    uri.AbsolutePath != "/" || uri.Query.Length > 0 || uri.Fragment.Length > 0)
+                    return false;
+                var credentials = uri.UserInfo.Split(':', 2);
+                if (credentials.Length != 2 || credentials.Any(string.IsNullOrEmpty)) return false;
+                host = uri.Host;
+                port = uri.Port;
+                user = Uri.UnescapeDataString(credentials[0]);
+                password = Uri.UnescapeDataString(credentials[1]);
+                return port is > 0 and <= 65535;
+            }
+
+            var parts = raw.Split(':', 4);
+            if (parts.Length != 4 || string.IsNullOrWhiteSpace(parts[0]) ||
+                !int.TryParse(parts[1], out port) || port is < 1 or > 65535 ||
+                string.IsNullOrWhiteSpace(parts[2]) || string.IsNullOrEmpty(parts[3])) return false;
+            host = parts[0];
+            user = parts[2];
+            password = parts[3];
+            return true;
         }
     }
 

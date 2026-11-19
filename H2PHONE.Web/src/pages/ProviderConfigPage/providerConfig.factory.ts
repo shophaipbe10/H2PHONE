@@ -36,6 +36,9 @@ export const createBaseProvider = (name = ''): BaseProvider => ({
 export const createProxyProvider = (name = ''): ProxyProvider => ({
   ...createBaseProvider(name),
   apiKeys: [createProviderApiKey('Key 1')],
+  proxyAuthenticationEnabled: false,
+  proxyFormat: 'none',
+  proxyCustomFormat: '',
   getProxyMethod: 'GET',
   getProxyBearerToken: '',
   getProxyHeaders: '',
@@ -141,6 +144,9 @@ export const normalizeProviderConfig = (config?: ProviderConfig): ProviderConfig
     providers: (config?.proxy?.providers ?? []).map((provider) => normalizeBaseProvider({
       ...provider,
       apiKeys: (provider.apiKeys ?? []).map((apiKey) => ({ ...apiKey, deviceId: apiKey.deviceId ?? '' })),
+      proxyAuthenticationEnabled: provider.proxyAuthenticationEnabled ?? false,
+      proxyFormat: provider.proxyAuthenticationEnabled ? (provider.proxyFormat ?? 'host:port:username:password').replaceAll('ip', 'host') : 'none',
+      proxyCustomFormat: (provider.proxyCustomFormat ?? '').replaceAll('{ip}', '{host}'),
       getProxyMethod: provider.getProxyMethod ?? 'GET',
     })),
   },

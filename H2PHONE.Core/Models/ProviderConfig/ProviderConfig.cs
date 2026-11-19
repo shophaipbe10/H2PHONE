@@ -136,6 +136,10 @@ namespace H2PHONE.Core.Models.ProviderConfig
 
         public string ProxyResponsePath { get; set; } = string.Empty;
 
+        public bool ProxyAuthenticationEnabled { get; set; }
+        public string ProxyFormat { get; set; } = "host:port:username:password";
+        public string ProxyCustomFormat { get; set; } = string.Empty;
+
         public int GetProxyRetryPerProvider { get; set; } = 1;
 
         public int GetProxyDelaySeconds { get; set; }

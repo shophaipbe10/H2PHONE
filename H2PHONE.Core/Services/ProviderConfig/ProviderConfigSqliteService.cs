@@ -822,6 +822,9 @@ namespace H2PHONE.Core.Services.ProviderConfig
             provider.ProxyResponsePath =
                 provider.ProxyResponsePath?.Trim()
                 ?? string.Empty;
+            provider.ProxyFormat = string.IsNullOrWhiteSpace(provider.ProxyFormat)
+                ? "host:port:username:password" : provider.ProxyFormat.Trim();
+            provider.ProxyCustomFormat = provider.ProxyCustomFormat?.Trim() ?? string.Empty;
         }
 
         private static void NormalizeGmailProvider(
