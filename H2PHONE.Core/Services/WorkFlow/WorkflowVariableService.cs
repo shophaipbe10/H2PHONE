@@ -163,6 +163,11 @@ namespace H2PHONE.Core.Services.WorkFlow
             bool notifyTelegramOnError = false
         )
         {
+            ProxyNodeConfig? proxyConfig = node is null
+                ? null
+                : WorkflowNodeConfigParser.Parse<ProxyNodeConfigWrapper>(node)?.Proxy;
+            bool checkDuplicate = proxyConfig?.CheckDuplicate == true &&
+                string.Equals(proxyConfig.Action, "get_and_set", StringComparison.OrdinalIgnoreCase);
             List<ProxyProvider> providers =
                 await _providerConfigService
                     .GetEnabledProxyProvidersAsync();
@@ -229,7 +234,11 @@ namespace H2PHONE.Core.Services.WorkFlow
                                         ? currentProvider.GetLocalPort(providerApiKey)
                                         : 0
                                 };
-                            }
+                            },
+                            checkDuplicate
+                                ? fetched => ValidateFetchedProxyAsync(fetched.Proxy, ProxyHistoryService.Default,
+                                    _workflowCancellationService.GetToken(deviceId))
+                                : null
                         );
 
                     ResetProviderFailure(deviceId, "proxy", currentProvider.Id, "proxy");
@@ -238,19 +247,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                 (currentProvider, error) => OnProviderFailedAsync(deviceId, "proxy", "proxy", currentProvider, error, providers.Count, variables)
             );
 
-            ProxyNodeConfig? proxyConfig = node is null
-                ? null
-                : WorkflowNodeConfigParser.Parse<ProxyNodeConfigWrapper>(node)?.Proxy;
-            if (proxyConfig?.CheckDuplicate == true &&
-                string.Equals(proxyConfig.Action, "get_and_set", StringComparison.OrdinalIgnoreCase))
-            {
-                if (!await ProxyHistoryService.Default.TryAppendNewHostAsync(result.Proxy))
-                    throw new InvalidOperationException("Host proxy đã trùng với lần lấy trước trong Proxy/proxy-history.txt");
-            }
-            else
-            {
+            if (!checkDuplicate)
                 await ProxyHistoryService.Default.AppendAsync(result.Proxy);
-            }
 
             variables["proxy"] =
                 result.Proxy;
@@ -279,6 +277,15 @@ namespace H2PHONE.Core.Services.WorkFlow
             variables["proxyProviderApiKeyName"] =
                 result.ProviderApiKey.Name;
 
+        }
+
+        internal static async Task ValidateFetchedProxyAsync(
+            string proxy,
+            ProxyHistoryService history,
+            CancellationToken cancellationToken = default)
+        {
+            if (!await history.TryAppendNewHostAsync(proxy, cancellationToken))
+                throw new InvalidOperationException("Host proxy đã trùng với lần lấy trước trong Proxy/proxy-history.txt");
         }
 
         private async Task GetPhoneAsync(
@@ -846,7 +853,8 @@ namespace H2PHONE.Core.Services.WorkFlow
             int retryCount,
             int delaySeconds,
             string providerName,
-            Func<string, TResult> parseResponse
+            Func<string, TResult> parseResponse,
+            Func<TResult, Task>? validateResponse = null
         )
         {
             CancellationToken cancellationToken =
@@ -916,7 +924,10 @@ namespace H2PHONE.Core.Services.WorkFlow
                         );
                     }
 
-                    return parseResponse(responseText);
+                    TResult parsedResult = parseResponse(responseText);
+                    if (validateResponse != null)
+                        await validateResponse(parsedResult);
+                    return parsedResult;
                 }
                 catch (OperationCanceledException)
                 {

@@ -113,6 +113,17 @@ Check(await migratedHistory.TryAppendNewHostAsync("192.0.2.11:8080:new:credentia
     "A new fetched host must be accepted");
 Check(File.ReadAllLines(proxyHistory.FilePath).Last() == "192.0.2.11",
     "An accepted proxy must write only its host");
+try
+{
+    await WorkflowVariableService.ValidateFetchedProxyAsync("192.0.2.10:9999", migratedHistory);
+    throw new Exception("Duplicate proxy must fail inside the provider retry attempt");
+}
+catch (InvalidOperationException exception) when (exception.Message.Contains("Host proxy đã trùng"))
+{
+}
+await WorkflowVariableService.ValidateFetchedProxyAsync("192.0.2.12:8080", migratedHistory);
+Check(File.ReadAllLines(proxyHistory.FilePath).Last() == "192.0.2.12",
+    "Accepted proxy host must be recorded during the successful attempt");
 File.Delete(proxyHistory.FilePath);
 Directory.Delete(Path.GetDirectoryName(proxyHistory.FilePath)!);
 Directory.Delete(proxyHistoryRoot);

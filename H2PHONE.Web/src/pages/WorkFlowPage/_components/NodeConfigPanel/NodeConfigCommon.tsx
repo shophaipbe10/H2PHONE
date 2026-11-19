@@ -262,7 +262,7 @@ export function NodeBehaviorOptions({
         </>
       )}
 
-      {nodeType === 'proxy' && (proxyAction === 'set' || proxyAction === 'get_and_set') && (
+      {nodeType === 'proxy' && proxyAction === 'get_and_set' && (
         <Form.Item className="!mb-0" name={['proxy', 'checkDuplicate']} valuePropName="checked" initialValue={false}>
           <Checkbox>Kiểm tra IP trùng hay không</Checkbox>
         </Form.Item>

@@ -1665,8 +1665,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 return;
             }
 
-            bool checkDuplicate = (string.Equals(proxyConfig?.Action, "set", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(proxyConfig?.Action, "get_and_set", StringComparison.OrdinalIgnoreCase)) &&
+            bool checkDuplicate = string.Equals(proxyConfig?.Action, "get_and_set", StringComparison.OrdinalIgnoreCase) &&
                 proxyConfig?.CheckDuplicate == true;
             if (checkDuplicate && await ProxyHistoryService.Default.IsDuplicateAsync(proxy, cancellationToken))
                 throw new InvalidOperationException("Host proxy đã trùng với lần lấy trước trong Proxy/proxy-history.txt");
