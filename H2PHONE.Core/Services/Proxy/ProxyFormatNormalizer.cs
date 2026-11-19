@@ -8,6 +8,23 @@ internal static class ProxyFormatNormalizer
     private static readonly string[] Fields = ["host", "port", "username", "password"];
     private static readonly Regex FieldPattern = new(@"\{(host|port|username|password)\}", RegexOptions.Compiled);
 
+    public static string AddConfiguredCredentials(string value, string username, string password)
+    {
+        string input = value.Trim();
+        int separator = input.LastIndexOf(':');
+        if (separator <= 0 || !int.TryParse(input[(separator + 1)..], out int port) ||
+            port is < 1 or > 65535 ||
+            !Uri.TryCreate($"http://{input}", UriKind.Absolute, out Uri? uri) ||
+            string.IsNullOrWhiteSpace(uri.Host) || uri.Port != port ||
+            !string.IsNullOrEmpty(uri.UserInfo) || uri.AbsolutePath != "/" ||
+            !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment))
+            throw new InvalidOperationException("Proxy trả về phải có định dạng host:port");
+        if (string.IsNullOrWhiteSpace(username) || string.IsNullOrEmpty(password))
+            throw new InvalidOperationException("Chưa cấu hình tài khoản và mật khẩu proxy");
+
+        return $"http://{Uri.EscapeDataString(username)}:{Uri.EscapeDataString(password)}@{uri.Host}:{port}";
+    }
+
     public static string Normalize(string value, string format)
     {
         string input = value.Trim();

@@ -129,8 +129,9 @@ export type JoinFlowConfig = {
 }
 
 export type ProxyNodeConfig = {
-  action?: 'get' | 'set'
+  action?: 'get' | 'set' | 'get_and_set'
   value?: string
+  checkDuplicate?: boolean
 }
 
 export type ConnectWifiConfig = {

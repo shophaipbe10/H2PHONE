@@ -33,12 +33,15 @@ export const createBaseProvider = (name = ''): BaseProvider => ({
   balanceCurrency: 'VND',
 })
 
-export const createProxyProvider = (name = ''): ProxyProvider => ({
+export const createProxyProvider = (name = '', index = 0): ProxyProvider => ({
   ...createBaseProvider(name),
   apiKeys: [createProviderApiKey('Key 1')],
   proxyAuthenticationEnabled: false,
   proxyFormat: 'none',
   proxyCustomFormat: '',
+  proxyUsername: '',
+  proxyPassword: '',
+  proxyBasePort: 30000 + index * 100,
   getProxyMethod: 'GET',
   getProxyBearerToken: '',
   getProxyHeaders: '',
@@ -97,7 +100,7 @@ export const createPhoneProvider = (name = ''): PhoneProvider => ({
 
 export const createProviderByType = (type: ProviderConfigTabKey, index: number) => {
   if (type === 'proxy') {
-    return createProxyProvider(`Proxy Provider ${index + 1}`)
+    return createProxyProvider(`Proxy Provider ${index + 1}`, index)
   }
 
   if (type === 'gmail') {
@@ -141,12 +144,15 @@ export const normalizeProviderConfig = (config?: ProviderConfig): ProviderConfig
   fallbacks: (config?.fallbacks ?? []).map((item) => ({ id: item.id, variable: item.variable, value: item.value ?? '', enabled: item.enabled ?? true })),
   modem: { baseUrl: config?.modem?.baseUrl ?? '', username: config?.modem?.username ?? '', password: config?.modem?.password ?? '' },
   proxy: {
-    providers: (config?.proxy?.providers ?? []).map((provider) => normalizeBaseProvider({
+    providers: (config?.proxy?.providers ?? []).map((provider, index) => normalizeBaseProvider({
       ...provider,
       apiKeys: (provider.apiKeys ?? []).map((apiKey) => ({ ...apiKey, deviceId: apiKey.deviceId ?? '' })),
       proxyAuthenticationEnabled: provider.proxyAuthenticationEnabled ?? false,
       proxyFormat: provider.proxyAuthenticationEnabled ? (provider.proxyFormat ?? 'host:port:username:password').replaceAll('ip', 'host') : 'none',
       proxyCustomFormat: (provider.proxyCustomFormat ?? '').replaceAll('{ip}', '{host}'),
+      proxyUsername: provider.proxyUsername ?? '',
+      proxyPassword: provider.proxyPassword ?? '',
+      proxyBasePort: provider.proxyBasePort || 30000 + index * 100,
       getProxyMethod: provider.getProxyMethod ?? 'GET',
     })),
   },

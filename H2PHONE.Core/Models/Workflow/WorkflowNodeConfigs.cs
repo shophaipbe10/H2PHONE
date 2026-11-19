@@ -71,6 +71,7 @@
     {
         public string? Action { get; set; }
         public string? Value { get; set; }
+        public bool CheckDuplicate { get; set; }
     }
 
     public class ConnectWifiConfigWrapper : NodeBaseConfig

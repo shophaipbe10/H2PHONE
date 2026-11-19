@@ -1,4 +1,5 @@
 using H2PHONE.Core.Models.ProviderConfig;
+using ProviderConfigModel = H2PHONE.Core.Models.ProviderConfig.ProviderConfig;
 
 namespace H2PHONE.Core.Services.ProviderConfig
 {
@@ -13,13 +14,13 @@ namespace H2PHONE.Core.Services.ProviderConfig
             _providerConfigSqliteService = providerConfigSqliteService;
         }
 
-        public Task<global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig> GetProviderConfigAsync()
+        public Task<ProviderConfigModel> GetProviderConfigAsync()
         {
             return _providerConfigSqliteService.GetProviderConfigAsync();
         }
 
-        public Task<global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig> SaveProviderConfigAsync(
-            global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig request
+        public Task<ProviderConfigModel> SaveProviderConfigAsync(
+            ProviderConfigModel request
         )
         {
             ArgumentNullException.ThrowIfNull(request);
@@ -104,7 +105,7 @@ namespace H2PHONE.Core.Services.ProviderConfig
         public async Task<List<ProxyProvider>>
             GetEnabledProxyProvidersAsync()
         {
-            global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config =
+            ProviderConfigModel config =
                 await _providerConfigSqliteService.GetProviderConfigAsync();
 
             return config.Proxy.Providers
@@ -117,7 +118,7 @@ namespace H2PHONE.Core.Services.ProviderConfig
         public async Task<List<GmailProvider>>
             GetEnabledGmailProvidersAsync()
         {
-            global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config =
+            ProviderConfigModel config =
                 await _providerConfigSqliteService.GetProviderConfigAsync();
 
             return config.Gmail.Providers
@@ -130,7 +131,7 @@ namespace H2PHONE.Core.Services.ProviderConfig
         public async Task<List<PhoneProvider>>
             GetEnabledPhoneProvidersAsync()
         {
-            global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config =
+            ProviderConfigModel config =
                 await _providerConfigSqliteService.GetProviderConfigAsync();
 
             return config.Phone.Providers
@@ -150,7 +151,7 @@ namespace H2PHONE.Core.Services.ProviderConfig
                 return null;
             }
 
-            global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config =
+            ProviderConfigModel config =
                 await _providerConfigSqliteService.GetProviderConfigAsync();
 
             return config.Proxy.Providers
@@ -174,7 +175,7 @@ namespace H2PHONE.Core.Services.ProviderConfig
                 return null;
             }
 
-            global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config =
+            ProviderConfigModel config =
                 await _providerConfigSqliteService.GetProviderConfigAsync();
 
             return config.Gmail.Providers
@@ -198,7 +199,7 @@ namespace H2PHONE.Core.Services.ProviderConfig
                 return null;
             }
 
-            global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config =
+            ProviderConfigModel config =
                 await _providerConfigSqliteService.GetProviderConfigAsync();
 
             return config.Phone.Providers

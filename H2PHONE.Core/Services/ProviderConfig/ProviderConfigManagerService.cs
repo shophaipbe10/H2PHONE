@@ -1,4 +1,5 @@
 using H2PHONE.Core.Models.ProviderConfig;
+using H2PHONE.Core.Services.Proxy;
 using H2PHONE.Core.Services.WorkFlow;
 using ProviderConfigModel = H2PHONE.Core.Models.ProviderConfig.ProviderConfig;
 
@@ -30,7 +31,14 @@ namespace H2PHONE.Core.Services.ProviderConfig
             ProviderConfigModel request
         )
         {
+            var previous = await _providerConfigService.GetProviderConfigAsync();
             var saved = await _providerConfigService.SaveProviderConfigAsync(request);
+            foreach (var provider in previous.Proxy.Providers.Where(item => item.ProxyAuthenticationEnabled))
+            {
+                var current = saved.Proxy.Providers.FirstOrDefault(item => item.Id == provider.Id);
+                if (current is null || !current.ProxyAuthenticationEnabled)
+                    await CloseProviderRelaysAsync(provider);
+            }
             await _linkQuotaService.SyncNewConfiguredCodesAsync(saved.CodeConfigs);
             return saved;
         }
@@ -42,12 +50,25 @@ namespace H2PHONE.Core.Services.ProviderConfig
             return _providerBalanceService.GetBalancesAsync(cancellationToken);
         }
 
-        public Task<ProxyProvider> SaveProxyProviderAsync(
+        public async Task<ProxyProvider> SaveProxyProviderAsync(
             ProxyProvider request
         )
         {
-            return _providerConfigService
-                .SaveProxyProviderAsync(request);
+            var previous = await _providerConfigService.GetProxyProviderByIdAsync(request.Id);
+            var saved = await _providerConfigService.SaveProxyProviderAsync(request);
+            if (previous?.ProxyAuthenticationEnabled == true && !saved.ProxyAuthenticationEnabled)
+                await CloseProviderRelaysAsync(previous);
+            return saved;
+        }
+
+        private static async Task CloseProviderRelaysAsync(ProxyProvider provider)
+        {
+            foreach (var key in provider.ApiKeys)
+            {
+                if (string.IsNullOrWhiteSpace(key.DeviceId)) continue;
+                await AuthenticatedProxyRelay.DetachIfPortAsync(key.DeviceId,
+                    provider.GetLocalPort(key));
+            }
         }
 
         public Task<GmailProvider> SaveGmailProviderAsync(

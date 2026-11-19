@@ -1217,11 +1217,12 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                   options={[
                     { label: 'Lấy proxy', value: 'get' },
                     { label: 'Gắn proxy', value: 'set' },
+                    { label: 'Lấy và gắn proxy', value: 'get_and_set' },
                   ]}
                   onChange={(action) => {
                     const actionText = form.getFieldValue('actionText')
-                    if (actionText === 'Proxy' || actionText === 'Lấy proxy' || actionText === 'Gắn proxy')
-                      form.setFieldValue('actionText', action === 'set' ? 'Gắn proxy' : 'Lấy proxy')
+                    if (actionText === 'Proxy' || actionText === 'Lấy proxy' || actionText === 'Gắn proxy' || actionText === 'Lấy và gắn proxy')
+                      form.setFieldValue('actionText', action === 'set' ? 'Gắn proxy' : action === 'get_and_set' ? 'Lấy và gắn proxy' : 'Lấy proxy')
                   }}
                   required
                   style={STYLES.DEFAULT}
@@ -1229,6 +1230,11 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                 {proxyAction === 'get' && (
                   <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
                     Gọi API nhà cung cấp và lưu kết quả vào {'{{proxy}}'}.
+                  </div>
+                )}
+                {proxyAction === 'get_and_set' && (
+                  <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
+                    Lấy proxy từ API, lưu host vào file TXT, kiểm tra trùng nếu bật rồi gắn lên thiết bị. Khi lỗi và bật tự thử lại, node sẽ lấy proxy mới.
                   </div>
                 )}
                 {proxyAction === 'set' && (

@@ -227,7 +227,9 @@ function ProviderFields({ type, fieldName, index, providerName, providerEnabled,
           {expanded && (
             <div className="flex flex-col gap-4">
               <ConfigSection title="Thông tin provider">
-                <div className={`grid grid-cols-1 gap-4 md:grid-cols-2 ${type === 'proxy' && proxyFormat === 'custom' ? 'xl:grid-cols-4' : 'xl:grid-cols-3'}`}>
+                <div
+                  className={`grid grid-cols-1 gap-4 md:grid-cols-2 ${type === 'proxy' && proxyFormat === 'custom' ? 'xl:grid-cols-4' : 'xl:grid-cols-3'}`}
+                >
                   <FloatingField
                     name={[fieldName, 'name']}
                     watchName={[type, 'providers', fieldName, 'name']}
@@ -257,12 +259,24 @@ function ProviderFields({ type, fieldName, index, providerName, providerEnabled,
                         }
                         options={[
                           { label: 'Không có', value: 'none' },
+                          { label: 'host:port + user/pass cấu hình', value: 'configured_credentials' },
                           { label: 'host:port:user:pass', value: 'host:port:username:password' },
                           { label: 'user:pass@host:port', value: 'username:password@host:port' },
                           { label: 'user:pass:host:port', value: 'username:password:host:port' },
                           { label: 'Tùy chỉnh', value: 'custom' },
                         ]}
                       />
+                      {proxyFormat !== 'none' && (
+                        <FloatingField
+                          name={[fieldName, 'proxyBasePort']}
+                          watchName={['proxy', 'providers', fieldName, 'proxyBasePort']}
+                          label="Port gốc"
+                          type="number"
+                          required
+                          style={STYLES.DEFAULT}
+                          config={{ number: { min: 1024, max: 65535 } }}
+                        />
+                      )}
                       {proxyFormat === 'custom' && (
                         <FloatingField
                           name={[fieldName, 'proxyCustomFormat']}
@@ -271,6 +285,25 @@ function ProviderFields({ type, fieldName, index, providerName, providerEnabled,
                           required
                           style={STYLES.DEFAULT}
                         />
+                      )}
+                      {proxyFormat === 'configured_credentials' && (
+                        <>
+                          <FloatingField
+                            name={[fieldName, 'proxyUsername']}
+                            watchName={['proxy', 'providers', fieldName, 'proxyUsername']}
+                            label="Username proxy"
+                            required
+                            style={STYLES.DEFAULT}
+                          />
+                          <FloatingField
+                            name={[fieldName, 'proxyPassword']}
+                            watchName={['proxy', 'providers', fieldName, 'proxyPassword']}
+                            label="Password proxy"
+                            type="password"
+                            required
+                            style={STYLES.DEFAULT}
+                          />
+                        </>
                       )}
                     </>
                   )}
@@ -374,6 +407,8 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
   const form = Form.useFormInstance<ProviderConfig>()
   const { data: devices = [], isFetching: devicesLoading } = useGetDevicesQuery()
   const apiKeys: ProviderApiKey[] = Form.useWatch([type, 'providers', fieldName, 'apiKeys'], form) ?? []
+  const proxyBasePort: number = Form.useWatch(['proxy', 'providers', fieldName, 'proxyBasePort'], form) ?? 30000
+  const proxyFormat: string = Form.useWatch(['proxy', 'providers', fieldName, 'proxyFormat'], form) ?? 'none'
   const selectedDeviceIds = new Set(apiKeys.map((item) => item?.deviceId).filter(Boolean))
   const deviceOptions = devices
     .map((device) => getDeviceKey(device))
@@ -382,18 +417,34 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
   const handleRemoveKey = (keyFieldName: number, remove: RemoveListItem) => {
     remove(keyFieldName)
   }
+  const handleRemoveAllKeys = () => {
+    form.setFieldValue(['proxy', 'providers', fieldName, 'apiKeys'], [])
+    message.success('Đã xóa toàn bộ API key và gán máy. Nhấn Lưu cấu hình để áp dụng.')
+  }
   const handleImportKeys = () => {
-    const keys = keyList
+    const pastedKeys = keyList
       .split(/\r?\n/)
       .map((key) => key.trim())
       .filter(Boolean)
-    if (!keys.length) {
+    if (!pastedKeys.length) {
       message.warning('Vui lòng nhập ít nhất một API key')
       return
     }
 
     const path: ['proxy', 'providers', number, 'apiKeys'] = ['proxy', 'providers', fieldName, 'apiKeys']
     const currentKeys: ProviderApiKey[] = form.getFieldValue(path) ?? []
+    const seenKeys = new Set(currentKeys.map((key) => key.apiKey.trim()).filter(Boolean))
+    const keys = pastedKeys.filter((key) => {
+      if (seenKeys.has(key)) return false
+      seenKeys.add(key)
+      return true
+    })
+    const skippedCount = pastedKeys.length - keys.length
+    if (skippedCount > 0) setKeyList(keys.join('\n'))
+    if (!keys.length) {
+      message.info(`Đã bỏ ${skippedCount} API key trùng. Không còn key mới để import.`)
+      return
+    }
     const availableDevices = deviceOptions
       .map((option) => option.value)
       .filter((deviceId) => !currentKeys.some((key) => key.deviceId === deviceId))
@@ -415,17 +466,37 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
     form.setFieldValue(path, nextKeys)
     setKeyList('')
     setImportOpen(false)
-    message.success(`Đã import ${keys.length} API key và gán thiết bị`)
+    message.success(`Đã import ${keys.length} API key và gán thiết bị${skippedCount ? `, bỏ ${skippedCount} key trùng` : ''}`)
   }
 
   return (
     <>
       <ConfigSection title="API keys">
-        {type === 'proxy' && (
-          <ActionButton htmlType="button" variant="secondary" onClick={() => setImportOpen(true)}>
-            Import danh sách API key
-          </ActionButton>
-        )}
+        <div className="flex flex-wrap items-center gap-3">
+          {type === 'proxy' && (
+            <ActionButton htmlType="button" variant="secondary" onClick={() => setImportOpen(true)}>
+              Import API key
+            </ActionButton>
+          )}
+          {type === 'proxy' && (
+            <ActionButton
+              htmlType="button"
+              variant="danger"
+              icon={<DeleteOutlined />}
+              disabled={apiKeys.length === 0}
+              onClick={() =>
+                confirmDelete({
+                  title: 'Xóa toàn bộ API key?',
+                  description: `Xóa ${apiKeys.length} API key cùng các gán máy trong provider này. Nhấn Lưu cấu hình để áp dụng.`,
+                  confirmText: 'Xóa toàn bộ',
+                  onConfirm: handleRemoveAllKeys,
+                })
+              }
+            >
+              Xóa toàn bộ key
+            </ActionButton>
+          )}
+        </div>
         <Form.List name={[fieldName, 'apiKeys']}>
           {(fields, { add, remove }) => (
             <div className="flex flex-col gap-4">
@@ -456,7 +527,7 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
                   <FloatingField
                     name={[field.name, 'deviceId']}
                     watchName={[type, 'providers', fieldName, 'apiKeys', field.name, 'deviceId']}
-                    label="Thiết bị"
+                    label={proxyFormat === 'none' ? 'Thiết bị' : `Thiết bị · Port ${proxyBasePort + index + 1}`}
                     type="select"
                     required
                     options={deviceOptions.filter(
@@ -511,7 +582,7 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
                 <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-blue-500 text-xl text-white shadow-lg shadow-blue-100">
                   <ImportOutlined />
                 </div>
-                <h3 className="m-0 min-w-0 text-lg font-bold text-[var(--text-primary)]">Import danh sách API key</h3>
+                <h3 className="m-0 min-w-0 text-lg font-bold text-[var(--text-primary)]">Import API key</h3>
               </div>
               <button
                 type="button"
@@ -539,7 +610,7 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
                 disabled={devicesLoading}
                 onClick={handleImportKeys}
               >
-                Import và tự gán thiết bị
+                Import
               </ActionButton>
             </div>
           }

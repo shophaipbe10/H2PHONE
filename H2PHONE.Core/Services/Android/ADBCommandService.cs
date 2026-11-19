@@ -31,6 +31,21 @@ public static class ADBCommandService
         CancellationToken cancellationToken = default)
         => ExecuteCoreAsync(GetAdbPath(), deviceId, commandArguments, timeoutMilliseconds, cancellationToken);
 
+    public static async Task<IReadOnlyList<(string DeviceId, string State)>> ListDeviceStatesAsync(CancellationToken cancellationToken = default)
+    {
+        ADBProcessResult result = await ADBProcessRunner.RunAsync(
+            GetAdbPath(), ["devices"], timeoutMilliseconds: 5000, cancellationToken);
+        if (result.ExitCode != 0)
+            throw new InvalidOperationException(result.Error);
+
+        return result.Output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries))
+            .Where(columns => columns.Length >= 2 && (columns[1] is "device" or "recovery") &&
+                !columns[0].StartsWith("emulator-", StringComparison.OrdinalIgnoreCase))
+            .Select(columns => (DeviceId: columns[0], State: columns[1]))
+            .ToArray();
+    }
+
     public static Task<string> ExecuteScrcpyAdbAsync(
         string deviceId,
         IEnumerable<string> commandArguments,

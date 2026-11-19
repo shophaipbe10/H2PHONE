@@ -82,6 +82,69 @@ Check(ProxyFormatNormalizer.Normalize("user|secret|192.0.2.10|8080",
     "Custom provider format must normalize alternate separators");
 Check(ProxyFormatNormalizer.Normalize("192.0.2.10:8080:user:secret", "ip:port:username:password") ==
     "192.0.2.10:8080:user:secret", "Previously saved ip format must still work");
+string configuredProxy = ProxyFormatNormalizer.AddConfiguredCredentials(
+    "192.0.2.10:8080", "proxy-user", "p:a@ss");
+Check(WorkflowNodeExecutor.TryParseAuthenticatedProxy(configuredProxy, out var configuredHost,
+    out var configuredPort, out var configuredUser, out var configuredPassword) &&
+    configuredHost == "192.0.2.10" && configuredPort == 8080 &&
+    configuredUser == "proxy-user" && configuredPassword == "p:a@ss",
+    "Configured credentials must be attached to a host:port API response");
+string proxyHistoryRoot = Path.Combine(Path.GetTempPath(), "h2phone-proxy-history-" + Guid.NewGuid().ToString("N"));
+var proxyHistory = new ProxyHistoryService(new AppStoragePathService(proxyHistoryRoot));
+await proxyHistory.AppendAsync("192.0.2.10:8080:user:secret");
+Check(!await proxyHistory.IsDuplicateAsync("192.0.2.10:9090:other:password"),
+    "The current proxy fetch must not count as a duplicate");
+await proxyHistory.AppendAsync("192.0.2.10:9090:other:password");
+Check(await proxyHistory.IsDuplicateAsync("192.0.2.10:8080:user:secret"),
+    "A second fetch of the same host must be detected even with different credentials");
+Check(File.ReadAllLines(proxyHistory.FilePath).SequenceEqual(["192.0.2.10", "192.0.2.10"]),
+    "The TXT file must store only hosts");
+await File.WriteAllTextAsync(proxyHistory.FilePath, "192.0.2.10:8080:user:secret\n192.0.2.10:9090:other:password\n");
+var migratedHistory = new ProxyHistoryService(new AppStoragePathService(proxyHistoryRoot));
+Check(await migratedHistory.IsDuplicateAsync("192.0.2.10:1234"),
+    "Existing full-proxy history must remain usable after migration");
+Check(File.ReadAllLines(proxyHistory.FilePath).All(line => line == "192.0.2.10"),
+    "Existing history must be rewritten with hosts only");
+Check(!await migratedHistory.TryAppendNewHostAsync("192.0.2.10:9999:new:credentials"),
+    "A fetched proxy with an existing host must be rejected before writing");
+Check(File.ReadAllLines(proxyHistory.FilePath).Length == 2,
+    "A rejected host must not be written to history");
+Check(await migratedHistory.TryAppendNewHostAsync("192.0.2.11:8080:new:credentials"),
+    "A new fetched host must be accepted");
+Check(File.ReadAllLines(proxyHistory.FilePath).Last() == "192.0.2.11",
+    "An accepted proxy must write only its host");
+File.Delete(proxyHistory.FilePath);
+Directory.Delete(Path.GetDirectoryName(proxyHistory.FilePath)!);
+Directory.Delete(proxyHistoryRoot);
+var deviceRelays = new List<AuthenticatedProxyRelay>();
+try
+{
+    for (int index = 0; index < 16; index++)
+        deviceRelays.Add(new AuthenticatedProxyRelay("127.0.0.1", 8080, $"user{index}", "secret"));
+    Check(deviceRelays.Select(relay => relay.LocalPort).Distinct().Count() == 16,
+        "Each device relay must use its own local port");
+}
+finally
+{
+    foreach (var relay in deviceRelays) relay.Dispose();
+}
+var portProvider = new ProxyProvider
+{
+    ProxyBasePort = 7000,
+    ApiKeys = [new ProviderApiKey { DeviceId = "device-one" },
+        new ProviderApiKey { DeviceId = "device-two" }]
+};
+Check(portProvider.GetLocalPort(portProvider.ApiKeys[0]) == 7001 &&
+    portProvider.GetLocalPort(portProvider.ApiKeys[1]) == 7002,
+    "Proxy key ports must begin one above the configured base port");
+var temporaryListener = new TcpListener(IPAddress.Loopback, 0);
+temporaryListener.Start();
+int dedicatedPort = ((IPEndPoint)temporaryListener.LocalEndpoint).Port;
+temporaryListener.Stop();
+using (var configuredRelay = new AuthenticatedProxyRelay(
+    "127.0.0.1", 8080, "user", "secret", dedicatedPort))
+    Check(configuredRelay.LocalPort == dedicatedPort,
+        "A configured key port must be used without a separate assignment file");
 using (var upstreamListener = new TcpListener(IPAddress.Loopback, 0))
 {
     upstreamListener.Start();
@@ -103,6 +166,63 @@ using (var upstreamListener = new TcpListener(IPAddress.Loopback, 0))
     Check(await responseReader.ReadLineAsync() == "HTTP/1.1 200 OK",
         "Relay must pass upstream responses back to the device");
 }
+using (var firstUpstream = new TcpListener(IPAddress.Loopback, 0))
+using (var secondUpstream = new TcpListener(IPAddress.Loopback, 0))
+{
+    firstUpstream.Start();
+    secondUpstream.Start();
+    int firstPort = ((IPEndPoint)firstUpstream.LocalEndpoint).Port;
+    int secondPort = ((IPEndPoint)secondUpstream.LocalEndpoint).Port;
+    using var relay = new AuthenticatedProxyRelay("127.0.0.1", firstPort, "first", "secret");
+    int listeningPort = relay.LocalPort;
+    relay.UpdateUpstream("127.0.0.1", secondPort, "second", "new-secret");
+    Check(relay.LocalPort == listeningPort,
+        "Changing the upstream proxy must keep the device listener port open");
+    using var downstream = new TcpClient();
+    await downstream.ConnectAsync(IPAddress.Loopback, listeningPort);
+    await downstream.GetStream().WriteAsync(Encoding.ASCII.GetBytes(
+        "GET http://example.com/ HTTP/1.1\r\nHost: example.com\r\n\r\n"));
+    using var upstream = await secondUpstream.AcceptTcpClientAsync().WaitAsync(TimeSpan.FromSeconds(5));
+    using var reader = new StreamReader(upstream.GetStream(), Encoding.ASCII, leaveOpen: true);
+    var headers = new List<string>();
+    string? line;
+    while (!string.IsNullOrEmpty(line = await reader.ReadLineAsync())) headers.Add(line);
+    Check(headers.Contains("Proxy-Authorization: Basic " +
+        Convert.ToBase64String(Encoding.UTF8.GetBytes("second:new-secret"))),
+        "New connections must use the updated upstream credentials");
+}
+using (var upstreamListener = new TcpListener(IPAddress.Loopback, 0))
+{
+    upstreamListener.Start();
+    int upstreamPort = ((IPEndPoint)upstreamListener.LocalEndpoint).Port;
+    using var relay = new AuthenticatedProxyRelay("127.0.0.1", upstreamPort, "user", "secret");
+    using var downstream = new TcpClient();
+    await downstream.ConnectAsync(IPAddress.Loopback, relay.LocalPort);
+    await downstream.GetStream().WriteAsync(Encoding.ASCII.GetBytes(
+        "CONNECT example.com:443 HTTP/1.1\r\nHost: example.com:443\r\n\r\n"));
+    using var upstream = await upstreamListener.AcceptTcpClientAsync().WaitAsync(TimeSpan.FromSeconds(5));
+    using var upstreamReader = new StreamReader(upstream.GetStream(), Encoding.ASCII, leaveOpen: true);
+    var headers = new List<string>();
+    string? header;
+    while (!string.IsNullOrEmpty(header = await upstreamReader.ReadLineAsync())) headers.Add(header);
+    Check(headers.Contains("Proxy-Authorization: Basic " +
+        Convert.ToBase64String(Encoding.UTF8.GetBytes("user:secret"))),
+        "Relay must authenticate CONNECT requests to the upstream proxy");
+    await upstream.GetStream().WriteAsync(Encoding.ASCII.GetBytes(
+        "HTTP/1.1 200 Connection Established\r\n\r\n"));
+    using var downstreamReader = new StreamReader(downstream.GetStream(), Encoding.ASCII, leaveOpen: true);
+    Check(await downstreamReader.ReadLineAsync() == "HTTP/1.1 200 Connection Established",
+        "Relay must pass CONNECT success back to the device");
+    await downstreamReader.ReadLineAsync();
+    relay.Dispose();
+    var readBuffer = new byte[1];
+    Check(await upstream.GetStream().ReadAsync(readBuffer.AsMemory()).AsTask()
+        .WaitAsync(TimeSpan.FromSeconds(3)) == 0,
+        "Disposing a relay must close its active upstream tunnels");
+}
+Check(!typeof(AuthenticatedProxyRelay).Assembly.GetReferencedAssemblies()
+    .Any(assembly => assembly.Name == "Titanium.Web.Proxy"),
+    "Authenticated proxy relay must not keep the Titanium dependency");
 var proxyNode = new WorkflowNodeRequest
 {
     Id = "proxy-test",
@@ -112,6 +232,15 @@ var proxyNode = new WorkflowNodeRequest
 var parsedProxy = WorkflowNodeConfigParser.Parse<ProxyNodeConfigWrapper>(proxyNode)?.Proxy;
 Check(parsedProxy?.Action == "set" && parsedProxy.Value == "{{proxy}}",
     "Unified Proxy node must preserve its selected action and variable input");
+var combinedProxyNode = new WorkflowNodeRequest
+{
+    Id = "proxy-combined-test",
+    Type = "proxy",
+    Config = JsonSerializer.SerializeToElement(new { proxy = new { action = "get_and_set", checkDuplicate = true } })
+};
+var combinedProxy = WorkflowNodeConfigParser.Parse<ProxyNodeConfigWrapper>(combinedProxyNode)?.Proxy;
+Check(combinedProxy?.Action == "get_and_set" && combinedProxy.CheckDuplicate,
+    "Combined Proxy node must retain its action and duplicate-host option");
 try
 {
     WorkflowNodeExecutor.NormalizeProxyEndpoint("http://user:password@192.0.2.10:8080");
@@ -235,6 +364,21 @@ try
         selected.Select(item => item.Account)), "Expected no second rotation on the same day");
     Check(second.Links.Single().SavedData.Count(item => item.LoginStatus == "completed") == 1,
         "Expected completed status to survive a second run");
+    await restartedService.FinishLoginAsync(sourceDate, link, selected[1].Account, false);
+    var afterFailure = await restartedService.GetLoginStatisticsAsync(sourceDate);
+    Check(afterFailure.Links.Single().SavedData.Count == 10 &&
+        afterFailure.Links.Single().SavedData.All(item => item.Account != selected[1].Account),
+        "A failed login must be skipped and replaced by another available account");
+    var afterRestart = await new LinkQuotaService(new AppStoragePathService(root))
+        .PrepareLoginStatisticsAsync(sourceDate, config);
+    Check(afterRestart.Links.Single().SavedData.All(item => item.Account != selected[1].Account),
+        "A failed account must not be selected again in the same date");
+    string canceledAccount = afterRestart.Links.Single().SavedData
+        .First(item => item.LoginStatus == "pending").Account;
+    await restartedService.FinishLoginAsync(sourceDate, link, canceledAccount, false, canceled: true);
+    Check((await restartedService.GetLoginStatisticsAsync(sourceDate)).Links.Single().SavedData
+        .Any(item => item.Account == canceledAccount),
+        "Stopping a workflow must not blacklist the current account");
     const string emptyLoginDate = "2020-01-17";
     string emptyLoginDirectory = Path.Combine(root, "LinkQuota", emptyLoginDate);
     Directory.CreateDirectory(emptyLoginDirectory);

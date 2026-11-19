@@ -140,9 +140,13 @@ export function NodeBehaviorOptions({
   const form = Form.useFormInstance()
   const checkInternetAndReboot = Form.useWatch(['connectWifi', 'checkInternetAndReboot'], form)
   const getVariableType = Form.useWatch(['getVariable', 'variableType'], form)
+  const proxyAction = Form.useWatch(['proxy', 'action'], form)
   const autoContinueNextDay = Form.useWatch(['workflowCycle', 'autoContinueNextDay'], form)
 
-  const selectExclusiveErrorBehavior = (selected: 'retryUntilSuccess' | 'restartCycleOnError' | 'stopAllLoopsOnError', checked: boolean) => {
+  const selectExclusiveErrorBehavior = (
+    selected: 'retryUntilSuccess' | 'restartCycleOnError' | 'stopAllLoopsOnError',
+    checked: boolean,
+  ) => {
     if (!checked) return
 
     for (const behavior of ['retryUntilSuccess', 'restartCycleOnError', 'stopAllLoopsOnError'] as const) {
@@ -173,7 +177,7 @@ export function NodeBehaviorOptions({
           <Form.Item className="!mb-0" name={['connectWifi', 'checkInternetAndReboot']} valuePropName="checked" initialValue={true}>
             <Checkbox>
               <span className="inline-flex items-center gap-2">
-                Kiểm tra Internet và tự reboot modem khi lỗi
+                Lỗi Internet: tự reboot modem
                 <Tooltip title="Kiểm tra Android VALIDATED, HTTP khi máy hỗ trợ curl và ping. Lỗi đủ số lượt liên tiếp sẽ reboot modem; một lượt thành công sẽ xoá bộ đếm.">
                   <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
                 </Tooltip>
@@ -184,7 +188,7 @@ export function NodeBehaviorOptions({
           {checkInternetAndReboot && (
             <FloatingField
               name={['connectWifi', 'rebootAfterConsecutiveFailures']}
-              label="Số lượt lỗi liên tiếp trước khi reboot"
+              label="Lỗi liên tiếp để reboot"
               type="number"
               required
               rules={[
@@ -258,6 +262,12 @@ export function NodeBehaviorOptions({
         </>
       )}
 
+      {nodeType === 'proxy' && (proxyAction === 'set' || proxyAction === 'get_and_set') && (
+        <Form.Item className="!mb-0" name={['proxy', 'checkDuplicate']} valuePropName="checked" initialValue={false}>
+          <Checkbox>Kiểm tra IP trùng hay không</Checkbox>
+        </Form.Item>
+      )}
+
       <Form.Item className="!mb-0" name="notifyTelegramOnError" valuePropName="checked" initialValue={false}>
         <Checkbox>
           <span className="inline-flex items-center gap-2">
@@ -290,12 +300,14 @@ export function NodeBehaviorOptions({
 
       {nodeType === 'get_variable' && getVariableType === 'phone' && (
         <Form.Item className="!mb-0" name="runDefaultWorkflowOnError" valuePropName="checked" initialValue={false}>
-          <Checkbox onChange={(event) => {
-            if (!event.target.checked) return
-            form.setFieldValue('retryUntilSuccess', false)
-            form.setFieldValue('restartCycleOnError', false)
-            form.setFieldValue('stopAllLoopsOnError', false)
-          }}>
+          <Checkbox
+            onChange={(event) => {
+              if (!event.target.checked) return
+              form.setFieldValue('retryUntilSuccess', false)
+              form.setFieldValue('restartCycleOnError', false)
+              form.setFieldValue('stopAllLoopsOnError', false)
+            }}
+          >
             <span className="inline-flex items-center gap-2">
               Lỗi thì chạy flow mặc định
               <Tooltip title="Khi lấy số thất bại sau các lần thử của nhà cung cấp, dừng luồng hiện tại và chạy flow mặc định từ bước đầu tiên trên đúng lượt đang giữ của link đó. Chỉ áp dụng khi lượt đang chạy theo rule tên lượt; nếu REG PHONE đang tắt thì vòng lặp đã dùng flow mặc định.">
@@ -323,7 +335,7 @@ export function NodeBehaviorOptions({
         <Form.Item className="!mb-0" name="stopAllLoopsOnError" valuePropName="checked" initialValue={false}>
           <Checkbox onChange={(event) => selectExclusiveErrorBehavior('stopAllLoopsOnError', event.target.checked)}>
             <span className="inline-flex items-center gap-2">
-              Lỗi thì dừng vòng lặp Lặp ReCatpcha
+              Lỗi thì dừng ReCatpcha
               <Tooltip title="Nếu node nằm trong flow phụ của Lặp ReCatpcha, lỗi sẽ dừng vòng lặp ReCatpcha hiện tại; vòng lặp luồng chính vẫn chạy lượt tiếp theo. Ngoài flow phụ, lỗi sẽ dừng vòng lặp luồng chạy. Với CAPTCHA âm thanh, không có text cũng được tính là lỗi.">
                 <QuestionCircleOutlined className="text-[var(--theme-primary)]" />
               </Tooltip>
@@ -331,7 +343,6 @@ export function NodeBehaviorOptions({
           </Checkbox>
         </Form.Item>
       )}
-
     </section>
   )
 }

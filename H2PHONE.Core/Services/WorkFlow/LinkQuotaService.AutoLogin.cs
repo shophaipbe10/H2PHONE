@@ -16,6 +16,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             public int PreparedRuns { get; set; }
             public string LastPreparedDate { get; set; } = string.Empty;
             public List<LoginAccount> Accounts { get; set; } = new();
+            public List<string> FailedAccounts { get; set; } = new();
         }
 
         private sealed class LoginAccount
@@ -108,7 +109,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                             .GroupBy(item => item.Account, StringComparer.OrdinalIgnoreCase)
                             .Select(group => group.OrderByDescending(item => item.CreatedAt).First())
                             .Where(item => !retained.Any(old => old.Account.Equals(item.Account,
-                                StringComparison.OrdinalIgnoreCase)))
+                                StringComparison.OrdinalIgnoreCase)) &&
+                                !link.FailedAccounts.Contains(item.Account, StringComparer.OrdinalIgnoreCase))
                             .OrderBy(_ => Random.Shared.Next())
                             .ToList();
                         List<LoginAccount> replacements = sourceCandidates
@@ -129,7 +131,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                                 accountType == "phone" ? !item.Account.Contains('@') : true))
                         .GroupBy(item => item.Account, StringComparer.OrdinalIgnoreCase)
                         .Select(group => group.OrderByDescending(item => item.CreatedAt).First())
-                        .Where(item => !existing.Contains(item.Account))
+                        .Where(item => !existing.Contains(item.Account) &&
+                            !link.FailedAccounts.Contains(item.Account, StringComparer.OrdinalIgnoreCase))
                         .OrderBy(_ => Random.Shared.Next())
                         .ToList();
                     bool mayFillTarget = link.PreparedRuns == 0 ||
@@ -178,7 +181,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                                 ? startedAt : null)
                     }).ToList();
                 return new LinkStatistics(pair.Key, pair.Value.Target, completed, reserved,
-                    Math.Max(0, pair.Value.Accounts.Count - completed - reserved), accounts)
+                    Math.Max(0, pair.Value.Target - completed - reserved), accounts)
                 { Tag = pair.Value.Tag };
             }).ToList();
             return new DailyStatistics(date, "login", links.Count, links.Sum(item => item.Target),
@@ -218,7 +221,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                                 link.AccountType == "phone" ? !item.Account.Contains('@') : true))
                         .GroupBy(item => item.Account, StringComparer.OrdinalIgnoreCase)
                         .Select(group => group.OrderByDescending(item => item.CreatedAt).First())
-                        .Where(item => !existing.Contains(item.Account))
+                        .Where(item => !existing.Contains(item.Account) &&
+                            !link.FailedAccounts.Contains(item.Account, StringComparer.OrdinalIgnoreCase))
                         .OrderBy(_ => Random.Shared.Next())
                         .Take(Math.Max(0, target - link.Accounts.Count)))
                         link.Accounts.Add(new LoginAccount
@@ -244,18 +248,49 @@ namespace H2PHONE.Core.Services.WorkFlow
             finally { _lock.Release(); }
         }
 
-        public async Task FinishLoginAsync(string date, string code, string account, bool succeeded)
+        public async Task FinishLoginAsync(string date, string code, string account, bool succeeded,
+            bool canceled = false)
         {
             await _lock.WaitAsync();
             try
             {
                 _loginClaims.Remove(LoginClaimKey(date, code, account));
-                if (!succeeded) return;
+                if (canceled) return;
                 Dictionary<string, LoginLink> data = await ReadLoginAsync(date);
-                LoginAccount? item = data.GetValueOrDefault(code)?.Accounts.FirstOrDefault(value =>
+                LoginLink? link = data.GetValueOrDefault(code);
+                LoginAccount? item = link?.Accounts.FirstOrDefault(value =>
                     value.Account.Equals(account, StringComparison.OrdinalIgnoreCase));
                 if (item == null) return;
-                item.CompletedAt ??= DateTimeOffset.Now;
+                if (succeeded)
+                {
+                    item.CompletedAt ??= DateTimeOffset.Now;
+                }
+                else
+                {
+                    link!.Accounts.Remove(item);
+                    if (!link.FailedAccounts.Contains(account, StringComparer.OrdinalIgnoreCase))
+                        link.FailedAccounts.Add(account);
+                    LinkProgressFile sourceData = await ReadAsync(date);
+                    if (sourceData.TryGetValue(code, out LinkProgress? source))
+                    {
+                        HashSet<string> excluded = link.Accounts.Select(value => value.Account)
+                            .Concat(link.FailedAccounts).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                        SavedDataRecord? replacement = source.SavedData
+                            .Where(value => !string.IsNullOrWhiteSpace(value.Account) &&
+                                (link.AccountType == "gmail" ? value.Account.Contains('@') :
+                                    link.AccountType == "phone" ? !value.Account.Contains('@') : true) &&
+                                !excluded.Contains(value.Account))
+                            .OrderBy(_ => Random.Shared.Next())
+                            .FirstOrDefault();
+                        if (replacement != null)
+                            link.Accounts.Add(new LoginAccount
+                            {
+                                Account = replacement.Account,
+                                Password = replacement.Password,
+                                CreatedAt = replacement.CreatedAt
+                            });
+                    }
+                }
                 await WriteLoginAsync(date, data);
             }
             finally { _lock.Release(); }

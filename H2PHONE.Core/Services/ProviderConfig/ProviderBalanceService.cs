@@ -1,4 +1,5 @@
 using H2PHONE.Core.Models.ProviderConfig;
+using ProviderConfigModel = H2PHONE.Core.Models.ProviderConfig.ProviderConfig;
 using H2PHONE.Core.Services.WorkFlow.Helpers;
 using System.Globalization;
 using System.Net.Http.Headers;
@@ -27,7 +28,7 @@ namespace H2PHONE.Core.Services.ProviderConfig
             CancellationToken cancellationToken = default
         )
         {
-            global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config =
+            ProviderConfigModel config =
                 await _providerConfigService.GetProviderConfigAsync();
 
             List<BalanceProviderContext> providers = new();

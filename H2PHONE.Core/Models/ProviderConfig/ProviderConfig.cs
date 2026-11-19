@@ -139,6 +139,17 @@ namespace H2PHONE.Core.Models.ProviderConfig
         public bool ProxyAuthenticationEnabled { get; set; }
         public string ProxyFormat { get; set; } = "host:port:username:password";
         public string ProxyCustomFormat { get; set; } = string.Empty;
+        public string ProxyUsername { get; set; } = string.Empty;
+        public string ProxyPassword { get; set; } = string.Empty;
+        public int ProxyBasePort { get; set; }
+
+        public int GetLocalPort(ProviderApiKey apiKey)
+        {
+            int index = ApiKeys.IndexOf(apiKey);
+            if (index < 0 || ProxyBasePort < 1024 || ProxyBasePort > 65535 - index - 1)
+                throw new InvalidOperationException("Cổng proxy của API key không hợp lệ");
+            return ProxyBasePort + index + 1;
+        }
 
         public int GetProxyRetryPerProvider { get; set; } = 1;
 

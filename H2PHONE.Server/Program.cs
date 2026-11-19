@@ -8,6 +8,7 @@ using H2PHONE.Server.Services.Devices;
 using H2PHONE.Server.Services.WorkFlow;
 using H2PHONE.Core.Services.Network;
 using H2PHONE.Core.Services.Box;
+using H2PHONE.Server.Services.Proxy;
 
 using CoreProviderConfigService = H2PHONE.Core.Services.ProviderConfig.ProviderConfigService;
 using CoreProviderConfigSqliteService = H2PHONE.Core.Services.ProviderConfig.ProviderConfigSqliteService;
@@ -54,6 +55,7 @@ builder.Services.AddSingleton<CoreDeviceCommandService>();
 builder.Services.AddSingleton<BoxControlService>();
 builder.Services.AddHostedService<H2PHONE.Server.Services.Box.BoxRealtimeService>();
 builder.Services.AddSingleton<DeviceMirrorService>();
+builder.Services.AddSingleton<ProxyBridgeRecoveryService>();
 builder.Services.AddHostedService<DeviceStatusMonitorService>();
 
 

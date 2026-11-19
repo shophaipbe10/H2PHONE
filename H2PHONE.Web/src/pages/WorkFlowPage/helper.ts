@@ -246,8 +246,8 @@ export const getWorkflowValidationError = (nodes: WorkflowNode[], edges: Edge[],
   for (const node of activeGraph.nodes) {
     if (node.data.type === 'proxy') {
       const proxy = node.data.config?.proxy
-      if (proxy?.action !== 'get' && proxy?.action !== 'set')
-        return 'Node Proxy cần chọn Lấy hoặc Gắn'
+      if (proxy?.action !== 'get' && proxy?.action !== 'set' && proxy?.action !== 'get_and_set')
+        return 'Node Proxy cần chọn Lấy, Gắn hoặc Lấy và gắn'
       if (proxy.action === 'set' && !proxy.value?.trim())
         return 'Node Proxy cần nhập biến, IP:port hoặc :0 để gắn'
     }

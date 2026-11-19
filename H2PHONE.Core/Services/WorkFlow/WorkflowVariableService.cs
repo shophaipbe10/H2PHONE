@@ -213,15 +213,21 @@ namespace H2PHONE.Core.Services.WorkFlow
                                     );
 
                                 if (currentProvider.ProxyAuthenticationEnabled)
-                                    proxy = ProxyFormatNormalizer.Normalize(proxy,
-                                        currentProvider.ProxyFormat == "custom"
-                                            ? currentProvider.ProxyCustomFormat
-                                            : currentProvider.ProxyFormat);
+                                    proxy = currentProvider.ProxyFormat == "configured_credentials"
+                                        ? ProxyFormatNormalizer.AddConfiguredCredentials(proxy,
+                                            currentProvider.ProxyUsername, currentProvider.ProxyPassword)
+                                        : ProxyFormatNormalizer.Normalize(proxy,
+                                            currentProvider.ProxyFormat == "custom"
+                                                ? currentProvider.ProxyCustomFormat
+                                                : currentProvider.ProxyFormat);
 
                                 return new ProxyResult
                                 {
                                     Proxy = proxy,
-                                    ProviderApiKey = providerApiKey
+                                    ProviderApiKey = providerApiKey,
+                                    LocalPort = currentProvider.ProxyAuthenticationEnabled
+                                        ? currentProvider.GetLocalPort(providerApiKey)
+                                        : 0
                                 };
                             }
                         );
@@ -232,8 +238,33 @@ namespace H2PHONE.Core.Services.WorkFlow
                 (currentProvider, error) => OnProviderFailedAsync(deviceId, "proxy", "proxy", currentProvider, error, providers.Count, variables)
             );
 
+            ProxyNodeConfig? proxyConfig = node is null
+                ? null
+                : WorkflowNodeConfigParser.Parse<ProxyNodeConfigWrapper>(node)?.Proxy;
+            if (proxyConfig?.CheckDuplicate == true &&
+                string.Equals(proxyConfig.Action, "get_and_set", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!await ProxyHistoryService.Default.TryAppendNewHostAsync(result.Proxy))
+                    throw new InvalidOperationException("Host proxy đã trùng với lần lấy trước trong Proxy/proxy-history.txt");
+            }
+            else
+            {
+                await ProxyHistoryService.Default.AppendAsync(result.Proxy);
+            }
+
             variables["proxy"] =
                 result.Proxy;
+
+            if (result.LocalPort > 0)
+            {
+                variables["__proxyRelayPort"] = result.LocalPort;
+                variables["__proxyRelaySource"] = result.Proxy;
+            }
+            else
+            {
+                variables.Remove("__proxyRelayPort");
+                variables.Remove("__proxyRelaySource");
+            }
 
             variables["proxyProviderId"] =
                 provider.Id;
@@ -1076,6 +1107,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                 get;
                 init;
             } = new();
+
+            public int LocalPort { get; init; }
         }
 
         private sealed class PhoneAccountResult

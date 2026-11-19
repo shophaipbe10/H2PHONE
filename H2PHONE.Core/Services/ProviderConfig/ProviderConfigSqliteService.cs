@@ -1,5 +1,6 @@
 using H2PHONE.Core.Database;
 using H2PHONE.Core.Models.ProviderConfig;
+using ProviderConfigModel = H2PHONE.Core.Models.ProviderConfig.ProviderConfig;
 using System.Data.SQLite;
 using System.Text.Json;
 
@@ -18,7 +19,7 @@ namespace H2PHONE.Core.Services.ProviderConfig
             PropertyNameCaseInsensitive = true
         };
 
-        public async Task<global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig> GetProviderConfigAsync()
+        public async Task<ProviderConfigModel> GetProviderConfigAsync()
         {
             await _lock.WaitAsync();
 
@@ -32,8 +33,8 @@ namespace H2PHONE.Core.Services.ProviderConfig
             }
         }
 
-        public async Task<global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig> SaveProviderConfigAsync(
-            global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig request
+        public async Task<ProviderConfigModel> SaveProviderConfigAsync(
+            ProviderConfigModel request
         )
         {
             ArgumentNullException.ThrowIfNull(request);
@@ -42,7 +43,7 @@ namespace H2PHONE.Core.Services.ProviderConfig
 
             try
             {
-                global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config =
+                ProviderConfigModel config =
                     NormalizeState(request);
 
                 NormalizeConfig(config);
@@ -72,7 +73,7 @@ namespace H2PHONE.Core.Services.ProviderConfig
                 NormalizeProxyProvider(request);
                 ValidateProxyProvider(request);
 
-                global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config =
+                ProviderConfigModel config =
                     GetInternal();
 
                 UpsertProvider(
@@ -80,6 +81,7 @@ namespace H2PHONE.Core.Services.ProviderConfig
                     request
                 );
 
+                ValidateProxyPortAssignments(config.Proxy.Providers);
                 SortProviders(config);
                 SaveInternal(config);
 
@@ -105,7 +107,7 @@ namespace H2PHONE.Core.Services.ProviderConfig
                 NormalizeGmailProvider(request);
                 ValidateGmailProvider(request);
 
-                global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config =
+                ProviderConfigModel config =
                     GetInternal();
 
                 UpsertProvider(
@@ -138,7 +140,7 @@ namespace H2PHONE.Core.Services.ProviderConfig
                 NormalizePhoneProvider(request);
                 ValidatePhoneProvider(request);
 
-                global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config =
+                ProviderConfigModel config =
                     GetInternal();
 
                 UpsertProvider(
@@ -187,7 +189,7 @@ namespace H2PHONE.Core.Services.ProviderConfig
                     return false;
                 }
 
-                global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config =
+                ProviderConfigModel config =
                     GetInternal();
 
                 bool deleted =
@@ -243,7 +245,7 @@ namespace H2PHONE.Core.Services.ProviderConfig
             }
         }
 
-        private global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig GetInternal()
+        private ProviderConfigModel GetInternal()
         {
             using SQLiteConnection connection =
                 SqliteProcess.GetH2PHONEDBConnection();
@@ -295,8 +297,8 @@ namespace H2PHONE.Core.Services.ProviderConfig
 
             try
             {
-                global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig? config =
-                    JsonSerializer.Deserialize<global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig>(
+                ProviderConfigModel? config =
+                    JsonSerializer.Deserialize<ProviderConfigModel>(
                         configJson,
                         _jsonOptions
                     );
@@ -314,7 +316,7 @@ namespace H2PHONE.Core.Services.ProviderConfig
 
         private static void MigrateLegacyGmailSwitchThreshold(
             string configJson,
-            global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config)
+            ProviderConfigModel config)
         {
             using JsonDocument document = JsonDocument.Parse(configJson);
             JsonElement root = document.RootElement;
@@ -342,7 +344,7 @@ namespace H2PHONE.Core.Services.ProviderConfig
         }
 
         private void SaveInternal(
-            global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config
+            ProviderConfigModel config
         )
         {
             using SQLiteConnection connection =
@@ -616,13 +618,13 @@ namespace H2PHONE.Core.Services.ProviderConfig
             }
         }
 
-        private static global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig CreateEmptyConfig()
+        private static ProviderConfigModel CreateEmptyConfig()
         {
-            return new global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig();
+            return new ProviderConfigModel();
         }
 
-        private static global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig NormalizeState(
-            global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig? config
+        private static ProviderConfigModel NormalizeState(
+            ProviderConfigModel? config
         )
         {
             config ??= CreateEmptyConfig();
@@ -673,11 +675,15 @@ namespace H2PHONE.Core.Services.ProviderConfig
 
             SortProviders(config);
 
+            for (int index = 0; index < config.Proxy.Providers.Count; index++)
+                if (config.Proxy.Providers[index].ProxyBasePort == 0)
+                    config.Proxy.Providers[index].ProxyBasePort = 30000 + index * 100;
+
             return config;
         }
 
         private static void NormalizeConfig(
-            global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config
+            ProviderConfigModel config
         )
         {
             foreach (FallbackItem code in config.Fallbacks)
@@ -723,11 +729,11 @@ namespace H2PHONE.Core.Services.ProviderConfig
                 }
             }
 
-            foreach (
-                ProxyProvider provider
-                in config.Proxy.Providers
-            )
+            for (int index = 0; index < config.Proxy.Providers.Count; index++)
             {
+                ProxyProvider provider = config.Proxy.Providers[index];
+                if (provider.ProxyBasePort == 0)
+                    provider.ProxyBasePort = 30000 + index * 100;
                 NormalizeProxyProvider(provider);
             }
 
@@ -825,6 +831,9 @@ namespace H2PHONE.Core.Services.ProviderConfig
             provider.ProxyFormat = string.IsNullOrWhiteSpace(provider.ProxyFormat)
                 ? "host:port:username:password" : provider.ProxyFormat.Trim();
             provider.ProxyCustomFormat = provider.ProxyCustomFormat?.Trim() ?? string.Empty;
+            provider.ProxyUsername = provider.ProxyUsername?.Trim() ?? string.Empty;
+            provider.ProxyPassword ??= string.Empty;
+            if (provider.ProxyBasePort == 0) provider.ProxyBasePort = 30000;
         }
 
         private static void NormalizeGmailProvider(
@@ -924,7 +933,7 @@ namespace H2PHONE.Core.Services.ProviderConfig
         }
 
         private static void ValidateConfig(
-            global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config
+            ProviderConfigModel config
         )
         {
             ValidateWorkflowConfigs(config);
@@ -951,6 +960,8 @@ namespace H2PHONE.Core.Services.ProviderConfig
             {
                 ValidateProxyProvider(provider);
             }
+
+            ValidateProxyPortAssignments(config.Proxy.Providers);
 
             foreach (
                 GmailProvider provider
@@ -1053,7 +1064,7 @@ namespace H2PHONE.Core.Services.ProviderConfig
 
         }
 
-        private static void ValidateWorkflowConfigs(global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config)
+        private static void ValidateWorkflowConfigs(ProviderConfigModel config)
         {
             if (config.Fallbacks.Any(item => item.Variable is not ("code" or "account" or "password" or "proxy")))
                 throw new Exception("Biến Fallback không hợp lệ");
@@ -1096,13 +1107,6 @@ namespace H2PHONE.Core.Services.ProviderConfig
             ProxyProvider provider
         )
         {
-            if (provider.ApiKeys.Count == 0)
-            {
-                throw new Exception(
-                    $"Provider {provider.Name} phải có ít nhất một API key"
-                );
-            }
-
             bool duplicatedApiKeyIds =
                 provider.ApiKeys
                     .GroupBy(
@@ -1154,12 +1158,36 @@ namespace H2PHONE.Core.Services.ProviderConfig
             }
         }
 
+        private static void ValidateProxyPortAssignments(IReadOnlyCollection<ProxyProvider> providers)
+        {
+            var assignedDevices = new Dictionary<int, string>();
+            foreach (ProxyProvider provider in providers.Where(item => item.ProxyAuthenticationEnabled))
+            {
+                for (int index = 0; index < provider.ApiKeys.Count; index++)
+                {
+                    int port = provider.GetLocalPort(provider.ApiKeys[index]);
+                    string deviceId = provider.ApiKeys[index].DeviceId;
+                    if (assignedDevices.TryGetValue(port, out string? otherDeviceId) &&
+                        !string.Equals(otherDeviceId, deviceId, StringComparison.OrdinalIgnoreCase))
+                        throw new Exception($"Port proxy {port} đã gán cho thiết bị khác");
+                    assignedDevices[port] = deviceId;
+                }
+            }
+        }
+
         private static void ValidateProxyProvider(
             ProxyProvider provider
         )
         {
             ValidateBaseProvider(provider);
             ValidateProxyApiKeys(provider);
+            if (provider.ProxyAuthenticationEnabled &&
+                (provider.ProxyBasePort < 1024 ||
+                 provider.ProxyBasePort > 65535 - provider.ApiKeys.Count))
+                throw new Exception($"Provider {provider.Name} có dải port proxy không hợp lệ");
+            if (provider.ProxyAuthenticationEnabled && provider.ProxyFormat == "configured_credentials" &&
+                (string.IsNullOrWhiteSpace(provider.ProxyUsername) || string.IsNullOrEmpty(provider.ProxyPassword)))
+                throw new Exception($"Provider {provider.Name} cần nhập tài khoản và mật khẩu proxy");
 
             if (
                 string.IsNullOrWhiteSpace(
@@ -1325,7 +1353,7 @@ namespace H2PHONE.Core.Services.ProviderConfig
         }
 
         private static void SortProviders(
-            global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig config
+            ProviderConfigModel config
         )
         {
             config.Proxy.Providers =

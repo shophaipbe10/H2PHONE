@@ -206,17 +206,23 @@ namespace H2PHONE.Core.Services.WorkFlow
 
                 case "proxy":
                     ProxyNodeConfig? proxyConfig = WorkflowNodeConfigParser.Parse<ProxyNodeConfigWrapper>(node)?.Proxy;
+                    bool notifyProxyError = WorkflowNodeConfigParser.Parse<NodeBaseConfig>(node)?.NotifyTelegramOnError == true;
                     if (string.Equals(proxyConfig?.Action, "get", StringComparison.OrdinalIgnoreCase))
                     {
-                        bool notifyTelegramOnError = WorkflowNodeConfigParser.Parse<NodeBaseConfig>(node)?.NotifyTelegramOnError == true;
-                        await _workflowVariableService.FetchProxyAsync(deviceId, variables, node, notifyTelegramOnError)
+                        await _workflowVariableService.FetchProxyAsync(deviceId, variables, node, notifyProxyError)
                             .WaitAsync(cancellationToken);
+                    }
+                    else if (string.Equals(proxyConfig?.Action, "get_and_set", StringComparison.OrdinalIgnoreCase))
+                    {
+                        await _workflowVariableService.FetchProxyAsync(deviceId, variables, node, notifyProxyError)
+                            .WaitAsync(cancellationToken);
+                        await RunAttachProxyNodeAsync(deviceId, node, variables, onStatusChanged, cancellationToken);
                     }
                     else if (string.Equals(proxyConfig?.Action, "set", StringComparison.OrdinalIgnoreCase))
                     {
                         await RunAttachProxyNodeAsync(deviceId, node, variables, onStatusChanged, cancellationToken);
                     }
-                    else throw new InvalidOperationException("Node Proxy cần chọn Lấy hoặc Gắn");
+                    else throw new InvalidOperationException("Node Proxy cần chọn Lấy, Gắn hoặc Lấy và gắn");
                     return;
 
                 case "connect_wifi":
@@ -1558,7 +1564,10 @@ namespace H2PHONE.Core.Services.WorkFlow
             CancellationToken cancellationToken
         )
         {
-            string proxyInput = WorkflowNodeConfigParser.Parse<ProxyNodeConfigWrapper>(node)?.Proxy?.Value?.Trim() ?? string.Empty;
+            ProxyNodeConfig? proxyConfig = WorkflowNodeConfigParser.Parse<ProxyNodeConfigWrapper>(node)?.Proxy;
+            string proxyInput = string.Equals(proxyConfig?.Action, "get_and_set", StringComparison.OrdinalIgnoreCase)
+                ? "{{proxy}}"
+                : proxyConfig?.Value?.Trim() ?? string.Empty;
             if (string.IsNullOrWhiteSpace(proxyInput))
                 throw new Exception("Proxy không được để trống. Hãy nhập biến {{proxy}}, IP:port hoặc :0");
 
@@ -1656,12 +1665,25 @@ namespace H2PHONE.Core.Services.WorkFlow
                 return;
             }
 
+            bool checkDuplicate = (string.Equals(proxyConfig?.Action, "set", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(proxyConfig?.Action, "get_and_set", StringComparison.OrdinalIgnoreCase)) &&
+                proxyConfig?.CheckDuplicate == true;
+            if (checkDuplicate && await ProxyHistoryService.Default.IsDuplicateAsync(proxy, cancellationToken))
+                throw new InvalidOperationException("Host proxy đã trùng với lần lấy trước trong Proxy/proxy-history.txt");
+
             string normalizedProxy;
             if (TryParseAuthenticatedProxy(proxy, out string proxyHost, out int proxyPort,
                 out string proxyUser, out string proxyPassword))
             {
+                int configuredLocalPort = string.Equals(
+                    variables.GetValueOrDefault("__proxyRelaySource")?.ToString(), proxy,
+                    StringComparison.Ordinal) &&
+                    variables.TryGetValue("__proxyRelayPort", out object? relayPortValue) &&
+                    int.TryParse(relayPortValue?.ToString(), out int parsedLocalPort)
+                        ? parsedLocalPort : 0;
                 normalizedProxy = await AuthenticatedProxyRelay.AttachAsync(
-                    deviceId, proxyHost, proxyPort, proxyUser, proxyPassword, cancellationToken);
+                    deviceId, proxyHost, proxyPort, proxyUser, proxyPassword, cancellationToken,
+                    configuredLocalPort);
             }
             else
             {
@@ -1670,14 +1692,13 @@ namespace H2PHONE.Core.Services.WorkFlow
                     await AuthenticatedProxyRelay.DetachAsync(deviceId, cancellationToken);
             }
 
-            ADBService.ChangeHttpProxy(
-                normalizedProxy,
-                deviceId
-            );
+            string currentProxyValue = ADBService.GetSetting("http_proxy", deviceId).Trim();
+            if (!string.Equals(currentProxyValue, normalizedProxy, StringComparison.OrdinalIgnoreCase))
+                ADBService.ChangeHttpProxy(normalizedProxy, deviceId);
 
-            string currentProxyValue = string.Empty;
-
-            for (int retry = 0; retry < 5; retry++)
+            for (int retry = 0;
+                retry < 5 && !string.Equals(currentProxyValue, normalizedProxy, StringComparison.OrdinalIgnoreCase);
+                retry++)
             {
                 await Task.Delay(200, cancellationToken);
 
@@ -1738,6 +1759,8 @@ namespace H2PHONE.Core.Services.WorkFlow
             variables.Remove("proxyProviderName");
             variables.Remove("proxyProviderApiKeyId");
             variables.Remove("proxyProviderApiKeyName");
+            variables.Remove("__proxyRelayPort");
+            variables.Remove("__proxyRelaySource");
         }
 
         private static async Task<string> VerifyProxyConnectivityAsync(

@@ -1,6 +1,7 @@
 using H2PHONE.Core.Helpers;
 using H2PHONE.Core.Models.Devices;
 using H2PHONE.Core.Models.ProviderConfig;
+using ProviderConfigModel = H2PHONE.Core.Models.ProviderConfig.ProviderConfig;
 using H2PHONE.Core.Models.WorkFlow;
 using H2PHONE.Core.Requests.Devices;
 using H2PHONE.Core.Requests.WorkFlow;
@@ -279,17 +280,25 @@ namespace H2PHONE.Core.Services.WorkFlow
 
                     LinkQuotaService.DailyStatistics loginStatistics =
                         await _linkQuotaService.GetLoginStatisticsAsync(request.LoginDate!);
-                    int unfinishedLogins = loginStatistics.Links.Sum(link =>
-                        link.SavedData.Count(account => account.LoginStatus != "completed"));
+                    int unfinishedLogins = loginStatistics.TotalRemaining;
                     if (unfinishedLogins > 0)
                     {
                         if (onStatusChanged != null)
                             foreach (string deviceId in request.DeviceIds)
                                 await onStatusChanged(deviceId,
-                                    $"AUTO LOGIN ngày {request.LoginDate} còn {unfinishedLogins} tài khoản chưa hoàn thành", null);
-                        return new { success = false, hasError = true, stopped = false,
-                            message = $"AUTO LOGIN ngày {request.LoginDate} còn {unfinishedLogins} tài khoản chưa hoàn thành",
-                            total = request.DeviceIds.Count, results };
+                                    $"AUTO LOGIN còn {unfinishedLogins} tài khoản, lấy lượt khác sau 10 giây", null);
+                        using (var retryCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+                            request.DeviceIds.Select(_workflowCancellationService.GetToken).ToArray()))
+                            await Task.Delay(TimeSpan.FromSeconds(10), retryCancellation.Token);
+                        loginPlan = await PrepareLoginJobsAsync(request, allowEmpty: true)
+                            ?? throw new InvalidOperationException("Không thể tạo lại danh sách AUTO LOGIN");
+                        if (loginPlan.Jobs.IsEmpty)
+                            throw new InvalidOperationException(
+                                $"AUTO LOGIN còn {unfinishedLogins} tài khoản nhưng không có tài khoản phù hợp để chạy");
+                        loginJobs = loginPlan.Jobs;
+                        loginProgress = new LoginProgressState(loginPlan.Codes,
+                            loginPlan.Selections, request.LoginDate!);
+                        continue;
                     }
 
                     if (onStatusChanged != null)
@@ -813,7 +822,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                             if (_workflowCancellationService.GetToken(deviceId).IsCancellationRequested)
                                 loginSucceeded = false;
                             await _linkQuotaService.FinishLoginAsync(job.SourceDate, job.Code,
-                                job.Account, loginSucceeded);
+                                job.Account, loginSucceeded,
+                                canceled: _workflowCancellationService.GetToken(deviceId).IsCancellationRequested);
                         }
                         if (progressState != null)
                         {
@@ -853,7 +863,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                         "Đã dừng AUTO LOGIN sau khi hoàn tất lượt hiện tại");
                     return;
                 }
-                if (failedLogins > 0) throw new InvalidOperationException($"Có {failedLogins} tài khoản Login thất bại");
+                if (failedLogins > 0)
+                    onWarning?.Invoke($"Có {failedLogins} tài khoản Login chưa thành công; sẽ thử lại sau lượt này");
                 return;
             }
             if (string.Equals(config.DefaultRunType, "login", StringComparison.OrdinalIgnoreCase) ||
@@ -883,7 +894,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             }
             else
             {
-                global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig savedConfig =
+                ProviderConfigModel savedConfig =
                     await _providerConfigService.GetProviderConfigAsync();
                 schedule = savedConfig.ScheduleConfigs.FirstOrDefault(item =>
                     string.Equals(item.Id, config.ScheduleConfigId, StringComparison.OrdinalIgnoreCase));
@@ -936,7 +947,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!useLegacyConfig)
                 {
-                    global::H2PHONE.Core.Models.ProviderConfig.ProviderConfig latestConfig =
+                    ProviderConfigModel latestConfig =
                         await _providerConfigService.GetProviderConfigAsync();
                     CodeSetConfig? latestCodeSet = latestConfig.CodeConfigs.FirstOrDefault(item =>
                         string.Equals(item.Id, config.CodeConfigId, StringComparison.OrdinalIgnoreCase));
