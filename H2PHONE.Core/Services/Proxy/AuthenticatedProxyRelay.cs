@@ -35,7 +35,9 @@ public sealed class AuthenticatedProxyRelay : IDisposable
     {
         if (Volatile.Read(ref _disposed) != 0)
             throw new ObjectDisposedException(nameof(AuthenticatedProxyRelay));
-        Volatile.Write(ref _upstream, CreateSettings(host, port, user, password));
+        UpstreamSettings settings = CreateSettings(host, port, user, password);
+        if (Volatile.Read(ref _upstream) == settings) return;
+        Volatile.Write(ref _upstream, settings);
         foreach (TcpClient connection in _connections.Keys) connection.Dispose();
     }
 

@@ -213,6 +213,31 @@ using (var upstreamListener = new TcpListener(IPAddress.Loopback, 0))
         "CONNECT example.com:443 HTTP/1.1\r\nHost: example.com:443\r\n\r\n"));
     using var upstream = await upstreamListener.AcceptTcpClientAsync().WaitAsync(TimeSpan.FromSeconds(5));
     using var upstreamReader = new StreamReader(upstream.GetStream(), Encoding.ASCII, leaveOpen: true);
+    while (!string.IsNullOrEmpty(await upstreamReader.ReadLineAsync())) { }
+    await upstream.GetStream().WriteAsync(Encoding.ASCII.GetBytes(
+        "HTTP/1.1 200 Connection Established\r\n\r\n"));
+    using var downstreamReader = new StreamReader(downstream.GetStream(), Encoding.ASCII, leaveOpen: true);
+    await downstreamReader.ReadLineAsync();
+    await downstreamReader.ReadLineAsync();
+    relay.UpdateUpstream("127.0.0.1", upstreamPort, "user", "secret");
+    await upstream.GetStream().WriteAsync(Encoding.ASCII.GetBytes("still-open"));
+    char[] tunnelData = new char[10];
+    int tunnelRead = await downstreamReader.ReadAsync(tunnelData.AsMemory()).AsTask()
+        .WaitAsync(TimeSpan.FromSeconds(3));
+    Check(tunnelRead == 10 && new string(tunnelData) == "still-open",
+        "Reapplying the same proxy must preserve an active device tunnel");
+}
+using (var upstreamListener = new TcpListener(IPAddress.Loopback, 0))
+{
+    upstreamListener.Start();
+    int upstreamPort = ((IPEndPoint)upstreamListener.LocalEndpoint).Port;
+    using var relay = new AuthenticatedProxyRelay("127.0.0.1", upstreamPort, "user", "secret");
+    using var downstream = new TcpClient();
+    await downstream.ConnectAsync(IPAddress.Loopback, relay.LocalPort);
+    await downstream.GetStream().WriteAsync(Encoding.ASCII.GetBytes(
+        "CONNECT example.com:443 HTTP/1.1\r\nHost: example.com:443\r\n\r\n"));
+    using var upstream = await upstreamListener.AcceptTcpClientAsync().WaitAsync(TimeSpan.FromSeconds(5));
+    using var upstreamReader = new StreamReader(upstream.GetStream(), Encoding.ASCII, leaveOpen: true);
     var headers = new List<string>();
     string? header;
     while (!string.IsNullOrEmpty(header = await upstreamReader.ReadLineAsync())) headers.Add(header);

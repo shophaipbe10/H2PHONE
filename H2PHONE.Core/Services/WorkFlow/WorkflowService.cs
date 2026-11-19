@@ -253,6 +253,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             );
             DateTime loginRunDate = DateTime.Now.Date;
             bool gracefulStopped = false;
+            string? loginExhaustedError = null;
             try
             {
                 while (true)
@@ -287,9 +288,10 @@ namespace H2PHONE.Core.Services.WorkFlow
                             ?? throw new InvalidOperationException("Không thể tạo lại danh sách AUTO LOGIN");
                         if (loginPlan.Jobs.IsEmpty)
                         {
+                            loginExhaustedError = $"AUTO LOGIN còn {unfinishedLogins} tài khoản chưa hoàn thành nhưng không còn tài khoản Gmail phù hợp để thử";
                             if (onStatusChanged != null)
                                 foreach (string deviceId in request.DeviceIds)
-                                    await onStatusChanged(deviceId, "AUTO LOGIN đã hết tài khoản phù hợp, dừng luồng", null);
+                                    await onStatusChanged(deviceId, "AUTO LOGIN thất bại", loginExhaustedError);
                             break;
                         }
                         if (onStatusChanged != null)
@@ -350,7 +352,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                         onDeviceFinished?.Invoke(deviceId);
             }
 
-            bool hasError = results.Any(result =>
+            bool hasError = loginExhaustedError != null || results.Any(result =>
             {
                 object? value = result
                     .GetType()
@@ -373,7 +375,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 message = stopped
                     ? "Đã dừng workflow"
                     : hasError
-                    ? "Đã chạy workflow nhưng có lỗi"
+                    ? loginExhaustedError ?? "Đã chạy workflow nhưng có lỗi"
                     : "Đã chạy workflow thành công",
                 total = request.DeviceIds.Count,
                 results
