@@ -10,7 +10,7 @@ import HiddenFormField from '@/components/FloatingField/components/HiddenFormFie
 import { STYLES } from '@/components/FloatingField/floating-presets'
 import type { BaseProvider, ProviderApiKey, ProviderConfig, ProviderConfigTabKey } from '@/types/providerConfig.type'
 import { DeleteOutlined, DownOutlined, HolderOutlined, PlusOutlined, SettingOutlined } from '@ant-design/icons'
-import { Button, Card, Divider, Form, Switch, Tooltip, message } from 'antd'
+import { Button, Card, Divider, Form, Input, Modal, Switch, Tooltip, message } from 'antd'
 import { createProviderApiKey, createProviderByType } from '../../providerConfig.factory'
 import { ConfigSection, GmailProviderFields, PhoneProviderFields, ProviderGetMeFields, ProxyProviderFields } from './ProviderTypeFields'
 import { useDeleteConfirmAction } from '@/hooks/useDeleteConfirmAction'
@@ -315,6 +315,8 @@ function ProviderSwitchCondition({ type, fieldName }: { type: ProviderConfigTabK
 
 function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fieldName: number }) {
   const { confirmDelete } = useDeleteConfirmAction()
+  const [keyList, setKeyList] = useState('')
+  const [importOpen, setImportOpen] = useState(false)
   const form = Form.useFormInstance<ProviderConfig>()
   const { data: devices = [], isFetching: devicesLoading } = useGetDevicesQuery()
   const apiKeys: ProviderApiKey[] = Form.useWatch([type, 'providers', fieldName, 'apiKeys'], form) ?? []
@@ -326,10 +328,46 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
   const handleRemoveKey = (keyFieldName: number, remove: RemoveListItem) => {
     remove(keyFieldName)
   }
+  const handleImportKeys = () => {
+    const keys = keyList.split(/\r?\n/).map((key) => key.trim()).filter(Boolean)
+    if (!keys.length) {
+      message.warning('Vui lòng nhập ít nhất một API key')
+      return
+    }
+
+    const path: ['proxy', 'providers', number, 'apiKeys'] = ['proxy', 'providers', fieldName, 'apiKeys']
+    const currentKeys: ProviderApiKey[] = form.getFieldValue(path) ?? []
+    const availableDevices = deviceOptions.map((option) => option.value)
+      .filter((deviceId) => !currentKeys.some((key) => key.deviceId === deviceId))
+    if (keys.length > availableDevices.length) {
+      message.warning(`Chỉ còn ${availableDevices.length} thiết bị chưa gán. Cần ${keys.length} thiết bị để import.`)
+      return
+    }
+
+    const emptyIndex = currentKeys.findIndex((key) => !key.apiKey.trim() && !key.deviceId)
+    const nextKeys = [...currentKeys]
+    keys.forEach((apiKey, index) => {
+      const key = { ...createProviderApiKey(`Key ${nextKeys.length + 1}`), apiKey, deviceId: availableDevices[index] }
+      if (index === 0 && emptyIndex >= 0) {
+        nextKeys[emptyIndex] = { ...key, id: nextKeys[emptyIndex].id, name: nextKeys[emptyIndex].name }
+      } else {
+        nextKeys.push(key)
+      }
+    })
+    form.setFieldValue(path, nextKeys)
+    setKeyList('')
+    setImportOpen(false)
+    message.success(`Đã import ${keys.length} API key và gán thiết bị`)
+  }
 
   return (
     <>
       <ConfigSection title="API keys">
+        {type === 'proxy' && (
+          <ActionButton htmlType="button" variant="secondary" onClick={() => setImportOpen(true)}>
+            Import danh sách API key
+          </ActionButton>
+        )}
         <Form.List name={[fieldName, 'apiKeys']}>
           {(fields, { add, remove }) => (
             <div className="flex flex-col gap-4">
@@ -400,6 +438,24 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
           )}
         </Form.List>
       </ConfigSection>
+      {type === 'proxy' && (
+        <Modal rootClassName="proxy-key-import-modal" open={importOpen} title="Import danh sách API key"
+          width={520} centered destroyOnClose onCancel={() => setImportOpen(false)} footer={
+            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+              <ActionButton variant="neutral" onClick={() => setImportOpen(false)}>Hủy</ActionButton>
+              <ActionButton variant="primary" disabled={devicesLoading} onClick={handleImportKeys}>Import và tự gán thiết bị</ActionButton>
+            </div>
+          }>
+          <div className="flex flex-col gap-3 py-3">
+            <label htmlFor={`proxy-keys-${fieldName}`} className="text-sm font-medium text-[var(--text-secondary)]">
+              Dán danh sách API key, mỗi dòng một key
+            </label>
+            <Input.TextArea id={`proxy-keys-${fieldName}`} value={keyList}
+              onChange={(event) => setKeyList(event.target.value)} rows={8} className="!border-[#A3CCFF]" />
+            <p className="m-0 text-sm text-[var(--text-tertiary)]">Mỗi key sẽ tự gán với một thiết bị chưa được gán.</p>
+          </div>
+        </Modal>
+      )}
     </>
   )
 }

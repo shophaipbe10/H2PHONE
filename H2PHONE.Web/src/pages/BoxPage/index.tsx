@@ -1,7 +1,8 @@
 import { DeleteOutlined, HddOutlined, ReloadOutlined } from '@ant-design/icons'
-import { Form, Modal, Radio, Tooltip, message } from 'antd'
+import { Form, Radio, Tooltip, message } from 'antd'
 import { useState } from 'react'
 import ActionButton from '@/components/ActionButton'
+import DeleteConfirmModal from '@/components/DeleteConfirmModal'
 import Badge from '@/components/Badge'
 import FloatingField from '@/components/FloatingField'
 import { STYLES } from '@/components/FloatingField/floating-presets'
@@ -35,6 +36,7 @@ export default function BoxPage() {
   const [setDefaultMode, { isLoading: changingDefault }] = useSetBoxDefaultModeMutation()
   const [clearLogs, { isLoading: clearingLogs }] = useClearBoxLogsMutation()
   const [rebootTarget, setRebootTarget] = useState<number | null | undefined>()
+  const [clearLogsOpen, setClearLogsOpen] = useState(false)
   const busy = connecting || disconnecting || refreshing || changingMode || rebooting || changingFan || changingDefault
   const connected = status?.connected ?? false
   const activePort = status?.portName ?? selectedPort ?? ports[0]
@@ -125,7 +127,7 @@ export default function BoxPage() {
                   <span><ActionButton size="sm" variant="danger" icon={<DeleteOutlined />} className="!w-8 !p-0"
                     style={{ background: '#FEF2F2', color: '#DC2626', border: '1px solid #FECACA', boxShadow: 'none' }}
                     aria-label="Xóa nhật ký" disabled={logs.length === 0 || clearingLogs} loading={clearingLogs}
-                    onClick={() => void run(() => clearLogs().unwrap(), 'Đã xóa nhật ký BOX')} /></span>
+                    onClick={() => setClearLogsOpen(true)} /></span>
                 </Tooltip>
               </div></div>
             <div className="min-h-0 flex-1 overflow-y-auto rounded-xl bg-slate-50 px-3 pb-3 pt-1" aria-live="polite">
@@ -188,15 +190,16 @@ export default function BoxPage() {
         </div>
       </div>}
 
-    <Modal rootClassName="box-reboot-confirm" open={rebootTarget !== undefined} title="Xác nhận khởi động lại"
-      okText="Khởi động lại" okButtonProps={{ danger: true, loading: rebooting }} cancelText="Hủy"
-      onCancel={() => setRebootTarget(undefined)} onOk={() => {
+    <DeleteConfirmModal action="reboot" open={rebootTarget !== undefined} title="Xác nhận khởi động lại"
+      confirmText="Khởi động lại" loading={rebooting}
+      onCancel={() => setRebootTarget(undefined)} onConfirm={() => {
         const channel = rebootTarget ?? null
         void run(() => reboot({ channel }).unwrap(), channel == null ? 'Đã khởi động lại tất cả cổng'
           : `Đã khởi động lại cổng ${String(channel).padStart(2, '0')}`)
           .then((succeeded) => { if (succeeded) setRebootTarget(undefined) })
-      }}>
-      {rebootTarget == null ? 'Khởi động lại tất cả cổng đang bật?' : `Khởi động lại cổng ${String(rebootTarget).padStart(2, '0')}?`}
-    </Modal>
+      }} description={rebootTarget == null ? 'Khởi động lại tất cả cổng đang bật?' : `Khởi động lại cổng ${String(rebootTarget).padStart(2, '0')}?`} />
+    <DeleteConfirmModal open={clearLogsOpen} title="Xóa nhật ký BOX?" description="Toàn bộ nhật ký BOX sẽ bị xóa."
+      confirmText="Xóa nhật ký" loading={clearingLogs} onCancel={() => setClearLogsOpen(false)}
+      onConfirm={() => { void run(() => clearLogs().unwrap(), 'Đã xóa nhật ký BOX').then((succeeded) => { if (succeeded) setClearLogsOpen(false) }) }} />
   </div>
 }

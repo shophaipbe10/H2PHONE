@@ -1,4 +1,4 @@
-import { CloseOutlined, DeleteOutlined } from '@ant-design/icons'
+import { CloseOutlined, DeleteOutlined, ReloadOutlined } from '@ant-design/icons'
 import { Modal } from 'antd'
 import type { ReactNode } from 'react'
 import ActionButton from '@/components/ActionButton'
@@ -11,6 +11,7 @@ type DeleteConfirmModalProps = {
   loading?: boolean
   onCancel: () => void
   onConfirm: () => void | Promise<void>
+  action?: 'delete' | 'reboot'
 }
 
 export default function DeleteConfirmModal({
@@ -21,7 +22,9 @@ export default function DeleteConfirmModal({
   loading = false,
   onCancel,
   onConfirm,
+  action = 'delete',
 }: DeleteConfirmModalProps) {
+  const isReboot = action === 'reboot'
   return (
     <Modal
       rootClassName="delete-confirm-modal"
@@ -34,11 +37,11 @@ export default function DeleteConfirmModal({
       maskClosable={!loading}
       keyboard={!loading}
       title={
-        <div className="border-b border-[#AAD6FF] bg-gradient-to-r from-red-50 via-orange-50 to-blue-50 px-5 py-4">
+        <div className={`border-b border-[#AAD6FF] px-5 py-4 ${isReboot ? 'bg-gradient-to-r from-amber-50 to-blue-50' : 'bg-gradient-to-r from-red-50 via-orange-50 to-blue-50'}`}>
           <div className="flex items-center justify-between gap-4">
             <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-red-600 to-red-500 text-xl text-white shadow-lg shadow-red-100">
-                <DeleteOutlined />
+              <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-xl text-white shadow-lg ${isReboot ? 'bg-gradient-to-br from-amber-600 to-amber-500 shadow-amber-100' : 'bg-gradient-to-br from-red-600 to-red-500 shadow-red-100'}`}>
+                {isReboot ? <ReloadOutlined /> : <DeleteOutlined />}
               </div>
               <h3 className="m-0 min-w-0 text-lg font-bold text-[var(--text-primary)]">{title}</h3>
             </div>
@@ -65,8 +68,8 @@ export default function DeleteConfirmModal({
             Huỷ
           </ActionButton>
           <ActionButton
-            variant="danger"
-            icon={<DeleteOutlined />}
+            variant={isReboot ? 'warning' : 'danger'}
+            icon={isReboot ? <ReloadOutlined /> : <DeleteOutlined />}
             loading={loading}
             disabled={loading}
             onClick={onConfirm}
