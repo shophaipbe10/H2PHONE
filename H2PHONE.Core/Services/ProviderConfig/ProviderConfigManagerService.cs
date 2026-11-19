@@ -63,12 +63,10 @@ namespace H2PHONE.Core.Services.ProviderConfig
 
         private static async Task CloseProviderRelaysAsync(ProxyProvider provider)
         {
-            foreach (var key in provider.ApiKeys)
-            {
-                if (string.IsNullOrWhiteSpace(key.DeviceId)) continue;
-                await AuthenticatedProxyRelay.DetachIfPortAsync(key.DeviceId,
-                    provider.GetLocalPort(key));
-            }
+            await Task.WhenAll(provider.ApiKeys
+                .Where(key => !string.IsNullOrWhiteSpace(key.DeviceId))
+                .Select(key => AuthenticatedProxyRelay.DetachIfPortAsync(key.DeviceId,
+                    provider.GetLocalPort(key))));
         }
 
         public Task<GmailProvider> SaveGmailProviderAsync(

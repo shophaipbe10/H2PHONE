@@ -103,16 +103,11 @@ public sealed class AuthenticatedProxyRelay : IDisposable
         finally { deviceLock.Release(); }
     }
 
-    private static async Task DetachCoreAsync(string deviceId, CancellationToken cancellationToken)
+    private static Task DetachCoreAsync(string deviceId, CancellationToken cancellationToken)
     {
-        if (!Relays.TryRemove(deviceId, out var relay)) return;
+        if (!Relays.TryRemove(deviceId, out var relay)) return Task.CompletedTask;
         relay.Dispose();
-        try
-        {
-            await ADBCommandService.ExecuteAdbAsync(deviceId,
-                ["reverse", "--remove", $"tcp:{relay.LocalPort}"], cancellationToken: cancellationToken);
-        }
-        catch { /* The device may already be disconnected. */ }
+        return Task.CompletedTask;
     }
 
     public static bool IsAttachedEndpoint(string deviceId, string endpoint) =>
