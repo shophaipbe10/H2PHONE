@@ -121,6 +121,15 @@ public sealed class AuthenticatedProxyRelay : IDisposable
 
     public static bool HasActiveRelay(string deviceId) => Relays.ContainsKey(deviceId);
 
+    public static void CloseAll()
+    {
+        foreach (var entry in Relays)
+        {
+            if (Relays.TryRemove(entry.Key, out var relay))
+                relay.Dispose();
+        }
+    }
+
     public static async Task<bool> EnsureReverseAsync(string deviceId, string endpoint,
         CancellationToken cancellationToken)
     {

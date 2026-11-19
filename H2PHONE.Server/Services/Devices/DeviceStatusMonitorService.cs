@@ -1,7 +1,6 @@
 using H2PHONE.Core.Enums;
 using H2PHONE.Core.Models.Devices;
 using H2PHONE.Core.Services.Android;
-using H2PHONE.Server.Services.Proxy;
 
 namespace H2PHONE.Server.Services.Devices
 {
@@ -9,17 +8,14 @@ namespace H2PHONE.Server.Services.Devices
     {
         private readonly DeviceRealtimeService _realtimeService;
         private readonly ILogger<DeviceStatusMonitorService> _logger;
-        private readonly ProxyBridgeRecoveryService _proxyBridgeRecovery;
 
         private readonly Dictionary<string, DeviceStatus>
         _lastStatusByDeviceId = new();
 
-        public DeviceStatusMonitorService(DeviceRealtimeService realtimeService, ILogger<DeviceStatusMonitorService> logger,
-            ProxyBridgeRecoveryService proxyBridgeRecovery)
+        public DeviceStatusMonitorService(DeviceRealtimeService realtimeService, ILogger<DeviceStatusMonitorService> logger)
         {
             _realtimeService = realtimeService;
             _logger = logger;
-            _proxyBridgeRecovery = proxyBridgeRecovery;
         }
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -28,15 +24,14 @@ namespace H2PHONE.Server.Services.Devices
             {
                 try
                 {
-                    IReadOnlyList<(string DeviceId, string State)> currentDevices =
-                        await ADBCommandService.ListDeviceStatesAsync(stoppingToken);
+                    List<DeviceModel> currentDevices = ADBService.GetCurrentDevices();
 
                     HashSet<string> currentDeviceIds = currentDevices
                         .Where(x => !string.IsNullOrWhiteSpace(x.DeviceId))
                         .Select(x => x.DeviceId)
                         .ToHashSet();
 
-                    foreach (var device in currentDevices)
+                    foreach (DeviceModel device in currentDevices)
                     {
                         string deviceId = device.DeviceId;
 
@@ -45,9 +40,7 @@ namespace H2PHONE.Server.Services.Devices
                             continue;
                         }
 
-                        DeviceStatus currentStatus = device.State == "recovery"
-                            ? DeviceStatus.Recovery
-                            : DeviceStatus.Online;
+                        DeviceStatus currentStatus = device.Status;
 
                         bool isChanged =
                             !_lastStatusByDeviceId.TryGetValue(
@@ -69,8 +62,6 @@ namespace H2PHONE.Server.Services.Devices
                             currentStatus.ToString(),
                             stoppingToken
                         );
-                        if (currentStatus == DeviceStatus.Online)
-                            await _proxyBridgeRecovery.CheckDeviceAsync(deviceId, stoppingToken);
                     }
 
                     List<string> disconnectedDeviceIds = _lastStatusByDeviceId.Keys
