@@ -523,11 +523,10 @@ namespace H2PHONE.Core.Services.WorkFlow
             List<object> errors = new();
             bool stoppedByFailedJoin = false;
             CancellationToken cancellationToken = _workflowCancellationService.GetToken(deviceId);
+            WorkflowNodeRequest? currentNode = startNode;
 
             try
             {
-                WorkflowNodeRequest? currentNode = startNode;
-
                 HashSet<string> visitedNodeIds =
                     new(StringComparer.OrdinalIgnoreCase);
 
@@ -732,6 +731,10 @@ namespace H2PHONE.Core.Services.WorkFlow
                     exception,
                     $"Run workflow failed: {deviceId}"
                 );
+                string failedAction = string.IsNullOrWhiteSpace(currentNode?.ActionText)
+                    ? "Workflow" : currentNode.ActionText.Trim();
+                await StatusNotifier.NotifyAsync(onStatusChanged,
+                    $"{failedAction} thất bại", exception.Message);
 
                 errors.Add(new
                 {
@@ -2224,8 +2227,9 @@ namespace H2PHONE.Core.Services.WorkFlow
 
                     if (
                         finishBeforeStopping &&
-                        exception.Message.Contains("Không xác định được thiết bị", StringComparison.OrdinalIgnoreCase) &&
-                        ADBService.IsDeviceAdbOffline(deviceId)
+                        (exception.Message.Contains("Không xác định được thiết bị", StringComparison.OrdinalIgnoreCase) ||
+                         exception.Message.Contains("Không tìm thấy thiết bị", StringComparison.OrdinalIgnoreCase)) &&
+                        !ADBService.IsDeviceConnected(deviceId)
                     )
                     {
                         continue;
