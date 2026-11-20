@@ -170,8 +170,7 @@ namespace H2PHONE.Server.Services.WorkFlow
                         Status = status,
                         Message = descriptionStatus,
                         ErrorMessage = errorMessage
-                    }, persistCycleError: request.Nodes?.Any(item =>
-                        string.Equals(item.Type, "workflow_cycle", StringComparison.OrdinalIgnoreCase)) == true);
+                    });
 
                     return Task.WhenAll(deviceStatusTask, workflowLogTask);
                 },
