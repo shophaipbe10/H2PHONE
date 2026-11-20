@@ -3,6 +3,7 @@ import type { WorkflowFileItem, WorkflowFolderItem } from '@/types/workFlow.type
 export const getGroupedWorkflowOptions = (
   workflows: ReadonlyArray<WorkflowFileItem>,
   folders: ReadonlyArray<WorkflowFolderItem>,
+  unfiledLast = false,
 ) => {
   const folderById = new Map(folders.map((folder) => [folder.id, folder]))
   return workflows
@@ -12,7 +13,7 @@ export const getGroupedWorkflowOptions = (
         label: workflow.name,
         value: workflow.id,
         group: folder?.name || 'Chưa xếp',
-        sortOrder: folder?.sortOrder ?? -1,
+        sortOrder: folder?.sortOrder ?? (unfiledLast ? Number.MAX_SAFE_INTEGER : -1),
         workflowSortOrder: workflow.sortOrder ?? 0,
       }
     })

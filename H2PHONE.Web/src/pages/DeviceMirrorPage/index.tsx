@@ -93,7 +93,7 @@ export default function DeviceMirrorPage() {
   const [runWorkflow] = useRunWorkflowMutation()
   const isRunningSelectedWorkflow = workflowDeviceIds.some((deviceId) => runningWorkflowDeviceIds.includes(deviceId))
   const workflowOptions = useMemo(
-    () => getGroupedWorkflowOptions(workflows, folders),
+    () => getGroupedWorkflowOptions(workflows, folders, true),
     [workflows, folders],
   )
   const isAutoLoginWorkflow = checkAutoLoginWorkflow(selectedWorkflowId, workflows)

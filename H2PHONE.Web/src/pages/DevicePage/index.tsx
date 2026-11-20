@@ -116,7 +116,7 @@ export default function DevicePage() {
   }, [gracefulStopDeviceIds, runningWorkflowDeviceIds])
 
   const workflowOptions = useMemo(() => {
-    return getGroupedWorkflowOptions(workflows, folders)
+    return getGroupedWorkflowOptions(workflows, folders, true)
   }, [workflows, folders])
   const isAutoLoginWorkflow = checkAutoLoginWorkflow(selectedWorkflowId, workflows)
 
