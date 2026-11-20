@@ -13,7 +13,9 @@ export const getGroupedWorkflowOptions = (
         label: workflow.name,
         value: workflow.id,
         group: folder?.name || 'Chưa xếp',
-        sortOrder: folder?.sortOrder ?? (unfiledLast ? Number.MAX_SAFE_INTEGER : -1),
+        sortOrder: unfiledLast && !workflow.folderId
+          ? Number.MAX_SAFE_INTEGER
+          : folder?.sortOrder ?? -1,
         workflowSortOrder: workflow.sortOrder ?? 0,
       }
     })
