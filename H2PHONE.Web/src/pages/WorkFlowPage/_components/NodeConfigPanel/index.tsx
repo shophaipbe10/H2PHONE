@@ -73,6 +73,8 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
   const sampleOutput = Form.useWatch('sampleOutput', form)
   const selectedBy = Form.useWatch('by', form)
   const repeatStopBy = Form.useWatch(['repeatRecaptcha', 'stopBy'], form)
+  const restartCycleOnError = Form.useWatch('restartCycleOnError', form)
+  const stopAllLoopsOnError = Form.useWatch('stopAllLoopsOnError', form)
   const proxyAction = Form.useWatch(['proxy', 'action'], form)
   const retryClickBy = Form.useWatch(['repeatRecaptcha', 'retryClickBy'], form)
   const pressBackBeforeRetry = Form.useWatch(['repeatRecaptcha', 'pressBackBeforeRetry'], form)
@@ -678,6 +680,16 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
               <div className="flex flex-col gap-4">
                 <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
                   Ghi âm CAPTCHA tiếng Anh từ thiết bị, giải bằng Whisper và lưu văn bản vào biến của luồng.
+                  {(restartCycleOnError || stopAllLoopsOnError) && (
+                    <>
+                      <span className="mt-1 block">Không nhận được text được tính là lỗi.</span>
+                      <span className="block">
+                        {stopAllLoopsOnError
+                          ? 'Dừng toàn bộ luồng vòng lặp, kể cả khi CAPTCHA nằm trong flow Lặp ReCaptcha.'
+                          : 'Kết thúc lượt hiện tại và chạy lượt vòng lặp tiếp theo.'}
+                      </span>
+                    </>
+                  )}
                 </div>
 
                 <FloatingField name={['captcha', 'variableName']} label="Tên biến" required style={STYLES.DEFAULT} />
