@@ -142,6 +142,7 @@ namespace H2PHONE.Core.Models.ProviderConfig
         public string ProxyUsername { get; set; } = string.Empty;
         public string ProxyPassword { get; set; } = string.Empty;
         public int ProxyBasePort { get; set; }
+        public int ProxyBandwidthLimitMbps { get; set; }
 
         public int GetLocalPort(ProviderApiKey apiKey)
         {

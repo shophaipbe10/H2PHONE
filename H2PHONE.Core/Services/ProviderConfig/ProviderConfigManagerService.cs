@@ -38,6 +38,8 @@ namespace H2PHONE.Core.Services.ProviderConfig
                 var current = saved.Proxy.Providers.FirstOrDefault(item => item.Id == provider.Id);
                 if (current is null || !current.ProxyAuthenticationEnabled)
                     await CloseProviderRelaysAsync(provider);
+                else
+                    AuthenticatedProxyRelay.UpdateBandwidthGroup(current.Id, current.ProxyBandwidthLimitMbps);
             }
             await _linkQuotaService.SyncNewConfiguredCodesAsync(saved.CodeConfigs);
             return saved;
@@ -58,6 +60,8 @@ namespace H2PHONE.Core.Services.ProviderConfig
             var saved = await _providerConfigService.SaveProxyProviderAsync(request);
             if (previous?.ProxyAuthenticationEnabled == true && !saved.ProxyAuthenticationEnabled)
                 await CloseProviderRelaysAsync(previous);
+            else if (saved.ProxyAuthenticationEnabled)
+                AuthenticatedProxyRelay.UpdateBandwidthGroup(saved.Id, saved.ProxyBandwidthLimitMbps);
             return saved;
         }
 

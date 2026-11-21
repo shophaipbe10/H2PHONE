@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -11,10 +12,13 @@ public sealed class AuthenticatedProxyRelay : IDisposable
     private static readonly ConcurrentDictionary<string, AuthenticatedProxyRelay> Relays = new();
     private static readonly ConcurrentDictionary<string, SemaphoreSlim> DeviceLocks =
         new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, BandwidthLimiter> BandwidthGroups = new();
     private readonly TcpListener _listener;
     private readonly ConcurrentDictionary<TcpClient, byte> _connections = new();
     private readonly CancellationTokenSource _stopping = new();
     private UpstreamSettings _upstream;
+    private BandwidthLimiter? _bandwidthLimiter;
+    private string _bandwidthGroup = string.Empty;
     private int _disposed;
 
     internal AuthenticatedProxyRelay(string host, int port, string user, string password, int localPort = 0)
@@ -41,8 +45,30 @@ public sealed class AuthenticatedProxyRelay : IDisposable
         foreach (TcpClient connection in _connections.Keys) connection.Dispose();
     }
 
+    private void SetBandwidthLimit(string deviceId, int limitMbps, string group)
+    {
+        string key = string.IsNullOrWhiteSpace(group) ? deviceId : group;
+        _bandwidthGroup = key;
+        if (limitMbps <= 0)
+        {
+            Volatile.Write(ref _bandwidthLimiter, null);
+            return;
+        }
+        BandwidthLimiter limiter = BandwidthGroups.GetOrAdd(key, _ => new BandwidthLimiter());
+        limiter.SetRate(limitMbps);
+        Volatile.Write(ref _bandwidthLimiter, limiter);
+    }
+
+    public static void UpdateBandwidthGroup(string group, int limitMbps)
+    {
+        if (string.IsNullOrWhiteSpace(group)) return;
+        foreach (var relay in Relays.Values.Where(item => item._bandwidthGroup == group))
+            relay.SetBandwidthLimit(group, limitMbps, group);
+    }
+
     public static async Task<string> AttachAsync(string deviceId, string host, int port,
-        string user, string password, CancellationToken cancellationToken, int configuredLocalPort = 0)
+        string user, string password, CancellationToken cancellationToken, int configuredLocalPort = 0,
+        int bandwidthLimitMbps = 0, string bandwidthGroup = "")
     {
         SemaphoreSlim deviceLock = DeviceLocks.GetOrAdd(deviceId, _ => new SemaphoreSlim(1, 1));
         await deviceLock.WaitAsync(cancellationToken);
@@ -53,6 +79,7 @@ public sealed class AuthenticatedProxyRelay : IDisposable
             {
                 string endpoint = $"127.0.0.1:{configuredLocalPort}";
                 await EnsureReverseAsync(deviceId, endpoint, cancellationToken);
+                existing.SetBandwidthLimit(deviceId, bandwidthLimitMbps, bandwidthGroup);
                 existing.UpdateUpstream(host, port, user, password);
                 return endpoint;
             }
@@ -67,6 +94,7 @@ public sealed class AuthenticatedProxyRelay : IDisposable
             }
             try
             {
+                relay.SetBandwidthLimit(deviceId, bandwidthLimitMbps, bandwidthGroup);
                 await ADBCommandService.ExecuteAdbAsync(deviceId,
                     ["reverse", $"tcp:{relay.LocalPort}", $"tcp:{relay.LocalPort}"],
                     cancellationToken: cancellationToken);
@@ -118,13 +146,28 @@ public sealed class AuthenticatedProxyRelay : IDisposable
 
     public static bool HasActiveRelay(string deviceId) => Relays.ContainsKey(deviceId);
 
-    public static void CloseAll()
+    public static async Task CloseAllAsync()
     {
+        var cleanup = new List<Task>();
         foreach (var entry in Relays)
         {
             if (Relays.TryRemove(entry.Key, out var relay))
+            {
                 relay.Dispose();
+                cleanup.Add(RemoveReverseOnShutdownAsync(entry.Key, relay.LocalPort));
+            }
         }
+        await Task.WhenAll(cleanup);
+    }
+
+    private static async Task RemoveReverseOnShutdownAsync(string deviceId, int port)
+    {
+        try
+        {
+            await ADBCommandService.ExecuteAdbAsync(deviceId,
+                ["reverse", "--remove", $"tcp:{port}"], timeoutMilliseconds: 3000);
+        }
+        catch (Exception) { /* Device or ADB may already be disconnected. */ }
     }
 
     public static async Task<bool> EnsureReverseAsync(string deviceId, string endpoint,
@@ -230,12 +273,12 @@ public sealed class AuthenticatedProxyRelay : IDisposable
         }
     }
 
-    private static async Task PipeBothWaysAsync(TcpClient client, TcpClient upstream,
+    private async Task PipeBothWaysAsync(TcpClient client, TcpClient upstream,
         CancellationToken cancellationToken)
     {
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        Task toUpstream = client.GetStream().CopyToAsync(upstream.GetStream(), 65536, stop.Token);
-        Task toClient = upstream.GetStream().CopyToAsync(client.GetStream(), 65536, stop.Token);
+        Task toUpstream = CopyAsync(client.GetStream(), upstream.GetStream(), stop.Token);
+        Task toClient = CopyAsync(upstream.GetStream(), client.GetStream(), stop.Token);
         Task first = await Task.WhenAny(toUpstream, toClient);
         if (first == toUpstream && toUpstream.IsCompletedSuccessfully)
         {
@@ -250,6 +293,51 @@ public sealed class AuthenticatedProxyRelay : IDisposable
         catch (OperationCanceledException) { }
         catch (IOException) { }
         catch (SocketException) { }
+    }
+
+    private async Task CopyAsync(Stream source, Stream destination, CancellationToken cancellationToken)
+    {
+        byte[] buffer = new byte[16 * 1024];
+        while (true)
+        {
+            int count = await source.ReadAsync(buffer, cancellationToken);
+            if (count == 0) return;
+            BandwidthLimiter? limiter = Volatile.Read(ref _bandwidthLimiter);
+            if (limiter != null) await limiter.WaitAsync(count, cancellationToken);
+            await destination.WriteAsync(buffer.AsMemory(0, count), cancellationToken);
+        }
+    }
+
+    private sealed class BandwidthLimiter
+    {
+        private readonly object _sync = new();
+        private long _nextTick;
+        private long _bytesPerSecond;
+
+        public void SetRate(int megabitsPerSecond)
+        {
+            lock (_sync)
+            {
+                long rate = (long)megabitsPerSecond * 1_000_000 / 8;
+                if (_bytesPerSecond == rate) return;
+                _bytesPerSecond = rate;
+                _nextTick = Stopwatch.GetTimestamp();
+            }
+        }
+
+        public async Task WaitAsync(int bytes, CancellationToken cancellationToken)
+        {
+            long delayTicks;
+            lock (_sync)
+            {
+                long now = Stopwatch.GetTimestamp();
+                long start = Math.Max(now, _nextTick);
+                delayTicks = start - now;
+                _nextTick = start + (long)Math.Ceiling((double)bytes * Stopwatch.Frequency / _bytesPerSecond);
+            }
+            if (delayTicks > 0)
+                await Task.Delay(TimeSpan.FromSeconds((double)delayTicks / Stopwatch.Frequency), cancellationToken);
+        }
     }
 
     private static byte[] AddProxyAuthorization(byte[] header, string authorization, bool tunnel)

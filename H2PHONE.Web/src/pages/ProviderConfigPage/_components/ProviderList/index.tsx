@@ -267,15 +267,25 @@ function ProviderFields({ type, fieldName, index, providerName, providerEnabled,
                         ]}
                       />
                       {proxyFormat !== 'none' && (
-                        <FloatingField
-                          name={[fieldName, 'proxyBasePort']}
-                          watchName={['proxy', 'providers', fieldName, 'proxyBasePort']}
-                          label="Port gốc"
-                          type="number"
-                          required
-                          style={STYLES.DEFAULT}
-                          config={{ number: { min: 1024, max: 65535 } }}
-                        />
+                        <>
+                          <FloatingField
+                            name={[fieldName, 'proxyBasePort']}
+                            watchName={['proxy', 'providers', fieldName, 'proxyBasePort']}
+                            label="Port gốc"
+                            type="number"
+                            required
+                            style={STYLES.DEFAULT}
+                            config={{ number: { min: 1024, max: 65535 } }}
+                          />
+                          <FloatingField
+                            name={[fieldName, 'proxyBandwidthLimitMbps']}
+                            watchName={['proxy', 'providers', fieldName, 'proxyBandwidthLimitMbps']}
+                            label="Giới hạn tổng Mbps (0 = không giới hạn)"
+                            type="number"
+                            style={STYLES.DEFAULT}
+                            config={{ number: { min: 0, max: 10000 } }}
+                          />
+                        </>
                       )}
                       {proxyFormat === 'custom' && (
                         <FloatingField

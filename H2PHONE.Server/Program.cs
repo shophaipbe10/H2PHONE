@@ -177,11 +177,24 @@ app.MapGet("/health", () =>
     });
 });
 
+app.MapPost("/internal/shutdown", (HttpContext context, IHostApplicationLifetime lifetime) =>
+{
+    if (context.Connection.RemoteIpAddress is not { } remoteAddress ||
+        !System.Net.IPAddress.IsLoopback(remoteAddress))
+        return Results.StatusCode(403);
+    _ = Task.Run(async () =>
+    {
+        await Task.Delay(100);
+        lifetime.StopApplication();
+    });
+    return Results.Ok();
+});
+
 try
 {
     app.Run();
 }
 finally
 {
-    AuthenticatedProxyRelay.CloseAll();
+    AuthenticatedProxyRelay.CloseAllAsync().GetAwaiter().GetResult();
 }

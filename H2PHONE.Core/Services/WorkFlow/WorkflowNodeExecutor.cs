@@ -1682,7 +1682,10 @@ namespace H2PHONE.Core.Services.WorkFlow
                         ? parsedLocalPort : 0;
                 normalizedProxy = await AuthenticatedProxyRelay.AttachAsync(
                     deviceId, proxyHost, proxyPort, proxyUser, proxyPassword, cancellationToken,
-                    configuredLocalPort);
+                    configuredLocalPort,
+                    int.TryParse(variables.GetValueOrDefault("__proxyRelayBandwidthLimitMbps")?.ToString(),
+                        out int bandwidthLimitMbps) ? bandwidthLimitMbps : 0,
+                    variables.GetValueOrDefault("__proxyRelayBandwidthGroup")?.ToString() ?? string.Empty);
             }
             else
             {
@@ -1760,6 +1763,8 @@ namespace H2PHONE.Core.Services.WorkFlow
             variables.Remove("proxyProviderApiKeyName");
             variables.Remove("__proxyRelayPort");
             variables.Remove("__proxyRelaySource");
+            variables.Remove("__proxyRelayBandwidthLimitMbps");
+            variables.Remove("__proxyRelayBandwidthGroup");
         }
 
         private static async Task<string> VerifyProxyConnectivityAsync(

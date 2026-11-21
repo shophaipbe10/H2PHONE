@@ -66,20 +66,21 @@ public sealed class ServerProcessService : IDisposable
             );
         }
 
+        await BuildServerAsync(solutionRoot, serverProjectPath, cancellationToken);
+
+        string serverExecutable = Path.Combine(solutionRoot, "H2PHONE.Server", "bin", "Debug", "net8.0", "H2PHONE.Server.exe");
+        if (!File.Exists(serverExecutable))
+            throw new FileNotFoundException("Không tìm thấy H2PHONE.Server sau khi build.", serverExecutable);
+
         ProcessStartInfo startInfo = new()
         {
-            FileName = "dotnet",
-            WorkingDirectory = solutionRoot,
+            FileName = serverExecutable,
+            WorkingDirectory = Path.GetDirectoryName(serverExecutable)!,
             UseShellExecute = false,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             CreateNoWindow = true
         };
-
-        startInfo.ArgumentList.Add("run");
-        startInfo.ArgumentList.Add("--project");
-        startInfo.ArgumentList.Add(serverProjectPath);
-        startInfo.ArgumentList.Add("--no-launch-profile");
 
         startInfo.Environment["ASPNETCORE_URLS"] = ServerUrl;
         startInfo.Environment["DOTNET_ENVIRONMENT"] = "Development";
@@ -119,6 +120,39 @@ public sealed class ServerProcessService : IDisposable
         _serverProcess.BeginErrorReadLine();
 
         await WaitForServerAsync(cancellationToken);
+    }
+
+    private static async Task BuildServerAsync(string solutionRoot, string projectPath,
+        CancellationToken cancellationToken)
+    {
+        var start = new ProcessStartInfo("dotnet")
+        {
+            WorkingDirectory = solutionRoot,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        start.ArgumentList.Add("build");
+        start.ArgumentList.Add(projectPath);
+        start.ArgumentList.Add("--nologo");
+
+        using Process build = Process.Start(start) ??
+            throw new InvalidOperationException("Không thể chạy dotnet build cho H2PHONE.Server.");
+        Task<string> output = build.StandardOutput.ReadToEndAsync(cancellationToken);
+        Task<string> error = build.StandardError.ReadToEndAsync(cancellationToken);
+        try
+        {
+            await build.WaitForExitAsync(cancellationToken);
+            string messages = (await output) + Environment.NewLine + (await error);
+            if (build.ExitCode != 0)
+                throw new InvalidOperationException("Build H2PHONE.Server thất bại: " + messages);
+        }
+        catch (OperationCanceledException)
+        {
+            if (!build.HasExited) build.Kill(entireProcessTree: true);
+            throw;
+        }
     }
 
     private static string GetSolutionRoot()
@@ -199,8 +233,12 @@ public sealed class ServerProcessService : IDisposable
 
         try
         {
-            // Kill cả dotnet run và process server con.
-            _serverProcess.Kill(entireProcessTree: true);
+            // Server tự đóng các port proxy mà nó sở hữu; giữ ADB daemon dùng chung.
+            using HttpResponseMessage response = _httpClient
+                .PostAsync($"{ServerUrl}/internal/shutdown", null)
+                .GetAwaiter().GetResult();
+            if (!_serverProcess.WaitForExit(5000))
+                _serverProcess.Kill(entireProcessTree: false);
             _serverProcess.WaitForExit(3000);
         }
         catch (Exception exception)
@@ -208,6 +246,8 @@ public sealed class ServerProcessService : IDisposable
             Debug.WriteLine(
                 $"Không thể dừng Server: {exception.Message}"
             );
+            try { if (!_serverProcess.HasExited) _serverProcess.Kill(entireProcessTree: false); }
+            catch (Exception) { }
         }
     }
 

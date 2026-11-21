@@ -1134,6 +1134,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                     continue;
                 }
 
+                try
+                {
                 _workflowCancellationService.SetCurrentCode(deviceId, reservation.Url);
 
                 int position;
@@ -1614,6 +1616,13 @@ namespace H2PHONE.Core.Services.WorkFlow
                 // hidden behind the normal delay between cycles.
                 if (delayBetweenCyclesSeconds > 0 && !noRegLinkTargetCompleted)
                     await Task.Delay(TimeSpan.FromSeconds(delayBetweenCyclesSeconds), cancellationToken);
+
+                }
+                finally
+                {
+                    await _linkQuotaService.ReleaseAsync(reservation.Token);
+                    _workflowCancellationService.SetNamedCycleRuleActive(deviceId, false);
+                }
 
             }
 

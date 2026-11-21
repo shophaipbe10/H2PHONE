@@ -1181,6 +1181,8 @@ namespace H2PHONE.Core.Services.ProviderConfig
         {
             ValidateBaseProvider(provider);
             ValidateProxyApiKeys(provider);
+            if (provider.ProxyBandwidthLimitMbps < 0 || provider.ProxyBandwidthLimitMbps > 10000)
+                throw new Exception($"Provider {provider.Name} có giới hạn Mbps không hợp lệ (0–10000)");
             if (provider.ProxyAuthenticationEnabled &&
                 (provider.ProxyBasePort < 1024 ||
                  provider.ProxyBasePort > 65535 - provider.ApiKeys.Count))

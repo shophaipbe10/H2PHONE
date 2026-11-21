@@ -47,6 +47,7 @@ export type ProxyProvider = BaseProvider & {
   proxyUsername: string
   proxyPassword: string
   proxyBasePort: number
+  proxyBandwidthLimitMbps: number
   getProxyMethod: ProviderHttpMethod
   getProxyBearerToken: string
   getProxyHeaders: string

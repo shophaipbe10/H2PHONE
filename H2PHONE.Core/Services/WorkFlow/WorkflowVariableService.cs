@@ -232,7 +232,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                                     ProviderApiKey = providerApiKey,
                                     LocalPort = currentProvider.ProxyAuthenticationEnabled
                                         ? currentProvider.GetLocalPort(providerApiKey)
-                                        : 0
+                                        : 0,
+                                    BandwidthLimitMbps = currentProvider.ProxyBandwidthLimitMbps
                                 };
                             },
                             checkDuplicate
@@ -257,11 +258,15 @@ namespace H2PHONE.Core.Services.WorkFlow
             {
                 variables["__proxyRelayPort"] = result.LocalPort;
                 variables["__proxyRelaySource"] = result.Proxy;
+                variables["__proxyRelayBandwidthLimitMbps"] = result.BandwidthLimitMbps;
+                variables["__proxyRelayBandwidthGroup"] = provider.Id;
             }
             else
             {
                 variables.Remove("__proxyRelayPort");
                 variables.Remove("__proxyRelaySource");
+                variables.Remove("__proxyRelayBandwidthLimitMbps");
+                variables.Remove("__proxyRelayBandwidthGroup");
             }
 
             variables["proxyProviderId"] =
@@ -1120,6 +1125,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             } = new();
 
             public int LocalPort { get; init; }
+            public int BandwidthLimitMbps { get; init; }
         }
 
         private sealed class PhoneAccountResult

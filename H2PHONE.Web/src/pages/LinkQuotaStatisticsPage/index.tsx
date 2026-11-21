@@ -51,7 +51,7 @@ export default function LinkQuotaStatisticsPage() {
     date: selectedDate,
     mode: selectedRunType === 'reg' ? selectedMode : 'auto',
     runType: selectedRunType,
-  }, { pollingInterval: selectedRunType === 'login' ? 5000 : 0 })
+  }, { pollingInterval: 5000 })
   const { data: providerConfig, isLoading: isLoadingProviderConfig } = useGetProviderConfigQuery()
   const deferredData = useDeferredRenderValue(data)
   const resolvedData = useMemo(() => {
