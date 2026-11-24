@@ -5,6 +5,7 @@ export const ROUTES = {
   WORKFLOW: '/workflow',
   PROVIDER_CONFIG: '/provider-config',
   STATISTICS: '/statistics',
+  PROXY_STATISTICS: '/proxy-statistics',
   LOGS: '/logs',
   API: '/api',
 } as const

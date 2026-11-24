@@ -1066,7 +1066,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 variables["restartWorkflowCycle"] = true;
                 await StatusNotifier.NotifyAsync(
                     onStatusChanged,
-                    $"Wi-Fi mất Internet " +
+                    $"Wi-Fi không kết nối được hoặc mất Internet " +
                     $"({failure.ConsecutiveFailures}/{rebootThreshold})"
                 );
 
@@ -1102,7 +1102,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 }
 
                 throw new WifiInternetUnavailableException(
-                    $"Wi-Fi {ssid} không truy cập được Internet " +
+                    $"Wi-Fi {ssid} không kết nối được hoặc không truy cập được Internet " +
                     $"({failure.ConsecutiveFailures}/{rebootThreshold})",
                     exception,
                     modemNotificationSent
@@ -1285,9 +1285,10 @@ namespace H2PHONE.Core.Services.WorkFlow
                 );
             }
 
-            throw new Exception(
+            throw new WifiInternetUnavailableException(
                 $"Không thể kết nối đúng Wi-Fi {ssid}. " +
-                $"Kết quả: {connectOutput.Trim()}"
+                $"Kết quả: {connectOutput.Trim()}",
+                new InvalidOperationException("Android chưa xác nhận kết nối Wi-Fi sau các lần thử")
             );
         }
 
@@ -1668,7 +1669,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             bool checkDuplicate = string.Equals(proxyConfig?.Action, "get_and_set", StringComparison.OrdinalIgnoreCase) &&
                 proxyConfig?.CheckDuplicate == true;
             if (checkDuplicate && await ProxyHistoryService.Default.IsDuplicateAsync(proxy, cancellationToken))
-                throw new InvalidOperationException("Host proxy đã trùng với lần lấy trước trong Proxy/proxy-history.txt");
+                throw new InvalidOperationException("Host proxy đã trùng với lần lấy trước trong lịch sử proxy");
 
             string normalizedProxy;
             if (TryParseAuthenticatedProxy(proxy, out string proxyHost, out int proxyPort,

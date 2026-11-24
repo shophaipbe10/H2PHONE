@@ -4,7 +4,7 @@ import ProviderConfigPage from '@/pages/ProviderConfigPage'
 import DevicePage from '@/pages/DevicePage'
 import BoxPage from '@/pages/BoxPage'
 import WorkFlowPage from '@/pages/WorkFlowPage'
-import LinkQuotaStatisticsPage from '@/pages/LinkQuotaStatisticsPage'
+import StatisticsPage from '@/pages/StatisticsPage'
 import { Navigate, Route, Routes } from 'react-router-dom'
 
 function ComingSoonPage({ title }: { title: string }) {
@@ -20,7 +20,8 @@ export default function AppRouter() {
     <Routes>
       <Route element={<MainLayout />}>
         <Route index element={<Navigate to={ROUTES.DEVICE_MIRROR} replace />} />
-        <Route path={ROUTES.STATISTICS} element={<LinkQuotaStatisticsPage />} />
+        <Route path={ROUTES.STATISTICS} element={<StatisticsPage />} />
+        <Route path={ROUTES.PROXY_STATISTICS} element={<Navigate to={`${ROUTES.STATISTICS}?tab=proxy`} replace />} />
         <Route path={ROUTES.DEVICES} element={<DevicePage />} />
         <Route path={ROUTES.BOX} element={<BoxPage />} />
         <Route path={ROUTES.DEVICE_MIRROR} element={null} />

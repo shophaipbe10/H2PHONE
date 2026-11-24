@@ -143,7 +143,7 @@ export default function LinkQuotaStatisticsPage() {
       targetForm.resetFields()
     } catch (error) {
       if (typeof error === 'object' && error && 'errorFields' in error) return
-      notiError(error, 'Không thể cập nhật mục tiêu LinkQuota')
+      notiError(error, 'Không thể cập nhật mục tiêu Code')
     }
   }
 
@@ -211,7 +211,7 @@ export default function LinkQuotaStatisticsPage() {
   }, [dateForm])
 
   const summaryItems: Array<{ label: string; value: number; tone: StatisticCardTone }> = [
-    { label: 'Tổng link', value: resolvedData?.totalLinks ?? 0, tone: 'blue' },
+    { label: 'Tổng Code', value: resolvedData?.totalLinks ?? 0, tone: 'blue' },
     { label: 'Mục tiêu', value: resolvedData?.totalTarget ?? 0, tone: 'violet' },
     { label: 'Đã hoàn thành', value: resolvedData?.totalCompleted ?? 0, tone: 'emerald' },
     { label: 'Đang giữ chỗ', value: resolvedData?.totalReserved ?? 0, tone: 'amber' },
@@ -330,8 +330,8 @@ export default function LinkQuotaStatisticsPage() {
     <div className="link-quota-statistics-page flex flex-col gap-5">
       <PageSectionHeader
         icon={<BarChartOutlined />}
-        title="Thống kê LinkQuota"
-        description="Hiển thị toàn bộ dữ liệu trong file LinkQuota theo ngày."
+        title="Thống kê Code"
+        description="Xem số liệu Code được lưu theo từng ngày."
         actions={
           <>
             <Form
@@ -402,7 +402,7 @@ export default function LinkQuotaStatisticsPage() {
               label={item.label}
               value={item.value}
               tone={item.tone}
-              badge="Quota"
+              badge="Code"
               className={index < 5 ? '2xl:col-span-2' : '2xl:col-span-5'}
             />
           ))}
@@ -413,7 +413,7 @@ export default function LinkQuotaStatisticsPage() {
         <PageSkeleton />
       ) : !resolvedData?.links.length ? (
         <div className="flex min-h-[360px] items-center justify-center rounded-2xl border border-[#AAD6FF] bg-white shadow-[0px_4px_4px_0px_#ACC9FF99]">
-          <Empty description={`Không có dữ liệu LinkQuota ngày ${formatDate(selectedDate, 'dmy')}`} />
+          <Empty description={`Không có dữ liệu Code ngày ${formatDate(selectedDate, 'dmy')}`} />
         </div>
       ) : selectedRunType === 'no_reg' ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -425,7 +425,7 @@ export default function LinkQuotaStatisticsPage() {
               <div className="p-4">
                 <div className="flex min-w-0 items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="text-xs font-semibold uppercase tracking-wide text-blue-600">Link {linkIndex + 1}</div>
+                    <div className="text-xs font-semibold uppercase tracking-wide text-blue-600">Code {linkIndex + 1}</div>
                     <div className="mt-1 flex flex-wrap items-center gap-2">
                       <span className="break-all font-mono text-sm font-semibold text-[var(--text-primary)]">{link.url}</span>
                       {link.tag && <Badge tone="purple">{link.tag}</Badge>}
@@ -483,7 +483,7 @@ export default function LinkQuotaStatisticsPage() {
                 >
                   <div className="link-quota-stat-summary flex flex-col gap-3">
                     <div className="link-quota-stat-title min-w-0">
-                      <div className="text-xs font-semibold uppercase tracking-wide text-blue-600">Link {linkIndex + 1}</div>
+                      <div className="text-xs font-semibold uppercase tracking-wide text-blue-600">Code {linkIndex + 1}</div>
                       <div className="mt-1 flex flex-wrap items-center gap-2">
                         <span className="break-all font-mono text-sm font-semibold text-[var(--text-primary)]">{link.url}</span>
                         {link.tag && <Badge tone="purple">{link.tag}</Badge>}
@@ -545,8 +545,8 @@ export default function LinkQuotaStatisticsPage() {
                   <EditOutlined />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="m-0 truncate text-lg font-bold text-[var(--text-primary)]">Chỉnh sửa mục tiêu LinkQuota</h3>
-                  <div className="mt-1 text-sm font-normal text-slate-500">Cập nhật mục tiêu riêng cho link trong ngày đã chọn.</div>
+                  <h3 className="m-0 truncate text-lg font-bold text-[var(--text-primary)]">Chỉnh sửa mục tiêu Code</h3>
+                  <div className="mt-1 text-sm font-normal text-slate-500">Cập nhật mục tiêu riêng cho Code trong ngày đã chọn.</div>
                 </div>
               </div>
               <button
@@ -587,7 +587,7 @@ export default function LinkQuotaStatisticsPage() {
           <Form form={targetForm} layout="vertical" className="link-quota-target-form [&_.ant-form-item]:!mb-0">
             <section className="flex flex-col gap-4 rounded-2xl border border-[#AAD6FF] bg-white p-4 shadow-[0px_4px_4px_0px_#ACC9FF99]">
               <div className="rounded-xl border border-[#AAD6FF] bg-blue-50/50 px-4 py-3">
-                <div className="text-xs text-[var(--text-tertiary)]">Link đang chỉnh sửa</div>
+                <div className="text-xs text-[var(--text-tertiary)]">Code đang chỉnh sửa</div>
                 <div className="mt-1 break-all font-mono text-sm font-semibold text-[var(--text-primary)]">{editingTarget?.url}</div>
               </div>
               <FloatingField

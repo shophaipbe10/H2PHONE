@@ -97,22 +97,27 @@ Check(!await proxyHistory.IsDuplicateAsync("192.0.2.10:9090:other:password"),
 await proxyHistory.AppendAsync("192.0.2.10:9090:other:password");
 Check(await proxyHistory.IsDuplicateAsync("192.0.2.10:8080:user:secret"),
     "A second fetch of the same host must be detected even with different credentials");
-Check(File.ReadAllLines(proxyHistory.FilePath).SequenceEqual(["192.0.2.10", "192.0.2.10"]),
-    "The TXT file must store only hosts");
-await File.WriteAllTextAsync(proxyHistory.FilePath, "192.0.2.10:8080:user:secret\n192.0.2.10:9090:other:password\n");
+Check((await proxyHistory.GetByDateAsync(DateOnly.FromDateTime(DateTime.Now))).Count == 2,
+    "The daily JSON file must store both proxy fetches");
+Check(File.Exists(proxyHistory.FilePath), "The daily JSON file must exist");
+await File.WriteAllTextAsync(Path.Combine(proxyHistoryRoot, "Proxy", "proxy-history.txt"),
+    "192.0.2.10:8080:user:secret\n192.0.2.10:9090:other:password\n");
 var migratedHistory = new ProxyHistoryService(new AppStoragePathService(proxyHistoryRoot));
 Check(await migratedHistory.IsDuplicateAsync("192.0.2.10:1234"),
     "Existing full-proxy history must remain usable after migration");
-Check(File.ReadAllLines(proxyHistory.FilePath).All(line => line == "192.0.2.10"),
-    "Existing history must be rewritten with hosts only");
+Check(File.Exists(Path.Combine(proxyHistoryRoot, "Proxy", "proxy-history.txt.migrated")),
+    "Existing TXT history must be migrated");
 Check(!await migratedHistory.TryAppendNewHostAsync("192.0.2.10:9999:new:credentials"),
     "A fetched proxy with an existing host must be rejected before writing");
-Check(File.ReadAllLines(proxyHistory.FilePath).Length == 2,
+Check((await migratedHistory.GetByDateAsync(DateOnly.FromDateTime(DateTime.Now))).Count == 3,
     "A rejected host must not be written to history");
+Check((await migratedHistory.GetByDateAsync(DateOnly.FromDateTime(DateTime.Now.AddDays(-2)))).Count == 1 &&
+    (await migratedHistory.GetByDateAsync(DateOnly.FromDateTime(DateTime.Now))).Count == 3,
+    "Legacy hosts must be distributed into dated JSON files");
 Check(await migratedHistory.TryAppendNewHostAsync("192.0.2.11:8080:new:credentials"),
     "A new fetched host must be accepted");
-Check(File.ReadAllLines(proxyHistory.FilePath).Last() == "192.0.2.11",
-    "An accepted proxy must write only its host");
+Check((await migratedHistory.GetByDateAsync(DateOnly.FromDateTime(DateTime.Now))).Last().Ip == "192.0.2.11",
+    "An accepted proxy must write its host");
 try
 {
     await WorkflowVariableService.ValidateFetchedProxyAsync("192.0.2.10:9999", migratedHistory);
@@ -122,11 +127,71 @@ catch (InvalidOperationException exception) when (exception.Message.Contains("Ho
 {
 }
 await WorkflowVariableService.ValidateFetchedProxyAsync("192.0.2.12:8080", migratedHistory);
-Check(File.ReadAllLines(proxyHistory.FilePath).Last() == "192.0.2.12",
+Check((await migratedHistory.GetByDateAsync(DateOnly.FromDateTime(DateTime.Now))).Last().Ip == "192.0.2.12",
     "Accepted proxy host must be recorded during the successful attempt");
-File.Delete(proxyHistory.FilePath);
-Directory.Delete(Path.GetDirectoryName(proxyHistory.FilePath)!);
-Directory.Delete(proxyHistoryRoot);
+var yesterdayFile = Path.Combine(proxyHistoryRoot, "Proxy", $"proxy-history-{DateTime.Now.AddDays(-1):yyyy-MM-dd}.json");
+File.Move(proxyHistory.FilePath, yesterdayFile);
+var nextDayHistory = new ProxyHistoryService(new AppStoragePathService(proxyHistoryRoot));
+Check(!await nextDayHistory.TryAppendNewHostAsync("192.0.2.12:9090"),
+    "A proxy host from an earlier daily JSON file must remain a duplicate");
+Directory.Delete(proxyHistoryRoot, recursive: true);
+string fiveDayRoot = Path.Combine(Path.GetTempPath(), "h2phone-proxy-five-days-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(Path.Combine(fiveDayRoot, "Proxy"));
+await File.WriteAllLinesAsync(Path.Combine(fiveDayRoot, "Proxy", "proxy-history.txt"),
+    Enumerable.Range(1, 10).Select(index => $"198.51.100.{index}:8080"));
+var fiveDayHistory = new ProxyHistoryService(new AppStoragePathService(fiveDayRoot));
+for (int daysAgo = 0; daysAgo < 5; daysAgo++)
+    Check((await fiveDayHistory.GetByDateAsync(DateOnly.FromDateTime(DateTime.Now.AddDays(-daysAgo)))).Count == 2,
+        "Ten legacy proxies must be split evenly across five daily files");
+Check((await fiveDayHistory.GetByDateAsync(DateOnly.FromDateTime(DateTime.Now.AddDays(-4)))).First().Ip == "198.51.100.1" &&
+    (await fiveDayHistory.GetByDateAsync(DateOnly.FromDateTime(DateTime.Now))).Last().Ip == "198.51.100.10",
+    "First legacy line must be oldest and last legacy line newest");
+Check(!await fiveDayHistory.TryAppendNewHostAsync("198.51.100.1:9090"),
+    "Legacy proxy must remain duplicate after five-day split");
+Directory.Delete(fiveDayRoot, recursive: true);
+string groupedRoot = Path.Combine(Path.GetTempPath(), "h2phone-proxy-grouped-" + Guid.NewGuid().ToString("N"));
+string groupedDirectory = Path.Combine(groupedRoot, "Proxy");
+Directory.CreateDirectory(groupedDirectory);
+string groupedBackup = Path.Combine(groupedDirectory, "proxy-history.txt.migrated");
+string[] groupedHosts = Enumerable.Range(1, 10).Select(index => $"203.0.113.{index}").ToArray();
+await File.WriteAllLinesAsync(groupedBackup, groupedHosts);
+DateTime groupedTime = File.GetLastWriteTime(groupedBackup);
+string groupedFile = Path.Combine(groupedDirectory, $"proxy-history-{groupedTime:yyyy-MM-dd}.json");
+await File.WriteAllTextAsync(groupedFile, JsonSerializer.Serialize(groupedHosts.Select(host =>
+    new ProxyHistoryEntry(host, "", "", "", "", "", new DateTimeOffset(groupedTime)))));
+var groupedHistory = new ProxyHistoryService(new AppStoragePathService(groupedRoot));
+for (int daysAgo = 0; daysAgo < 5; daysAgo++)
+    Check((await groupedHistory.GetByDateAsync(DateOnly.FromDateTime(groupedTime.AddDays(-daysAgo)))).Count == 2,
+        "Previously grouped JSON history must split into five daily files");
+Check(!await groupedHistory.TryAppendNewHostAsync("203.0.113.1:8080"),
+    "Previously grouped host must remain duplicate after splitting");
+Directory.Delete(groupedRoot, recursive: true);
+string correctedRoot = Path.Combine(Path.GetTempPath(), "h2phone-proxy-correct-order-" + Guid.NewGuid().ToString("N"));
+string correctedDirectory = Path.Combine(correctedRoot, "Proxy");
+Directory.CreateDirectory(correctedDirectory);
+string correctedBackup = Path.Combine(correctedDirectory, "proxy-history.txt.migrated");
+string[] correctedHosts = Enumerable.Range(1, 10).Select(index => $"192.0.2.{index}").ToArray();
+await File.WriteAllLinesAsync(correctedBackup, correctedHosts);
+DateOnly correctedLastDate = DateOnly.FromDateTime(File.GetLastWriteTime(correctedBackup));
+for (int day = 0; day < 5; day++)
+{
+    DateOnly fileDate = correctedLastDate.AddDays(day - 4);
+    DateTime localNoon = fileDate.ToDateTime(new TimeOnly(12, 0));
+    var oldRoundRobin = new[] { day, day + 5 }.Select(index =>
+        new ProxyHistoryEntry(correctedHosts[index], "", "Saved ISP", "", "", "", new DateTimeOffset(localNoon)));
+    await File.WriteAllTextAsync(Path.Combine(correctedDirectory, $"proxy-history-{fileDate:yyyy-MM-dd}.json"),
+        JsonSerializer.Serialize(oldRoundRobin));
+}
+await File.WriteAllTextAsync(Path.Combine(correctedDirectory, "proxy-history.txt.split-5-days"), "");
+var correctedHistory = new ProxyHistoryService(new AppStoragePathService(correctedRoot));
+Check((await correctedHistory.GetByDateAsync(correctedLastDate.AddDays(-4))).Select(entry => entry.Ip)
+        .SequenceEqual(["192.0.2.1", "192.0.2.2"]) &&
+    (await correctedHistory.GetByDateAsync(correctedLastDate)).Select(entry => entry.Ip)
+        .SequenceEqual(["192.0.2.9", "192.0.2.10"]),
+    "Already split files must be renamed to chronological dates");
+Check((await correctedHistory.GetByDateAsync(correctedLastDate)).All(entry => entry.Isp == "Saved ISP"),
+    "Correcting file dates must preserve existing enrichment");
+Directory.Delete(correctedRoot, recursive: true);
 var deviceRelays = new List<AuthenticatedProxyRelay>();
 try
 {

@@ -13,6 +13,7 @@ export const apiTagTypes = [
   'ProviderConfig',
   'ProviderBalances',
   'LinkQuota',
+  'ProxyHistory',
 ] as const
 
 export const baseApi = createApi({

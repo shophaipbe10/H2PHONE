@@ -8,7 +8,7 @@ export default function GmailConfigTab({ onReorder }: { onReorder: (type: Provid
     <div className="flex flex-col gap-4">
       <ProviderList
         title="Danh sách nhà cung cấp Gmail"
-        description="Mỗi provider Gmail có API key, retry và điều kiện đổi provider riêng. Key vẫn dùng chung cho toàn batch."
+        description="Mỗi nhà cung cấp Gmail có khóa API, số lần thử lại và điều kiện chuyển riêng. Khóa được dùng chung cho cả lượt chạy."
         type="gmail"
         onReorder={onReorder}
       />

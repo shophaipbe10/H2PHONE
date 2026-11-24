@@ -25,6 +25,7 @@ type Props = {
   disabledActions?: DeviceMirrorActionKey[]
   screenPowerOff?: boolean
   leftOffset?: number
+  placement?: 'left' | 'right'
 }
 
 const actions: Array<{ key: DeviceMirrorActionKey; icon: React.ReactNode; label: string; danger?: boolean }> = [
@@ -51,6 +52,7 @@ export default function DeviceActionPanel({
   disabledActions = [],
   screenPowerOff = false,
   leftOffset,
+  placement = 'right',
 }: Props) {
   const [search, setSearch] = useState('')
   const visibleActions = useMemo(() => {
@@ -60,8 +62,8 @@ export default function DeviceActionPanel({
 
   return (
     <aside
-      className="absolute left-[calc(100%+14px)] top-1/2 z-50 flex max-h-[min(640px,80vh)] w-[190px] -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-[#AAD6FF] bg-white shadow-[0_12px_30px_rgba(37,99,235,0.24)]"
-      style={leftOffset === undefined ? undefined : { left: leftOffset }}
+      className={`absolute top-1/2 z-50 flex max-h-[min(640px,80vh)] w-[190px] -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-[#AAD6FF] bg-white shadow-[0_12px_30px_rgba(37,99,235,0.24)] ${placement === 'left' ? 'right-[calc(100%+14px)]' : 'left-[calc(100%+14px)]'}`}
+      style={placement === 'right' && leftOffset !== undefined ? { left: leftOffset } : undefined}
     >
       <div className="flex items-center justify-between gap-2 border-b border-[#AAD6FF] bg-blue-50 px-3 py-2 text-[var(--theme-primary)]">
         <strong className="min-w-0 truncate text-sm">{deviceName}</strong>

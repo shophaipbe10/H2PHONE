@@ -28,7 +28,15 @@ export function ProxyProviderFields({ fieldName }: ProviderFieldProps) {
     <>
       <ConfigSection title="API Proxy">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-[140px_1fr_1fr]">
-          <FloatingField name={[fieldName, 'getProxyMethod']} watchName={['proxy', 'providers', fieldName, 'getProxyMethod']} label="Method" type="select" options={HTTP_METHOD_OPTIONS} required style={STYLES.DEFAULT} />
+          <FloatingField
+            name={[fieldName, 'getProxyMethod']}
+            watchName={['proxy', 'providers', fieldName, 'getProxyMethod']}
+            label="Phương thức"
+            type="select"
+            options={HTTP_METHOD_OPTIONS}
+            required
+            style={STYLES.DEFAULT}
+          />
           <FloatingField
             name={[fieldName, 'getProxyUrl']}
             watchName={['proxy', 'providers', fieldName, 'getProxyUrl']}
@@ -39,7 +47,7 @@ export function ProxyProviderFields({ fieldName }: ProviderFieldProps) {
           <FloatingField
             name={[fieldName, 'proxyResponsePath']}
             watchName={['proxy', 'providers', fieldName, 'proxyResponsePath']}
-            label="Proxy response path"
+            label="Đường dẫn dữ liệu proxy"
             style={STYLES.DEFAULT}
           />
         </div>
@@ -50,9 +58,9 @@ export function ProxyProviderFields({ fieldName }: ProviderFieldProps) {
         providerType="proxy"
         fieldName={fieldName}
         retryName="getProxyRetryPerProvider"
-        retryLabel="Retry lấy proxy"
+        retryLabel="Số lần thử lại khi lấy proxy"
         delayName="getProxyDelaySeconds"
-        delayLabel="Delay lấy proxy seconds"
+        delayLabel="Thời gian chờ lấy proxy (giây)"
       />
     </>
   )
@@ -63,24 +71,32 @@ export function GmailProviderFields({ fieldName }: ProviderFieldProps) {
     <>
       <ConfigSection title="API tài khoản Gmail">
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[140px_1fr_1fr_1fr]">
-          <FloatingField name={[fieldName, 'getAccountMethod']} watchName={['gmail', 'providers', fieldName, 'getAccountMethod']} label="Method" type="select" options={HTTP_METHOD_OPTIONS} required style={STYLES.DEFAULT} />
+          <FloatingField
+            name={[fieldName, 'getAccountMethod']}
+            watchName={['gmail', 'providers', fieldName, 'getAccountMethod']}
+            label="Phương thức"
+            type="select"
+            options={HTTP_METHOD_OPTIONS}
+            required
+            style={STYLES.DEFAULT}
+          />
           <FloatingField
             name={[fieldName, 'getAccountUrl']}
             watchName={['gmail', 'providers', fieldName, 'getAccountUrl']}
-            label="API lấy Gmail/account"
+            label="API lấy tài khoản Gmail"
             required
             style={STYLES.DEFAULT}
           />
           <FloatingField
             name={[fieldName, 'accountResponsePath']}
             watchName={['gmail', 'providers', fieldName, 'accountResponsePath']}
-            label="Email response path"
+            label="Đường dẫn dữ liệu email"
             style={STYLES.DEFAULT}
           />
           <FloatingField
             name={[fieldName, 'getAccountRequestIdResponsePath']}
             watchName={['gmail', 'providers', fieldName, 'getAccountRequestIdResponsePath']}
-            label="Request ID path"
+            label="Đường dẫn mã yêu cầu"
             style={STYLES.DEFAULT}
           />
         </div>
@@ -89,18 +105,26 @@ export function GmailProviderFields({ fieldName }: ProviderFieldProps) {
 
       <ConfigSection title="API OTP Gmail">
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[140px_1fr_1fr]">
-          <FloatingField name={[fieldName, 'getOtpMethod']} watchName={['gmail', 'providers', fieldName, 'getOtpMethod']} label="Method" type="select" options={HTTP_METHOD_OPTIONS} required style={STYLES.DEFAULT} />
+          <FloatingField
+            name={[fieldName, 'getOtpMethod']}
+            watchName={['gmail', 'providers', fieldName, 'getOtpMethod']}
+            label="Phương thức"
+            type="select"
+            options={HTTP_METHOD_OPTIONS}
+            required
+            style={STYLES.DEFAULT}
+          />
           <FloatingField
             name={[fieldName, 'getOtpUrl']}
             watchName={['gmail', 'providers', fieldName, 'getOtpUrl']}
-            label="API lấy OTP / code Gmail"
+            label="API lấy mã OTP Gmail"
             required
             style={STYLES.DEFAULT}
           />
           <FloatingField
             name={[fieldName, 'otpResponsePath']}
             watchName={['gmail', 'providers', fieldName, 'otpResponsePath']}
-            label="OTP response path"
+            label="Đường dẫn dữ liệu OTP"
             style={STYLES.DEFAULT}
           />
         </div>
@@ -111,17 +135,17 @@ export function GmailProviderFields({ fieldName }: ProviderFieldProps) {
         providerType="gmail"
         fieldName={fieldName}
         retryName="getAccountRetryPerProvider"
-        retryLabel="Retry lấy Gmail/account"
+        retryLabel="Số lần thử lại khi lấy tài khoản Gmail"
         delayName="getAccountDelaySeconds"
-        delayLabel="Delay lấy Gmail seconds"
+        delayLabel="Thời gian chờ lấy Gmail (giây)"
       />
       <RetryFields
         providerType="gmail"
         fieldName={fieldName}
         retryName="getOtpRetryPerProvider"
-        retryLabel="Retry lấy OTP"
+        retryLabel="Số lần thử lại khi lấy OTP"
         delayName="getOtpDelaySeconds"
-        delayLabel="Delay lấy OTP seconds"
+        delayLabel="Thời gian chờ lấy OTP (giây)"
       />
     </>
   )
@@ -132,7 +156,15 @@ export function PhoneProviderFields({ fieldName }: ProviderFieldProps) {
     <>
       <ConfigSection title="API số điện thoại">
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[140px_1fr_1fr_1fr]">
-          <FloatingField name={[fieldName, 'getPhoneMethod']} watchName={['phone', 'providers', fieldName, 'getPhoneMethod']} label="Method" type="select" options={HTTP_METHOD_OPTIONS} required style={STYLES.DEFAULT} />
+          <FloatingField
+            name={[fieldName, 'getPhoneMethod']}
+            watchName={['phone', 'providers', fieldName, 'getPhoneMethod']}
+            label="Phương thức"
+            type="select"
+            options={HTTP_METHOD_OPTIONS}
+            required
+            style={STYLES.DEFAULT}
+          />
           <FloatingField
             name={[fieldName, 'getPhoneUrl']}
             watchName={['phone', 'providers', fieldName, 'getPhoneUrl']}
@@ -143,13 +175,13 @@ export function PhoneProviderFields({ fieldName }: ProviderFieldProps) {
           <FloatingField
             name={[fieldName, 'phoneResponsePath']}
             watchName={['phone', 'providers', fieldName, 'phoneResponsePath']}
-            label="Phone response path"
+            label="Đường dẫn dữ liệu số điện thoại"
             style={STYLES.DEFAULT}
           />
           <FloatingField
             name={[fieldName, 'getPhoneRequestIdResponsePath']}
             watchName={['phone', 'providers', fieldName, 'getPhoneRequestIdResponsePath']}
-            label="Request ID path"
+            label="Đường dẫn mã yêu cầu"
             style={STYLES.DEFAULT}
           />
         </div>
@@ -158,18 +190,26 @@ export function PhoneProviderFields({ fieldName }: ProviderFieldProps) {
 
       <ConfigSection title="API OTP / SMS">
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[140px_1fr_1fr]">
-          <FloatingField name={[fieldName, 'getOtpMethod']} watchName={['phone', 'providers', fieldName, 'getOtpMethod']} label="Method" type="select" options={HTTP_METHOD_OPTIONS} required style={STYLES.DEFAULT} />
+          <FloatingField
+            name={[fieldName, 'getOtpMethod']}
+            watchName={['phone', 'providers', fieldName, 'getOtpMethod']}
+            label="Phương thức"
+            type="select"
+            options={HTTP_METHOD_OPTIONS}
+            required
+            style={STYLES.DEFAULT}
+          />
           <FloatingField
             name={[fieldName, 'getOtpUrl']}
             watchName={['phone', 'providers', fieldName, 'getOtpUrl']}
-            label="API lấy OTP / code SMS"
+            label="API lấy mã OTP SMS"
             required
             style={STYLES.DEFAULT}
           />
           <FloatingField
             name={[fieldName, 'otpResponsePath']}
             watchName={['phone', 'providers', fieldName, 'otpResponsePath']}
-            label="OTP response path"
+            label="Đường dẫn dữ liệu OTP"
             style={STYLES.DEFAULT}
           />
         </div>
@@ -180,17 +220,17 @@ export function PhoneProviderFields({ fieldName }: ProviderFieldProps) {
         providerType="phone"
         fieldName={fieldName}
         retryName="getPhoneRetryPerProvider"
-        retryLabel="Retry lấy số"
+        retryLabel="Số lần thử lại khi lấy số"
         delayName="getPhoneDelaySeconds"
-        delayLabel="Delay lấy số seconds"
+        delayLabel="Thời gian chờ lấy số (giây)"
       />
       <RetryFields
         providerType="phone"
         fieldName={fieldName}
         retryName="getOtpRetryPerProvider"
-        retryLabel="Retry lấy OTP"
+        retryLabel="Số lần thử lại khi lấy OTP"
         delayName="getOtpDelaySeconds"
-        delayLabel="Delay lấy OTP seconds"
+        delayLabel="Thời gian chờ lấy OTP (giây)"
       />
     </>
   )
@@ -203,7 +243,7 @@ export function ProviderGetMeFields({ providerType, fieldName }: ProviderFieldPr
     <ConfigSection title="API kiểm tra số dư">
       <Form.Item
         name={[fieldName, 'balanceEnabled']}
-        label={<span className="font-semibold text-[var(--text-primary)]">Hiển thị số dư trên Sidebar</span>}
+        label={<span className="font-semibold text-[var(--text-primary)]">Hiển thị số dư trên thanh bên</span>}
         valuePropName="checked"
         className="!mb-0"
       >
@@ -216,7 +256,7 @@ export function ProviderGetMeFields({ providerType, fieldName }: ProviderFieldPr
             <FloatingField
               name={[fieldName, 'getBalanceMethod']}
               watchName={[providerType, 'providers', fieldName, 'getBalanceMethod']}
-              label="Method"
+              label="Phương thức"
               type="select"
               options={HTTP_METHOD_OPTIONS}
               required
@@ -232,7 +272,7 @@ export function ProviderGetMeFields({ providerType, fieldName }: ProviderFieldPr
             <FloatingField
               name={[fieldName, 'balanceResponsePath']}
               watchName={[providerType, 'providers', fieldName, 'balanceResponsePath']}
-              label="Balance response path"
+              label="Đường dẫn dữ liệu số dư"
               style={STYLES.DEFAULT}
             />
             <FloatingField
@@ -247,36 +287,39 @@ export function ProviderGetMeFields({ providerType, fieldName }: ProviderFieldPr
           </div>
 
           <RequestExtraFields providerType={providerType} fieldName={fieldName} prefix="getBalance" />
-
         </div>
       )}
     </ConfigSection>
   )
 }
 
-function RequestExtraFields({ providerType, fieldName, prefix }: ProviderFieldProps & { providerType: ProviderConfigTabKey; prefix: string }) {
+function RequestExtraFields({
+  providerType,
+  fieldName,
+  prefix,
+}: ProviderFieldProps & { providerType: ProviderConfigTabKey; prefix: string }) {
   return (
     <div className="mt-4 grid grid-cols-1 gap-4">
       <FloatingField
         name={[fieldName, `${prefix}BearerToken`]}
         watchName={[providerType, 'providers', fieldName, `${prefix}BearerToken`]}
-        label="Bearer token"
+        label="Mã xác thực Bearer"
         type="password"
         style={STYLES.DEFAULT}
       />
       <FloatingField
         name={[fieldName, `${prefix}Headers`]}
         watchName={[providerType, 'providers', fieldName, `${prefix}Headers`]}
-        label='Headers JSON, vd: {"X-API-Key":"{{apiKey}}"}'
+        label='Tiêu đề yêu cầu (JSON), ví dụ: {"X-API-KEY":"{{apiKey}}"}'
         type="textarea"
-        tabFillValue='{"X-API-Key":"{{apiKey}}"}'
+        tabFillValue='{"X-API-KEY":"{{apiKey}}"}'
         style={STYLES.DEFAULT}
       />
       <div>
         <FloatingField
           name={[fieldName, `${prefix}Body`]}
           watchName={[providerType, 'providers', fieldName, `${prefix}Body`]}
-          label='Body JSON/text, vd: {"service":"{{serviceCode}}"}'
+          label='Nội dung yêu cầu (JSON/văn bản), ví dụ: {"service":"{{serviceCode}}"}'
           type="textarea"
           tabFillValue='{"service":"{{serviceCode}}"}'
           style={STYLES.DEFAULT}
@@ -288,7 +331,7 @@ function RequestExtraFields({ providerType, fieldName, prefix }: ProviderFieldPr
 
 function RetryFields({ providerType, fieldName, retryName, retryLabel, delayName, delayLabel }: RetryFieldsProps) {
   return (
-    <ConfigSection title="Retry và thời gian chờ">
+    <ConfigSection title="Thử lại và thời gian chờ">
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <FloatingField
           name={[fieldName, retryName]}

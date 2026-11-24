@@ -1,0 +1,20 @@
+.proxy-statistics-page .proxy-table .ant-table,
+.proxy-statistics-page .proxy-table .ant-table-placeholder > td {
+  background: #fff !important;
+}
+
+.proxy-statistics-page .proxy-table .ant-table-container {
+  overflow: hidden;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.proxy-statistics-page .proxy-table .ant-table-tbody > tr > td {
+  border-bottom: 1px solid var(--border-default) !important;
+  background: #fff !important;
+  color: var(--text-primary);
+}
+
+.proxy-statistics-page .proxy-table .ant-table-tbody > tr:hover > td {
+  background: var(--bg-hover) !important;
+}

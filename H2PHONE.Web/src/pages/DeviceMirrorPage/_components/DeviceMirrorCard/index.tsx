@@ -1,5 +1,5 @@
 import { message, Spin } from 'antd'
-import { memo, useCallback, useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { IMAGES } from '@/constants/IMAGES'
 import useDeviceMirror from '@/hooks/useDeviceMirror'
 import { useInstallDeviceApkMutation, useRunDeviceCommandMutation } from '@/services/devices.service'
@@ -58,6 +58,8 @@ function DeviceMirrorCard({
   const keyboardInputRef = useRef<HTMLTextAreaElement | null>(null)
   const keyboardValueRef = useRef('')
   const apkInputRef = useRef<HTMLInputElement | null>(null)
+  const cardRef = useRef<HTMLDivElement | null>(null)
+  const [panelPlacement, setPanelPlacement] = useState<'left' | 'right'>('right')
   const initialScreenWakeSentRef = useRef(false)
   const [screenPowerOff, setScreenPowerOff] = useState(false)
   const [screenTurningOn, setScreenTurningOn] = useState(false)
@@ -348,6 +350,19 @@ function DeviceMirrorCard({
   const sourceHeight = streamSize.height || 1600
   const isSideways = rotation % 2 === 1
   const cardWidth = isSideways ? (screenWidth * sourceHeight) / sourceWidth : screenWidth
+  useLayoutEffect(() => {
+    if (!active) return
+    const card = cardRef.current
+    if (!card) return
+    const updatePlacement = () => {
+      const bounds = card.getBoundingClientRect()
+      const containerRight = card.closest('section')?.getBoundingClientRect().right ?? window.innerWidth
+      setPanelPlacement(bounds.left + Math.max(bounds.width, cardWidth + 6) + 14 + 190 > Math.min(containerRight, window.innerWidth) ? 'left' : 'right')
+    }
+    updatePlacement()
+    window.addEventListener('resize', updatePlacement)
+    return () => window.removeEventListener('resize', updatePlacement)
+  }, [active, cardWidth])
   const screenAspectRatio = isSideways ? `${sourceHeight} / ${sourceWidth}` : `${sourceWidth} / ${sourceHeight}`
   const canvasStyle = isSideways
     ? {
@@ -360,7 +375,7 @@ function DeviceMirrorCard({
     : { transform: `rotate(${rotation * 90}deg)` }
 
   return (
-    <div className="relative" style={{ width: screenWidth + 6 }}>
+    <div ref={cardRef} className="relative" style={{ width: screenWidth + 6 }}>
       <article
         className={`relative w-full overflow-hidden rounded-[24px] border-[4px] bg-blue-50 transition-all duration-200 ${active ? 'z-30 border-[var(--theme-primary)] shadow-[0_16px_34px_rgba(37,99,235,0.34)] ring-1 ring-blue-300' : selected ? 'border-blue-600 shadow-[0_10px_26px_rgba(37,99,235,0.32)] ring-4 ring-blue-200' : 'border-[#75BFFF] shadow-[0_6px_16px_rgba(37,99,235,0.22)]'}`}
         style={{ width: cardWidth + 6 }}
@@ -476,6 +491,7 @@ function DeviceMirrorCard({
               ...(mirrorEnabled ? (['delete'] as DeviceMirrorActionKey[]) : []),
             ]}
             screenPowerOff={screenPowerOff}
+            placement={panelPlacement}
             leftOffset={isSideways ? Math.max(14, cardWidth - 204) : undefined}
           />
         </>

@@ -25,7 +25,7 @@ export const createBaseProvider = (name = ''): BaseProvider => ({
   failedCallsBeforeSwitch: 2,
   balanceEnabled: false,
   getBalanceMethod: 'GET',
-  getBalanceUrl: '',
+  getBalanceUrl: '{{baseUrl}}',
   getBalanceBearerToken: '',
   getBalanceHeaders: '',
   getBalanceBody: '',
@@ -35,7 +35,7 @@ export const createBaseProvider = (name = ''): BaseProvider => ({
 
 export const createProxyProvider = (name = '', index = 0): ProxyProvider => ({
   ...createBaseProvider(name),
-  apiKeys: [createProviderApiKey('Key 1')],
+  apiKeys: [createProviderApiKey('Khóa 1')],
   proxyAuthenticationEnabled: false,
   proxyFormat: 'none',
   proxyCustomFormat: '',
@@ -47,7 +47,7 @@ export const createProxyProvider = (name = '', index = 0): ProxyProvider => ({
   getProxyBearerToken: '',
   getProxyHeaders: '',
   getProxyBody: '',
-  getProxyUrl: '',
+  getProxyUrl: '{{baseUrl}}',
   proxyResponsePath: 'data.proxy',
   getProxyRetryPerProvider: 3,
   getProxyDelaySeconds: 3,
@@ -61,12 +61,12 @@ export const createGmailProvider = (name = ''): GmailProvider => ({
   getAccountBearerToken: '',
   getAccountHeaders: '',
   getAccountBody: '',
-  getAccountUrl: '',
+  getAccountUrl: '{{baseUrl}}',
   getOtpMethod: 'GET',
   getOtpBearerToken: '',
   getOtpHeaders: '',
   getOtpBody: '',
-  getOtpUrl: '',
+  getOtpUrl: '{{baseUrl}}',
   accountResponsePath: 'data.email',
   getAccountRequestIdResponsePath: 'data.id',
   otpResponsePath: 'data.code',
@@ -84,12 +84,12 @@ export const createPhoneProvider = (name = ''): PhoneProvider => ({
   getPhoneBearerToken: '',
   getPhoneHeaders: '',
   getPhoneBody: '',
-  getPhoneUrl: '',
+  getPhoneUrl: '{{baseUrl}}',
   getOtpMethod: 'GET',
   getOtpBearerToken: '',
   getOtpHeaders: '',
   getOtpBody: '',
-  getOtpUrl: '',
+  getOtpUrl: '{{baseUrl}}',
   phoneResponsePath: 'data.phone',
   getPhoneRequestIdResponsePath: 'data.id',
   otpResponsePath: 'data.code',
@@ -101,14 +101,14 @@ export const createPhoneProvider = (name = ''): PhoneProvider => ({
 
 export const createProviderByType = (type: ProviderConfigTabKey, index: number) => {
   if (type === 'proxy') {
-    return createProxyProvider(`Proxy Provider ${index + 1}`, index)
+    return createProxyProvider(`Nhà cung cấp proxy ${index + 1}`, index)
   }
 
   if (type === 'gmail') {
-    return createGmailProvider(`Gmail Provider ${index + 1}`)
+    return createGmailProvider(`Nhà cung cấp Gmail ${index + 1}`)
   }
 
-  return createPhoneProvider(`Phone Provider ${index + 1}`)
+  return createPhoneProvider(`Nhà cung cấp số điện thoại ${index + 1}`)
 }
 
 export const createInitialProviderConfig = (): ProviderConfig => ({

@@ -7,8 +7,8 @@ export default function PhoneConfigTab({ onReorder }: { onReorder: (type: Provid
   return (
     <div className="flex flex-col gap-4">
       <ProviderList
-        title="Danh sách nhà cung cấp Phone / OTP"
-        description="Mỗi provider Phone/OTP có service code, API lấy số, API lấy OTP, retry và điều kiện đổi provider riêng."
+        title="Danh sách nhà cung cấp số điện thoại / OTP"
+        description="Mỗi nhà cung cấp có mã dịch vụ, API lấy số, API lấy OTP, số lần thử lại và điều kiện chuyển riêng."
         type="phone"
         onReorder={onReorder}
       />

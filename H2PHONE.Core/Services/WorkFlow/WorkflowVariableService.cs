@@ -168,6 +168,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                 : WorkflowNodeConfigParser.Parse<ProxyNodeConfigWrapper>(node)?.Proxy;
             bool checkDuplicate = proxyConfig?.CheckDuplicate == true &&
                 string.Equals(proxyConfig.Action, "get_and_set", StringComparison.OrdinalIgnoreCase);
+            bool recordHistory = checkDuplicate &&
+                !string.Equals(variables.GetValueOrDefault("runType")?.ToString(), "no_reg", StringComparison.OrdinalIgnoreCase);
             List<ProxyProvider> providers =
                 await _providerConfigService
                     .GetEnabledProxyProvidersAsync();
@@ -236,9 +238,9 @@ namespace H2PHONE.Core.Services.WorkFlow
                                     BandwidthLimitMbps = currentProvider.ProxyBandwidthLimitMbps
                                 };
                             },
-                            checkDuplicate
+                            recordHistory
                                 ? fetched => ValidateFetchedProxyAsync(fetched.Proxy, ProxyHistoryService.Default,
-                                    _workflowCancellationService.GetToken(deviceId))
+                                    _workflowCancellationService.GetToken(deviceId), currentProvider.Name)
                                 : null
                         );
 
@@ -247,9 +249,6 @@ namespace H2PHONE.Core.Services.WorkFlow
                 },
                 (currentProvider, error) => OnProviderFailedAsync(deviceId, "proxy", "proxy", currentProvider, error, providers.Count, variables)
             );
-
-            if (!checkDuplicate)
-                await ProxyHistoryService.Default.AppendAsync(result.Proxy);
 
             variables["proxy"] =
                 result.Proxy;
@@ -287,10 +286,11 @@ namespace H2PHONE.Core.Services.WorkFlow
         internal static async Task ValidateFetchedProxyAsync(
             string proxy,
             ProxyHistoryService history,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default,
+            string providerName = "")
         {
-            if (!await history.TryAppendNewHostAsync(proxy, cancellationToken))
-                throw new InvalidOperationException("Host proxy đã trùng với lần lấy trước trong Proxy/proxy-history.txt");
+            if (!await history.TryAppendNewHostAsync(proxy, providerName, cancellationToken))
+                throw new InvalidOperationException("Host proxy đã trùng với lần lấy trước trong lịch sử proxy");
         }
 
         private async Task GetPhoneAsync(

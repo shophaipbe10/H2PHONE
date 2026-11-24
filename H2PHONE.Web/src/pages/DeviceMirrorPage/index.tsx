@@ -1,5 +1,5 @@
 import { Empty, Form, message } from 'antd'
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import PageSkeleton from '@/components/PageSkeleton'
 import { ROUTES } from '@/constants/routes'
@@ -65,8 +65,6 @@ export default function DeviceMirrorPage() {
   const [activeDevice, setActiveDevice] = useState<string | null>(null)
   const [selectedDevices, setSelectedDevices] = useState<string[]>([])
   const mirrorSectionRef = useRef<HTMLElement | null>(null)
-  const deviceGridRef = useRef<HTMLDivElement | null>(null)
-  const [deviceGridWidth, setDeviceGridWidth] = useState(0)
   const selectionStartRef = useRef<{ x: number; y: number } | null>(null)
   const [selectionRect, setSelectionRect] = useState<{ left: number; top: number; width: number; height: number } | null>(null)
   const [commandDevices, setCommandDevices] = useState<string[]>([])
@@ -76,11 +74,6 @@ export default function DeviceMirrorPage() {
   const [selectedWorkflowId, setSelectedWorkflowId] = useState<string | undefined>()
   const [displaySettings, setDisplaySettings] = useState(defaultDisplaySettings)
   const columnWidth = displaySettings.inactiveWidth + 6
-  const gridColumnCount = Math.max(
-    1,
-    Math.floor((deviceGridWidth + displaySettings.screenGap) / (columnWidth + displaySettings.screenGap)),
-  )
-  const activeRequiredWidth = displaySettings.activeWidth + 6 + 14 + 190
   const isDeviceMirrorRoute = location.pathname === ROUTES.DEVICE_MIRROR
   const requestedStreamOptions = useMemo(
     () => ({ maxSize: displaySettings.inactiveQuality, maxFps: displaySettings.inactiveFps }),
@@ -101,16 +94,6 @@ export default function DeviceMirrorPage() {
     setActiveDevice(active ? serial : null)
   }, [])
 
-  useLayoutEffect(() => {
-    const grid = deviceGridRef.current
-    if (!grid) return
-
-    const updateWidth = () => setDeviceGridWidth(grid.getBoundingClientRect().width)
-    updateWidth()
-    const resizeObserver = new ResizeObserver(updateWidth)
-    resizeObserver.observe(grid)
-    return () => resizeObserver.disconnect()
-  }, [devices.length])
   const handleOpenAdb = useCallback((deviceId: string) => setCommandDevices([deviceId]), [])
   const handleOpenWorkflow = useCallback((deviceId: string) => {
     setWorkflowDeviceIds([deviceId])
@@ -200,17 +183,14 @@ export default function DeviceMirrorPage() {
   const renderDeviceCard = (device: DeviceModelWithRealtime, index: number, position: number, grouped: boolean, groupOrder = 0) => {
     const serial = getDeviceKey(device)
     const deviceName = device.model || device.Model || serial
-    const naturalColumn = position % gridColumnCount
-    const availableWidthOnRight = deviceGridWidth - naturalColumn * (columnWidth + displaySettings.screenGap)
-    const moveActiveToNextRow = !grouped && activeDevice === serial && availableWidthOnRight < activeRequiredWidth
     return (
       <div
         key={serial}
         data-device-mirror-card={serial}
         className={grouped ? 'shrink-0' : undefined}
         style={grouped
-          ? { width: activeDevice === serial ? activeRequiredWidth : columnWidth, order: groupOrder * (devices.length + 1) + position + 1 }
-          : moveActiveToNextRow ? { gridColumnStart: 1 } : undefined}
+          ? { width: activeDevice === serial ? displaySettings.activeWidth + 6 : columnWidth, order: groupOrder * (devices.length + 1) + position + 1 }
+          : undefined}
       >
         <DeviceMirrorCard
           serial={serial}
@@ -287,7 +267,6 @@ export default function DeviceMirrorPage() {
               </div>
             ) : (
               <div
-                ref={deviceGridRef}
                 className={displaySettings.groupByWorkflow
                   ? 'flex w-full flex-wrap content-start items-start'
                   : 'grid content-start justify-start transition-[gap] duration-200'}

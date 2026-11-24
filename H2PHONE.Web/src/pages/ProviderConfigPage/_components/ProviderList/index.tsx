@@ -81,13 +81,13 @@ export default function ProviderList({ title, description, type, onReorder }: Pr
                   add({ ...createProviderByType(type, fields.length), priority: nextPriority })
                 }}
               >
-                Thêm provider
+                Thêm nhà cung cấp
               </ActionButton>
             </div>
 
             {fields.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-[var(--border-default)] p-8 text-center text-sm text-[var(--text-tertiary)]">
-                Chưa có provider nào được cấu hình
+                Chưa có nhà cung cấp nào được cấu hình
               </div>
             ) : (
               <DragDropProvider
@@ -168,7 +168,7 @@ function ProviderFields({ type, fieldName, index, providerName, providerEnabled,
                   event.preventDefault()
                   onMove(event.key === 'ArrowUp' ? -1 : 1)
                 }}
-                aria-label={`Kéo sắp xếp ${providerName || `${type.toUpperCase()} Provider ${index + 1}`}; dùng phím lên hoặc xuống`}
+                aria-label={`Kéo sắp xếp ${providerName || `Nhà cung cấp ${index + 1}`}; dùng phím lên hoặc xuống`}
                 title="Kéo cả thẻ để sắp xếp vị trí"
                 className="flex h-8 w-8 shrink-0 touch-none cursor-grab items-center justify-center rounded-lg text-slate-500 hover:bg-blue-50 hover:text-blue-600 active:cursor-grabbing"
               >
@@ -187,7 +187,7 @@ function ProviderFields({ type, fieldName, index, providerName, providerEnabled,
                     <span className="min-w-0 truncate font-semibold text-[var(--text-primary)]">
                       {getFieldValue([type, 'providers', fieldName, 'name']) ||
                         providerName ||
-                        `${type.toUpperCase()} Provider ${index + 1}`}
+                        `Nhà cung cấp ${index + 1}`}
                     </span>
                   )}
                 </Form.Item>
@@ -206,17 +206,17 @@ function ProviderFields({ type, fieldName, index, providerName, providerEnabled,
                 danger
                 htmlType="button"
                 icon={<DeleteOutlined />}
-                aria-label="Xoá provider"
+                aria-label="Xoá nhà cung cấp"
                 className="!inline-flex !h-8 !w-8 !min-w-8 !items-center !justify-center !p-0 [&_.ant-btn-icon]:!m-0 [&_.ant-btn-icon]:!inline-flex [&_.ant-btn-icon]:!items-center [&_.ant-btn-icon]:!justify-center [&_.ant-btn-icon]:!leading-none"
                 onClick={() =>
                   confirmDelete({
-                    title: 'Xoá provider?',
+                    title: 'Xoá nhà cung cấp?',
                     description: (
                       <>
-                        Provider <strong>“{providerName || `${type.toUpperCase()} Provider ${index + 1}`}”</strong> sẽ bị xoá khỏi cấu hình.
+                        Nhà cung cấp <strong>“{providerName || `Nhà cung cấp ${index + 1}`}”</strong> sẽ bị xoá khỏi cấu hình.
                       </>
                     ),
-                    confirmText: 'Xoá provider',
+                    confirmText: 'Xoá nhà cung cấp',
                     onConfirm: onRemove,
                   })
                 }
@@ -226,21 +226,21 @@ function ProviderFields({ type, fieldName, index, providerName, providerEnabled,
 
           {expanded && (
             <div className="flex flex-col gap-4">
-              <ConfigSection title="Thông tin provider">
+              <ConfigSection title="Thông tin nhà cung cấp">
                 <div
                   className={`grid grid-cols-1 gap-4 md:grid-cols-2 ${type === 'proxy' && proxyFormat === 'custom' ? 'xl:grid-cols-4' : 'xl:grid-cols-3'}`}
                 >
                   <FloatingField
                     name={[fieldName, 'name']}
                     watchName={[type, 'providers', fieldName, 'name']}
-                    label="Tên provider"
+                    label="Tên nhà cung cấp"
                     required
                     style={STYLES.DEFAULT}
                   />
                   <FloatingField
                     name={[fieldName, 'baseUrl']}
                     watchName={[type, 'providers', fieldName, 'baseUrl']}
-                    label="Base URL"
+                    label="Địa chỉ gốc (Base URL)"
                     style={STYLES.DEFAULT}
                   />
 
@@ -301,14 +301,14 @@ function ProviderFields({ type, fieldName, index, providerName, providerEnabled,
                           <FloatingField
                             name={[fieldName, 'proxyUsername']}
                             watchName={['proxy', 'providers', fieldName, 'proxyUsername']}
-                            label="Username proxy"
+                            label="Tên đăng nhập proxy"
                             required
                             style={STYLES.DEFAULT}
                           />
                           <FloatingField
                             name={[fieldName, 'proxyPassword']}
                             watchName={['proxy', 'providers', fieldName, 'proxyPassword']}
-                            label="Password proxy"
+                            label="Mật khẩu proxy"
                             type="password"
                             required
                             style={STYLES.DEFAULT}
@@ -322,7 +322,7 @@ function ProviderFields({ type, fieldName, index, providerName, providerEnabled,
                     <FloatingField
                       name={[fieldName, 'serviceCode']}
                       watchName={[type, 'providers', fieldName, 'serviceCode']}
-                      label="Service code"
+                      label="Mã dịch vụ"
                       style={STYLES.DEFAULT}
                     />
                   )}
@@ -388,10 +388,10 @@ function ProviderFields({ type, fieldName, index, providerName, providerEnabled,
 function ProviderSwitchCondition({ type, fieldName }: { type: ProviderConfigTabKey; fieldName: number }) {
   const form = Form.useFormInstance<ProviderConfig>()
   const enabled = Form.useWatch([type, 'providers', fieldName, 'switchProviderWhenFailed'], form)
-  const apiLabel = type === 'proxy' ? 'API lấy proxy' : type === 'gmail' ? 'API lấy Gmail/account hoặc OTP' : 'API lấy số hoặc OTP'
+  const apiLabel = type === 'proxy' ? 'API lấy proxy' : type === 'gmail' ? 'API lấy tài khoản Gmail hoặc OTP' : 'API lấy số hoặc OTP'
 
   return (
-    <ConfigSection title="Đổi provider khi API lỗi đủ số lần">
+    <ConfigSection title="Đổi nhà cung cấp khi API lỗi đủ số lần">
       <Form.Item name={[fieldName, 'switchProviderWhenFailed']} valuePropName="checked" className="!mb-0">
         <Switch />
       </Form.Item>
@@ -399,7 +399,7 @@ function ProviderSwitchCondition({ type, fieldName }: { type: ProviderConfigTabK
         <FloatingField
           name={[fieldName, 'failedCallsBeforeSwitch']}
           watchName={[type, 'providers', fieldName, 'failedCallsBeforeSwitch']}
-          label={`Số lần ${apiLabel} lỗi liên tiếp để đổi Provider`}
+          label={`Số lần ${apiLabel} lỗi liên tiếp để đổi nhà cung cấp`}
           type="number"
           required
           style={STYLES.DEFAULT}
@@ -429,7 +429,7 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
   }
   const handleRemoveAllKeys = () => {
     form.setFieldValue(['proxy', 'providers', fieldName, 'apiKeys'], [])
-    message.success('Đã xóa toàn bộ API key và gán máy. Nhấn Lưu cấu hình để áp dụng.')
+    message.success('Đã xóa toàn bộ khóa API và gán máy. Nhấn Lưu cấu hình để áp dụng.')
   }
   const handleImportKeys = () => {
     const pastedKeys = keyList
@@ -437,7 +437,7 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
       .map((key) => key.trim())
       .filter(Boolean)
     if (!pastedKeys.length) {
-      message.warning('Vui lòng nhập ít nhất một API key')
+      message.warning('Vui lòng nhập ít nhất một khóa API')
       return
     }
 
@@ -452,21 +452,21 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
     const skippedCount = pastedKeys.length - keys.length
     if (skippedCount > 0) setKeyList(keys.join('\n'))
     if (!keys.length) {
-      message.info(`Đã bỏ ${skippedCount} API key trùng. Không còn key mới để import.`)
+      message.info(`Đã bỏ ${skippedCount} khóa API trùng. Không còn khóa mới để nhập.`)
       return
     }
     const availableDevices = deviceOptions
       .map((option) => option.value)
       .filter((deviceId) => !currentKeys.some((key) => key.deviceId === deviceId))
     if (keys.length > availableDevices.length) {
-      message.warning(`Chỉ còn ${availableDevices.length} thiết bị chưa gán. Cần ${keys.length} thiết bị để import.`)
+      message.warning(`Chỉ còn ${availableDevices.length} thiết bị chưa gán. Cần ${keys.length} thiết bị để nhập khóa.`)
       return
     }
 
     const emptyIndex = currentKeys.findIndex((key) => !key.apiKey.trim() && !key.deviceId)
     const nextKeys = [...currentKeys]
     keys.forEach((apiKey, index) => {
-      const key = { ...createProviderApiKey(`Key ${nextKeys.length + 1}`), apiKey, deviceId: availableDevices[index] }
+      const key = { ...createProviderApiKey(`Khóa ${nextKeys.length + 1}`), apiKey, deviceId: availableDevices[index] }
       if (index === 0 && emptyIndex >= 0) {
         nextKeys[emptyIndex] = { ...key, id: nextKeys[emptyIndex].id, name: nextKeys[emptyIndex].name }
       } else {
@@ -476,16 +476,16 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
     form.setFieldValue(path, nextKeys)
     setKeyList('')
     setImportOpen(false)
-    message.success(`Đã import ${keys.length} API key và gán thiết bị${skippedCount ? `, bỏ ${skippedCount} key trùng` : ''}`)
+    message.success(`Đã nhập ${keys.length} khóa API và gán thiết bị${skippedCount ? `, bỏ ${skippedCount} khóa trùng` : ''}`)
   }
 
   return (
     <>
-      <ConfigSection title="API keys">
+      <ConfigSection title="Danh sách khóa API">
         <div className="flex flex-wrap items-center gap-3">
           {type === 'proxy' && (
             <ActionButton htmlType="button" variant="secondary" onClick={() => setImportOpen(true)}>
-              Import API key
+              Nhập khóa API
             </ActionButton>
           )}
           {type === 'proxy' && (
@@ -496,14 +496,14 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
               disabled={apiKeys.length === 0}
               onClick={() =>
                 confirmDelete({
-                  title: 'Xóa toàn bộ API key?',
-                  description: `Xóa ${apiKeys.length} API key cùng các gán máy trong provider này. Nhấn Lưu cấu hình để áp dụng.`,
+                  title: 'Xóa toàn bộ khóa API?',
+                  description: `Xóa ${apiKeys.length} khóa API cùng các gán máy trong nhà cung cấp này. Nhấn Lưu cấu hình để áp dụng.`,
                   confirmText: 'Xóa toàn bộ',
                   onConfirm: handleRemoveAllKeys,
                 })
               }
             >
-              Xóa toàn bộ key
+              Xóa toàn bộ khóa
             </ActionButton>
           )}
         </div>
@@ -520,7 +520,7 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
                   <FloatingField
                     name={[field.name, 'name']}
                     watchName={[type, 'providers', fieldName, 'apiKeys', field.name, 'name']}
-                    label={`Tên key ${index + 1}`}
+                    label={`Tên khóa ${index + 1}`}
                     required
                     style={STYLES.DEFAULT}
                   />
@@ -528,7 +528,7 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
                   <FloatingField
                     name={[field.name, 'apiKey']}
                     watchName={[type, 'providers', fieldName, 'apiKeys', field.name, 'apiKey']}
-                    label="API Key"
+                    label="Khóa API"
                     type="password"
                     required
                     style={STYLES.DEFAULT}
@@ -555,9 +555,9 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
                     disabled={fields.length === 1}
                     onClick={() =>
                       confirmDelete({
-                        title: 'Xoá API key?',
-                        description: `API key ${index + 1} sẽ bị xoá khỏi provider này.`,
-                        confirmText: 'Xoá API key',
+                        title: 'Xoá khóa API?',
+                        description: `Khóa API ${index + 1} sẽ bị xoá khỏi nhà cung cấp này.`,
+                        confirmText: 'Xoá khóa API',
                         onConfirm: () => handleRemoveKey(field.name, remove),
                       })
                     }
@@ -569,9 +569,9 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
                 htmlType="button"
                 variant="secondary"
                 icon={<PlusOutlined />}
-                onClick={() => add(createProviderApiKey(`Key ${fields.length + 1}`))}
+                onClick={() => add(createProviderApiKey(`Khóa ${fields.length + 1}`))}
               >
-                Thêm key
+                Thêm khóa
               </ActionButton>
             </div>
           )}
@@ -592,12 +592,12 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
                 <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-blue-500 text-xl text-white shadow-lg shadow-blue-100">
                   <ImportOutlined />
                 </div>
-                <h3 className="m-0 min-w-0 text-lg font-bold text-[var(--text-primary)]">Import API key</h3>
+                <h3 className="m-0 min-w-0 text-lg font-bold text-[var(--text-primary)]">Nhập khóa API</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setImportOpen(false)}
-                aria-label="Đóng modal import API key"
+                aria-label="Đóng hộp nhập khóa API"
                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-100 text-blue-700 transition hover:bg-blue-200"
               >
                 <CloseOutlined />
@@ -620,7 +620,7 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
                 disabled={devicesLoading}
                 onClick={handleImportKeys}
               >
-                Import
+                Nhập khóa
               </ActionButton>
             </div>
           }
@@ -634,7 +634,7 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
           <div className="bg-slate-50 px-5 py-5">
             <section className="flex flex-col gap-3 rounded-2xl border border-[#AAD6FF] bg-white p-4 shadow-[0px_4px_4px_0px_#ACC9FF99]">
               <label htmlFor={`proxy-keys-${fieldName}`} className="text-sm font-medium text-[var(--text-secondary)]">
-                Dán danh sách API key, mỗi dòng một key
+                Dán danh sách khóa API, mỗi dòng một khóa
               </label>
               <Input.TextArea
                 id={`proxy-keys-${fieldName}`}
@@ -643,7 +643,7 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
                 rows={8}
                 className="!border-[#A3CCFF]"
               />
-              <p className="m-0 text-sm text-[var(--text-tertiary)]">Mỗi key sẽ tự gán với một thiết bị chưa được gán.</p>
+              <p className="m-0 text-sm text-[var(--text-tertiary)]">Mỗi khóa sẽ tự gán với một thiết bị chưa được gán.</p>
             </section>
           </div>
         </Modal>
@@ -654,11 +654,11 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
 
 function SingleProviderApiKey({ type, fieldName }: { type: ProviderConfigTabKey; fieldName: number }) {
   return (
-    <ConfigSection title="API key">
+    <ConfigSection title="Khóa API">
       <FloatingField
         name={[fieldName, 'apiKey']}
         watchName={[type, 'providers', fieldName, 'apiKey']}
-        label="API Key"
+        label="Khóa API"
         type="password"
         required
         style={STYLES.DEFAULT}
