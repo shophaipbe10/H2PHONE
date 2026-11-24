@@ -31,6 +31,8 @@ type Props = {
   onDelete: () => void
 }
 
+const activeStreamOptions: DeviceMirrorStreamOptions = { maxSize: 1080, maxFps: 30 }
+
 function DeviceMirrorCard({
   serial,
   deviceName,
@@ -66,7 +68,11 @@ function DeviceMirrorCard({
   const [rotation, setRotation] = useState<0 | 1 | 2 | 3>(0)
   const realtimeStatus = deviceStatus?.trim().toLowerCase()
   const mirrorEnabled = realtimeStatus ? realtimeStatus === 'online' : deviceStatusCode === 0
-  const { canvasRef, streamSize, controlSize, state, retry } = useDeviceMirror(serial, streamOptions, mirrorEnabled)
+  const { canvasRef, streamSize, controlSize, state, retry } = useDeviceMirror(
+    serial,
+    active ? activeStreamOptions : streamOptions,
+    mirrorEnabled,
+  )
   const [runCommand] = useRunDeviceCommandMutation()
   const [installApk, { isLoading: isInstallingApk }] = useInstallDeviceApkMutation()
 

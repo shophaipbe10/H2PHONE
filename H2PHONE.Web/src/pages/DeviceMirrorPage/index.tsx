@@ -5,7 +5,12 @@ import PageSkeleton from '@/components/PageSkeleton'
 import { ROUTES } from '@/constants/routes'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useDeleteOfflineDeviceMutation, useGetDevicesQuery } from '@/services/devices.service'
-import { useGetRunningWorkflowDetailsQuery, useGetWorkflowFoldersQuery, useGetWorkflowsQuery, useRunWorkflowMutation } from '@/services/workFlow.service'
+import {
+  useGetRunningWorkflowDetailsQuery,
+  useGetWorkflowFoldersQuery,
+  useGetWorkflowsQuery,
+  useRunWorkflowMutation,
+} from '@/services/workFlow.service'
 import { useDeleteConfirmAction } from '@/hooks/useDeleteConfirmAction'
 import { notiError } from '@/utils/notiError'
 import { getGroupedWorkflowOptions } from '@/utils/workflowOptions'
@@ -23,8 +28,8 @@ import DeviceMirrorCard from './_components/DeviceMirrorCard'
 const defaultDisplaySettings: DeviceMirrorDisplaySettings = {
   activeWidth: 360,
   inactiveWidth: 240,
-  inactiveQuality: 1080,
-  inactiveFps: 30,
+  inactiveQuality: 720,
+  inactiveFps: 15,
   deviceLabelOpacity: 1,
   deviceLabelColor: '#38BDF8',
   deviceCodeVisible: true,
@@ -41,7 +46,10 @@ export default function DeviceMirrorPage() {
   const workflowRunBodyRef = useRef<HTMLDivElement | null>(null)
   const location = useLocation()
   const { data: devices = [], isLoading } = useGetDevicesQuery()
-  const { data: runningWorkflows = [] } = useGetRunningWorkflowDetailsQuery(undefined, { pollingInterval: 2000, skipPollingIfUnfocused: true })
+  const { data: runningWorkflows = [] } = useGetRunningWorkflowDetailsQuery(undefined, {
+    pollingInterval: 2000,
+    skipPollingIfUnfocused: true,
+  })
   const runningCodes = useMemo(
     () => Object.fromEntries(runningWorkflows.map((item) => [item.deviceId.toLowerCase(), item.currentCode?.trim() || ''])),
     [runningWorkflows],
@@ -57,7 +65,7 @@ export default function DeviceMirrorPage() {
       groups.get(key)!.entries.push({ device, index })
     })
     return [...groups.entries()]
-      .sort(([first], [second]) => first === 'idle' ? 1 : second === 'idle' ? -1 : 0)
+      .sort(([first], [second]) => (first === 'idle' ? 1 : second === 'idle' ? -1 : 0))
       .map(([key, group]) => ({ key, ...group }))
   }, [devices, runningWorkflows])
   const [deleteOfflineDevice] = useDeleteOfflineDeviceMutation()
@@ -85,21 +93,21 @@ export default function DeviceMirrorPage() {
   const { data: folders = [], isLoading: isLoadingFolders } = useGetWorkflowFoldersQuery(undefined, { skip: !workflowModalOpen })
   const [runWorkflow] = useRunWorkflowMutation()
   const isRunningSelectedWorkflow = workflowDeviceIds.some((deviceId) => runningWorkflowDeviceIds.includes(deviceId))
-  const workflowOptions = useMemo(
-    () => getGroupedWorkflowOptions(workflows, folders, true),
-    [workflows, folders],
-  )
+  const workflowOptions = useMemo(() => getGroupedWorkflowOptions(workflows, folders, true), [workflows, folders])
   const isAutoLoginWorkflow = checkAutoLoginWorkflow(selectedWorkflowId, workflows)
   const handleActiveChange = useCallback((serial: string, active: boolean) => {
     setActiveDevice(active ? serial : null)
   }, [])
 
   const handleOpenAdb = useCallback((deviceId: string) => setCommandDevices([deviceId]), [])
-  const handleOpenWorkflow = useCallback((deviceId: string) => {
-    setWorkflowDeviceIds([deviceId])
-    setSelectedWorkflowId(undefined)
-    workflowForm.resetFields()
-  }, [workflowForm])
+  const handleOpenWorkflow = useCallback(
+    (deviceId: string) => {
+      setWorkflowDeviceIds([deviceId])
+      setSelectedWorkflowId(undefined)
+      workflowForm.resetFields()
+    },
+    [workflowForm],
+  )
   const handleCloseWorkflow = useCallback(() => {
     setWorkflowDeviceIds([])
     setSelectedWorkflowId(undefined)
@@ -158,27 +166,35 @@ export default function DeviceMirrorPage() {
     const selected = Array.from(section.querySelectorAll<HTMLElement>('[data-device-mirror-card]'))
       .filter((card) => {
         const bounds = card.getBoundingClientRect()
-        return bounds.left < selectionBounds.right && bounds.right > selectionBounds.left && bounds.top < selectionBounds.bottom && bounds.bottom > selectionBounds.top
+        return (
+          bounds.left < selectionBounds.right &&
+          bounds.right > selectionBounds.left &&
+          bounds.top < selectionBounds.bottom &&
+          bounds.bottom > selectionBounds.top
+        )
       })
       .map((card) => card.dataset.deviceMirrorCard as string)
     setSelectedDevices(selected)
   }, [])
-  const handleDeleteOfflineDevice = useCallback((deviceId: string, deviceName: string) => {
-    confirmDelete({
-      title: 'Xoá thiết bị offline?',
-      description: `Thiết bị ${deviceName} sẽ bị xoá khỏi danh sách. Nếu kết nối lại, thiết bị sẽ tự động được thêm lại.`,
-      confirmText: 'Xoá thiết bị',
-      onConfirm: async () => {
-        try {
-          await deleteOfflineDevice(deviceId).unwrap()
-          message.success('Đã xoá thiết bị offline')
-        } catch (error) {
-          notiError(error, 'Không thể xoá thiết bị')
-          return false
-        }
-      },
-    })
-  }, [confirmDelete, deleteOfflineDevice])
+  const handleDeleteOfflineDevice = useCallback(
+    (deviceId: string, deviceName: string) => {
+      confirmDelete({
+        title: 'Xoá thiết bị offline?',
+        description: `Thiết bị ${deviceName} sẽ bị xoá khỏi danh sách. Nếu kết nối lại, thiết bị sẽ tự động được thêm lại.`,
+        confirmText: 'Xoá thiết bị',
+        onConfirm: async () => {
+          try {
+            await deleteOfflineDevice(deviceId).unwrap()
+            message.success('Đã xoá thiết bị offline')
+          } catch (error) {
+            notiError(error, 'Không thể xoá thiết bị')
+            return false
+          }
+        },
+      })
+    },
+    [confirmDelete, deleteOfflineDevice],
+  )
 
   const renderDeviceCard = (device: DeviceModelWithRealtime, index: number, position: number, grouped: boolean, groupOrder = 0) => {
     const serial = getDeviceKey(device)
@@ -188,9 +204,14 @@ export default function DeviceMirrorPage() {
         key={serial}
         data-device-mirror-card={serial}
         className={grouped ? 'shrink-0' : undefined}
-        style={grouped
-          ? { width: activeDevice === serial ? displaySettings.activeWidth + 6 : columnWidth, order: groupOrder * (devices.length + 1) + position + 1 }
-          : undefined}
+        style={
+          grouped
+            ? {
+                width: activeDevice === serial ? displaySettings.activeWidth + 6 : columnWidth,
+                order: groupOrder * (devices.length + 1) + position + 1,
+              }
+            : undefined
+        }
       >
         <DeviceMirrorCard
           serial={serial}
@@ -222,7 +243,10 @@ export default function DeviceMirrorPage() {
       {isLoading ? (
         <PageSkeleton />
       ) : (
-        <section ref={mirrorSectionRef} className="relative h-[calc(100dvh-104px)] min-h-[680px] overflow-hidden rounded-2xl border border-[#AAD6FF] bg-white shadow-[0px_4px_4px_0px_#ACC9FF99]">
+        <section
+          ref={mirrorSectionRef}
+          className="relative h-[calc(100dvh-104px)] min-h-[680px] overflow-hidden rounded-2xl border border-[#AAD6FF] bg-white shadow-[0px_4px_4px_0px_#ACC9FF99]"
+        >
           {isDeviceMirrorRoute && (
             <div className="absolute right-4 top-4 z-[60]">
               <DeviceMirrorControlCenter
@@ -267,20 +291,28 @@ export default function DeviceMirrorPage() {
               </div>
             ) : (
               <div
-                className={displaySettings.groupByWorkflow
-                  ? 'flex w-full flex-wrap content-start items-start'
-                  : 'grid content-start justify-start transition-[gap] duration-200'}
-                style={displaySettings.groupByWorkflow
-                  ? { gap: displaySettings.screenGap }
-                  : { gap: displaySettings.screenGap, gridTemplateColumns: `repeat(auto-fill, ${columnWidth}px)` }}
+                className={
+                  displaySettings.groupByWorkflow
+                    ? 'flex w-full flex-wrap content-start items-start'
+                    : 'grid content-start justify-start transition-[gap] duration-200'
+                }
+                style={
+                  displaySettings.groupByWorkflow
+                    ? { gap: displaySettings.screenGap }
+                    : { gap: displaySettings.screenGap, gridTemplateColumns: `repeat(auto-fill, ${columnWidth}px)` }
+                }
               >
                 {displaySettings.groupByWorkflow
                   ? workflowGroups.flatMap((group, groupIndex) => [
-                      <div key={`group-${group.key}`} style={{ order: groupIndex * (devices.length + 1) }} className="flex w-full items-center gap-2 border-b border-[#93C5FD] pb-2 text-sm font-semibold text-[var(--text-secondary)]">
-                          <span className="break-all">{group.name}</span>
-                          <span className="rounded-full border border-[#AAD6FF] bg-blue-50 px-2 py-0.5 text-xs text-blue-700">
-                            {group.entries.length} thiết bị
-                          </span>
+                      <div
+                        key={`group-${group.key}`}
+                        style={{ order: groupIndex * (devices.length + 1) }}
+                        className="flex w-full items-center gap-2 border-b border-[#93C5FD] pb-2 text-sm font-semibold text-[var(--text-secondary)]"
+                      >
+                        <span className="break-all">{group.name}</span>
+                        <span className="rounded-full border border-[#AAD6FF] bg-blue-50 px-2 py-0.5 text-xs text-blue-700">
+                          {group.entries.length} thiết bị
+                        </span>
                       </div>,
                       ...group.entries.map(({ device, index }, position) => renderDeviceCard(device, index, position, true, groupIndex)),
                     ])
@@ -289,10 +321,7 @@ export default function DeviceMirrorPage() {
             )}
           </div>
           {selectionRect && (
-            <div
-              className="pointer-events-none absolute z-50 border-2 border-blue-500 bg-blue-400/20"
-              style={selectionRect}
-            />
+            <div className="pointer-events-none absolute z-50 border-2 border-blue-500 bg-blue-400/20" style={selectionRect} />
           )}
         </section>
       )}
