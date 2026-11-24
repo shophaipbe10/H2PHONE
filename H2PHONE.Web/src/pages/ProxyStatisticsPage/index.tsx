@@ -196,14 +196,14 @@ export default function ProxyStatisticsPage() {
       ) : (
         <>
           <section className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 xl:grid-cols-4">
-            <StatisticCard label="Lượt lấy proxy" value={filteredData.length} tone="blue" badge="Proxy" />
+            <StatisticCard label="Tổng Proxy" value={filteredData.length} tone="blue" badge="Proxy" />
             <StatisticCard label="Nhà cung cấp" value={providerCount} tone="violet" badge="Provider" />
-            <StatisticCard label="Số ISP" value={ispCount} tone="cyan" badge="ISP" />
-            <StatisticCard label="Số tỉnh/thành" value={provinceCount} tone="emerald" badge="Tỉnh/thành" />
+            <StatisticCard label="Nhà mạng" value={ispCount} tone="cyan" badge="ISP" />
+            <StatisticCard label="Số tỉnh/thành" value={provinceCount} tone="emerald" badge="Province" />
           </section>
           {ispStats.length > 0 && (
             <section className="flex flex-col gap-4">
-              <h3 className="m-0 text-base font-bold text-[var(--text-primary)]">Số proxy theo ISP</h3>
+              <h3 className="m-0 text-base font-bold text-[var(--text-primary)]">Số proxy theo ISP (nhà mạng)</h3>
               <div className="grid w-full grid-cols-1 gap-4 min-[420px]:grid-cols-[repeat(auto-fit,minmax(320px,1fr))]">
                 {ispStats.map(({ name, count }) => (
                   <StatisticCard
