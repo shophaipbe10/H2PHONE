@@ -1,8 +1,9 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
 using System.Collections.Concurrent;
 using H2PHONE.Core.Services.Files;
+using H2PHONE.Core.Models.ProviderConfig;
+using H2PHONE.Core.Services.ProviderConfig;
 using H2PHONE.Core.Enums;
 
 namespace H2PHONE.Core.Services.Proxy;
@@ -16,6 +17,7 @@ public sealed class ProxyHistoryService
 {
     public static ProxyHistoryService Default { get; } = new(AppStoragePathService.Default);
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(8) };
+    private static readonly ProviderConfigSqliteService ConfigStore = new();
     private readonly string _directory;
     private readonly string _legacyPath;
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -100,7 +102,7 @@ public sealed class ProxyHistoryService
             if (entries.Count == 0) return;
             for (int index = 0; index < entries.Count; index++)
                 if (string.IsNullOrWhiteSpace(entries[index].Isp) ||
-                    string.IsNullOrWhiteSpace(entries[index].Country))
+                    (string.IsNullOrWhiteSpace(entries[index].City) && string.IsNullOrWhiteSpace(entries[index].Country)))
                     entries[index] = entries[index] with { GeoLookupAttempted = false };
             await SaveFileAsync(path, entries, cancellationToken);
         }
@@ -277,9 +279,8 @@ public sealed class ProxyHistoryService
                         entries[index] = entry with
                         {
                             Isp = geo?.Isp ?? entry.Isp,
-                            City = geo?.City ?? entry.City,
-                            Region = geo?.RegionName ?? entry.Region,
-                            Country = geo?.Country ?? entry.Country,
+                            City = geo?.Location ?? entry.City,
+                            Region = geo?.Province ?? entry.Region,
                             GeoLookupAttempted = true
                         };
                     }
@@ -301,21 +302,66 @@ public sealed class ProxyHistoryService
         var geo = await LookupGeoAsync(host, token);
         return geo is null ? entry : entry with
         {
-            Isp = geo.Isp ?? "", City = geo.City ?? "", Region = geo.RegionName ?? "", Country = geo.Country ?? ""
+            Isp = geo.Isp ?? "", City = geo.Location ?? "", Region = geo.Province ?? ""
         };
     }
 
     private static async Task<GeoResponse?> LookupGeoAsync(string host, CancellationToken token)
     {
         if (!ShouldLookup(host)) return null;
+        IpLookupSettings settings;
+        try { settings = (await ConfigStore.GetProviderConfigAsync()).IpLookup ?? new(); }
+        catch { return null; }
+        IpLookupProvider? activeProvider = (settings.Providers ?? [])
+            .Where(item => item.Enabled).OrderBy(item => item.Priority).FirstOrDefault();
+        IpLookupProvider provider = activeProvider ?? new IpLookupProvider
+        {
+            Name = "IP-API Pro",
+            BaseUrl = string.Empty,
+            Url = Constants.URL_CHECK_PROXY.URL_CHECK_BY_IP
+                .Replace("http://", "https://", StringComparison.OrdinalIgnoreCase)
+                .Replace("{0}", "{{host}}", StringComparison.Ordinal) + "&fields=status,isp,city,regionName,country",
+            Method = "GET",
+            Body = string.Empty,
+            IspPath = "isp",
+            LocationPaths = "city\nregionName\ncountry"
+        };
         try
         {
-            string url = string.Format(Constants.URL_CHECK_PROXY.URL_CHECK_BY_IP, Uri.EscapeDataString(host))
-                .Replace("http://", "https://", StringComparison.Ordinal) + "&fields=status,isp,city,regionName,country";
-            using var response = await Http.GetAsync(url, token);
+            string url = provider.Url
+                .Replace("{{baseUrl}}", provider.BaseUrl.TrimEnd('/'), StringComparison.OrdinalIgnoreCase)
+                .Replace("{{host}}", Uri.EscapeDataString(host), StringComparison.OrdinalIgnoreCase);
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps) return null;
+            using var request = new HttpRequestMessage(
+                string.Equals(provider.Method, "POST", StringComparison.OrdinalIgnoreCase) ? HttpMethod.Post : HttpMethod.Get, uri);
+            string Expand(string value) => value
+                .Replace("{{baseUrl}}", provider.BaseUrl.TrimEnd('/'), StringComparison.OrdinalIgnoreCase)
+                .Replace("{{host}}", host, StringComparison.OrdinalIgnoreCase);
+            if (!string.IsNullOrWhiteSpace(provider.BearerToken))
+                request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", Expand(provider.BearerToken));
+            if (request.Method == HttpMethod.Post)
+                request.Content = new StringContent(Expand(provider.Body),
+                    System.Text.Encoding.UTF8, "application/json");
+            if (!string.IsNullOrWhiteSpace(provider.Headers))
+            {
+                var headers = JsonSerializer.Deserialize<Dictionary<string, string>>(Expand(provider.Headers));
+                if (headers is not null)
+                    foreach (var (name, value) in headers)
+                        if (!request.Headers.TryAddWithoutValidation(name, value))
+                            request.Content?.Headers.TryAddWithoutValidation(name, value);
+            }
+            using var response = await Http.SendAsync(request, token);
             if (!response.IsSuccessStatusCode) return null;
-            var geo = await response.Content.ReadFromJsonAsync<GeoResponse>(new JsonSerializerOptions(JsonSerializerDefaults.Web), token);
-            return geo?.Status == "success" ? geo : null;
+            using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(token), cancellationToken: token);
+            string isp = ReadPath(json.RootElement, provider.IspPath, host);
+            string province = string.IsNullOrWhiteSpace(provider.ProvincePath) ? string.Empty
+                : ReadPath(json.RootElement, provider.ProvincePath, host);
+            string location = string.Join(provider.LocationSeparator, provider.LocationPaths
+                .Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                .Select(path => ReadPath(json.RootElement, path, host)).Where(value => !string.IsNullOrWhiteSpace(value))
+                .Distinct(StringComparer.OrdinalIgnoreCase));
+            return string.IsNullOrWhiteSpace(isp) && string.IsNullOrWhiteSpace(location) && string.IsNullOrWhiteSpace(province)
+                ? null : new GeoResponse(isp, location, province);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
         catch { return null; }
@@ -338,14 +384,18 @@ public sealed class ProxyHistoryService
             !(b[0] == 169 && b[1] == 254);
     }
 
-    private sealed class GeoResponse
+    private static string ReadPath(JsonElement root, string path, string host)
     {
-        public string? Status { get; set; }
-        public string? Isp { get; set; }
-        public string? City { get; set; }
-        public string? RegionName { get; set; }
-        public string? Country { get; set; }
+        JsonElement current = root;
+        foreach (string segment in path.Split('.', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        {
+            string property = segment.Equals("{{host}}", StringComparison.OrdinalIgnoreCase) ? host : segment;
+            if (current.ValueKind != JsonValueKind.Object || !current.TryGetProperty(property, out current)) return string.Empty;
+        }
+        return current.ValueKind == JsonValueKind.String ? current.GetString() ?? string.Empty : string.Empty;
     }
+
+    private sealed record GeoResponse(string Isp, string Location, string Province);
 
     private static string NormalizeHost(string proxy)
     {

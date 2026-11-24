@@ -24,6 +24,7 @@ import CodeConfigTab from './_components/CodeConfigTab'
 import ScheduleConfigTab from './_components/ScheduleConfigTab'
 import ModemConfigTab from './_components/ModemConfigTab'
 import FallbackCodeTab from './_components/FallbackCodeTab'
+import IpLookupConfigTab from './_components/IpLookupConfigTab'
 import { createInitialProviderConfig, normalizeProviderConfig } from './providerConfig.factory'
 import { notiError } from '@/utils/notiError'
 import { isFormValidateError, scrollToFirstError } from '@/utils/formScrollToError'
@@ -33,7 +34,7 @@ import PageSkeleton from '@/components/PageSkeleton'
 import { isDeepEqual } from '@/utils/isDeepEqual'
 
 const initialProviderConfig = createInitialProviderConfig()
-type ProviderConfigPageTabKey = ProviderConfigTabKey | 'codes' | 'schedules' | 'modem' | 'fallback'
+type ProviderConfigPageTabKey = ProviderConfigTabKey | 'codes' | 'schedules' | 'modem' | 'fallback' | 'ipLookup'
 
 export default function ProviderConfigPage() {
   const [form] = Form.useForm<ProviderConfig>()
@@ -52,6 +53,7 @@ export default function ProviderConfigPage() {
   const proxyProviderCount = Form.useWatch((values) => values.proxy?.providers?.length ?? 0, watchOptions)
   const gmailProviderCount = Form.useWatch((values) => values.gmail?.providers?.length ?? 0, watchOptions)
   const phoneProviderCount = Form.useWatch((values) => values.phone?.providers?.length ?? 0, watchOptions)
+  const ipLookupProviderCount = Form.useWatch((values) => values.ipLookup?.providers?.length ?? 0, watchOptions)
   const codeConfigCount = Form.useWatch((values) => values.codeConfigs?.length ?? 0, watchOptions)
   const fallbackCount = Form.useWatch((values) => values.fallbacks?.length ?? 0, watchOptions)
   const scheduleConfigCount = Form.useWatch((values) => values.scheduleConfigs?.length ?? 0, watchOptions)
@@ -72,6 +74,7 @@ export default function ProviderConfigPage() {
     try {
       await form.validateFields()
       const payload = normalizeProviderConfig(form.getFieldsValue(true) as ProviderConfig)
+      payload.ipLookup.providers = payload.ipLookup.providers.map((provider, priority) => ({ ...provider, priority }))
       for (const type of reorderedTypes.current) {
         if (type === 'phone') payload.phone.providers = payload.phone.providers.map((provider, priority) => ({ ...provider, priority }))
         if (type === 'gmail') payload.gmail.providers = payload.gmail.providers.map((provider, priority) => ({ ...provider, priority }))
@@ -84,7 +87,7 @@ export default function ProviderConfigPage() {
         const requested = payload[type].providers.map((provider) => `${provider.name}:${provider.priority}`)
         const saved = savedConfig[type].providers.map((provider) => `${provider.name}:${provider.priority}`)
         if (!isDeepEqual(requested, saved)) {
-          throw new Error('Server chưa lưu đúng thứ tự provider. Vui lòng thử lại.')
+          throw new Error('Server chưa lưu đúng thứ tự nhà cung cấp. Vui lòng thử lại.')
         }
       }
 
@@ -101,6 +104,7 @@ export default function ProviderConfigPage() {
           firstFieldName === 'gmail' ||
           firstFieldName === 'phone' ||
           firstFieldName === 'modem' ||
+          firstFieldName === 'ipLookup' ||
           firstFieldName === 'fallbacks' ||
           firstFieldName === 'codeConfigs' ||
           firstFieldName === 'scheduleConfigs'
@@ -164,6 +168,7 @@ export default function ProviderConfigPage() {
 
                 children: <PhoneConfigTab onReorder={markReordered} />,
               },
+              { key: 'ipLookup', label: 'Kiểm tra IP', icon: <ApiOutlined />, count: ipLookupProviderCount, children: <IpLookupConfigTab /> },
               {
                 key: 'codes',
                 label: 'Mã',

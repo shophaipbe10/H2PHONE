@@ -6,6 +6,7 @@ import type {
   PhoneProvider,
   ProviderApiKey,
   ProxyProvider,
+  IpLookupProvider,
 } from '@/types/providerConfig.type'
 import { formatCommaSeparatedValues } from '@/utils/formatCommaSeparatedValues'
 
@@ -14,6 +15,35 @@ export const createProviderApiKey = (name = ''): ProviderApiKey => ({
   name,
   apiKey: '',
   deviceId: '',
+})
+
+export const createIpLookupProvider = (index: number): IpLookupProvider => ({
+  id: crypto.randomUUID(),
+  name: `Nhà cung cấp IP ${index + 1}`,
+  enabled: false,
+  priority: index,
+  baseUrl: '',
+  url: '{{baseUrl}}',
+  method: 'GET',
+  bearerToken: '',
+  headers: '',
+  body: '',
+  ispPath: '',
+  provincePath: '',
+  locationPaths: '',
+  locationSeparator: ', ',
+})
+
+const createDefaultIpLookupProvider = (): IpLookupProvider => ({
+  ...createIpLookupProvider(0),
+  name: 'IPLocation',
+  enabled: true,
+  baseUrl: 'https://iplocation.io',
+  url: '{{baseUrl}}/ajax/bulk-ip-lookup',
+  method: 'POST',
+  body: '{"host":"{{host}}","ip_info_service":["Ip2Location"],"method":"JwtV2"}',
+  ispPath: 'result.isp',
+  locationPaths: 'result.location\nresult.country.name',
 })
 
 export const createBaseProvider = (name = ''): BaseProvider => ({
@@ -35,7 +65,7 @@ export const createBaseProvider = (name = ''): BaseProvider => ({
 
 export const createProxyProvider = (name = '', index = 0): ProxyProvider => ({
   ...createBaseProvider(name),
-  apiKeys: [createProviderApiKey('Khóa 1')],
+  apiKeys: [createProviderApiKey('Key 1')],
   proxyAuthenticationEnabled: false,
   proxyFormat: 'none',
   proxyCustomFormat: '',
@@ -114,6 +144,7 @@ export const createProviderByType = (type: ProviderConfigTabKey, index: number) 
 export const createInitialProviderConfig = (): ProviderConfig => ({
   fallbacks: [],
   modem: { baseUrl: '', username: '', password: '' },
+  ipLookup: { providers: [createDefaultIpLookupProvider()] },
   proxy: {
     providers: [],
   },
@@ -144,6 +175,14 @@ const normalizeBaseProvider = <T extends BaseProvider>(provider: T): T => ({
 export const normalizeProviderConfig = (config?: ProviderConfig): ProviderConfig => ({
   fallbacks: (config?.fallbacks ?? []).map((item) => ({ id: item.id, variable: item.variable, value: item.value ?? '', enabled: item.enabled ?? true })),
   modem: { baseUrl: config?.modem?.baseUrl ?? '', username: config?.modem?.username ?? '', password: config?.modem?.password ?? '' },
+  ipLookup: { providers: (config?.ipLookup?.providers ?? [createDefaultIpLookupProvider()]).map((provider) => ({
+    ...provider,
+    url: provider.url?.replace(/(?<!\{)\{(?:ip|host)\}(?!\})/gi, '{{host}}') ?? '',
+    body: provider.body?.replace(/(?<!\{)\{(?:ip|host)\}(?!\})/gi, '{{host}}') ?? '',
+    ispPath: provider.ispPath?.replace(/(?<!\{)\{(?:ip|host)\}(?!\})/gi, '{{host}}') ?? '',
+    locationPaths: provider.locationPaths?.replace(/(?<!\{)\{(?:ip|host)\}(?!\})/gi, '{{host}}') ?? '',
+    provincePath: provider.provincePath?.replace(/(?<!\{)\{(?:ip|host)\}(?!\})/gi, '{{host}}') ?? '',
+  })) },
   proxy: {
     providers: (config?.proxy?.providers ?? []).map((provider, index) => normalizeBaseProvider({
       ...provider,

@@ -142,7 +142,7 @@ export const ADB_NODE_OPTIONS: {
   },
   {
     type: 'get_variable',
-    label: 'Lấy biến provider',
+    label: 'Lấy biến nhà cung cấp',
     icon: <DownloadOutlined />,
   },
   {

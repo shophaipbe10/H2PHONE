@@ -633,6 +633,39 @@ namespace H2PHONE.Core.Services.ProviderConfig
             config.Gmail ??= new ProviderSettings<GmailProvider>();
             config.Phone ??= new ProviderSettings<PhoneProvider>();
             config.Modem ??= new ModemSettings();
+            config.IpLookup ??= new IpLookupSettings();
+            config.IpLookup.Providers ??= new List<IpLookupProvider>
+            {
+                new()
+                {
+                    Url = config.IpLookup.Url,
+                    Method = config.IpLookup.Method,
+                    BearerToken = config.IpLookup.BearerToken,
+                    Headers = config.IpLookup.Headers,
+                    Body = config.IpLookup.Body,
+                    IspPath = config.IpLookup.IspPath,
+                    ProvincePath = config.IpLookup.ProvincePath,
+                    LocationPaths = config.IpLookup.LocationPaths,
+                    LocationSeparator = config.IpLookup.LocationSeparator
+                }
+            };
+            bool activeIpLookupProviderFound = false;
+            foreach (IpLookupProvider provider in config.IpLookup.Providers.OrderBy(item => item.Priority))
+            {
+                static string NormalizeHostTemplate(string value) => System.Text.RegularExpressions.Regex.Replace(
+                    value, @"(?<!\{)\{(?:ip|host)\}(?!\})", "{{host}}",
+                    System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                provider.Url = NormalizeHostTemplate(provider.Url ?? string.Empty);
+                provider.Body = NormalizeHostTemplate(provider.Body ?? string.Empty);
+                provider.BearerToken = NormalizeHostTemplate(provider.BearerToken ?? string.Empty);
+                provider.Headers = NormalizeHostTemplate(provider.Headers ?? string.Empty);
+                provider.IspPath = NormalizeHostTemplate(provider.IspPath ?? string.Empty);
+                provider.ProvincePath = NormalizeHostTemplate(provider.ProvincePath ?? string.Empty);
+                provider.LocationPaths = NormalizeHostTemplate(provider.LocationPaths ?? string.Empty);
+                if (!provider.Enabled) continue;
+                if (activeIpLookupProviderFound) provider.Enabled = false;
+                else activeIpLookupProviderFound = true;
+            }
             config.Fallbacks ??= new List<FallbackItem>();
             config.CodeConfigs ??= new List<CodeSetConfig>();
             if (

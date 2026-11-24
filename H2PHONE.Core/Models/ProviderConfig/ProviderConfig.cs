@@ -12,6 +12,8 @@ namespace H2PHONE.Core.Models.ProviderConfig
 
         public ModemSettings Modem { get; set; } = new();
 
+        public IpLookupSettings IpLookup { get; set; } = new();
+
         public List<FallbackItem> Fallbacks { get; set; } = new();
 
         public List<CodeSetConfig> CodeConfigs { get; set; } = new();
@@ -28,6 +30,38 @@ namespace H2PHONE.Core.Models.ProviderConfig
         public string BaseUrl { get; set; } = string.Empty;
         public string Username { get; set; } = string.Empty;
         public string Password { get; set; } = string.Empty;
+    }
+
+    public sealed class IpLookupSettings
+    {
+        public List<IpLookupProvider>? Providers { get; set; }
+        public string Url { get; set; } = "https://iplocation.io/ajax/bulk-ip-lookup";
+        public string Method { get; set; } = "POST";
+        public string BearerToken { get; set; } = string.Empty;
+        public string Headers { get; set; } = string.Empty;
+        public string Body { get; set; } = "{\"host\":\"{{host}}\",\"ip_info_service\":[\"Ip2Location\"],\"method\":\"JwtV2\"}";
+        public string IspPath { get; set; } = "result.isp";
+        public string ProvincePath { get; set; } = string.Empty;
+        public string LocationPaths { get; set; } = "result.location\nresult.country.name";
+        public string LocationSeparator { get; set; } = ", ";
+    }
+
+    public sealed class IpLookupProvider
+    {
+        public string Id { get; set; } = Guid.NewGuid().ToString("N");
+        public string Name { get; set; } = "IPLocation";
+        public bool Enabled { get; set; } = true;
+        public int Priority { get; set; }
+        public string BaseUrl { get; set; } = "https://iplocation.io";
+        public string Url { get; set; } = "{{baseUrl}}/ajax/bulk-ip-lookup";
+        public string Method { get; set; } = "POST";
+        public string BearerToken { get; set; } = string.Empty;
+        public string Headers { get; set; } = string.Empty;
+        public string Body { get; set; } = "{\"host\":\"{{host}}\",\"ip_info_service\":[\"Ip2Location\"],\"method\":\"JwtV2\"}";
+        public string IspPath { get; set; } = "result.isp";
+        public string ProvincePath { get; set; } = string.Empty;
+        public string LocationPaths { get; set; } = "result.location\nresult.country.name";
+        public string LocationSeparator { get; set; } = ", ";
     }
 
     public sealed class FallbackItem

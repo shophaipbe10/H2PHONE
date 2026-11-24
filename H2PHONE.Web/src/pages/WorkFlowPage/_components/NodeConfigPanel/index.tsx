@@ -546,7 +546,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
             {nodeType === 'get_variable' && getVariableOptions.length > 0 && (
               <div className="flex flex-col gap-4">
                 <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-layout)] p-3 text-xs leading-5 text-[var(--text-tertiary)]">
-                  Chỉ chọn tác vụ cần chạy. Provider và API key sẽ được BE tự ưu tiên theo cấu hình.
+                  Chỉ chọn tác vụ cần chạy. Nhà cung cấp và API key sẽ được BE tự ưu tiên theo cấu hình.
                 </div>
 
                 <FloatingField

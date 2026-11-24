@@ -102,11 +102,29 @@ export type ProviderSettings<TProvider extends BaseProvider> = {
 export type ProviderConfig = {
   fallbacks: FallbackItem[]
   modem: { baseUrl: string; username: string; password: string }
+  ipLookup: { providers: IpLookupProvider[] }
   proxy: ProviderSettings<ProxyProvider>
   gmail: ProviderSettings<GmailProvider>
   phone: ProviderSettings<PhoneProvider>
   codeConfigs: CodeSetConfig[]
   scheduleConfigs: ScheduleConfig[]
+}
+
+export type IpLookupProvider = {
+  id: string
+  name: string
+  enabled: boolean
+  priority: number
+  baseUrl: string
+  url: string
+  method: 'GET' | 'POST'
+  bearerToken: string
+  headers: string
+  body: string
+  ispPath: string
+  provincePath: string
+  locationPaths: string
+  locationSeparator: string
 }
 
 export type ProviderBalance = {

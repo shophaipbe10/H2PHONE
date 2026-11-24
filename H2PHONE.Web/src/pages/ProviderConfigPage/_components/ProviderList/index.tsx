@@ -240,7 +240,7 @@ function ProviderFields({ type, fieldName, index, providerName, providerEnabled,
                   <FloatingField
                     name={[fieldName, 'baseUrl']}
                     watchName={[type, 'providers', fieldName, 'baseUrl']}
-                    label="Địa chỉ gốc (Base URL)"
+                    label="Base URL"
                     style={STYLES.DEFAULT}
                   />
 
@@ -322,7 +322,7 @@ function ProviderFields({ type, fieldName, index, providerName, providerEnabled,
                     <FloatingField
                       name={[fieldName, 'serviceCode']}
                       watchName={[type, 'providers', fieldName, 'serviceCode']}
-                      label="Mã dịch vụ"
+                      label="Service code"
                       style={STYLES.DEFAULT}
                     />
                   )}
@@ -388,7 +388,7 @@ function ProviderFields({ type, fieldName, index, providerName, providerEnabled,
 function ProviderSwitchCondition({ type, fieldName }: { type: ProviderConfigTabKey; fieldName: number }) {
   const form = Form.useFormInstance<ProviderConfig>()
   const enabled = Form.useWatch([type, 'providers', fieldName, 'switchProviderWhenFailed'], form)
-  const apiLabel = type === 'proxy' ? 'API lấy proxy' : type === 'gmail' ? 'API lấy tài khoản Gmail hoặc OTP' : 'API lấy số hoặc OTP'
+  const apiLabel = type === 'proxy' ? 'API lấy proxy' : type === 'gmail' ? 'API lấy Gmail/account hoặc OTP' : 'API lấy số hoặc OTP'
 
   return (
     <ConfigSection title="Đổi nhà cung cấp khi API lỗi đủ số lần">
@@ -466,7 +466,7 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
     const emptyIndex = currentKeys.findIndex((key) => !key.apiKey.trim() && !key.deviceId)
     const nextKeys = [...currentKeys]
     keys.forEach((apiKey, index) => {
-      const key = { ...createProviderApiKey(`Khóa ${nextKeys.length + 1}`), apiKey, deviceId: availableDevices[index] }
+      const key = { ...createProviderApiKey(`Key ${nextKeys.length + 1}`), apiKey, deviceId: availableDevices[index] }
       if (index === 0 && emptyIndex >= 0) {
         nextKeys[emptyIndex] = { ...key, id: nextKeys[emptyIndex].id, name: nextKeys[emptyIndex].name }
       } else {
@@ -481,7 +481,7 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
 
   return (
     <>
-      <ConfigSection title="Danh sách khóa API">
+      <ConfigSection title="API keys">
         <div className="flex flex-wrap items-center gap-3">
           {type === 'proxy' && (
             <ActionButton htmlType="button" variant="secondary" onClick={() => setImportOpen(true)}>
@@ -520,7 +520,7 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
                   <FloatingField
                     name={[field.name, 'name']}
                     watchName={[type, 'providers', fieldName, 'apiKeys', field.name, 'name']}
-                    label={`Tên khóa ${index + 1}`}
+                    label={`Tên key ${index + 1}`}
                     required
                     style={STYLES.DEFAULT}
                   />
@@ -528,7 +528,7 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
                   <FloatingField
                     name={[field.name, 'apiKey']}
                     watchName={[type, 'providers', fieldName, 'apiKeys', field.name, 'apiKey']}
-                    label="Khóa API"
+                    label="API Key"
                     type="password"
                     required
                     style={STYLES.DEFAULT}
@@ -569,9 +569,9 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
                 htmlType="button"
                 variant="secondary"
                 icon={<PlusOutlined />}
-                onClick={() => add(createProviderApiKey(`Khóa ${fields.length + 1}`))}
+                onClick={() => add(createProviderApiKey(`Key ${fields.length + 1}`))}
               >
-                Thêm khóa
+                Thêm key
               </ActionButton>
             </div>
           )}
@@ -654,11 +654,11 @@ function ProviderApiKeys({ type, fieldName }: { type: ProviderConfigTabKey; fiel
 
 function SingleProviderApiKey({ type, fieldName }: { type: ProviderConfigTabKey; fieldName: number }) {
   return (
-    <ConfigSection title="Khóa API">
+    <ConfigSection title="API Key">
       <FloatingField
         name={[fieldName, 'apiKey']}
         watchName={[type, 'providers', fieldName, 'apiKey']}
-        label="Khóa API"
+        label="API Key"
         type="password"
         required
         style={STYLES.DEFAULT}

@@ -29,6 +29,7 @@ namespace H2PHONE.Core.Services.ProviderConfig
             request.Gmail ??= new ProviderSettings<GmailProvider>();
             request.Phone ??= new ProviderSettings<PhoneProvider>();
             request.Modem ??= new ModemSettings();
+            request.IpLookup ??= new IpLookupSettings();
             request.Fallbacks ??= new List<FallbackItem>();
             request.CodeConfigs ??= new List<CodeSetConfig>();
             request.ScheduleConfigs ??= new List<ScheduleConfig>();
