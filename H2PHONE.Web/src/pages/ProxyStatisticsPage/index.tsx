@@ -20,6 +20,15 @@ import './statistics.css'
 
 type ProxyRow = ProxyHistoryEntry & { key: string }
 
+function getProvinceName(entry: ProxyHistoryEntry): string {
+  const parts = entry.city
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean)
+  const province = entry.region.trim() || (parts.length >= 2 ? parts[1] : parts[0]) || ''
+  return province && !/^(viet\s*nam|vietnam|vn)$/i.test(province) ? province : 'Chưa xác định'
+}
+
 export default function ProxyStatisticsPage() {
   const [selectedDate, setSelectedDate] = useState(() => dayjs().format('YYYY-MM-DD'))
   const [selectedProvider, setSelectedProvider] = useState('all')
@@ -39,15 +48,23 @@ export default function ProxyStatisticsPage() {
     }
     return [
       { label: 'Tất cả nhà cung cấp', value: 'all' },
-      ...[...names.values()].sort((left, right) => left.localeCompare(right, 'vi'))
+      ...[...names.values()]
+        .sort((left, right) => left.localeCompare(right, 'vi'))
         .map((provider) => ({ label: provider, value: provider })),
       ...(data.some((entry) => !entry.provider.trim()) ? [{ label: 'Không lưu trong lịch sử cũ', value: '__legacy__' }] : []),
     ]
   }, [data, providerConfig])
-  const filteredData = useMemo(() => selectedProvider === 'all' ? data :
-    data.filter((entry) => selectedProvider === '__legacy__' ? !entry.provider.trim() :
-      entry.provider.trim().localeCompare(selectedProvider, 'vi', { sensitivity: 'base' }) === 0),
-  [data, selectedProvider])
+  const filteredData = useMemo(
+    () =>
+      selectedProvider === 'all'
+        ? data
+        : data.filter((entry) =>
+            selectedProvider === '__legacy__'
+              ? !entry.provider.trim()
+              : entry.provider.trim().localeCompare(selectedProvider, 'vi', { sensitivity: 'base' }) === 0,
+          ),
+    [data, selectedProvider],
+  )
   const hasGeoFailures = filteredData.some((entry) => entry.geoLookupAttempted && !entry.isp && !entry.country)
   const rows = useMemo<ProxyRow[]>(
     () => filteredData.map((entry, index) => ({ ...entry, key: `${entry.createdAt}-${entry.ip}-${index}` })).reverse(),
@@ -67,16 +84,18 @@ export default function ProxyStatisticsPage() {
     return [...groups.values()].sort((left, right) => right.count - left.count || left.name.localeCompare(right.name, 'vi'))
   }, [filteredData])
   const ispCount = ispStats.filter((group) => group.name !== 'Chưa xác định').length
-  const provinceCount = useMemo(() => {
-    const provinces = new Set<string>()
+  const provinceStats = useMemo(() => {
+    const groups = new Map<string, { name: string; count: number }>()
     for (const entry of filteredData) {
-      const parts = entry.city.split(',').map((part) => part.trim()).filter(Boolean)
-      const province = entry.region.trim() || (parts.length >= 2 ? parts[1] : parts[0]) || ''
-      if (province && !/^(viet\s*nam|vietnam|vn)$/i.test(province))
-        provinces.add(province.toLocaleLowerCase('vi'))
+      const name = getProvinceName(entry)
+      const key = name.toLocaleLowerCase('vi')
+      const group = groups.get(key)
+      if (group) group.count += 1
+      else groups.set(key, { name, count: 1 })
     }
-    return provinces.size
+    return [...groups.values()].sort((left, right) => right.count - left.count || left.name.localeCompare(right.name, 'vi'))
   }, [filteredData])
+  const provinceCount = provinceStats.filter((group) => group.name !== 'Chưa xác định').length
   const columns: ListCardColumn<ProxyRow>[] = [
     {
       title: 'STT',
@@ -103,10 +122,13 @@ export default function ProxyStatisticsPage() {
       title: 'Vị trí',
       key: 'location',
       render: (_, entry) => {
-        const hasRegionInLocation = entry.region && entry.city.split(',').some((part) =>
-          part.trim().localeCompare(entry.region.trim(), 'vi', { sensitivity: 'base' }) === 0)
-        return [entry.city, hasRegionInLocation ? '' : entry.region, entry.country].filter(Boolean).join(', ') ||
+        const hasRegionInLocation =
+          entry.region &&
+          entry.city.split(',').some((part) => part.trim().localeCompare(entry.region.trim(), 'vi', { sensitivity: 'base' }) === 0)
+        return (
+          [entry.city, hasRegionInLocation ? '' : entry.region, entry.country].filter(Boolean).join(', ') ||
           (entry.geoLookupAttempted ? 'Không tra cứu được' : 'Đang tra cứu…')
+        )
       },
     },
     {
@@ -141,7 +163,11 @@ export default function ProxyStatisticsPage() {
                 }}
               />
             </Form>
-            <Form form={providerForm} initialValues={{ provider: 'all' }} className="w-full sm:min-w-[220px] lg:w-[240px] [&_.ant-form-item]:!mb-0">
+            <Form
+              form={providerForm}
+              initialValues={{ provider: 'all' }}
+              className="w-full sm:min-w-[220px] lg:w-[240px] [&_.ant-form-item]:!mb-0"
+            >
               <FloatingField
                 name="provider"
                 label="Nhà cung cấp"
@@ -178,7 +204,7 @@ export default function ProxyStatisticsPage() {
           {ispStats.length > 0 && (
             <section className="flex flex-col gap-4">
               <h3 className="m-0 text-base font-bold text-[var(--text-primary)]">Số proxy theo ISP</h3>
-              <div className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+              <div className="grid w-full grid-cols-1 gap-4 min-[420px]:grid-cols-[repeat(auto-fit,minmax(320px,1fr))]">
                 {ispStats.map(({ name, count }) => (
                   <StatisticCard
                     key={name.toLocaleLowerCase('vi')}
@@ -186,6 +212,23 @@ export default function ProxyStatisticsPage() {
                     value={count}
                     badge="Proxy"
                     tone={name === 'Chưa xác định' ? 'amber' : 'blue'}
+                    className="min-w-0 break-words"
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+          {provinceStats.length > 0 && (
+            <section className="flex flex-col gap-4">
+              <h3 className="m-0 text-base font-bold text-[var(--text-primary)]">Số proxy theo tỉnh/thành</h3>
+              <div className="grid w-full grid-cols-1 gap-4 min-[420px]:grid-cols-[repeat(auto-fill,minmax(180px,1fr))]">
+                {provinceStats.map(({ name, count }) => (
+                  <StatisticCard
+                    key={name.toLocaleLowerCase('vi')}
+                    label={name}
+                    value={count}
+                    badge="Proxy"
+                    tone={name === 'Chưa xác định' ? 'amber' : 'emerald'}
                     className="min-w-0 break-words"
                   />
                 ))}

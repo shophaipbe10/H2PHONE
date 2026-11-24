@@ -1,6 +1,6 @@
 import { useState, type Ref } from 'react'
 import { DragDropProvider, useDraggable, useDroppable } from '@dnd-kit/react'
-import { Dropdown, message, Modal } from 'antd'
+import { Dropdown, message, Modal, Spin } from 'antd'
 import { CloseOutlined, DeleteOutlined, EditOutlined, FolderOutlined, HolderOutlined, MoreOutlined, PlusOutlined, RightOutlined } from '@ant-design/icons'
 import ActionButton from '@/components/ActionButton'
 import FloatingField from '@/components/FloatingField'
@@ -20,6 +20,7 @@ import {
 type Props = {
   folders: WorkflowFolderItem[]
   workflows: WorkflowFileItem[]
+  loading?: boolean
   selectedWorkflowId?: string
   onOpenWorkflow: (id: string) => void
   onClose?: () => void
@@ -39,7 +40,7 @@ function WorkflowDropRow({ id, selected, children }: { id: string; selected: boo
   return <div ref={(element) => { dragRef(element); dropRef(element) }} className={`group ml-5 flex items-center rounded-lg border px-2 py-1.5 text-sm transition-colors ${isDragging ? 'opacity-60' : ''} ${isDropTarget ? 'border-blue-500 bg-blue-100 ring-2 ring-inset ring-blue-500' : selected ? 'border-blue-400 bg-blue-50 font-semibold text-blue-800 shadow-sm' : 'border-transparent hover:border-blue-100 hover:bg-slate-50'}`}>{children(handleRef as Ref<HTMLButtonElement>)}</div>
 }
 
-export default function WorkflowFolderManager({ folders, workflows, selectedWorkflowId, onOpenWorkflow, onClose }: Props) {
+export default function WorkflowFolderManager({ folders, workflows, loading = false, selectedWorkflowId, onOpenWorkflow, onClose }: Props) {
   const [expandedFolders, setExpandedFolders] = useState<Set<string>>(() => new Set(['']))
   const [createOpen, setCreateOpen] = useState(false)
   const [newFolderName, setNewFolderName] = useState('')
@@ -168,7 +169,7 @@ export default function WorkflowFolderManager({ folders, workflows, selectedWork
         }
       }}>
       <div className="min-h-0 flex-1 overflow-y-auto p-2.5">
-        {allFolders.map((folder) => {
+        {loading ? <div className="flex min-h-40 items-center justify-center" role="status" aria-label="Đang tải thư mục luồng chạy"><Spin size="large" /></div> : allFolders.map((folder) => {
           const folderWorkflows = workflows
             .filter((workflow) => (workflow.folderId || '') === folder.id)
             .sort((first, second) => (first.sortOrder ?? 0) - (second.sortOrder ?? 0) || (second.updatedAt || '').localeCompare(first.updatedAt || ''))

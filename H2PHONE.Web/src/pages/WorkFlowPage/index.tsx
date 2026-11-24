@@ -91,8 +91,8 @@ export default function WorkFlowPage() {
   const [exportModalOpen, setExportModalOpen] = useState(false)
   const [nodePaletteOpen, setNodePaletteOpen] = useState(false)
 
-  const { data: workflows = [] } = useGetWorkflowsQuery()
-  const { data: folders = [] } = useGetWorkflowFoldersQuery()
+  const { data: workflows = [], isLoading: isLoadingWorkflows } = useGetWorkflowsQuery()
+  const { data: folders = [], isLoading: isLoadingFolders } = useGetWorkflowFoldersQuery()
   const { data: devices = [], isLoading: isLoadingDevices, isFetching: isFetchingDevices } = useGetDevicesQuery()
   const [saveWorkflow, { isLoading: isSaving }] = useSaveWorkflowMutation()
   const [updateWorkflow, { isLoading: isUpdating }] = useUpdateWorkflowMutation()
@@ -691,7 +691,7 @@ export default function WorkFlowPage() {
         </div>
         <div className="min-h-0 flex-1">
           {sidebarTab === 'flows' ? (
-            <WorkflowFolderManager folders={folders} workflows={workflows} selectedWorkflowId={selectedWorkflowId} onOpenWorkflow={handleSelectWorkflow} />
+            <WorkflowFolderManager folders={folders} workflows={workflows} loading={isLoadingWorkflows || isLoadingFolders} selectedWorkflowId={selectedWorkflowId} onOpenWorkflow={handleSelectWorkflow} />
           ) : (
             <NodePalette onAddNode={handleAddNode} />
           )}
@@ -754,7 +754,7 @@ export default function WorkFlowPage() {
         className="2xl:hidden"
         styles={{ body: { padding: 0, overflow: 'hidden' } }}
       >
-        <WorkflowFolderManager folders={folders} workflows={workflows} selectedWorkflowId={selectedWorkflowId} onOpenWorkflow={handleSelectWorkflow} onClose={() => setFolderTreeOpen(false)} />
+        <WorkflowFolderManager folders={folders} workflows={workflows} loading={isLoadingWorkflows || isLoadingFolders} selectedWorkflowId={selectedWorkflowId} onOpenWorkflow={handleSelectWorkflow} onClose={() => setFolderTreeOpen(false)} />
       </Drawer>
 
 
