@@ -6,6 +6,7 @@ type StatisticCardProps = {
   label: ReactNode
   value: ReactNode
   badge?: ReactNode
+  description?: ReactNode
   tone?: StatisticCardTone
   className?: string
 }
@@ -43,7 +44,7 @@ const toneClasses: Record<StatisticCardTone, { card: string; label: string; valu
   },
 }
 
-export default function StatisticCard({ label, value, badge, tone = 'blue', className = '' }: StatisticCardProps) {
+export default function StatisticCard({ label, value, badge, description, tone = 'blue', className = '' }: StatisticCardProps) {
   const styles = toneClasses[tone]
 
   return (
@@ -59,6 +60,7 @@ export default function StatisticCard({ label, value, badge, tone = 'blue', clas
           </span>
         ) : null}
       </div>
+      {description ? <div className="mt-2 text-xs text-[var(--text-secondary)]">{description}</div> : null}
     </article>
   )
 }

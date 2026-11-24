@@ -141,6 +141,7 @@ export function NodeBehaviorOptions({
   const checkInternetAndReboot = Form.useWatch(['connectWifi', 'checkInternetAndReboot'], form)
   const getVariableType = Form.useWatch(['getVariable', 'variableType'], form)
   const proxyAction = Form.useWatch(['proxy', 'action'], form)
+  const checkDuplicateProxy = Form.useWatch(['proxy', 'checkDuplicate'], form)
   const autoContinueNextDay = Form.useWatch(['workflowCycle', 'autoContinueNextDay'], form)
 
   const selectExclusiveErrorBehavior = (
@@ -263,9 +264,28 @@ export function NodeBehaviorOptions({
       )}
 
       {nodeType === 'proxy' && proxyAction === 'get_and_set' && (
-        <Form.Item className="!mb-0" name={['proxy', 'checkDuplicate']} valuePropName="checked" initialValue={false}>
-          <Checkbox>Kiểm tra IP trùng hay không</Checkbox>
-        </Form.Item>
+        <div className="space-y-3">
+          <Form.Item className="!mb-0" name={['proxy', 'checkDuplicate']} valuePropName="checked" initialValue={false}>
+            <Checkbox>Kiểm tra IP trùng hay không</Checkbox>
+          </Form.Item>
+          {checkDuplicateProxy && (
+            <section className="rounded-xl border border-[#AAD6FF] bg-blue-50/40 p-3">
+              <Form.Item
+                className="!mb-0"
+                name={['proxy', 'duplicateRunTypes']}
+                label="Áp dụng trong vòng lặp"
+                initialValue={['reg', 'login']}
+                rules={[{ type: 'array', min: 1, message: 'Chọn ít nhất một loại lượt' }]}
+              >
+                <Checkbox.Group
+                  className="!flex !flex-nowrap items-center gap-2 [&_.ant-checkbox-wrapper]:!m-0 [&_.ant-checkbox-wrapper]:!whitespace-nowrap"
+                  options={[{ label: 'REG', value: 'reg' }, { label: 'NO REG', value: 'no_reg' }, { label: 'LOGIN', value: 'login' }]}
+                />
+              </Form.Item>
+              <p className="mb-0 mt-2 text-xs text-[var(--text-tertiary)]">Ngoài vòng lặp: luôn kiểm tra trùng và lưu IP.</p>
+            </section>
+          )}
+        </div>
       )}
 
       <Form.Item className="!mb-0" name="notifyTelegramOnError" valuePropName="checked" initialValue={false}>

@@ -132,6 +132,7 @@ export type ProxyNodeConfig = {
   action?: 'get' | 'set' | 'get_and_set'
   value?: string
   checkDuplicate?: boolean
+  duplicateRunTypes?: Array<'reg' | 'no_reg' | 'login'>
 }
 
 export type ConnectWifiConfig = {

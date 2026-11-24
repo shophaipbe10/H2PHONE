@@ -72,6 +72,12 @@
         public string? Action { get; set; }
         public string? Value { get; set; }
         public bool CheckDuplicate { get; set; }
+        public List<string> DuplicateRunTypes { get; set; } = ["reg", "login"];
+
+        public bool ShouldCheckDuplicate(string? runType) =>
+            CheckDuplicate && string.Equals(Action, "get_and_set", StringComparison.OrdinalIgnoreCase) &&
+            (string.IsNullOrWhiteSpace(runType) ||
+             (DuplicateRunTypes?.Any(type => string.Equals(type, runType, StringComparison.OrdinalIgnoreCase)) == true));
     }
 
     public class ConnectWifiConfigWrapper : NodeBaseConfig

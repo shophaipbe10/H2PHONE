@@ -344,7 +344,7 @@ export const DEFAULT_NODE_CONFIG: Record<AdbNodeType, any> = {
 
   proxy: {
     delaySeconds: 1,
-    proxy: { action: 'get', value: '', checkDuplicate: false },
+    proxy: { action: 'get', value: '', checkDuplicate: false, duplicateRunTypes: ['reg'] },
   },
 
   connect_wifi: {

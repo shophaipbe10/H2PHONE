@@ -166,10 +166,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             ProxyNodeConfig? proxyConfig = node is null
                 ? null
                 : WorkflowNodeConfigParser.Parse<ProxyNodeConfigWrapper>(node)?.Proxy;
-            bool checkDuplicate = proxyConfig?.CheckDuplicate == true &&
-                string.Equals(proxyConfig.Action, "get_and_set", StringComparison.OrdinalIgnoreCase);
-            bool recordHistory = checkDuplicate &&
-                !string.Equals(variables.GetValueOrDefault("runType")?.ToString(), "no_reg", StringComparison.OrdinalIgnoreCase);
+            bool recordHistory = proxyConfig?.ShouldCheckDuplicate(variables.GetValueOrDefault("runType")?.ToString()) == true;
             List<ProxyProvider> providers =
                 await _providerConfigService
                     .GetEnabledProxyProvidersAsync();

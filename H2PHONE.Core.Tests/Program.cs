@@ -69,6 +69,19 @@ Check(fallbackVariables["proxy"]?.ToString() == "192.0.2.20:8080",
     "Proxy fallback must not replace a proxy already fetched from a provider");
 Check(WorkflowNodeExecutor.NormalizeProxyEndpoint("192.0.2.10:8080") == "192.0.2.10:8080",
     "Proxy node must accept a direct IP:port endpoint");
+var proxyDuplicateConfig = new ProxyNodeConfig
+{
+    Action = "get_and_set", CheckDuplicate = true, DuplicateRunTypes = ["reg", "no_reg"]
+};
+Check(proxyDuplicateConfig.ShouldCheckDuplicate("reg") && proxyDuplicateConfig.ShouldCheckDuplicate("no_reg") &&
+    !proxyDuplicateConfig.ShouldCheckDuplicate("login") && proxyDuplicateConfig.ShouldCheckDuplicate(null),
+    "Proxy duplicate checks must follow selected cycle types and still work outside a cycle");
+proxyDuplicateConfig.CheckDuplicate = false;
+Check(!proxyDuplicateConfig.ShouldCheckDuplicate("reg"),
+    "Proxy duplicate checks must stay disabled when the main checkbox is off");
+Check(new ProxyNodeConfig { Action = "get_and_set", CheckDuplicate = true }.ShouldCheckDuplicate("login") &&
+    !new ProxyNodeConfig { Action = "get_and_set", CheckDuplicate = true }.ShouldCheckDuplicate("no_reg"),
+    "Existing proxy nodes must keep their prior REG and LOGIN defaults");
 Check(WorkflowNodeExecutor.TryParseAuthenticatedProxy("192.0.2.10:8080:user:secret", out var authHost,
     out var authPort, out var authUser, out var authPassword) && authHost == "192.0.2.10" &&
     authPort == 8080 && authUser == "user" && authPassword == "secret",

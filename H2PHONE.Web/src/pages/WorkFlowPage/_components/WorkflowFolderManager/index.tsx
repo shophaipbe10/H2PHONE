@@ -1,6 +1,6 @@
 import { useState, type Ref } from 'react'
 import { DragDropProvider, useDraggable, useDroppable } from '@dnd-kit/react'
-import { Dropdown, message, Modal, Spin } from 'antd'
+import { Dropdown, message, Modal, Skeleton } from 'antd'
 import { CloseOutlined, DeleteOutlined, EditOutlined, FolderOutlined, HolderOutlined, MoreOutlined, PlusOutlined, RightOutlined } from '@ant-design/icons'
 import ActionButton from '@/components/ActionButton'
 import FloatingField from '@/components/FloatingField'
@@ -145,7 +145,8 @@ export default function WorkflowFolderManager({ folders, workflows, loading = fa
       <div className="flex h-[76px] shrink-0 items-center justify-between gap-2 border-b border-[var(--border-default)] bg-slate-50/70 px-4">
         <div className="min-w-0 text-sm font-bold text-[var(--text-primary)]">Thư mục luồng chạy</div>
         <div className="flex shrink-0 items-center gap-2">
-          <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-semibold text-blue-700">{workflows.length}</span>
+          {loading ? <Skeleton.Button active size="small" shape="circle" style={{ width: 24, height: 24 }} /> :
+            <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-semibold text-blue-700">{workflows.length}</span>}
           <button type="button" aria-label="Tạo thư mục" title="Tạo thư mục" onClick={() => setCreateOpen(true)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-blue-200 bg-white text-blue-600 transition-colors hover:border-blue-500 hover:bg-blue-50">
             <PlusOutlined />
           </button>
@@ -169,7 +170,15 @@ export default function WorkflowFolderManager({ folders, workflows, loading = fa
         }
       }}>
       <div className="min-h-0 flex-1 overflow-y-auto p-2.5">
-        {loading ? <div className="flex min-h-40 items-center justify-center" role="status" aria-label="Đang tải thư mục luồng chạy"><Spin size="large" /></div> : allFolders.map((folder) => {
+        {loading ? <div className="space-y-3 p-1" role="status" aria-label="Đang tải thư mục luồng chạy">
+          {[70, 100, 82, 96, 74, 88, 110].map((width, index) => (
+            <div key={index} className="flex h-10 items-center gap-3 rounded-lg px-2">
+              <Skeleton.Button active size="small" shape="square" style={{ width: 16, height: 16 }} />
+              <Skeleton.Input active size="small" style={{ width }} />
+              <div className="ml-auto"><Skeleton.Button active size="small" shape="circle" style={{ width: 22, height: 22 }} /></div>
+            </div>
+          ))}
+        </div> : allFolders.map((folder) => {
           const folderWorkflows = workflows
             .filter((workflow) => (workflow.folderId || '') === folder.id)
             .sort((first, second) => (first.sortOrder ?? 0) - (second.sortOrder ?? 0) || (second.updatedAt || '').localeCompare(first.updatedAt || ''))
