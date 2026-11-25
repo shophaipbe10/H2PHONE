@@ -29,7 +29,7 @@ const defaultDisplaySettings: DeviceMirrorDisplaySettings = {
   activeWidth: 360,
   inactiveWidth: 240,
   inactiveQuality: 720,
-  inactiveFps: 15,
+  inactiveFps: 20,
   deviceLabelOpacity: 1,
   deviceLabelColor: '#38BDF8',
   deviceCodeVisible: true,
