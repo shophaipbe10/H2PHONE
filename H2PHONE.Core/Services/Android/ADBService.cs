@@ -178,7 +178,7 @@ namespace H2PHONE.Core.Services.Android
                     PhoneType phoneTypeV = GetPhoneTypeV2(deviceId, deviceStatus);
                     int originOS = GetOriginOS(phoneTypeV);
                     string passSafetyNetStr = GetPassSafetyNetStr(phoneTypeV);
-                    if (phoneTypeV > PhoneType.Unknow)
+                    if (IsCurrentDeviceVisible(deviceStatus, phoneTypeV))
                     {
                         devices.Add(new DeviceModel
                         {
@@ -192,6 +192,11 @@ namespace H2PHONE.Core.Services.Android
                 }
             }
             return devices;
+        }
+
+        internal static bool IsCurrentDeviceVisible(DeviceStatus status, PhoneType phoneType)
+        {
+            return status == DeviceStatus.Recovery || phoneType > PhoneType.Unknow;
         }
 
         private static string[] GetDeviceLinesWithUnauthorizedRecovery()

@@ -1,4 +1,6 @@
 using System.Text.Json;
+using H2PHONE.Core.Enums;
+using H2PHONE.Core.Services.Android;
 using H2PHONE.Core.Models.ProviderConfig;
 using H2PHONE.Core.Services.Files;
 using H2PHONE.Core.Services.WorkFlow;
@@ -13,6 +15,10 @@ using System.Net.Sockets;
 using System.Text;
 
 var phoneAttempts = new List<string>();
+Check(ADBService.IsCurrentDeviceVisible(DeviceStatus.Recovery, PhoneType.Unknow),
+    "A recovery device must remain visible when its phone type cannot be read");
+Check(!ADBService.IsCurrentDeviceVisible(DeviceStatus.Online, PhoneType.Unknow),
+    "An unrecognized Android device must keep the existing filtering behavior");
 var phoneProviders = new List<PhoneProvider>
 {
     new() { Id = "first", Name = "First" },
