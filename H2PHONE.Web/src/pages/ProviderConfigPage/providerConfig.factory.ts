@@ -36,14 +36,15 @@ export const createIpLookupProvider = (index: number): IpLookupProvider => ({
 
 const createDefaultIpLookupProvider = (): IpLookupProvider => ({
   ...createIpLookupProvider(0),
-  name: 'IPLocation',
+  name: 'BulkGeoIP',
   enabled: true,
-  baseUrl: 'https://iplocation.io',
-  url: '{{baseUrl}}/ajax/bulk-ip-lookup',
+  baseUrl: 'https://bulkgeoip.com/api',
+  url: '{{baseUrl}}/geoip.php',
   method: 'POST',
-  body: '{"host":"{{host}}","ip_info_service":["Ip2Location"],"method":"JwtV2"}',
-  ispPath: 'result.isp',
-  locationPaths: 'result.location\nresult.country.name',
+  body: '{"ips":["{{host}}"]}',
+  ispPath: 'results.{{host}}.records.isp',
+  provincePath: 'results.{{host}}.records.region.name',
+  locationPaths: 'results.{{host}}.records.city\nresults.{{host}}.records.region.name\nresults.{{host}}.records.country_name',
 })
 
 export const createBaseProvider = (name = ''): BaseProvider => ({

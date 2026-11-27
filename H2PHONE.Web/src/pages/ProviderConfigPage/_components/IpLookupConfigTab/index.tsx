@@ -234,7 +234,7 @@ function IpProviderFields({
                 <RequestExtraFields
                   configType="ipLookup"
                   fieldName={fieldName}
-                  headerExample='{"X-API-Key":"your-key"}'
+                  headerExample='{"X-API-KEY":"your-key"}'
                   bodyExample='{"host":"{{host}}"}'
                 />
               </div>
