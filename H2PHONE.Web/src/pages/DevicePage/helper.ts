@@ -32,18 +32,16 @@ export const getActionStatusColor = (record?: DeviceModelWithRealtime | null) =>
 
 export const getPhoneStatusText = (record?: DeviceModelWithRealtime | null) => {
   if (!record) return 'Không rõ'
-  if (record.deviceStatus) return record.deviceStatus
-
   switch (record.status) {
     case 0:
       return 'Online'
     case 1:
     case -1:
       return 'Offline'
-    case 2:
+    case 5:
       return 'Recovery'
     default:
-      return 'Không rõ'
+      return record.deviceStatus || 'Không rõ'
   }
 }
 
@@ -52,19 +50,18 @@ export const getPhoneStatusColor = (record?: DeviceModelWithRealtime | null) => 
 
   const deviceStatus = record.deviceStatus?.trim().toLowerCase()
 
-  if (deviceStatus === 'online') return 'success'
-  if (deviceStatus === 'offline') return 'error'
-  if (deviceStatus === 'recovery') return 'warning'
-
   switch (record.status) {
     case 0:
       return 'success'
     case 1:
     case -1:
       return 'error'
-    case 2:
+    case 5:
       return 'warning'
     default:
+      if (deviceStatus === 'online') return 'success'
+      if (deviceStatus === 'offline') return 'error'
+      if (deviceStatus === 'recovery') return 'warning'
       return 'default'
   }
 }
