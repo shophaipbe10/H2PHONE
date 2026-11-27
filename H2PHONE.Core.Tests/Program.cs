@@ -514,6 +514,13 @@ finally
     Directory.Delete(root, recursive: true);
 }
 
+var otpStatuses = new List<string>();
+await WorkflowVariableService.WaitWithCountdownAsync(1, "Lấy OTP Gmail",
+    (status, _) => { otpStatuses.Add(status); return Task.CompletedTask; }, CancellationToken.None);
+Check(otpStatuses.SequenceEqual(["Lấy OTP Gmail - thử lại sau 1 giây", "Lấy OTP Gmail"]),
+    "OTP retry should report the countdown and restore the node status");
+Console.WriteLine("PASS: OTP retry reports remaining wait time");
+
 string corruptRoot = Path.Combine(Path.GetTempPath(), "h2phone-corrupt-quota-" + Guid.NewGuid());
 string corruptDate = DateTime.Now.ToString("yyyy-MM-dd");
 string corruptDirectory = Path.Combine(corruptRoot, "LinkQuota", corruptDate);

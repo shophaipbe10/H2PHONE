@@ -201,7 +201,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                     return;
 
                 case "get_variable":
-                    await _workflowVariableService.GetVariableAsync(deviceId, node, variables).WaitAsync(cancellationToken);
+                    await _workflowVariableService.GetVariableAsync(deviceId, node, variables, onStatusChanged).WaitAsync(cancellationToken);
                     return;
 
                 case "proxy":

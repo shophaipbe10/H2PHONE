@@ -1,4 +1,5 @@
 using H2PHONE.Core.Models.ProviderConfig;
+using H2PHONE.Core.Helpers;
 using H2PHONE.Core.Models.WorkFlow;
 using H2PHONE.Core.Requests.WorkFlow;
 using H2PHONE.Core.Services.ProviderConfig;
@@ -55,7 +56,8 @@ namespace H2PHONE.Core.Services.WorkFlow
         public async Task GetVariableAsync(
             string deviceId,
             WorkflowNodeRequest node,
-            Dictionary<string, object?> variables
+            Dictionary<string, object?> variables,
+            Func<string, string?, Task>? onStatusChanged = null
         )
         {
             GetVariableConfigWrapper? configWrapper =
@@ -83,7 +85,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                         deviceId,
                         variables,
                         node,
-                        configWrapper?.NotifyTelegramOnError == true
+                        configWrapper?.NotifyTelegramOnError == true,
+                        onStatusChanged
                     );
                     return;
 
@@ -92,7 +95,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                         deviceId,
                         variables,
                         node,
-                        configWrapper?.NotifyTelegramOnError == true
+                        configWrapper?.NotifyTelegramOnError == true,
+                        onStatusChanged
                     );
                     return;
 
@@ -101,7 +105,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                         deviceId,
                         variables,
                         node,
-                        configWrapper?.NotifyTelegramOnError == true
+                        configWrapper?.NotifyTelegramOnError == true,
+                        onStatusChanged
                     );
                     return;
 
@@ -110,7 +115,8 @@ namespace H2PHONE.Core.Services.WorkFlow
                         deviceId,
                         variables,
                         node,
-                        configWrapper?.NotifyTelegramOnError == true
+                        configWrapper?.NotifyTelegramOnError == true,
+                        onStatusChanged
                     );
                     return;
 
@@ -294,7 +300,8 @@ namespace H2PHONE.Core.Services.WorkFlow
             string deviceId,
             Dictionary<string, object?> variables,
             WorkflowNodeRequest node,
-            bool notifyTelegramOnError
+            bool notifyTelegramOnError,
+            Func<string, string?, Task>? onStatusChanged
         )
         {
             List<PhoneProvider> providers =
@@ -358,7 +365,9 @@ namespace H2PHONE.Core.Services.WorkFlow
                                     Phone = phone,
                                     RequestId = requestId
                                 };
-                            }
+                            },
+                            waitStatus: "Lấy số điện thoại",
+                            onStatusChanged: onStatusChanged
                         );
 
                     ResetProviderFailure(deviceId, "phone", currentProvider.Id, "number");
@@ -386,7 +395,8 @@ namespace H2PHONE.Core.Services.WorkFlow
             string deviceId,
             Dictionary<string, object?> variables,
             WorkflowNodeRequest node,
-            bool notifyTelegramOnError
+            bool notifyTelegramOnError,
+            Func<string, string?, Task>? onStatusChanged
         )
         {
             string requestId =
@@ -457,7 +467,9 @@ namespace H2PHONE.Core.Services.WorkFlow
                                 {
                                     Otp = otp
                                 };
-                            }
+                            },
+                            waitStatus: "Lấy OTP điện thoại",
+                            onStatusChanged: onStatusChanged
                         );
 
                     ResetProviderFailure(deviceId, "phone", currentProvider.Id, "otp");
@@ -481,7 +493,8 @@ namespace H2PHONE.Core.Services.WorkFlow
             string deviceId,
             Dictionary<string, object?> variables,
             WorkflowNodeRequest node,
-            bool notifyTelegramOnError
+            bool notifyTelegramOnError,
+            Func<string, string?, Task>? onStatusChanged
         )
         {
             List<GmailProvider> providers =
@@ -547,7 +560,9 @@ namespace H2PHONE.Core.Services.WorkFlow
                                     Email = email,
                                     RequestId = requestId
                                 };
-                            }
+                            },
+                            waitStatus: "Lấy tài khoản Gmail",
+                            onStatusChanged: onStatusChanged
                         );
 
                     ResetProviderFailure(deviceId, "gmail", currentProvider.Id, "account");
@@ -576,7 +591,8 @@ namespace H2PHONE.Core.Services.WorkFlow
             string deviceId,
             Dictionary<string, object?> variables,
             WorkflowNodeRequest node,
-            bool notifyTelegramOnError
+            bool notifyTelegramOnError,
+            Func<string, string?, Task>? onStatusChanged
         )
         {
             string requestId =
@@ -661,7 +677,9 @@ namespace H2PHONE.Core.Services.WorkFlow
                                     {
                                         Otp = otp
                                     };
-                                }
+                                },
+                                waitStatus: "Lấy OTP Gmail",
+                                onStatusChanged: onStatusChanged
                             );
 
                         return otpResult;
@@ -856,7 +874,9 @@ namespace H2PHONE.Core.Services.WorkFlow
             int delaySeconds,
             string providerName,
             Func<string, TResult> parseResponse,
-            Func<TResult, Task>? validateResponse = null
+            Func<TResult, Task>? validateResponse = null,
+            string? waitStatus = null,
+            Func<string, string?, Task>? onStatusChanged = null
         )
         {
             CancellationToken cancellationToken =
@@ -944,12 +964,15 @@ namespace H2PHONE.Core.Services.WorkFlow
                         safeDelaySeconds > 0
                     )
                     {
-                        await Task.Delay(
-                            TimeSpan.FromSeconds(
-                                safeDelaySeconds
-                            ),
-                            cancellationToken
-                        );
+                        if (waitStatus != null && onStatusChanged != null)
+                        {
+                            await WaitWithCountdownAsync(safeDelaySeconds, waitStatus,
+                                onStatusChanged, cancellationToken);
+                        }
+                        else
+                        {
+                            await Task.Delay(TimeSpan.FromSeconds(safeDelaySeconds), cancellationToken);
+                        }
                     }
                 }
             }
@@ -958,6 +981,18 @@ namespace H2PHONE.Core.Services.WorkFlow
                 $"Provider {providerName} thất bại sau " +
                 $"{safeRetryCount} lần: {lastException?.Message}"
             );
+        }
+
+        internal static async Task WaitWithCountdownAsync(int seconds, string waitStatus,
+            Func<string, string?, Task> onStatusChanged, CancellationToken cancellationToken)
+        {
+            for (int remaining = seconds; remaining > 0; remaining--)
+            {
+                await StatusNotifier.NotifyAsync(onStatusChanged,
+                    $"{waitStatus} - thử lại sau {remaining} giây");
+                await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken);
+            }
+            await StatusNotifier.NotifyAsync(onStatusChanged, waitStatus);
         }
 
         private static string BuildUrl(
