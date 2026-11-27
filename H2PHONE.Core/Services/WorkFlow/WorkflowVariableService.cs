@@ -897,6 +897,9 @@ namespace H2PHONE.Core.Services.WorkFlow
             )
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (waitStatus != null && onStatusChanged != null)
+                    await StatusNotifier.NotifyAsync(onStatusChanged,
+                        FormatRetryStatus(waitStatus, attempt, safeRetryCount));
 
                 try
                 {
@@ -967,7 +970,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                         if (waitStatus != null && onStatusChanged != null)
                         {
                             await WaitWithCountdownAsync(safeDelaySeconds, waitStatus,
-                                onStatusChanged, cancellationToken);
+                                attempt, safeRetryCount, onStatusChanged, cancellationToken);
                         }
                         else
                         {
@@ -984,16 +987,19 @@ namespace H2PHONE.Core.Services.WorkFlow
         }
 
         internal static async Task WaitWithCountdownAsync(int seconds, string waitStatus,
-            Func<string, string?, Task> onStatusChanged, CancellationToken cancellationToken)
+            int attempt, int totalAttempts, Func<string, string?, Task> onStatusChanged,
+            CancellationToken cancellationToken)
         {
             for (int remaining = seconds; remaining > 0; remaining--)
             {
                 await StatusNotifier.NotifyAsync(onStatusChanged,
-                    $"{waitStatus} - thử lại sau {remaining} giây");
+                    $"{waitStatus} - chờ {remaining}s ({attempt}/{totalAttempts})");
                 await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken);
             }
-            await StatusNotifier.NotifyAsync(onStatusChanged, waitStatus);
         }
+
+        internal static string FormatRetryStatus(string waitStatus, int attempt, int totalAttempts) =>
+            $"{waitStatus} ({attempt}/{totalAttempts})";
 
         private static string BuildUrl(
             string? baseUrl,

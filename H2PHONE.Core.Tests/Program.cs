@@ -515,10 +515,13 @@ finally
 }
 
 var otpStatuses = new List<string>();
-await WorkflowVariableService.WaitWithCountdownAsync(1, "Lấy OTP Gmail",
+await WorkflowVariableService.WaitWithCountdownAsync(1, "Lấy OTP Gmail", 1, 2,
     (status, _) => { otpStatuses.Add(status); return Task.CompletedTask; }, CancellationToken.None);
-Check(otpStatuses.SequenceEqual(["Lấy OTP Gmail - thử lại sau 1 giây", "Lấy OTP Gmail"]),
-    "OTP retry should report the countdown and restore the node status");
+Check(otpStatuses.SequenceEqual(["Lấy OTP Gmail - chờ 1s (1/2)"]),
+    "OTP retry should report the countdown");
+Check(WorkflowVariableService.FormatRetryStatus("Lấy OTP Gmail", 1, 2) == "Lấy OTP Gmail (1/2)" &&
+    WorkflowVariableService.FormatRetryStatus("Lấy OTP Gmail", 2, 2) == "Lấy OTP Gmail (2/2)",
+    "OTP retry should show the current attempt and configured total");
 Console.WriteLine("PASS: OTP retry reports remaining wait time");
 
 string corruptRoot = Path.Combine(Path.GetTempPath(), "h2phone-corrupt-quota-" + Guid.NewGuid());
