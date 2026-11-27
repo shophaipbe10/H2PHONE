@@ -32,6 +32,7 @@ import './provider-config.css'
 import { useDeferredRenderValue } from '@/hooks/useDeferredRenderValue'
 import PageSkeleton from '@/components/PageSkeleton'
 import { isDeepEqual } from '@/utils/isDeepEqual'
+import { formatProviderRequestJson } from '@/utils/providerRequestJson'
 
 const initialProviderConfig = createInitialProviderConfig()
 type ProviderConfigPageTabKey = ProviderConfigTabKey | 'codes' | 'schedules' | 'modem' | 'fallback' | 'ipLookup'
@@ -73,7 +74,7 @@ export default function ProviderConfigPage() {
   const handleSave = async () => {
     try {
       await form.validateFields()
-      const payload = normalizeProviderConfig(form.getFieldsValue(true) as ProviderConfig)
+      const payload = formatProviderRequestJson(normalizeProviderConfig(form.getFieldsValue(true) as ProviderConfig))
       payload.ipLookup.providers = payload.ipLookup.providers.map((provider, priority) => ({ ...provider, priority }))
       for (const type of reorderedTypes.current) {
         if (type === 'phone') payload.phone.providers = payload.phone.providers.map((provider, priority) => ({ ...provider, priority }))
