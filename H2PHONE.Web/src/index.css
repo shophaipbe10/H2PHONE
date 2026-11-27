@@ -64,6 +64,19 @@ body {
   font-weight: 500;
 }
 
+/* Workflow picker: keep folder headings and workflow names easy to scan. */
+.ff-workflowId.ant-select-dropdown .ant-select-item-group {
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ff-workflowId.ant-select-dropdown .ant-select-item-option-content {
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 600;
+}
+
 /* AntD Layout */
 .ant-layout {
   background: var(--bg-layout) !important;
