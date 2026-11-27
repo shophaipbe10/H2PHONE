@@ -746,18 +746,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                 }
             }
 
-            LinkProgressFile progress;
-            if (!File.Exists(filePath))
-            {
-                progress = new LinkProgressFile();
-            }
-            else
-            {
-                await using FileStream stream = File.OpenRead(filePath);
-                progress = await JsonSerializer.DeserializeAsync<LinkProgressFile>(stream, JsonOptions) ?? new LinkProgressFile();
-            }
-
-            return progress;
+            return await ReadProgressFileAsync(filePath);
         }
 
         private async Task WriteAsync(string date, LinkProgressFile progress)
@@ -772,10 +761,25 @@ namespace H2PHONE.Core.Services.WorkFlow
 
         private async Task<LinkProgressFile> ReadNoRegAsync(string date)
         {
-            string filePath = GetNoRegFilePath(date);
+            return await ReadProgressFileAsync(GetNoRegFilePath(date));
+        }
+
+        private static async Task<LinkProgressFile> ReadProgressFileAsync(string filePath)
+        {
             if (!File.Exists(filePath)) return new LinkProgressFile();
-            await using FileStream stream = File.OpenRead(filePath);
-            return await JsonSerializer.DeserializeAsync<LinkProgressFile>(stream, JsonOptions) ?? new LinkProgressFile();
+            try
+            {
+                await using FileStream stream = File.OpenRead(filePath);
+                return await JsonSerializer.DeserializeAsync<LinkProgressFile>(stream, JsonOptions)
+                    ?? new LinkProgressFile();
+            }
+            catch (JsonException)
+            {
+                string backupPath = filePath + ".corrupt-" + DateTime.UtcNow.ToString("yyyyMMddHHmmssfff")
+                    + "-" + Guid.NewGuid().ToString("N");
+                File.Move(filePath, backupPath);
+                return new LinkProgressFile();
+            }
         }
 
         private async Task WriteNoRegAsync(string date, LinkProgressFile progress)

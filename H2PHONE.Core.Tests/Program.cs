@@ -514,6 +514,33 @@ finally
     Directory.Delete(root, recursive: true);
 }
 
+string corruptRoot = Path.Combine(Path.GetTempPath(), "h2phone-corrupt-quota-" + Guid.NewGuid());
+string corruptDate = DateTime.Now.ToString("yyyy-MM-dd");
+string corruptDirectory = Path.Combine(corruptRoot, "LinkQuota", corruptDate);
+Directory.CreateDirectory(corruptDirectory);
+try
+{
+    string autoPath = Path.Combine(corruptDirectory, "auto.json");
+    string noRegPath = Path.Combine(corruptDirectory, "no_reg.json");
+    await File.WriteAllBytesAsync(autoPath, [0, 0, 0]);
+    await File.WriteAllBytesAsync(noRegPath, [0, 0, 0]);
+    var service = new LinkQuotaService(new AppStoragePathService(corruptRoot));
+    var codeSet = new CodeSetConfig { Codes = [new CodeSetItem { Value = "link-a", Quota = 2 }] };
+    await service.SyncNewConfiguredCodesAsync([codeSet]);
+    Check(File.Exists(autoPath) && File.Exists(noRegPath), "Quota files should be recreated");
+    Check(Directory.GetFiles(corruptDirectory, "auto.json.corrupt-*").Length == 1,
+        "Corrupt AUTO quota should be preserved");
+    Check(Directory.GetFiles(corruptDirectory, "no_reg.json.corrupt-*").Length == 1,
+        "Corrupt NO REG quota should be preserved");
+    Check((await File.ReadAllBytesAsync(Directory.GetFiles(corruptDirectory, "auto.json.corrupt-*")[0]))
+        .SequenceEqual(new byte[] { 0, 0, 0 }), "Corrupt quota backup should preserve original bytes");
+    Console.WriteLine("PASS: corrupt quota files are preserved and recreated");
+}
+finally
+{
+    Directory.Delete(corruptRoot, recursive: true);
+}
+
 static void Check(bool condition, string message)
 {
     if (!condition) throw new Exception(message);
