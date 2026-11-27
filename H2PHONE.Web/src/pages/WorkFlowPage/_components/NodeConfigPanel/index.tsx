@@ -957,6 +957,7 @@ export default function NodeConfigPanel({ selectedNode, onChangeNode, onDeleteNo
                         label="Chỉ áp dụng cho tên lượt"
                         type="select"
                         options={scheduleGroupOptions}
+                        required
                         style={STYLES.DEFAULT}
                       />
                     </div>

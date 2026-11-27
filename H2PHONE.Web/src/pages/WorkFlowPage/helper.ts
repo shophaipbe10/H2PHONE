@@ -244,6 +244,13 @@ export const getWorkflowValidationError = (nodes: WorkflowNode[], edges: Edge[],
   }
 
   for (const node of activeGraph.nodes) {
+    if (node.data.type === 'workflow_cycle') {
+      const workflowCycle = node.data.config?.workflowCycle
+      if (workflowCycle?.autoContinueNextDay && !workflowCycle.waitingWorkflowId?.trim())
+        return 'Node Vòng lặp cần chọn Workflow chạy tiếp khi bật Chạy tiếp sang ngày mới'
+      if (workflowCycle?.enableChildWorkflowTrigger && !workflowCycle.triggerRule?.scheduleGroupId?.trim())
+        return 'Node Vòng lặp cần chọn tên lượt khi bật Kích hoạt luồng con theo bước'
+    }
     if (node.data.type === 'proxy') {
       const proxy = node.data.config?.proxy
       if (proxy?.action !== 'get' && proxy?.action !== 'set' && proxy?.action !== 'get_and_set')

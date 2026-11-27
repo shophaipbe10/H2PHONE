@@ -221,6 +221,7 @@ export function NodeBehaviorOptions({
                 label="Workflow chạy tiếp"
                 type="select"
                 options={workflowOptions}
+                required
                 style={STYLES.DEFAULT}
               />
             </div>
