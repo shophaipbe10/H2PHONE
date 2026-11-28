@@ -41,6 +41,7 @@ coverage/
 **/tests/
 **/Tests/
 **/*.Tests.csproj
+!H2PHONE.Core.Tests/H2PHONE.Core.Tests.csproj
 
 .vite/
 .cache/

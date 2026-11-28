@@ -423,9 +423,7 @@ namespace H2PHONE.Core.Services.WorkFlow
                     (config.DefaultRunType == "login" || config.Rules.Any(rule => rule.Enabled && rule.RunType == "login")));
             if (cycle == null) throw new ArgumentException("Workflow cần node chu kỳ chọn Login để chọn ngày Login");
             var provider = await _providerConfigService.GetProviderConfigAsync();
-            CodeSetConfig codeSet = provider.CodeConfigs.FirstOrDefault(item =>
-                string.Equals(item.Name.Trim(), "AUTO LOGIN", StringComparison.OrdinalIgnoreCase))
-                ?? throw new ArgumentException("Chưa cấu hình bộ code AUTO LOGIN");
+            CodeSetConfig codeSet = ResolveSelectedCodeSet(cycle, provider);
             List<string> configuredCodes = codeSet.Codes
                 .Where(item => item.Enabled && !string.IsNullOrWhiteSpace(item.Value))
                 .Select(item => item.Value.Trim())
@@ -491,6 +489,18 @@ namespace H2PHONE.Core.Services.WorkFlow
                 StringComparer.OrdinalIgnoreCase);
             List<LoginWorkItem> jobs = linkSchedule.Select(code => accountsByLink[code].Dequeue()).ToList();
             return new LoginWorkPlan(new ConcurrentQueue<LoginWorkItem>(jobs), configuredCodes, selections);
+        }
+
+        internal static CodeSetConfig ResolveSelectedCodeSet(
+            WorkflowCycleConfig cycle,
+            ProviderConfigModel provider)
+        {
+            if (string.IsNullOrWhiteSpace(cycle.CodeConfigId))
+                throw new ArgumentException("Không tìm thấy bộ code mặc định đã chọn");
+
+            return provider.CodeConfigs.FirstOrDefault(item =>
+                string.Equals(item.Id, cycle.CodeConfigId, StringComparison.OrdinalIgnoreCase))
+                ?? throw new ArgumentException("Không tìm thấy bộ code mặc định đã chọn");
         }
 
         private static void Shuffle<T>(IList<T> items)
