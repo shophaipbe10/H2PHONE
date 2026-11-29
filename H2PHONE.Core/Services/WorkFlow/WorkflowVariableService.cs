@@ -736,7 +736,13 @@ namespace H2PHONE.Core.Services.WorkFlow
                     provider.Name, failures, error, variables,
                     _workflowCancellationService.GetToken(deviceId));
             }
-            catch (OperationCanceledException) { throw; }
+            catch (Exception exception) when (
+                WorkflowCancellationPolicy.ShouldPropagate(
+                    exception,
+                    _workflowCancellationService.GetToken(deviceId)))
+            {
+                throw;
+            }
             catch { /* Telegram failures must not hide the provider error. */ }
             return api != "otp";
         }

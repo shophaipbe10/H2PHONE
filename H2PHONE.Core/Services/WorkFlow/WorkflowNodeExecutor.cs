@@ -1088,7 +1088,10 @@ namespace H2PHONE.Core.Services.WorkFlow
                         );
                         modemNotificationSent = true;
                     }
-                    catch (OperationCanceledException)
+                    catch (Exception telegramCancellation) when (
+                        WorkflowCancellationPolicy.ShouldPropagate(
+                            telegramCancellation,
+                            cancellationToken))
                     {
                         throw;
                     }

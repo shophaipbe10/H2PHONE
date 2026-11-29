@@ -857,7 +857,13 @@ namespace H2PHONE.Core.Services.WorkFlow
                                     _telegramNotificationService, _linkQuotaService,
                                     _workflowCancellationService.GetToken(deviceId));
                             }
-                            catch (OperationCanceledException) { throw; }
+                            catch (Exception exception) when (
+                                WorkflowCancellationPolicy.ShouldPropagate(
+                                    exception,
+                                    _workflowCancellationService.GetToken(deviceId)))
+                            {
+                                throw;
+                            }
                             catch (Exception exception)
                             {
                                 onWarning?.Invoke($"Không gửi được tiến độ AUTO LOGIN lên Telegram: {exception.Message}");
@@ -1035,6 +1041,16 @@ namespace H2PHONE.Core.Services.WorkFlow
                                 waitingWorkflow?.Name,
                                 cancellationToken
                             );
+                        }
+                        catch (Exception telegramException) when (
+                            WorkflowCancellationPolicy.ShouldPropagate(
+                                telegramException,
+                                cancellationToken))
+                        {
+                            await _linkQuotaService.ReleaseCompletionNotificationClaimAsync(
+                                completionClaim.Token
+                            );
+                            throw;
                         }
                         catch (Exception telegramException)
                         {
@@ -1462,6 +1478,13 @@ namespace H2PHONE.Core.Services.WorkFlow
                                     cancellationToken
                                 );
                             }
+                            catch (Exception telegramException) when (
+                                WorkflowCancellationPolicy.ShouldPropagate(
+                                    telegramException,
+                                    cancellationToken))
+                            {
+                                throw;
+                            }
                             catch (Exception telegramException)
                             {
                                 onError?.Invoke(
@@ -1551,6 +1574,13 @@ namespace H2PHONE.Core.Services.WorkFlow
                             reservation.RunType,
                             cancellationToken
                         );
+                    }
+                    catch (Exception telegramException) when (
+                        WorkflowCancellationPolicy.ShouldPropagate(
+                            telegramException,
+                            cancellationToken))
+                    {
+                        throw;
                     }
                     catch (Exception telegramException)
                     {
@@ -2143,7 +2173,10 @@ namespace H2PHONE.Core.Services.WorkFlow
                                 cancellationToken
                             );
                         }
-                        catch (OperationCanceledException)
+                        catch (Exception telegramException) when (
+                            WorkflowCancellationPolicy.ShouldPropagate(
+                                telegramException,
+                                cancellationToken))
                         {
                             throw;
                         }
@@ -2331,7 +2364,10 @@ namespace H2PHONE.Core.Services.WorkFlow
                             );
                             reportedErrors[node.Id] = exception.Message;
                         }
-                        catch (OperationCanceledException)
+                        catch (Exception telegramException) when (
+                            WorkflowCancellationPolicy.ShouldPropagate(
+                                telegramException,
+                                cancellationToken))
                         {
                             throw;
                         }
@@ -2542,7 +2578,10 @@ namespace H2PHONE.Core.Services.WorkFlow
                     );
                 }
             }
-            catch (OperationCanceledException)
+            catch (Exception exception) when (
+                WorkflowCancellationPolicy.ShouldPropagate(
+                    exception,
+                    cancellationToken))
             {
                 throw;
             }
