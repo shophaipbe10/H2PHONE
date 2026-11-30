@@ -1,6 +1,6 @@
 import { DeleteOutlined, HddOutlined, ReloadOutlined } from '@ant-design/icons'
 import { Form, Radio, Tooltip, message } from 'antd'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import ActionButton from '@/components/ActionButton'
 import DeleteConfirmModal from '@/components/DeleteConfirmModal'
 import Badge from '@/components/Badge'
@@ -11,6 +11,7 @@ import PageSkeleton from '@/components/PageSkeleton'
 import {
   useConnectBoxMutation, useDisconnectBoxMutation, useGetBoxPortsQuery,
   useGetBoxStatusQuery, useGetBoxLogsQuery, useRebootBoxMutation, useRefreshBoxMutation, useSetBoxModeMutation,
+  useScanBoxAdbOrderMutation, useGetBoxScanProgressQuery,
   useSetBoxFanSpeedMutation, useSetBoxDefaultModeMutation,
   useClearBoxLogsMutation,
 } from '@/services/box.service'
@@ -21,6 +22,7 @@ const modes: { value: BoxMode; label: string }[] = [
   { value: 1, label: 'USB' }, { value: 2, label: 'OTG' }, { value: 0, label: 'Tắt' },
 ]
 const modeLabel = (mode: number) => modes.find((item) => item.value === mode)?.label ?? 'Chưa rõ'
+type ChannelSort = { key: 'box' | 'adb'; direction: 'asc' | 'desc' }
 
 export default function BoxPage() {
   const { data: ports = [], refetch: reloadPorts, isLoading: portsLoading, isFetching: loadingPorts } = useGetBoxPortsQuery()
@@ -30,6 +32,11 @@ export default function BoxPage() {
   const [connect, { isLoading: connecting }] = useConnectBoxMutation()
   const [disconnect, { isLoading: disconnecting }] = useDisconnectBoxMutation()
   const [refresh, { isLoading: refreshing }] = useRefreshBoxMutation()
+  const [scanAdbOrder, { isLoading: scanningAdbOrder }] = useScanBoxAdbOrderMutation()
+  const { data: scanProgress } = useGetBoxScanProgressQuery(undefined, {
+    skip: !scanningAdbOrder,
+    pollingInterval: scanningAdbOrder ? 400 : 0,
+  })
   const [setMode, { isLoading: changingMode }] = useSetBoxModeMutation()
   const [reboot, { isLoading: rebooting }] = useRebootBoxMutation()
   const [setFanSpeed, { isLoading: changingFan }] = useSetBoxFanSpeedMutation()
@@ -37,9 +44,26 @@ export default function BoxPage() {
   const [clearLogs, { isLoading: clearingLogs }] = useClearBoxLogsMutation()
   const [rebootTarget, setRebootTarget] = useState<number | null | undefined>()
   const [clearLogsOpen, setClearLogsOpen] = useState(false)
-  const busy = connecting || disconnecting || refreshing || changingMode || rebooting || changingFan || changingDefault
+  const [channelSort, setChannelSort] = useState<ChannelSort>({ key: 'box', direction: 'asc' })
+  const busy = connecting || disconnecting || refreshing || scanningAdbOrder || changingMode || rebooting || changingFan || changingDefault
   const connected = status?.connected ?? false
   const activePort = status?.portName ?? selectedPort ?? ports[0]
+  const displayedAdbOrdinals = scanningAdbOrder ? scanProgress?.adbOrdinals : status?.adbOrdinals
+  const sortedChannelIndexes = useMemo(() => Array.from({ length: 20 }, (_, index) => index).sort((left, right) => {
+    const leftValue = channelSort.key === 'box' ? left + 1 : displayedAdbOrdinals?.[left] ?? null
+    const rightValue = channelSort.key === 'box' ? right + 1 : displayedAdbOrdinals?.[right] ?? null
+    if (leftValue == null) return rightValue == null ? left - right : 1
+    if (rightValue == null) return -1
+    const difference = leftValue - rightValue
+    return channelSort.direction === 'asc' ? difference : -difference
+  }), [channelSort, displayedAdbOrdinals])
+  const toggleChannelSort = (key: ChannelSort['key']) => setChannelSort((current) => ({
+    key,
+    direction: current.key === key && current.direction === 'asc' ? 'desc' : 'asc',
+  }))
+  const sortIndicator = (key: ChannelSort['key']) => channelSort.key === key
+    ? channelSort.direction === 'asc' ? '▲' : '▼'
+    : '↕'
 
   const run = async (action: () => Promise<unknown>, success: string) => {
     try { await action(); message.success(success); return true }
@@ -155,21 +179,34 @@ export default function BoxPage() {
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div><h3 className="m-0 text-base font-semibold text-[var(--text-primary)]">Chức năng từng cổng</h3>
                 <p className="m-0 mt-1 text-sm text-[var(--text-tertiary)]">Chọn chế độ hoặc khởi động lại riêng từng cổng.</p></div>
-              <div className="flex items-center gap-2 text-sm text-[var(--text-tertiary)]"><span className="h-3 w-3 rounded bg-cyan-100 ring-1 ring-cyan-300" /> STT nền xanh: có bo mạch</div>
+              <div className="flex flex-wrap items-center justify-end gap-3">
+                <div className="flex items-center gap-2 text-sm text-[var(--text-tertiary)]"><span className="h-3 w-3 rounded bg-cyan-100 ring-1 ring-cyan-300" /> STT nền xanh: có bo mạch</div>
+                <ActionButton size="sm" variant="secondary" loading={scanningAdbOrder} disabled={!connected || busy}
+                  onClick={() => void run(() => scanAdbOrder().unwrap(), 'Đã dò xong STT ADB')}>
+                  {scanningAdbOrder ? `Đang dò ${scanProgress?.percent ?? 0}%` : 'Dò STT ADB'}
+                </ActionButton>
+              </div>
             </div>
             <div className="min-w-0 overflow-hidden rounded-2xl border border-[#AAD6FF] bg-white shadow-[0px_4px_4px_0px_#ACC9FF99]">
-              <div className="hidden grid-cols-[3.5rem_minmax(0,1fr)_8.5rem] items-center gap-3 border-b border-[#AAD6FF] bg-blue-50 px-4 py-3 text-sm font-semibold text-[var(--text-primary)] sm:grid">
-                <span className="text-center">STT</span><span className="text-center">Chức năng</span><span className="text-center">Thao tác</span>
+              <div className="hidden grid-cols-[3.5rem_5rem_minmax(0,1fr)_8.5rem] items-center gap-3 border-b border-[#AAD6FF] bg-blue-50 px-4 py-3 text-sm font-semibold text-[var(--text-primary)] sm:grid">
+                <button type="button" className="text-center font-semibold" onClick={() => toggleChannelSort('box')}>STT {sortIndicator('box')}</button>
+                <button type="button" className="text-center font-semibold" onClick={() => toggleChannelSort('adb')}>STT ADB {sortIndicator('adb')}</button>
+                <span className="text-center">Chức năng</span><span className="text-center">Thao tác</span>
               </div>
-              {Array.from({ length: 20 }, (_, index) => {
+              {sortedChannelIndexes.map((index) => {
                 const channel = index + 1
                 const currentMode = status?.channels[index] ?? -1
                 const hasBoard = status?.boardPresent?.[index] ?? false
-                return <div key={channel} className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 last:border-b-0 hover:bg-blue-50/50 sm:grid sm:grid-cols-[3.5rem_minmax(0,1fr)_8.5rem] sm:items-center sm:gap-3 sm:py-2">
+                const adbOrdinal = displayedAdbOrdinals?.[index] ?? null
+                return <div key={channel} className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 last:border-b-0 hover:bg-blue-50/50 sm:grid sm:grid-cols-[3.5rem_5rem_minmax(0,1fr)_8.5rem] sm:items-center sm:gap-3 sm:py-2">
                   <div className={`-mx-4 -mt-3 flex items-center justify-between gap-3 px-4 py-3 sm:-my-2 sm:-ml-4 sm:mr-0 sm:h-full sm:justify-center sm:border-r sm:border-slate-100 sm:px-2 sm:py-2 ${connected && hasBoard ? 'bg-cyan-100' : ''}`}
                     title={connected ? (hasBoard ? 'Có bo mạch cắm vào' : 'Chưa phát hiện bo mạch') : 'Chưa kết nối'}>
                     <span className="font-semibold text-[var(--text-primary)]">{String(channel).padStart(2, '0')}</span>
                     <Badge tone={hasBoard ? 'cyan' : 'default'} className="sm:hidden">{connected ? (hasBoard ? 'Có bo mạch' : 'Trống') : 'Chưa rõ'}</Badge>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 sm:justify-center">
+                    <span className="text-sm text-[var(--text-tertiary)] sm:hidden">STT ADB</span>
+                    <span className="font-semibold text-[var(--text-primary)]">{adbOrdinal == null ? '—' : String(adbOrdinal).padStart(2, '0')}</span>
                   </div>
                   <Radio.Group value={connected && currentMode >= 0 ? currentMode : undefined} disabled={!connected || busy}
                     onChange={(event) => changeMode(channel, event.target.value as BoxMode)}

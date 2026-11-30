@@ -1,6 +1,6 @@
 import { baseApi } from './baseApi'
 import type { ApiResponse } from '@/types/apiResponse.type'
-import type { BoxLog, BoxMode, BoxStatus } from '@/types/box.type'
+import type { BoxLog, BoxMode, BoxScanProgress, BoxStatus } from '@/types/box.type'
 import { getResponseData } from '@/utils/apiResponse'
 import { HUBS } from '@/constants/hubs'
 import { startSignalRConnection } from '@/utils/signalRConnectionManager'
@@ -58,6 +58,15 @@ export const boxApi = baseApi.injectEndpoints({
       transformResponse: statusResponse,
       invalidatesTags: ['Box'],
     }),
+    scanBoxAdbOrder: builder.mutation<BoxStatus, void>({
+      query: () => ({ url: '/box/scan-adb-order', method: 'POST' }),
+      transformResponse: statusResponse,
+      invalidatesTags: ['Box'],
+    }),
+    getBoxScanProgress: builder.query<BoxScanProgress, void>({
+      query: () => ({ url: '/box/scan-adb-order/progress', method: 'GET' }),
+      transformResponse: (response: ApiResponse<BoxScanProgress>) => getResponseData(response),
+    }),
     setBoxMode: builder.mutation<BoxStatus, { channel: number | null; mode: BoxMode }>({
       query: (data) => ({ url: '/box/mode', method: 'POST', data }),
       transformResponse: statusResponse,
@@ -89,6 +98,8 @@ export const {
   useConnectBoxMutation,
   useDisconnectBoxMutation,
   useRefreshBoxMutation,
+  useScanBoxAdbOrderMutation,
+  useGetBoxScanProgressQuery,
   useSetBoxModeMutation,
   useRebootBoxMutation,
   useSetBoxFanSpeedMutation,

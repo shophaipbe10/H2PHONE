@@ -1,12 +1,18 @@
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
 using System.Runtime.Versioning;
+using H2PHONE.Core.Services.Android;
 
 namespace H2PHONE.Core.Services.Box;
 
-public sealed record BoxStatus(bool Connected, string? PortName, int[] Channels, bool[] BoardPresent,
+public sealed record BoxStatus(bool Connected, string? PortName, int[] Channels, bool[] BoardPresent, int?[] AdbOrdinals,
     float? Temperature, float? Voltage, int? FanSpeed, int? DefaultMode);
 public sealed record BoxLog(DateTimeOffset Time, string Message, string Level);
+public sealed record BoxScanProgress(bool Running, int Completed, int Total, int Percent, int?[] AdbOrdinals)
+{
+    public static BoxScanProgress Create(bool running, int completed, int total, int?[] adbOrdinals) =>
+        new(running, completed, total, total == 0 ? (running ? 0 : 100) : (int)Math.Round(completed * 100d / total), adbOrdinals);
+}
 
 public sealed class BoxControlService : IDisposable
 {
@@ -15,12 +21,16 @@ public sealed class BoxControlService : IDisposable
     private string? _portName;
     private int[] _channels = Enumerable.Repeat(-1, BoxProtocol.ChannelCount).ToArray();
     private bool[] _boardPresent = new bool[BoxProtocol.ChannelCount];
+    private int?[] _adbOrdinals = new int?[BoxProtocol.ChannelCount];
     private float? _temperature;
     private float? _voltage;
     private int? _fanSpeed;
     private int? _defaultMode;
     private readonly List<BoxLog> _logs = [];
     private readonly List<byte> _readBuffer = [];
+    private int _scanRunning;
+    private int _scanCompleted;
+    private int _scanTotal;
 
     public IReadOnlyList<string> GetPorts()
     {
@@ -42,6 +52,13 @@ public sealed class BoxControlService : IDisposable
     {
         lock (_sync) return Snapshot();
     }
+
+    public BoxScanProgress GetScanProgress() => BoxScanProgress.Create(
+        Volatile.Read(ref _scanRunning) == 1,
+        Volatile.Read(ref _scanCompleted),
+        Volatile.Read(ref _scanTotal),
+        _adbOrdinals.ToArray()
+    );
 
     public IReadOnlyList<BoxLog> GetLogs()
     {
@@ -140,14 +157,66 @@ public sealed class BoxControlService : IDisposable
                 ? Send(14, (byte)(channel.Value - 1), (byte)mode)
                 : Send(15, [(byte)mode, .. new byte[BoxProtocol.ChannelCount]]);
             int result = response.Length > 7 ? response[7] : -1;
-            if (result is not (0 or 2 or 3)) throw new InvalidOperationException($"BOX từ chối chuyển chế độ (mã {result}).");
-            if (result is 0 or 2 or 3)
+            if (!BoxAdbOrderMapper.IsModeChangeAccepted(result)) throw new InvalidOperationException($"BOX từ chối chuyển chế độ (mã {result}).");
+            if (BoxAdbOrderMapper.IsModeChangeAccepted(result))
             {
                 if (channel.HasValue) _channels[channel.Value - 1] = response.Length > 9 ? response[9] : mode;
                 else Array.Fill(_channels, mode);
                 AddLog($"Đã chuyển {(channel.HasValue ? $"cổng {channel:00}" : "tất cả cổng")} sang {ModeName(mode)}.", "success");
             }
             return Snapshot();
+        }
+    }
+
+    public BoxStatus ScanAdbOrder()
+    {
+        lock (_sync)
+        {
+            if (_port == null) throw new InvalidOperationException("Chưa kết nối BOX.");
+
+            string[] baseline = ADBService.GetActiveAdbDeviceIds();
+            Array.Fill(_adbOrdinals, null);
+            int[] candidates = Enumerable.Range(0, BoxProtocol.ChannelCount)
+                .Where(index => _boardPresent[index] && _channels[index] == 1)
+                .ToArray();
+            Volatile.Write(ref _scanCompleted, 0);
+            Volatile.Write(ref _scanTotal, candidates.Length);
+            Volatile.Write(ref _scanRunning, 1);
+
+            try
+            {
+                string[] devicesBefore = baseline;
+                foreach (int index in candidates)
+                {
+                    int channel = index + 1;
+                    SetMode(channel, 0);
+                    DateTime deadline = DateTime.UtcNow.AddSeconds(5);
+                    while (DateTime.UtcNow < deadline)
+                    {
+                        string[] current = ADBService.GetActiveAdbDeviceIds();
+                        string? missingDevice = BoxAdbOrderMapper.FindSingleMissingDevice(devicesBefore, current);
+                        if (missingDevice != null)
+                        {
+                            _adbOrdinals[index] = Array.FindIndex(baseline, deviceId =>
+                                string.Equals(deviceId, missingDevice, StringComparison.OrdinalIgnoreCase)
+                            ) + 1;
+                            devicesBefore = current;
+                            break;
+                        }
+                        if (current.Length < devicesBefore.Length - 1)
+                            throw new InvalidOperationException($"Cổng {channel:00} làm mất nhiều thiết bị ADB cùng lúc.");
+                        Thread.Sleep(250);
+                    }
+                    Interlocked.Increment(ref _scanCompleted);
+                }
+
+                AddLog("Đã dò xong thứ tự ADB. Các cổng đã dò đang giữ ở chế độ Tắt.", "success");
+                return Snapshot();
+            }
+            finally
+            {
+                Volatile.Write(ref _scanRunning, 0);
+            }
         }
     }
 
@@ -245,7 +314,7 @@ public sealed class BoxControlService : IDisposable
         return true;
     }
 
-    private BoxStatus Snapshot() => new(_port != null, _portName, _channels.ToArray(), _boardPresent.ToArray(),
+    private BoxStatus Snapshot() => new(_port != null, _portName, _channels.ToArray(), _boardPresent.ToArray(), _adbOrdinals.ToArray(),
         _temperature, _voltage, _fanSpeed, _defaultMode);
 
     private void DisconnectCore()
@@ -255,6 +324,7 @@ public sealed class BoxControlService : IDisposable
         _portName = null;
         _channels = Enumerable.Repeat(-1, BoxProtocol.ChannelCount).ToArray();
         _boardPresent = new bool[BoxProtocol.ChannelCount];
+        _adbOrdinals = new int?[BoxProtocol.ChannelCount];
         _temperature = null;
         _voltage = null;
         _fanSpeed = null;

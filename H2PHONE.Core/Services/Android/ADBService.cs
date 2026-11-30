@@ -194,6 +194,21 @@ namespace H2PHONE.Core.Services.Android
             return devices;
         }
 
+        public static string[] GetActiveAdbDeviceIds()
+        {
+            return GetDeviceLines().Select(deviceLine =>
+                {
+                string[] parts = deviceLine.Split('\t', StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length < 2 || parts[0].StartsWith("emulator-", StringComparison.OrdinalIgnoreCase))
+                    return null;
+
+                return parts[1] is "device" or "recovery" ? parts[0] : null;
+                })
+                .Where(deviceId => deviceId != null)
+                .Cast<string>()
+                .ToArray();
+        }
+
         internal static bool IsCurrentDeviceVisible(DeviceStatus status, PhoneType phoneType)
         {
             return status == DeviceStatus.Recovery || phoneType > PhoneType.Unknow;

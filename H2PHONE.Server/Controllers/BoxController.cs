@@ -32,6 +32,12 @@ public sealed class BoxController(BoxControlService box) : ControllerBase
     [HttpPost("refresh")]
     public IActionResult Refresh() => Execute(box.Refresh);
 
+    [HttpPost("scan-adb-order")]
+    public IActionResult ScanAdbOrder() => Execute(box.ScanAdbOrder);
+
+    [HttpGet("scan-adb-order/progress")]
+    public IActionResult ScanAdbOrderProgress() => Ok(new { success = true, data = box.GetScanProgress() });
+
     [HttpPost("mode")]
     public IActionResult SetMode([FromBody] BoxModeRequest request) => Execute(() => box.SetMode(request.Channel, request.Mode));
 

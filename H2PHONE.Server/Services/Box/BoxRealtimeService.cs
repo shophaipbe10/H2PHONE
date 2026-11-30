@@ -29,5 +29,6 @@ public sealed class BoxRealtimeService(BoxControlService box, IHubContext<Device
         a.Connected == b.Connected && a.PortName == b.PortName &&
         a.Temperature == b.Temperature && a.Voltage == b.Voltage &&
         a.FanSpeed == b.FanSpeed && a.DefaultMode == b.DefaultMode &&
-        a.Channels.SequenceEqual(b.Channels) && a.BoardPresent.SequenceEqual(b.BoardPresent);
+        a.Channels.SequenceEqual(b.Channels) && a.BoardPresent.SequenceEqual(b.BoardPresent) &&
+        a.AdbOrdinals.SequenceEqual(b.AdbOrdinals);
 }
