@@ -61,10 +61,6 @@ namespace H2PHONE.Core.Services.Android
         }
 
         private static readonly string[] LineSeparators = { "\r\n", "\n" };
-        private static readonly object AdbServerRecoveryLock = new();
-        private static readonly TimeSpan AdbServerRecoveryCooldown = TimeSpan.FromSeconds(30);
-        private static DateTimeOffset _lastAdbServerRecoveryAt = DateTimeOffset.MinValue;
-
         private static readonly string[] SystemStatsPaths =
         {
             "/data/system/graphicsstats/*",
@@ -161,7 +157,7 @@ namespace H2PHONE.Core.Services.Android
         public static List<DeviceModel> GetCurrentDevices()
         {
             List<DeviceModel> devices = new List<DeviceModel>();
-            string[] deviceLines = GetDeviceLinesWithUnauthorizedRecovery();
+            string[] deviceLines = GetDeviceLines();
             foreach (string deviceLine in deviceLines)
             {
                 DeviceStatus deviceStatus = (!deviceLine.Contains("device")) ? ((!deviceLine.Contains("recovery")) ? DeviceStatus.Offline : DeviceStatus.Recovery) : DeviceStatus.Online;
@@ -209,34 +205,36 @@ namespace H2PHONE.Core.Services.Android
                 .ToArray();
         }
 
+        public static bool TryHasUnauthorizedDevice(out bool hasUnauthorized)
+        {
+            try
+            {
+                ADBProcessResult result = ADBProcessRunner.RunAsync(
+                    ADBCommandService.GetAdbPath(),
+                    ["devices"],
+                    timeoutMilliseconds: 10_000
+                ).GetAwaiter().GetResult();
+                if (result.ExitCode != 0)
+                {
+                    hasUnauthorized = false;
+                    return false;
+                }
+
+                hasUnauthorized = result.Output
+                    .Split(LineSeparators, StringSplitOptions.RemoveEmptyEntries)
+                    .Any(AdbDeviceStateParser.IsUnauthorized);
+                return true;
+            }
+            catch
+            {
+                hasUnauthorized = false;
+                return false;
+            }
+        }
+
         internal static bool IsCurrentDeviceVisible(DeviceStatus status, PhoneType phoneType)
         {
             return status == DeviceStatus.Recovery || phoneType > PhoneType.Unknow;
-        }
-
-        private static string[] GetDeviceLinesWithUnauthorizedRecovery()
-        {
-            string[] deviceLines = GetDeviceLines();
-            if (!deviceLines.Any(IsUnauthorizedDeviceLine))
-            {
-                return deviceLines;
-            }
-
-            lock (AdbServerRecoveryLock)
-            {
-                DateTimeOffset now = DateTimeOffset.UtcNow;
-                if (now - _lastAdbServerRecoveryAt < AdbServerRecoveryCooldown)
-                {
-                    return GetDeviceLines();
-                }
-
-                RunAdbCommand("kill-server", 0);
-
-                // `adb devices` automatically starts the ADB server again.
-                string[] refreshedDeviceLines = GetDeviceLines();
-                _lastAdbServerRecoveryAt = now;
-                return refreshedDeviceLines;
-            }
         }
 
         private static string[] GetDeviceLines()
@@ -283,17 +281,6 @@ namespace H2PHONE.Core.Services.Android
             return columns.Length >= 2 &&
                 string.Equals(columns[0], deviceId, StringComparison.OrdinalIgnoreCase) &&
                 string.Equals(columns[1], "offline", StringComparison.OrdinalIgnoreCase);
-        }
-
-        private static bool IsUnauthorizedDeviceLine(string deviceLine)
-        {
-            string[] columns = deviceLine.Split(
-                new[] { ' ', '\t' },
-                StringSplitOptions.RemoveEmptyEntries
-            );
-
-            return columns.Length >= 2 &&
-                string.Equals(columns[1], "unauthorized", StringComparison.OrdinalIgnoreCase);
         }
 
         public static DeviceStatus GetDeviceStatus(string deviceId)

@@ -93,6 +93,7 @@ namespace H2PHONE.Core.Services.WorkFlow
         private readonly TelegramNotificationService _telegramNotificationService;
         private readonly IRegPhoneSettings _regPhoneSettings;
         private readonly NamedCycleRunNowService _namedCycleRunNow;
+        private readonly AdbRestartCoordinator _adbRestartCoordinator;
 
         public WorkflowService(
             WorkflowSqliteService workflowSqliteService,
@@ -102,7 +103,8 @@ namespace H2PHONE.Core.Services.WorkFlow
             WorkflowCancellationService workflowCancellationService,
             TelegramNotificationService telegramNotificationService,
             IRegPhoneSettings regPhoneSettings,
-            NamedCycleRunNowService namedCycleRunNow
+            NamedCycleRunNowService namedCycleRunNow,
+            AdbRestartCoordinator adbRestartCoordinator
         )
         {
             _workflowSqliteService = workflowSqliteService;
@@ -113,6 +115,7 @@ namespace H2PHONE.Core.Services.WorkFlow
             _telegramNotificationService = telegramNotificationService;
             _regPhoneSettings = regPhoneSettings;
             _namedCycleRunNow = namedCycleRunNow;
+            _adbRestartCoordinator = adbRestartCoordinator;
         }
 
         public async Task<List<WorkflowFileItem>> GetAllAsync()
@@ -218,6 +221,8 @@ namespace H2PHONE.Core.Services.WorkFlow
 
             async Task<object> RunOneDeviceAsync(string deviceId)
             {
+                using WorkflowCancellationService.ExecutionLease execution =
+                    _workflowCancellationService.BeginExecution(deviceId);
                 Func<string, string?, Task>? deviceStatusChanged =
                     onStatusChanged == null
                         ? null
@@ -313,7 +318,14 @@ namespace H2PHONE.Core.Services.WorkFlow
                     while (DateTime.Now.Date == loginRunDate)
                     {
                         foreach (string deviceId in request.DeviceIds)
+                        {
                             _workflowCancellationService.GetToken(deviceId).ThrowIfCancellationRequested();
+                            await WaitForPendingAdbRestartAsync(
+                                deviceId,
+                                onStatusChanged == null ? null : (status, error) => onStatusChanged(deviceId, status, error),
+                                _workflowCancellationService.GetToken(deviceId)
+                            );
+                        }
                         if (request.DeviceIds.Any(_workflowCancellationService.ShouldStopAfterCurrentCycle))
                             break;
                         TimeSpan untilNextDay = loginRunDate.AddDays(1) - DateTime.Now;
@@ -537,6 +549,11 @@ namespace H2PHONE.Core.Services.WorkFlow
 
             try
             {
+                await WaitForPendingAdbRestartAsync(
+                    deviceId,
+                    onStatusChanged,
+                    cancellationToken
+                );
                 HashSet<string> visitedNodeIds =
                     new(StringComparer.OrdinalIgnoreCase);
 
@@ -805,6 +822,11 @@ namespace H2PHONE.Core.Services.WorkFlow
                     while (true)
                     {
                         _workflowCancellationService.GetToken(deviceId).ThrowIfCancellationRequested();
+                        await WaitForPendingAdbRestartAsync(
+                            deviceId,
+                            onStatusChanged,
+                            _workflowCancellationService.GetToken(deviceId)
+                        );
                         if (_workflowCancellationService.ShouldStopAfterCurrentCycle(deviceId))
                         {
                             stopAfterCurrentLogin = true;
@@ -970,6 +992,11 @@ namespace H2PHONE.Core.Services.WorkFlow
                     DateOnly.FromDateTime(DateTime.Now) > stopDate)
                     return;
                 cancellationToken.ThrowIfCancellationRequested();
+                await WaitForPendingAdbRestartAsync(
+                    deviceId,
+                    onStatusChanged,
+                    cancellationToken
+                );
                 if (!useLegacyConfig)
                 {
                     ProviderConfigModel latestConfig =
@@ -1135,6 +1162,11 @@ namespace H2PHONE.Core.Services.WorkFlow
                     while (DateTime.Now.Date == completedDate)
                     {
                         cancellationToken.ThrowIfCancellationRequested();
+                        await WaitForPendingAdbRestartAsync(
+                            deviceId,
+                            onStatusChanged,
+                            cancellationToken
+                        );
                         if (_workflowCancellationService.ShouldStopAfterCurrentCycle(deviceId))
                         {
                             await StatusNotifier.NotifyAsync(
@@ -1647,6 +1679,12 @@ namespace H2PHONE.Core.Services.WorkFlow
                     return;
                 }
 
+                await WaitForPendingAdbRestartAsync(
+                    deviceId,
+                    onStatusChanged,
+                    cancellationToken
+                );
+
                 // RunSavedWorkflowAsync only returns after the main child workflow and every
                 // workflow triggered by onNodeSucceeded have completed. Keep the inter-cycle
                 // delay here so the next reservation cannot start while child work is pending.
@@ -1667,6 +1705,28 @@ namespace H2PHONE.Core.Services.WorkFlow
             }
 
             throw new Exception($"Dừng vòng lặp sau {maxErrors} lượt lỗi liên tiếp trên device {deviceId}");
+        }
+
+        private async Task WaitForPendingAdbRestartAsync(
+            string deviceId,
+            Func<string, string?, Task>? onStatusChanged,
+            CancellationToken cancellationToken
+        )
+        {
+            if (!_adbRestartCoordinator.IsPending) return;
+
+            await StatusNotifier.NotifyAsync(
+                onStatusChanged,
+                "ADB unauthorized - đã hoàn tất lượt, đang chờ reset ADB chung"
+            );
+            await _adbRestartCoordinator.WaitAtCycleBoundaryAsync(
+                deviceId,
+                cancellationToken
+            );
+            await StatusNotifier.NotifyAsync(
+                onStatusChanged,
+                "ADB đã reset xong, tiếp tục vòng lặp"
+            );
         }
 
         private async Task<bool> RunSavedWorkflowAsync(

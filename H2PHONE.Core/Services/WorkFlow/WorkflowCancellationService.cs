@@ -4,6 +4,28 @@ namespace H2PHONE.Core.Services.WorkFlow
 {
     public sealed class WorkflowCancellationService
     {
+        internal sealed class ExecutionLease : IDisposable
+        {
+            private readonly WorkflowCancellationService _owner;
+            private readonly Guid? _previous;
+            private int _disposed;
+
+            internal ExecutionLease(WorkflowCancellationService owner, Guid id, Guid? previous)
+            {
+                _owner = owner;
+                Id = id;
+                _previous = previous;
+            }
+
+            internal Guid Id { get; }
+
+            public void Dispose()
+            {
+                if (Interlocked.Exchange(ref _disposed, 1) == 0)
+                    _owner.EndExecution(Id, _previous);
+            }
+        }
+
         public sealed record RunningWorkflowInfo(
             string DeviceId,
             string? WorkflowId,
@@ -31,6 +53,27 @@ namespace H2PHONE.Core.Services.WorkFlow
             new(StringComparer.OrdinalIgnoreCase);
         private readonly ConcurrentDictionary<string, CancellationTokenSource> _stopAfterCycleRequests =
             new(StringComparer.OrdinalIgnoreCase);
+        private readonly ConcurrentDictionary<Guid, string> _activeExecutions = new();
+        private readonly AsyncLocal<Guid?> _currentExecutionId = new();
+
+        internal ExecutionLease BeginExecution(string deviceId)
+        {
+            Guid id = Guid.NewGuid();
+            Guid? previous = _currentExecutionId.Value;
+            _activeExecutions[id] = deviceId;
+            _currentExecutionId.Value = id;
+            return new ExecutionLease(this, id, previous);
+        }
+
+        internal Guid? GetCurrentExecutionId() => _currentExecutionId.Value;
+
+        internal IReadOnlyCollection<Guid> GetActiveExecutionIds() => _activeExecutions.Keys.ToArray();
+
+        private void EndExecution(Guid id, Guid? previous)
+        {
+            _activeExecutions.TryRemove(id, out _);
+            if (_currentExecutionId.Value == id) _currentExecutionId.Value = previous;
+        }
 
         public CancellationTokenSource Start(
             string deviceId,

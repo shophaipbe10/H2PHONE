@@ -8,14 +8,22 @@ namespace H2PHONE.Server.Services.Devices
     {
         private readonly DeviceRealtimeService _realtimeService;
         private readonly ILogger<DeviceStatusMonitorService> _logger;
+        private readonly AdbRestartCoordinator _adbRestartCoordinator;
+        private readonly UnauthorizedAdbRecoveryPolicy _unauthorizedRecoveryPolicy;
 
         private readonly Dictionary<string, DeviceStatus>
         _lastStatusByDeviceId = new();
 
-        public DeviceStatusMonitorService(DeviceRealtimeService realtimeService, ILogger<DeviceStatusMonitorService> logger)
+        public DeviceStatusMonitorService(
+            DeviceRealtimeService realtimeService,
+            ILogger<DeviceStatusMonitorService> logger,
+            AdbRestartCoordinator adbRestartCoordinator,
+            UnauthorizedAdbRecoveryPolicy unauthorizedRecoveryPolicy)
         {
             _realtimeService = realtimeService;
             _logger = logger;
+            _adbRestartCoordinator = adbRestartCoordinator;
+            _unauthorizedRecoveryPolicy = unauthorizedRecoveryPolicy;
         }
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -25,6 +33,16 @@ namespace H2PHONE.Server.Services.Devices
                 try
                 {
                     List<DeviceModel> currentDevices = ADBService.GetCurrentDevices();
+                    if (ADBService.TryHasUnauthorizedDevice(out bool hasUnauthorized) &&
+                        _unauthorizedRecoveryPolicy.Observe(hasUnauthorized))
+                    {
+                        _logger.LogWarning(
+                            "Unauthorized ADB device detected; waiting for workflow cycle boundaries before restarting ADB"
+                        );
+                        _ = ObserveRestartAsync(
+                            _adbRestartCoordinator.RequestRestartAsync(stoppingToken)
+                        );
+                    }
 
                     HashSet<string> currentDeviceIds = currentDevices
                         .Where(x => !string.IsNullOrWhiteSpace(x.DeviceId))
@@ -89,6 +107,23 @@ namespace H2PHONE.Server.Services.Devices
                 }
 
                 await Task.Delay(TimeSpan.FromSeconds(2), stoppingToken);
+            }
+        }
+
+        private async Task ObserveRestartAsync(Task restartTask)
+        {
+            try
+            {
+                await restartTask;
+                _logger.LogInformation("Coordinated ADB server restart completed");
+            }
+            catch (OperationCanceledException)
+            {
+                // App stopping.
+            }
+            catch (Exception error)
+            {
+                _logger.LogError(error, "Coordinated ADB server restart failed");
             }
         }
 

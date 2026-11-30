@@ -9,6 +9,7 @@ using H2PHONE.Server.Services.WorkFlow;
 using H2PHONE.Core.Services.Network;
 using H2PHONE.Core.Services.Box;
 using H2PHONE.Core.Services.Proxy;
+using H2PHONE.Core.Services.Android;
 
 using CoreProviderConfigService = H2PHONE.Core.Services.ProviderConfig.ProviderConfigService;
 using CoreProviderConfigSqliteService = H2PHONE.Core.Services.ProviderConfig.ProviderConfigSqliteService;
@@ -103,6 +104,9 @@ builder.Services.AddSingleton<IRegPhoneSettings>(services =>
 builder.Services.AddSingleton<WorkflowVariableService>();
 builder.Services.AddSingleton<LinkQuotaService>();
 builder.Services.AddSingleton<WorkflowCancellationService>();
+builder.Services.AddSingleton<IAdbServerController, AdbServerController>();
+builder.Services.AddSingleton<AdbRestartCoordinator>();
+builder.Services.AddSingleton<UnauthorizedAdbRecoveryPolicy>();
 builder.Services.AddSingleton(new TelegramNotificationService(
     new HttpClient { Timeout = TimeSpan.FromSeconds(10) }
 ));
