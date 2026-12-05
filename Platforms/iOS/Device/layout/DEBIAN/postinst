@@ -79,6 +79,10 @@ log "helper=$helper job=$job job_arg=$job_arg"
 # Agent điều khiển luôn chạy không đặc quyền. USB/usbmux và Wi-Fi LAN dùng chung
 # endpoint JSON-RPC; các thao tác root vẫn được chuyển tiếp tới ProxyHelper qua XPC.
 if [ -f "$prefix/usr/libexec/H2Agent" ]; then
+    # Dừng binary cũ trước khi thay file trong basebin. RootHide có thể từ chối
+    # ghi đè một executable đang chạy và âm thầm giữ lại Agent của bản trước.
+    launchctl bootout system/com.h2phone.agent >/dev/null 2>&1 || true
+    launchctl bootout user/501/com.h2phone.agent >/dev/null 2>&1 || true
     if [ "$prefix" = "/var/jb" ]; then
         agent="$prefix/usr/libexec/H2Agent"
         agent_job="$prefix/Library/LaunchDaemons/com.h2phone.agent.plist"
@@ -90,15 +94,19 @@ if [ -f "$prefix/usr/libexec/H2Agent" ]; then
         agent_job_arg="/basebin/LaunchDaemons/com.h2phone.agent.plist"
         agent_domain="user/501"
         mkdir -p "$prefix/basebin/LaunchDaemons"
-        cp -f "$prefix/usr/libexec/H2Agent" "$agent" || log "copy agent failed"
-        cp -f "$prefix/usr/share/h2phone/com.h2phone.agent.roothide.plist" "$agent_job" || log "copy agent job failed"
+        if ! cp -f "$prefix/usr/libexec/H2Agent" "$agent"; then
+            log "copy agent failed: $prefix/usr/libexec/H2Agent -> $agent"
+            exit 0
+        fi
+        if ! cp -f "$prefix/usr/share/h2phone/com.h2phone.agent.roothide.plist" "$agent_job"; then
+            log "copy agent job failed: $prefix/usr/share/h2phone/com.h2phone.agent.roothide.plist -> $agent_job"
+            exit 0
+        fi
     fi
     chown mobile:mobile "$agent" >/dev/null 2>&1 || true
     chmod 0755 "$agent" >/dev/null 2>&1 || true
     chmod 0644 "$agent_job" >/dev/null 2>&1 || true
     chown root:wheel "$agent_job" >/dev/null 2>&1 || true
-    launchctl bootout system/com.h2phone.agent >/dev/null 2>&1 || true
-    launchctl bootout user/501/com.h2phone.agent >/dev/null 2>&1 || true
     launchctl enable "$agent_domain/com.h2phone.agent" >>"$LOG" 2>&1 || true
     agent_loaded=0
     for step in "bootstrap $agent_domain" "load -w"; do

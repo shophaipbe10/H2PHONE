@@ -129,6 +129,8 @@ Assert-SourceContains $agentRootlessJob '<key>UserName</key><string>mobile</stri
     'The rootless Agent must run as mobile, not root.'
 Assert-SourceContains $agentRootHideJob '<string>/basebin/H2Agent</string>' `
     'The RootHide Agent job must use the basebin path.'
+Assert-SourceContains $postinst '(?s)bootout\s+user/501/com\.h2phone\.agent.*?cp\s+-f\s+"\$prefix/usr/libexec/H2Agent"\s+"\$agent"' `
+    'RootHide must stop the old Agent before replacing its basebin executable.'
 if ($postinst -match '\)\s*</dev/null\s*>/dev/null\s*2>&1\s*&\s*\r?\n\s*# Agent') {
     throw 'ProxyHelper bootstrap must finish before H2Agent mutates the same RootHide launchd domain.'
 }
@@ -138,6 +140,8 @@ Assert-SourceContains $proxyHelperMain '(?s)--cli-diag.*?--cli-restore.*?--cli-a
     'H2ProxyHelper must retain all legacy hidden CLI commands.'
 Assert-SourceContains $proxyView '(?s)setPreferXPC\(true\).*?applyType.*?setPreferXPC\(true\).*?restore' `
     'The visible proxy UI must always use XPC while keeping CLI hidden.'
+Assert-SourceContains $proxyView '\.disabled\(systemProxyApplied\s*\|\|\s*applyingSystemProxy\)' `
+    'Connected or in-flight proxy settings must be read-only until disconnect completes.'
 Assert-SourceContains $buildDocs '(?s)USB.*?Wi-Fi|Wi-Fi.*?USB' `
     'Build documentation must describe both Agent transports.'
 

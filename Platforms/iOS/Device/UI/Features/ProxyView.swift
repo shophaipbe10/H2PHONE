@@ -31,6 +31,7 @@ struct ProxyView: View {
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(Color(red: 0.10, green: 0.48, blue: 0.25))
                 }
+                .disabled(systemProxyApplied || applyingSystemProxy)
 
                 Section {
                     Button(role: systemProxyApplied ? .destructive : nil) {
@@ -61,6 +62,7 @@ struct ProxyView: View {
             .navigationTitle("Cấu hình Proxy")
             .navigationBarTitleDisplayMode(.inline)
             .task { load() }
+            .onChange(of: applyingSystemProxy) { _ in isInputFocused = false }
         }
     }
 
