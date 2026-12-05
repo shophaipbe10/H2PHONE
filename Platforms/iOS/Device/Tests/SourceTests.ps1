@@ -68,6 +68,8 @@ $buildDocs = Get-Content -Raw (Join-Path $repoRoot 'docs/build-install.md')
 $systemConfigurationShim = Get-Content -Raw (Join-Path $repoRoot 'ProxyHelper/SystemConfigurationShim.h')
 $agentMain = Get-Content -Raw (Join-Path $repoRoot 'Agent/main.m')
 $agentMakefile = Get-Content -Raw (Join-Path $repoRoot 'Agent/Makefile')
+$agentRouter = Get-Content -Raw (Join-Path $repoRoot 'Agent/H2AgentRouter.m')
+$screenCapture = Get-Content -Raw (Join-Path $repoRoot 'ScreenHelper/H2ScreenCapture.m')
 $agentRootlessJob = Get-Content -Raw (Join-Path $repoRoot 'layout/Library/LaunchDaemons/com.h2phone.agent.plist')
 $agentRootHideJob = Get-Content -Raw (Join-Path $repoRoot 'layout/usr/share/h2phone/com.h2phone.agent.roothide.plist')
 
@@ -93,6 +95,19 @@ Assert-SourceContains $rootMakefile '(?m)^SUBPROJECTS\s*=.*\bAgent\b' `
     'The Agent must be built as an independent iOS subproject.'
 Assert-SourceContains $agentMakefile '(?m)^TOOL_NAME\s*=\s*H2Agent\s*$' `
     'The device control binary must have the stable H2Agent name.'
+Assert-SourceContains $agentMakefile '\.\./ScreenHelper/H2ScreenCapture\.m' `
+    'The Agent must link the screen capability boundary.'
+Assert-SourceContains $agentRouter 'screen\.capabilities' `
+    'The authenticated Agent must expose screen capabilities explicitly.'
+Assert-SourceContains $agentRouter 'capabilities\[@"capture"\]' `
+    'Screen start must reject devices without a verified capture backend.'
+Assert-SourceContains $screenCapture '@"capture":\s*@NO' `
+    'The placeholder capture provider must not report fake capture support.'
+Assert-SourceContains $screenCapture '(?s)sendTouchEvent:.*?return\s+NO' `
+    'The placeholder HID provider must not report fake touch success.'
+if ($screenCapture -match '\[UIApplication\s+sharedApplication\]|drawViewHierarchyInRect') {
+    throw 'A LaunchDaemon must not pretend UIApplication keyWindow is the system screen.'
+}
 Assert-SourceContains $agentMain 'address\.sin6_addr\s*=\s*in6addr_any' `
     'The authenticated Agent endpoint must support USB and Wi-Fi transports.'
 Assert-SourceContains $agentRootlessJob '<key>UserName</key><string>mobile</string>' `

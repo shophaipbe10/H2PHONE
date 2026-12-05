@@ -64,10 +64,31 @@ public sealed class IosControlService(IosAgentClient client, IosUsbMuxService us
         return await client.CallAsync(connection.Host, connection.Port, method.Trim(), rpcParams, connection.Public.Token, cancellationToken);
     }
 
+    public async Task<JsonElement> CallAsync(string connectionId, string method, object? parameters, CancellationToken cancellationToken)
+    {
+        if (!connections.TryGetValue(connectionId, out ActiveConnection? connection)) throw new KeyNotFoundException("Kết nối iOS không tồn tại.");
+        return await client.CallAsync(connection.Host, connection.Port, method, parameters, connection.Public.Token, cancellationToken);
+    }
+
+    public async Task<(string Host, int Port, string? ForwardKey)> OpenDevicePortAsync(string connectionId, int devicePort, CancellationToken cancellationToken)
+    {
+        if (!connections.TryGetValue(connectionId, out ActiveConnection? connection)) throw new KeyNotFoundException("Kết nối iOS không tồn tại.");
+        if (connection.Public.Transport == "wifi") return (connection.Host, devicePort, null);
+        string udid = connection.Public.Udid ?? throw new InvalidOperationException("Kết nối USB không có UDID.");
+        string key = $"{udid}:{devicePort}:{connectionId}";
+        int localPort = await usbMux.StartForwardAsync(udid, devicePort, cancellationToken, key);
+        return (IPAddress.Loopback.ToString(), localPort, key);
+    }
+
+    public void CloseDevicePort(string? forwardKey)
+    {
+        if (!string.IsNullOrWhiteSpace(forwardKey)) usbMux.StopForward(forwardKey);
+    }
+
     public bool Disconnect(string id)
     {
         if (!connections.TryRemove(id, out ActiveConnection? connection)) return false;
-        if (connection.Public.Transport == "usb" && connection.Public.Udid is { Length: > 0 } udid) usbMux.StopForward(udid);
+        if (connection.Public.Transport == "usb" && connection.Public.Udid is { Length: > 0 } udid) usbMux.StopDeviceForwards(udid);
         return true;
     }
 

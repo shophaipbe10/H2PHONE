@@ -64,6 +64,11 @@ const menuItems = [
     label: <Link to={ROUTES.IOS}>Thiết bị iOS</Link>,
   },
   {
+    key: ROUTES.IOS_MIRROR,
+    icon: <AppleOutlined />,
+    label: <Link to={ROUTES.IOS_MIRROR}>Màn hình iOS</Link>,
+  },
+  {
     key: ROUTES.STATISTICS,
     icon: <BarChartOutlined />,
     label: <Link to={ROUTES.STATISTICS}>Thống kê</Link>,

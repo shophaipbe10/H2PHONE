@@ -18,10 +18,11 @@ public sealed class IosUsbMuxService : IDisposable
             .ToArray();
     }
 
-    public async Task<int> StartForwardAsync(string udid, int devicePort, CancellationToken cancellationToken = default)
+    public async Task<int> StartForwardAsync(string udid, int devicePort, CancellationToken cancellationToken = default, string? forwardKey = null)
     {
         if (string.IsNullOrWhiteSpace(udid)) throw new ArgumentException("Thiếu UDID iPhone.", nameof(udid));
-        StopForward(udid);
+        string key = forwardKey ?? $"{udid}:{devicePort}";
+        StopForward(key);
         int localPort = FindFreePort();
         var start = new ProcessStartInfo
         {
@@ -38,23 +39,29 @@ public sealed class IosUsbMuxService : IDisposable
         {
             throw new InvalidOperationException("Không tìm thấy iproxy. Hãy cài libimobiledevice và thêm vào PATH.", error);
         }
-        forwards[udid] = process;
+        forwards[key] = process;
         await Task.Delay(350, cancellationToken);
         if (process.HasExited)
         {
             string detail = await process.StandardError.ReadToEndAsync(cancellationToken);
-            forwards.TryRemove(udid, out _);
+            forwards.TryRemove(key, out _);
             process.Dispose();
             throw new InvalidOperationException($"iproxy dừng sớm: {detail}".Trim());
         }
         return localPort;
     }
 
-    public void StopForward(string udid)
+    public void StopForward(string key)
     {
-        if (!forwards.TryRemove(udid, out Process? process)) return;
+        if (!forwards.TryRemove(key, out Process? process)) return;
         try { if (!process.HasExited) process.Kill(true); } catch { }
         process.Dispose();
+    }
+
+    public void StopDeviceForwards(string udid)
+    {
+        foreach (string key in forwards.Keys.Where(key => key.StartsWith($"{udid}:", StringComparison.OrdinalIgnoreCase)))
+            StopForward(key);
     }
 
     private static int FindFreePort()
@@ -86,6 +93,6 @@ public sealed class IosUsbMuxService : IDisposable
 
     public void Dispose()
     {
-        foreach (string udid in forwards.Keys) StopForward(udid);
+        foreach (string key in forwards.Keys) StopForward(key);
     }
 }

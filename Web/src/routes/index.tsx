@@ -6,6 +6,7 @@ import BoxPage from '@/pages/BoxPage'
 import WorkFlowPage from '@/pages/WorkFlowPage'
 import StatisticsPage from '@/pages/StatisticsPage'
 import IosPage from '@/pages/IosPage'
+import IosMirrorPage from '@/pages/IosMirrorPage'
 import { Navigate, Route, Routes } from 'react-router-dom'
 
 function ComingSoonPage({ title }: { title: string }) {
@@ -25,6 +26,7 @@ export default function AppRouter() {
         <Route path={ROUTES.PROXY_STATISTICS} element={<Navigate to={`${ROUTES.STATISTICS}?tab=proxy`} replace />} />
         <Route path={ROUTES.DEVICES} element={<DevicePage />} />
         <Route path={ROUTES.IOS} element={<IosPage />} />
+        <Route path={ROUTES.IOS_MIRROR} element={<IosMirrorPage />} />
         <Route path={ROUTES.BOX} element={<BoxPage />} />
         <Route path={ROUTES.DEVICE_MIRROR} element={null} />
         <Route path={ROUTES.WORKFLOW} element={<WorkFlowPage />} />

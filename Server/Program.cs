@@ -58,6 +58,7 @@ builder.Services.AddSingleton<CoreDeviceCommandService>();
 builder.Services.AddSingleton<BoxControlService>();
 builder.Services.AddHostedService<H2.Server.Services.Box.BoxRealtimeService>();
 builder.Services.AddSingleton<DeviceMirrorService>();
+builder.Services.AddSingleton<IosDeviceMirrorService>();
 builder.Services.AddHostedService<DeviceStatusMonitorService>();
 builder.Services.AddSingleton<IosAgentClient>();
 builder.Services.AddSingleton<IosUsbMuxService>();
@@ -165,6 +166,8 @@ app.UseWebSockets();
 
 app.MapControllers();
 app.MapHub<DeviceHub>("/hubs/devices");
+
+// Android screen mirror WebSocket
 app.Map("/ws/devices/{deviceId}/mirror", async context =>
 {
     if (!context.WebSockets.IsWebSocketRequest) { context.Response.StatusCode = 400; return; }
@@ -175,6 +178,19 @@ app.Map("/ws/devices/{deviceId}/mirror", async context =>
     int maxFps = int.TryParse(context.Request.Query["maxFps"], out int requestedFps) ? Math.Clamp(requestedFps, 5, 60) : 60;
     using System.Net.WebSockets.WebSocket socket = await context.WebSockets.AcceptWebSocketAsync();
     await context.RequestServices.GetRequiredService<DeviceMirrorService>().StreamAsync(serial, socket, maxSize, maxFps, context.RequestAborted);
+});
+
+// iOS screen mirror WebSocket
+app.Map("/ws/ios/{connectionId}/mirror", async context =>
+{
+    if (!context.WebSockets.IsWebSocketRequest) { context.Response.StatusCode = 400; return; }
+    string connectionId = context.Request.RouteValues["connectionId"]?.ToString() ?? "";
+    IosControlService iosService = context.RequestServices.GetRequiredService<IosControlService>();
+    var connection = iosService.ListConnections().FirstOrDefault(c => c.Id == connectionId);
+    if (connection == null) { context.Response.StatusCode = 404; return; }
+    int fps = int.TryParse(context.Request.Query["fps"], out int requestedFps) ? Math.Clamp(requestedFps, 10, 30) : 30;
+    using System.Net.WebSockets.WebSocket socket = await context.WebSockets.AcceptWebSocketAsync();
+    await context.RequestServices.GetRequiredService<IosDeviceMirrorService>().StreamAsync(connectionId, socket, fps, context.RequestAborted);
 });
 
 app.MapGet("/health", () =>
