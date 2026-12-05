@@ -64,6 +64,7 @@ $bridgingHeader = if (Test-Path $bridgingHeaderPath) { Get-Content -Raw $bridgin
 $monorepoRoot = [System.IO.Path]::GetFullPath((Join-Path $repoRoot '../../..'))
 $releaseWorkflow = Get-Content -Raw (Join-Path $monorepoRoot '.github/workflows/ios-release.yml')
 $buildDocs = Get-Content -Raw (Join-Path $repoRoot 'docs/build-install.md')
+$systemConfigurationShim = Get-Content -Raw (Join-Path $repoRoot 'ProxyHelper/SystemConfigurationShim.h')
 
 if ($processController -match 'Class\s*<\s*RunningBoardRuntime\s*>\s*requestClass') {
     throw 'The dynamic RBSTerminateRequest class must remain an unqualified Class so Clang exposes NSObject class methods.'
@@ -189,6 +190,11 @@ Assert-SourceContains $tweak '%hook\s+UIWebView' 'Legacy UIWebView User-Agent re
 Assert-SourceContains $tweak '%hook\s+NSUserDefaults' 'Cached User-Agent reads must be covered.'
 Assert-SourceContains $tweak '%hook\s+NSMutableURLRequest' 'Outgoing User-Agent headers must be covered.'
 Assert-SourceContains $rootMakefile 'ARCHS = arm64 arm64e' 'Safari support requires an arm64e tweak slice.'
+Assert-SourceContains $systemConfigurationShim '#define\s+SCPreferencesGetValue\s+ShimSCPreferencesGetValue' `
+    'The SystemConfiguration shim must map SCPreferences calls to declared wrapper functions.'
+if ($systemConfigurationShim -match '#define\s+(SCPreferences\w+)\s+\1\b') {
+    throw 'The SystemConfiguration shim must not define self-referential aliases.'
+}
 
 foreach ($entitlements in @($phoneRootHideEntitlements)) {
     Assert-SourceContains $entitlements '<key>platform-application</key>\s*<true\s*/>' `
