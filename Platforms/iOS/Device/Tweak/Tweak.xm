@@ -1,5 +1,5 @@
 #import <UIKit/UIKit.h>
-#import "ConfigManager.h"
+#import "H2ConfigManager.h"
 #import "WebFingerprint.h"
 #import "KeychainProfile.h"
 #import <Security/Security.h>
@@ -83,7 +83,7 @@ static NSDictionary<NSString *, id> *CurrentConfig(void) {
     NSDictionary *config = nil;
     @try {
         NSString *bundleID = [NSBundle mainBundle].bundleIdentifier;
-        if (bundleID.length) config = [[ConfigManager sharedManager] effectiveConfigForBundleID:bundleID];
+        if (bundleID.length) config = [[H2ConfigManager sharedManager] effectiveConfigForBundleID:bundleID];
     } @finally {
         ReadingConfig = NO;
     }
@@ -101,7 +101,7 @@ static NSDictionary<NSString *, id> *Profile(void) {
     if (ReadingConfig) return nil;
     NSDictionary *config = CurrentConfig();
     NSDictionary *profile = config[@"generatedProfile"];
-    if (![profile isKindOfClass:NSDictionary.class]) profile = [ConfigManager profileNamed:StringOrEmpty(config[@"profile"])];
+    if (![profile isKindOfClass:NSDictionary.class]) profile = [H2ConfigManager profileNamed:StringOrEmpty(config[@"profile"])];
     return [profile isKindOfClass:NSDictionary.class] ? profile : nil;
 }
 
@@ -112,7 +112,7 @@ static NSDictionary<NSString *, id> *EnabledProfile(void) {
     NSDictionary *config = CurrentConfig();
     if (![config[@"enabled"] boolValue]) return nil;
     NSDictionary *profile = config[@"generatedProfile"];
-    if (![profile isKindOfClass:NSDictionary.class]) profile = [ConfigManager profileNamed:StringOrEmpty(config[@"profile"])];
+    if (![profile isKindOfClass:NSDictionary.class]) profile = [H2ConfigManager profileNamed:StringOrEmpty(config[@"profile"])];
     return [profile isKindOfClass:NSDictionary.class] ? profile : nil;
 }
 
@@ -123,7 +123,7 @@ static NSDictionary<NSString *, id> *WebEnabledProfile(void) {
     NSDictionary *config = CurrentConfig();
     if (![config[@"enabled"] boolValue]) return nil;
     NSDictionary *profile = config[@"generatedProfile"];
-    if (![profile isKindOfClass:NSDictionary.class]) profile = [ConfigManager profileNamed:StringOrEmpty(config[@"profile"])];
+    if (![profile isKindOfClass:NSDictionary.class]) profile = [H2ConfigManager profileNamed:StringOrEmpty(config[@"profile"])];
     return [profile isKindOfClass:NSDictionary.class] ? profile : nil;
 }
 

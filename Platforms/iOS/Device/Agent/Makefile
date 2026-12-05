@@ -1,11 +1,11 @@
 include $(THEOS)/makefiles/common.mk
 
 TOOL_NAME = Agent
-Agent_FILES = main.m AgentCredentials.m AgentRouter.m \
-    ../App/ConfigManager.m \
-    ../App/Logger.m \
-    ../App/ProxyConfigService.m \
-    ../App/SystemWiFiProxyClient.m
+Agent_FILES = main.m H2AgentCredentials.m H2AgentRouter.m \
+    ../App/H2ConfigManager.m \
+    ../App/H2Logger.m \
+    ../App/H2ProxyConfigService.m \
+    ../App/H2SystemWiFiProxyClient.m
 Agent_CFLAGS = -fobjc-arc -I$(THEOS_PROJECT_DIR)/App
 Agent_FRAMEWORKS = Foundation Security
 Agent_LDFLAGS = -Wl,-dead_strip_dylibs

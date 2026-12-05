@@ -28,16 +28,16 @@ enum DeviceProfileActivator {
 #if THEOS
         var failure: NSString?
         if profile.isOriginal {
-            guard ProfileActivationService.restoreOriginal(withFailureMessage: &failure) else {
+            guard H2ProfileActivationService.restoreOriginal(withFailureMessage: &failure) else {
                 throw DeviceServiceError.nativeFailure((failure as String?) ?? "Không thể khôi phục profile gốc.")
             }
         } else {
             guard let generated = profile.generatedProfile else { throw DeviceServiceError.missingProfileConfiguration }
-            guard ProfileActivationService.activateProfile(generated.propertyList, enabledApps: profile.enabledAppIDs, failureMessage: &failure) else {
+            guard H2ProfileActivationService.activateProfile(generated.propertyList, enabledApps: profile.enabledAppIDs, failureMessage: &failure) else {
                 throw DeviceServiceError.nativeFailure((failure as String?) ?? "Không thể áp dụng Device Profile.")
             }
         }
-        ProfileActivationService.logDiagnostic("Profile activation completed: actual slot=\(profile.id.uuidString), original=\(profile.isOriginal)")
+        H2ProfileActivationService.logDiagnostic("Profile activation completed: actual slot=\(profile.id.uuidString), original=\(profile.isOriginal)")
 #else
         throw DeviceServiceError.unavailable
 #endif

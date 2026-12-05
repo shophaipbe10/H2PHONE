@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct DashboardView: View {
-    @EnvironmentObject private var store: Store
+    @EnvironmentObject private var store: H2Store
     @Binding var tab: Int
     @Binding var rollbackTarget: DeviceProfile?
     @State private var showProfiles = false
@@ -12,7 +12,7 @@ struct DashboardView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     if let profile = store.active {
-                        Card {
+                        H2Card {
                             VStack(alignment: .leading, spacing: 14) {
                                 HStack(alignment: .top, spacing: 14) {
                                     PhoneGlyph()
@@ -39,7 +39,7 @@ struct DashboardView: View {
                     }
 
                     Button { tab = 1 } label: {
-                        Card {
+                        H2Card {
                             HStack(spacing: 12) {
                                 Image(systemName: "square.stack.3d.up.fill").foregroundStyle(Palette.blue)
                                 VStack(alignment: .leading, spacing: 3) {
@@ -75,7 +75,7 @@ struct DashboardView: View {
                         let recent = store.profiles.filter { $0.id != store.activeID }.sorted { $0.createdAt > $1.createdAt }.prefix(3)
                         if recent.isEmpty { Text("Chưa có profile gần đây").foregroundStyle(.secondary).padding() }
                         ForEach(Array(recent)) { profile in
-                            Card {
+                            H2Card {
                                 HStack(spacing: 12) {
                                     PhoneGlyph()
                                     VStack(alignment: .leading, spacing: 4) {
@@ -102,7 +102,7 @@ struct DashboardView: View {
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     HStack(spacing: 7) {
-                        BrandIcon().frame(width: 28, height: 28).clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                        H2BrandIcon().frame(width: 28, height: 28).clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                         Text("H2").font(.headline.bold())
                     }
                     .accessibilityElement(children: .combine)

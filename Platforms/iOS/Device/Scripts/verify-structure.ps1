@@ -1,9 +1,9 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $required = @(
-    'App/main.m', 'App/AppDelegate.m', 'Tweak/Tweak.xm',
+    'App/main.m', 'App/H2AppDelegate.m', 'Tweak/Tweak.xm',
     'Tweak/WebFingerprint.h', 'Tweak/WebFingerprint.m',
-    'Tweak/Hook.plist', 'App/ConfigManager.m',
+    'Tweak/Hook.plist', 'App/H2ConfigManager.m',
     'Makefile', 'control', 'README.md', 'docs/build-install.md'
 )
 foreach ($item in $required) {

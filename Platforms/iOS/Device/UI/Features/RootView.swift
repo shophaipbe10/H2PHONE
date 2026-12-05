@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct RootView: View {
-    @EnvironmentObject private var store: Store
+    @EnvironmentObject private var store: H2Store
     @State private var tab = 0
     @State private var rollbackTarget: DeviceProfile?
 
@@ -70,7 +70,7 @@ struct RootView: View {
 #if DEBUG
 struct RootView_Previews: PreviewProvider {
     static var previews: some View {
-        RootView().environmentObject(Store(
+        RootView().environmentObject(H2Store(
             deviceService: UnavailableDeviceService(),
             profiles: PreviewData.profiles,
             apps: PreviewData.apps

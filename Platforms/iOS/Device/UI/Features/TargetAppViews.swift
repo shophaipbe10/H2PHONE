@@ -6,7 +6,7 @@ import UIKit
 enum AppFilter: String, CaseIterable { case all = "Tất cả", selected = "Đã chọn", fake = "Fake Info", backup = "Backup & Clear" }
 
 struct AppsView: View {
-    @EnvironmentObject private var store: Store
+    @EnvironmentObject private var store: H2Store
     @State private var query = ""
     @State private var filter: AppFilter = .all
     private let filterColumns = [GridItem(.flexible()), GridItem(.flexible())]
@@ -180,7 +180,7 @@ actor AppIconLoader {
     private static func iconData(bundleID: String) async -> Data? {
 #if THEOS
         return await MainActor.run {
-            InstalledAppService.iconPNGData(forBundleID: bundleID)
+            H2InstalledAppService.iconPNGData(forBundleID: bundleID)
         }
 #else
         return nil

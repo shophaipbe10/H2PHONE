@@ -15,7 +15,7 @@ struct ProfileBackupTransaction: Sendable {
     func backupAndClean() throws -> [SendableBackupRecord] {
 #if THEOS
         var failure: NSString?
-        guard let nativeRecords = AppDataBackupService.backupAndCleanBundleIDs(
+        guard let nativeRecords = H2AppDataBackupService.backupAndCleanBundleIDs(
             bundleIDs,
             profileID: stagingID,
             progress: { message in relay.report(message) },
@@ -36,14 +36,14 @@ struct ProfileBackupTransaction: Sendable {
 #if THEOS
         relay.report("Đang hoàn tất…")
         var failure: NSString?
-        guard AppDataBackupService.finishProfileID(stagingID, failureMessage: &failure) else {
+        guard H2AppDataBackupService.finishProfileID(stagingID, failureMessage: &failure) else {
             throw DeviceServiceError.nativeFailure((failure as String?) ?? "Không thể hoàn tất snapshot.")
         }
         failure = nil
         if bundleIDs.isEmpty {
-            _ = AppDataBackupService.deleteBackup(forProfileID: stagingID, failureMessage: &failure)
+            _ = H2AppDataBackupService.deleteBackup(forProfileID: stagingID, failureMessage: &failure)
         } else {
-            guard AppDataBackupService.promoteBackup(fromProfileID: stagingID, toProfileID: departingProfileID.uuidString, failureMessage: &failure) else {
+            guard H2AppDataBackupService.promoteBackup(fromProfileID: stagingID, toProfileID: departingProfileID.uuidString, failureMessage: &failure) else {
                 throw DeviceServiceError.nativeFailure((failure as String?) ?? "Không thể lưu snapshot profile.")
             }
         }
@@ -54,9 +54,9 @@ struct ProfileBackupTransaction: Sendable {
 
     func rollbackStagingIfNeeded() {
 #if THEOS
-        guard AppDataBackupService.hasBackup(forProfileID: stagingID) else { return }
+        guard H2AppDataBackupService.hasBackup(forProfileID: stagingID) else { return }
         var ignoredFailure: NSString?
-        _ = AppDataBackupService.rollbackProfileID(stagingID, failureMessage: &ignoredFailure)
+        _ = H2AppDataBackupService.rollbackProfileID(stagingID, failureMessage: &ignoredFailure)
 #endif
     }
 

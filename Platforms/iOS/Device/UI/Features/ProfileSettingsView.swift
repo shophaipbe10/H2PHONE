@@ -1,14 +1,14 @@
 import SwiftUI
 
 struct ProfileSettingsView: View {
-    @EnvironmentObject private var store: Store
+    @EnvironmentObject private var store: H2Store
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Thông tin sẽ random").font(.title3.bold())
                 ForEach(ProfileCapabilityGroup.allCases) { group in
-                    Card {
+                    H2Card {
                         DisclosureGroup {
                             VStack(spacing: 0) {
                                 ForEach(ProfileRandomField.allCases.filter { $0.group == group }) { field in
@@ -21,7 +21,7 @@ struct ProfileSettingsView: View {
                         }
                     }
                 }
-                Card {
+                H2Card {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Khoảng thiết bị").font(.headline)
                         Picker("Từ iPhone", selection: modelMinimumBinding) { modelOptions }
@@ -31,7 +31,7 @@ struct ProfileSettingsView: View {
                 }
                 .opacity(store.generationSettings.randomizeModel ? 1 : 0.45)
                 .disabled(!store.generationSettings.randomizeModel)
-                Card {
+                H2Card {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Khoảng iOS").font(.headline)
                         Picker("Từ iOS", selection: iosMinimumBinding) { iosOptions }

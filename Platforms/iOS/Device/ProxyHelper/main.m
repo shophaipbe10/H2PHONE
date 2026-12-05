@@ -9,7 +9,7 @@
 #import <arpa/inet.h>
 #import <spawn.h>
 #import <sys/wait.h>
-#import "ProxyHelperProtocol.h"
+#import "H2ProxyHelperProtocol.h"
 
 extern int proc_pidpath(int pid, void *buffer, uint32_t size);
 
@@ -217,7 +217,7 @@ static BOOL Restore(SCPreferencesRef preferences, NSDictionary *state, NSString 
     return YES;
 }
 
-@interface ProxyHelper : NSObject <ProxyHelperProtocol, NSXPCListenerDelegate>
+@interface ProxyHelper : NSObject <H2ProxyHelperProtocol, NSXPCListenerDelegate>
 @property (nonatomic, strong) NSXPCListener *listener;
 @end
 
@@ -238,7 +238,7 @@ static void (^TracedReply(void (^reply)(BOOL, NSString *)))(BOOL, NSString *) {
         return NO;
     }
     fprintf(stderr, "đã chấp nhận XPC id='%s', path='%s' (pid %d, uid %u)\n", (ClientIdentifier(connection) ?: @"?").UTF8String, (ClientExecutablePath(connection) ?: @"?").UTF8String, connection.processIdentifier, connection.effectiveUserIdentifier);
-    connection.exportedInterface = [NSXPCInterface interfaceWithProtocol:@protocol(ProxyHelperProtocol)];
+    connection.exportedInterface = [NSXPCInterface interfaceWithProtocol:@protocol(H2ProxyHelperProtocol)];
     connection.exportedObject = self;
     [connection resume];
     return YES;

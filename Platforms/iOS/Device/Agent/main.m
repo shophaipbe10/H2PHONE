@@ -1,6 +1,6 @@
 #import <Foundation/Foundation.h>
-#import "AgentCredentials.h"
-#import "AgentRouter.h"
+#import "H2AgentCredentials.h"
+#import "H2AgentRouter.h"
 #import <arpa/inet.h>
 #import <netinet/in.h>
 #import <sys/socket.h>
@@ -25,7 +25,7 @@ static void ServeClient(int client) {
             ? [NSJSONSerialization JSONObjectWithData:input options:0 error:nil]
             : nil;
         NSDictionary *response = [request isKindOfClass:NSDictionary.class]
-            ? [AgentRouter responseForRequest:request]
+            ? [H2AgentRouter responseForRequest:request]
             : @{ @"jsonrpc": @"2.0", @"id": NSNull.null, @"error": @{ @"code": @(-32700), @"message": @"JSON không hợp lệ." } };
         NSMutableData *output = [[NSJSONSerialization dataWithJSONObject:response options:0 error:nil] mutableCopy];
         [output appendBytes:"\n" length:1];
@@ -42,7 +42,7 @@ static void ServeClient(int client) {
 
 int main(void) {
     @autoreleasepool {
-        [AgentCredentials current];
+        [H2AgentCredentials current];
         int server = socket(AF_INET6, SOCK_STREAM, 0);
         if (server < 0) return 1;
         int enabled = 1, disabled = 0;

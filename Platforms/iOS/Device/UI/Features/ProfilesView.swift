@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ProfilesView: View {
-    @EnvironmentObject private var store: Store
+    @EnvironmentObject private var store: H2Store
     @Binding var rollbackTarget: DeviceProfile?
     @State private var query = ""
     @State private var profilePendingDeletion: DeviceProfile?

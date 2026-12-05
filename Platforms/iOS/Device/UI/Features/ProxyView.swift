@@ -94,7 +94,7 @@ struct ProxyView: View {
     private func load() {
         guard !loaded else { return }
 #if THEOS
-        settings = ProxySettings(propertyList: ProxyConfigService.configuration())
+        settings = ProxySettings(propertyList: H2ProxyConfigService.configuration())
 #endif
         if !settings.host.isEmpty, !settings.port.isEmpty {
             let displayedHost = settings.host.contains(":") ? "[\(settings.host)]" : settings.host
@@ -115,7 +115,7 @@ struct ProxyView: View {
         settings.enabled = true
 #if THEOS
         var failure: NSString?
-        guard ProxyConfigService.saveConfiguration(settings.propertyList, failureMessage: &failure) else {
+        guard H2ProxyConfigService.saveConfiguration(settings.propertyList, failureMessage: &failure) else {
             status = (failure as String?) ?? "Không thể lưu cấu hình proxy."
             return
         }
@@ -124,8 +124,8 @@ struct ProxyView: View {
         let username = settings.username, password = settings.password
         DispatchQueue.global(qos: .userInitiated).async {
             var nativeFailure: NSString?
-            SystemWiFiProxyClient.setPreferXPC(true)
-            let success = SystemWiFiProxyClient.applyType(type, host: host, port: port, username: username, password: password, errorMessage: &nativeFailure)
+            H2SystemWiFiProxyClient.setPreferXPC(true)
+            let success = H2SystemWiFiProxyClient.applyType(type, host: host, port: port, username: username, password: password, errorMessage: &nativeFailure)
             let message = nativeFailure as String?
             DispatchQueue.main.async {
                 applyingSystemProxy = false
@@ -144,8 +144,8 @@ struct ProxyView: View {
         applyingSystemProxy = true
         DispatchQueue.global(qos: .userInitiated).async {
             var nativeFailure: NSString?
-            SystemWiFiProxyClient.setPreferXPC(true)
-            let success = SystemWiFiProxyClient.restoreWithErrorMessage(&nativeFailure)
+            H2SystemWiFiProxyClient.setPreferXPC(true)
+            let success = H2SystemWiFiProxyClient.restoreWithErrorMessage(&nativeFailure)
             let message = nativeFailure as String?
             DispatchQueue.main.async {
                 applyingSystemProxy = false
@@ -153,7 +153,7 @@ struct ProxyView: View {
                     systemProxyApplied = false
                     settings.enabled = false
                     var saveFailure: NSString?
-                    if !ProxyConfigService.saveConfiguration(settings.propertyList, failureMessage: &saveFailure), let saveFailure {
+                    if !H2ProxyConfigService.saveConfiguration(settings.propertyList, failureMessage: &saveFailure), let saveFailure {
                         status = saveFailure as String
                         return
                     }

@@ -1,18 +1,18 @@
 include $(THEOS)/makefiles/common.mk
 
 APPLICATION_NAME = H2PHONE
-H2PHONE_FILES = main.m AppDelegate.m ConfigManager.m Logger.m InstalledAppService.m ProfileActivationService.m ProxyConfigService.m SystemWiFiProxyClient.m AppDataBackupTypes.m AppContainerResolver.m AppProcessController.m AppDataBackupService.m
+H2PHONE_FILES = main.m H2AppDelegate.m H2ConfigManager.m H2Logger.m H2InstalledAppService.m H2ProfileActivationService.m H2ProxyConfigService.m H2SystemWiFiProxyClient.m H2AppDataBackupTypes.m H2AppContainerResolver.m H2AppProcessController.m H2AppDataBackupService.m
 H2PHONE_SWIFT_FILES = \
-    ../UI/App/App.swift \
-    ../UI/App/RootViewControllerFactory.swift \
-    ../UI/Components/BrandIcon.swift \
-    ../UI/Components/Card.swift \
+    ../UI/App/H2App.swift \
+    ../UI/App/H2RootViewControllerFactory.swift \
+    ../UI/Components/H2BrandIcon.swift \
+    ../UI/Components/H2Card.swift \
     ../UI/Components/PhoneGlyph.swift \
     ../UI/Components/StatusBadge.swift \
     ../UI/Core/DesignSystem.swift \
     ../UI/Core/DisplayFormatters.swift \
-    ../UI/Core/Message.swift \
-    ../UI/Core/Store.swift \
+    ../UI/Core/H2Message.swift \
+    ../UI/Core/H2Store.swift \
     ../UI/Features/DashboardView.swift \
     ../UI/Features/ProfileSettingsView.swift \
     ../UI/Features/ProxyView.swift \

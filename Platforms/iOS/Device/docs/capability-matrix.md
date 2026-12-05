@@ -33,7 +33,7 @@ This file records what the current source can change, what it changes only parti
 | Uptime and boot time | Partial | Covers `NSProcessInfo.systemUptime` and `sysctlbyname("kern.boottime")`. Mach clocks, process start time and timing side channels remain real. |
 | Thermal and low-power mode | Partial | Returns nominal thermal state and Low Power Mode off through `NSProcessInfo`. Notifications, battery discharge and performance remain real. |
 | Keychain profile isolation | Implemented for app-accessible passwords and permanent keys | Generic/internet passwords plus modern and legacy permanent-key application tags are namespaced per profile; access groups remain entitlement-controlled. Server-revoked tokens, App Attest, APNs and iCloud state are outside local restore. |
-| App Store receipt and region | Not implemented | Receipt contents, storefront/account region and purchase history remain real. |
+| App H2Store receipt and region | Not implemented | Receipt contents, storefront/account region and purchase history remain real. |
 | Wi-Fi SSID/BSSID and interfaces | Partial | CaptiveNetwork copy APIs return profile SSID/BSSID and `en0`. NetworkExtension, `getifaddrs`, entitlement checks, MAC/radio state and the actual network remain real. |
 | App extensions/helper processes | Not implemented generally | A helper or extension with a different bundle ID is not automatically selected with its parent app. |
 | API-call audit tracing | Not implemented | Debug Logs currently record configuration changes, not every fingerprint API/key/caller used by an app. |

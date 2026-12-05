@@ -78,7 +78,7 @@ Documents/AppDataBackups/<profile-or-staging-id>/
 
 Each app snapshot contains a payload and manifest. A transaction-level `journal.plist` records states such as cleanup started, cleaned, and activated.
 
-At application startup, `AppDelegate` calls `recoverIfNeeded`. Any snapshot with an unfinished journal is rolled back before normal destructive work continues. Staging snapshots are promoted into stable profile slots only after activation succeeds.
+At application startup, `H2AppDelegate` calls `recoverIfNeeded`. Any snapshot with an unfinished journal is rolled back before normal destructive work continues. Staging snapshots are promoted into stable profile slots only after activation succeeds.
 
 ## Profile history
 
@@ -89,13 +89,13 @@ At application startup, `AppDelegate` calls `recoverIfNeeded`. Any snapshot with
 
 ## Progress and errors
 
-Native progress messages are relayed to `Store.operation`, so Change/Restore UI can show phases such as closing apps, backing up, cleaning, activating, restoring, and finishing.
+Native progress messages are relayed to `H2Store.operation`, so Change/Restore UI can show phases such as closing apps, backing up, cleaning, activating, restoring, and finishing.
 
 Errors are returned with a phase-specific message and also appended to the H2 diagnostic log. Logs should describe paths and states without intentionally dumping file contents.
 
 ## Important files
 
-- `UI/Core/Store.swift`: UI state, history updates, Change/Restore entry points.
+- `UI/Core/H2Store.swift`: UI state, history updates, Change/Restore entry points.
 - `UI/Services/Device/DeviceService.swift`: UI-facing device-service contract.
 - `UI/Services/Device/InstalledAppService.swift`: installed-app discovery, Fake Info updates, and operation delegation.
 - `UI/Services/Profile/ProfileChangeService.swift`: Change workflow.
@@ -104,11 +104,11 @@ Errors are returned with a phase-specific message and also appended to the H2 di
 - `UI/Services/Profile/ProfileHistoryService.swift`: profile-history persistence.
 - `UI/Services/TargetApp/PreferencesService.swift`: per-app Backup & Clear selection persistence.
 - `UI/Features/TargetAppViews.swift`: Fake Info and Backup & Clear UI.
-- `App/AppDataBackupService.m`: copy, hash verification, cleanup, restore, slot promotion, deletion, and recovery.
-- `App/AppContainerResolver.m`: main, App Group, and legacy extension container lookup.
-- `App/AppProcessController.m`: app termination and writer-quiescence checks.
-- `App/ProfileActivationService.m`: generated-profile activation and Original restoration.
-- `App/AppDataBackupTypes.m`: eligibility and safe-path policy.
+- `App/H2AppDataBackupService.m`: copy, hash verification, cleanup, restore, slot promotion, deletion, and recovery.
+- `App/H2AppContainerResolver.m`: main, App Group, and legacy extension container lookup.
+- `App/H2AppProcessController.m`: app termination and writer-quiescence checks.
+- `App/H2ProfileActivationService.m`: generated-profile activation and Original restoration.
+- `App/H2AppDataBackupTypes.m`: eligibility and safe-path policy.
 
 ## Known limits and follow-up checks
 

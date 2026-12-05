@@ -17,7 +17,7 @@ struct InstalledAppDeviceService: DeviceService {
 #if THEOS
         return await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
-                let apps = InstalledAppService.installedApplications().compactMap { record -> TargetApp? in
+                let apps = H2InstalledAppService.installedApplications().compactMap { record -> TargetApp? in
                     guard let bundleID = record["id"] as? String,
                           let name = record["name"] as? String else { return nil }
                     return TargetApp(
@@ -41,7 +41,7 @@ struct InstalledAppDeviceService: DeviceService {
     func setFakeInfo(enabled: Bool, bundleID: String) throws {
 #if THEOS
         var failure: NSString?
-        guard ProfileActivationService.setAppEnabled(enabled, bundleID: bundleID, failureMessage: &failure) else {
+        guard H2ProfileActivationService.setAppEnabled(enabled, bundleID: bundleID, failureMessage: &failure) else {
             throw DeviceServiceError.nativeFailure((failure as String?) ?? "Không thể cập nhật Fake Info cho ứng dụng.")
         }
 #else
@@ -53,7 +53,7 @@ struct InstalledAppDeviceService: DeviceService {
 #if THEOS
         return await withCheckedContinuation { continuation in
             Self.dataSizeQueue.async {
-                continuation.resume(returning: InstalledAppService.dataSize(forBundleID: bundleID)?.int64Value)
+                continuation.resume(returning: H2InstalledAppService.dataSize(forBundleID: bundleID)?.int64Value)
             }
         }
 #else
@@ -72,7 +72,7 @@ struct InstalledAppDeviceService: DeviceService {
     func deleteBackup(for profile: DeviceProfile) async throws {
 #if THEOS
         var failure: NSString?
-        guard AppDataBackupService.deleteBackup(forProfileID: profile.id.uuidString, failureMessage: &failure) else {
+        guard H2AppDataBackupService.deleteBackup(forProfileID: profile.id.uuidString, failureMessage: &failure) else {
             throw DeviceServiceError.nativeFailure((failure as String?) ?? "Không thể xóa snapshot profile.")
         }
 #else

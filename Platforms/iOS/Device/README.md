@@ -8,7 +8,7 @@ Native iPhone controller and isolated API test tweak for iPhone XS on iOS 16.1 w
 - `Tweak/`: Logos hook, loaded in UIKit apps with a per-app allowlist check before returning fake values.
 - `UI/`: SwiftUI screens, state, models, and application services.
 - `Agent/`: device communication agent.
-- `App/ConfigManager.*`: file-based Config Manager shared with the tweak.
+- `App/H2ConfigManager.*`: file-based Config Manager shared with the tweak.
 - `ProxyHelper/`: privileged helper used by H2 for the system Wi-Fi proxy workflow.
 - `Scripts/`: local structure verification.
 - `docs/`: build, installation, and architecture notes.

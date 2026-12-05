@@ -14,12 +14,12 @@ struct ProfileChangeService {
         let profileID = UUID()
         let transaction = ProfileBackupTransaction(apps: apps, enabled: true, progress: progress)
         let records = try await Task.detached(priority: .userInitiated) {
-            ProfileActivationService.logDiagnostic("Profile operation: Change, departing slot=\(currentProfile.id.uuidString), original=\(currentProfile.isOriginal), staging=\(transaction.stagingID), target slot=\(profileID.uuidString), target device UUID=\(generated.uuid)")
+            H2ProfileActivationService.logDiagnostic("Profile operation: Change, departing slot=\(currentProfile.id.uuidString), original=\(currentProfile.isOriginal), staging=\(transaction.stagingID), target slot=\(profileID.uuidString), target device UUID=\(generated.uuid)")
             do {
                 let records = try transaction.backupAndClean()
                 transaction.relay.report("Đang áp dụng profile mới…")
                 var failure: NSString?
-                guard ProfileActivationService.activateProfile(generated.propertyList, enabledApps: enabledApps, failureMessage: &failure) else {
+                guard H2ProfileActivationService.activateProfile(generated.propertyList, enabledApps: enabledApps, failureMessage: &failure) else {
                     throw DeviceServiceError.nativeFailure((failure as String?) ?? "Không thể áp dụng Device Profile.")
                 }
                 try transaction.finish(departingProfileID: currentProfile.id)

@@ -58,7 +58,7 @@ Before applying a proxy, the helper saves the original Wi-Fi proxy dictionary. T
 ## Important files
 
 - `UI/Features/ProxyView.swift`: UI and apply/restore workflow.
-- `App/SystemWiFiProxyClient.m`: XPC client, domain selection, and retained CLI code.
+- `App/H2SystemWiFiProxyClient.m`: XPC client, domain selection, and retained CLI code.
 - `ProxyHelper/main.m`: XPC authorization and SystemConfiguration changes.
 - `layout/DEBIAN/postinst`: RootHide/rootless installation and launchd registration.
 - `layout/Library/LaunchDaemons/com.h2phone.proxy-helper.plist`: rootless system-domain job.

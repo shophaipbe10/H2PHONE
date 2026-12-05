@@ -3,26 +3,26 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $fingerprint = Get-Content -Raw (Join-Path $repoRoot 'Tweak/WebFingerprint.m')
 $tweak = Get-Content -Raw (Join-Path $repoRoot 'Tweak/Tweak.xm')
-$config = Get-Content -Raw (Join-Path $repoRoot 'App/ConfigManager.m')
+$config = Get-Content -Raw (Join-Path $repoRoot 'App/H2ConfigManager.m')
 $rootMakefile = Get-Content -Raw (Join-Path $repoRoot 'Makefile')
 $phoneEntitlements = Get-Content -Raw (Join-Path $repoRoot 'App/App.entitlements')
 $phoneRootHideEntitlementsPath = Join-Path $repoRoot 'App/App.roothide.entitlements'
 $phoneRootHideEntitlements = if (Test-Path $phoneRootHideEntitlementsPath) { Get-Content -Raw $phoneRootHideEntitlementsPath } else { '' }
 $phoneMakefile = Get-Content -Raw (Join-Path $repoRoot 'App/Makefile')
-$phoneAppDelegate = Get-Content -Raw (Join-Path $repoRoot 'App/AppDelegate.m')
-$swiftFactoryPath = Join-Path $repoRoot 'UI/App/RootViewControllerFactory.swift'
+$phoneAppDelegate = Get-Content -Raw (Join-Path $repoRoot 'App/H2AppDelegate.m')
+$swiftFactoryPath = Join-Path $repoRoot 'UI/App/H2RootViewControllerFactory.swift'
 $swiftFactory = if (Test-Path $swiftFactoryPath) { Get-Content -Raw $swiftFactoryPath } else { '' }
 $dashboardViews = @(
     'UI/Features/DashboardView.swift'
     'UI/Features/ProfilesView.swift'
     'UI/Features/RootView.swift'
-    'UI/Components/BrandIcon.swift'
+    'UI/Components/H2BrandIcon.swift'
 ) | ForEach-Object { Get-Content -Raw (Join-Path $repoRoot $_) } | Out-String
 $targetAppViews = Get-Content -Raw (Join-Path $repoRoot 'UI/Features/TargetAppViews.swift')
-$swiftStore = Get-Content -Raw (Join-Path $repoRoot 'UI/Core/Store.swift')
+$swiftStore = Get-Content -Raw (Join-Path $repoRoot 'UI/Core/H2Store.swift')
 $deviceProfileModel = Get-Content -Raw (Join-Path $repoRoot 'UI/Models/DeviceProfile.swift')
 $targetAppModel = Get-Content -Raw (Join-Path $repoRoot 'UI/Models/TargetApp.swift')
-$h2Message = Get-Content -Raw (Join-Path $repoRoot 'UI/Core/Message.swift')
+$h2Message = Get-Content -Raw (Join-Path $repoRoot 'UI/Core/H2Message.swift')
 $swiftDeviceService = @(
     'UI/Services/Device/DeviceService.swift'
     'UI/Services/Device/DeviceErrors.swift'
@@ -45,19 +45,19 @@ $targetAppPreferencesServicePath = Join-Path $repoRoot 'UI/Services/TargetApp/Pr
 $targetAppPreferencesService = if (Test-Path $targetAppPreferencesServicePath) { Get-Content -Raw $targetAppPreferencesServicePath } else { '' }
 $profileSettingsViewPath = Join-Path $repoRoot 'UI/Features/ProfileSettingsView.swift'
 $profileSettingsView = if (Test-Path $profileSettingsViewPath) { Get-Content -Raw $profileSettingsViewPath } else { '' }
-$installedAppServicePath = Join-Path $repoRoot 'App/InstalledAppService.m'
+$installedAppServicePath = Join-Path $repoRoot 'App/H2InstalledAppService.m'
 $installedAppService = if (Test-Path $installedAppServicePath) { Get-Content -Raw $installedAppServicePath } else { '' }
-$backupTypesHeaderPath = Join-Path $repoRoot 'App/AppDataBackupTypes.h'
+$backupTypesHeaderPath = Join-Path $repoRoot 'App/H2AppDataBackupTypes.h'
 $backupTypesHeader = if (Test-Path $backupTypesHeaderPath) { Get-Content -Raw $backupTypesHeaderPath } else { '' }
-$backupTypesPath = Join-Path $repoRoot 'App/AppDataBackupTypes.m'
+$backupTypesPath = Join-Path $repoRoot 'App/H2AppDataBackupTypes.m'
 $backupTypes = if (Test-Path $backupTypesPath) { Get-Content -Raw $backupTypesPath } else { '' }
-$containerResolverPath = Join-Path $repoRoot 'App/AppContainerResolver.m'
+$containerResolverPath = Join-Path $repoRoot 'App/H2AppContainerResolver.m'
 $containerResolver = if (Test-Path $containerResolverPath) { Get-Content -Raw $containerResolverPath } else { '' }
-$processControllerPath = Join-Path $repoRoot 'App/AppProcessController.m'
+$processControllerPath = Join-Path $repoRoot 'App/H2AppProcessController.m'
 $processController = if (Test-Path $processControllerPath) { Get-Content -Raw $processControllerPath } else { '' }
-$backupServicePath = Join-Path $repoRoot 'App/AppDataBackupService.m'
+$backupServicePath = Join-Path $repoRoot 'App/H2AppDataBackupService.m'
 $backupService = if (Test-Path $backupServicePath) { Get-Content -Raw $backupServicePath } else { '' }
-$activationServicePath = Join-Path $repoRoot 'App/ProfileActivationService.m'
+$activationServicePath = Join-Path $repoRoot 'App/H2ProfileActivationService.m'
 $activationService = if (Test-Path $activationServicePath) { Get-Content -Raw $activationServicePath } else { '' }
 $bridgingHeaderPath = Join-Path $repoRoot 'App/Bridging-Header.h'
 $bridgingHeader = if (Test-Path $bridgingHeaderPath) { Get-Content -Raw $bridgingHeaderPath } else { '' }
@@ -74,8 +74,8 @@ if ($backupService -match 'errorHandler:\s*\^BOOL[^\{]*\{[^\}]*\*error\s*=') {
 }
 
 function Assert-SourceContains {
-    param([string]$Source, [string]$Pattern, [string]$Message)
-    if ($Source -notmatch $Pattern) { throw $Message }
+    param([string]$Source, [string]$Pattern, [string]$H2Message)
+    if ($Source -notmatch $Pattern) { throw $H2Message }
 }
 
 Assert-SourceContains $fingerprint 'NSJSONSerialization\s+dataWithJSONObject' `
@@ -215,29 +215,29 @@ Assert-SourceContains $phoneMakefile '(?s)H2PHONE_SWIFT_FILES\s*=.*?UI' `
     'The Theos application must compile the UI sources.'
 Assert-SourceContains $phoneAppDelegate '#import\s+<H2PHONE-Swift\.h>' `
     'The Objective-C app delegate must import the generated H2 Swift header.'
-Assert-SourceContains $phoneAppDelegate 'RootViewControllerFactory\s+makeRootViewController' `
+Assert-SourceContains $phoneAppDelegate 'H2RootViewControllerFactory\s+makeRootViewController' `
     'The app delegate must install the SwiftUI root view controller.'
 Assert-SourceContains $swiftFactory '(?s)let rootView\s*=\s*RootView\(\).*?UIHostingController\s*\(rootView:\s*rootView\)' `
     'The Swift factory must host RootView in a UIHostingController.'
-Assert-SourceContains $swiftFactory '(?s)DeviceProfile\(.*?isOriginal:\s*true.*?Store\(deviceService:\s*InstalledAppDeviceService\(\),\s*profiles:\s*\[original\],\s*apps:\s*\[\]\)' `
+Assert-SourceContains $swiftFactory '(?s)DeviceProfile\(.*?isOriginal:\s*true.*?H2Store\(deviceService:\s*InstalledAppDeviceService\(\),\s*profiles:\s*\[original\],\s*apps:\s*\[\]\)' `
     'The production app must start from a real original profile instead of PreviewData.'
 Assert-SourceContains $swiftFactory '(?s)static\s+let\s+originalProfileSlotID\s*=\s*UUID\(uuidString:.*?DeviceProfile\(\s*id:\s*originalProfileSlotID' `
     'The original profile must use a stable ID so its backup slot survives controller history loss.'
 Assert-SourceContains $dashboardViews 'struct\s+DashboardView[\s\S]*?ScrollView\s*\{' `
     'The dashboard must remain vertically scrollable.'
-Assert-SourceContains $dashboardViews 'struct\s+BrandIcon:\s*View' `
+Assert-SourceContains $dashboardViews 'struct\s+H2BrandIcon:\s*View' `
     'The dashboard header must use the bundled cat app icon.'
-Assert-SourceContains $dashboardViews '(?s)ToolbarItem\s*\(placement:\s*\.principal\).*?HStack.*?BrandIcon\(\).*?Text\s*\(\s*"H2"\s*\)' `
+Assert-SourceContains $dashboardViews '(?s)ToolbarItem\s*\(placement:\s*\.principal\).*?HStack.*?H2BrandIcon\(\).*?Text\s*\(\s*"H2"\s*\)' `
     'The cat icon and H2 title must form a centered dashboard header.'
 Assert-SourceContains $dashboardViews '(?s)struct\s+ProfilesView.*?if\s+profile\.id\s*!=\s*store\.activeID.*?Button\s*\{\s*rollbackTarget\s*=\s*profile' `
     'Inactive profile cards must open rollback confirmation through their dedicated button.'
 $profilesViewBody = [regex]::Match($dashboardViews, '(?s)struct\s+ProfilesView:\s*View(?<body>.*?)#if\s+DEBUG').Groups['body'].Value
-if ($profilesViewBody -match 'Card|\.shadow\s*\(') {
+if ($profilesViewBody -match 'H2Card|\.shadow\s*\(') {
     throw 'Profile history rows must avoid card shadows during navigation and scrolling.'
 }
 Assert-SourceContains $profilesViewBody '(?s)\.padding\(16\).*?\.background\(Color\.white.*?RoundedRectangle.*?\.overlay.*?profile\.id\s*==\s*store\.activeID' `
     'Profile history rows must use one lightweight solid surface and active-state border.'
-Assert-SourceContains $dashboardViews '(?s)let\s+recent\s*=.*?ForEach\(Array\(recent\)\).*?Card.*?contentShape\(RoundedRectangle\(cornerRadius:\s*18\)\).*?onTapGesture\s*\{\s*rollbackTarget\s*=\s*profile' `
+Assert-SourceContains $dashboardViews '(?s)let\s+recent\s*=.*?ForEach\(Array\(recent\)\).*?H2Card.*?contentShape\(RoundedRectangle\(cornerRadius:\s*18\)\).*?onTapGesture\s*\{\s*rollbackTarget\s*=\s*profile' `
     'Recent profile cards must open rollback confirmation when the card is tapped.'
 if ($dashboardViews -match 'arrow\.uturn\.backward\.circle\.fill') {
     throw 'Recent profile cards must not show a redundant rollback icon.'
@@ -306,7 +306,7 @@ Assert-SourceContains $profileSettingsView '(?s)Toggle\("",\s*isOn:\s*fieldBindi
 Assert-SourceContains $profileSettingsService '(?s)protocol\s+ProfileSettingsService.*?load\(\).*?save\(_\s+settings:\s*ProfileGenerationSettings\).*?UserDefaults' `
     'Profile settings must use an injectable UserDefaults persistence service.'
 Assert-SourceContains $swiftStore '(?s)@Published\s+var\s+generationSettings:\s*ProfileGenerationSettings.*?func\s+updateGenerationSettings.*?settingsService\.save' `
-    'Store must publish and automatically persist generation settings.'
+    'H2Store must publish and automatically persist generation settings.'
 Assert-SourceContains $phoneMakefile '(?s)ProfileSettingsView\.swift.*?ProfileGenerationSettings\.swift.*?ProfileSettingsService\.swift' `
     'The Theos application must compile every Profile settings source file.'
 Assert-SourceContains $dashboardViews '(?s)TabView.*?house\.fill.*?AppsView\(\).*?square\.grid\.2x2\.fill.*?ProfileSettingsView\(\).*?slider\.horizontal\.3' `
@@ -330,9 +330,9 @@ if ($targetAppViews -match 'struct\s+ChangeSheet|Xác nhận Change') {
 if ($dashboardViews -match 'Button\s*\(\s*"Quay lại bản này"') {
     throw 'Profile cards must not show a separate rollback button.'
 }
-Assert-SourceContains $phoneMakefile 'InstalledAppService\.m' `
+Assert-SourceContains $phoneMakefile 'H2InstalledAppService\.m' `
     'The Theos application must compile the installed-app bridge.'
-Assert-SourceContains $bridgingHeader '#import\s+"InstalledAppService\.h"' `
+Assert-SourceContains $bridgingHeader '#import\s+"H2InstalledAppService\.h"' `
     'Swift must receive the installed-app bridge through the bridging header.'
 Assert-SourceContains $installedAppService 'allInstalledApplications' `
     'Installed applications must come from LSApplicationWorkspace on the device.'
@@ -346,7 +346,7 @@ Assert-SourceContains $backupTypesHeader 'BackupSafeComponent\s*\(NSString\s*\*'
     'Filesystem consumers must share the backup component validator.'
 Assert-SourceContains $backupTypesHeader 'BackupShouldIncludeRelativePath\s*\(NSString\s*\*' `
     'Filesystem consumers must share the backup inclusion policy.'
-Assert-SourceContains $phoneMakefile '(?m)^H2PHONE_FILES\s*=.*\bAppDataBackupTypes\.m\b' `
+Assert-SourceContains $phoneMakefile '(?m)^H2PHONE_FILES\s*=.*\bH2AppDataBackupTypes\.m\b' `
     'The Theos application must compile the app data backup policy.'
 Assert-SourceContains $installedAppService '(?s)type\s*=\s*\[proxy valueForKey:@"applicationType"\].*?@"backupEligible":\s*@\(BackupIsEligibleApplication\(bundleID,\s*type\)\)' `
     'An installed-app record must compute backup eligibility from its own LaunchServices application type.'
@@ -470,7 +470,7 @@ Assert-SourceContains $processController '(?s)BOOL forceExtension =.*?Terminatio
     'Extension shutdown must fall back to verified signals, escalate after the grace period, and reconcile process exit before failing.'
 Assert-SourceContains $processController '(?s)while\s*\(clock\.systemUptime\s*<\s*deadline\).*?currentBundleURL\s*=\s*\[resolver bundleURLForBundleID:.*?InventoryForBundlePrefix\(.*?AppProcessInventoryEmpty.*?AppProcessTimedOut' `
     'Quiescence must take a fresh process inventory after LaunchServices revalidation and before the monotonic timeout.'
-foreach ($sourceFile in @('AppContainerResolver', 'AppProcessController')) {
+foreach ($sourceFile in @('H2AppContainerResolver', 'H2AppProcessController')) {
     Assert-SourceContains $phoneMakefile ("(?m)^H2PHONE_FILES\s*=.*\b$sourceFile\.m\b") `
         "The Theos application must compile $sourceFile."
 }
@@ -482,7 +482,7 @@ Assert-SourceContains $swiftFactory 'InstalledAppDeviceService\s*\(' `
 if ($targetAppModel -match 'iconPNGData') {
     throw 'TargetApp must not retain icon PNG data across every app-state publication.'
 }
-Assert-SourceContains $targetAppViews '(?s)iconData\(bundleID:.*?InstalledAppService\.iconPNGData\(forBundleID:' `
+Assert-SourceContains $targetAppViews '(?s)iconData\(bundleID:.*?H2InstalledAppService\.iconPNGData\(forBundleID:' `
     'App icons must load on demand only when their row appears.'
 Assert-SourceContains $targetAppModel '(?s)static\s+func\s+==.*?id\s*==.*?fakeInfo.*?backupData' `
     'TargetApp equality must compare lightweight app state instead of PNG bytes.'
@@ -512,12 +512,12 @@ Assert-SourceContains $swiftStore '(?s)func\s+setBackupEnabled.*?if\s+enabled\s*
     'App data size must be calculated only after Backup & Clear is enabled.'
 Assert-SourceContains $targetAppViews '(?s)if\s*!app\.backupData\s*\{\s*return\s*"Dữ liệu: Chưa xác định"\s*\}.*?"Đang tính dung lượng' `
     'Apps without Backup & Clear must keep the unknown-size label while selected apps show background progress.'
-Assert-SourceContains $installedAppService '(?s)dataSizeForBundleID.*?AppContainerResolver.*?includedDataSizeAtURL' `
+Assert-SourceContains $installedAppService '(?s)dataSizeForBundleID.*?H2AppContainerResolver.*?includedDataSizeAtURL' `
     'Installed-app data sizing must resolve verified data and App Group containers.'
-Assert-SourceContains $activationService '(?s)setAppEnabled:.*?@try.*?ConfigManager\s+sharedManager.*?@catch\s*\(NSException.*?return\s+NO' `
+Assert-SourceContains $activationService '(?s)setAppEnabled:.*?@try.*?H2ConfigManager\s+sharedManager.*?@catch\s*\(NSException.*?return\s+NO' `
     'Fake Info native exceptions must return an error instead of terminating H2.'
 if ([regex]::Match($targetAppViews, '(?s)struct\s+AppRow:\s*View(?<body>.*?)struct\s+AppIconView').Groups['body'].Value -match '@EnvironmentObject') {
-    throw 'AppRow must not subscribe to all Store publications.'
+    throw 'AppRow must not subscribe to all H2Store publications.'
 }
 if ($targetAppViews -match 'if\s+let\s+data\s*=\s*app\.iconPNGData,\s*let\s+image\s*=\s*UIImage\(data:') {
     throw 'AppIconView body must not synchronously decode PNG data during every toggle update.'
@@ -567,11 +567,11 @@ Assert-SourceContains $generatedDeviceProfile 'struct\s+GeneratedDeviceProfile:.
 Assert-SourceContains $profileHistoryService '(?s)struct\s+StoredProfileHistory:\s*Codable.*?profiles:\s*\[DeviceProfile\].*?activeID:\s*UUID.*?UserDefaults.*?JSONDecoder.*?JSONEncoder' `
     'Profile history and the active profile must be persisted together in UserDefaults.'
 Assert-SourceContains $swiftStore '(?s)historyService\.load\(\).*?saved\.profiles.*?saved\.activeID.*?func\s+persistHistory\(\).*?historyService\.save' `
-    'Store must restore durable profile history and expose one persistence path.'
+    'H2Store must restore durable profile history and expose one persistence path.'
 Assert-SourceContains $targetAppPreferencesService '(?s)protocol\s+TargetAppPreferencesService.*?loadBackupBundleIDs\(\).*?saveBackupBundleIDs.*?UserDefaults.*?Set<String>' `
     'Backup and Clear selections must have a durable bundle-ID preference store.'
 Assert-SourceContains $swiftStore '(?s)func\s+setBackupEnabled.*?saveBackupBundleIDs.*?func\s+discover\(\).*?loadBackupBundleIDs.*?backupEligible.*?backupData\s*=\s*true' `
-    'Store must save backup toggles and restore only eligible selections after discovery.'
+    'H2Store must save backup toggles and restore only eligible selections after discovery.'
 Assert-SourceContains $swiftStore '(?s)deleteProfile.*?persistHistory\(\).*?func\s+change.*?persistHistory\(\).*?func\s+restore.*?persistHistory\(\)' `
     'Every profile mutation must save history and the active profile.'
 $profilesViewBody = [regex]::Match($dashboardViews, '(?s)struct\s+ProfilesView(?<body>.*?)#if\s+DEBUG').Groups['body'].Value
@@ -589,7 +589,7 @@ if ($targetAppViews -match 'navigationBarLeading.*?dismiss\(\)') {
 }
 Assert-SourceContains $dashboardViews '(?s)struct\s+DashboardView.*?NavigationStack\s*\{.*?ToolbarItem\s*\(placement:\s*\.principal\)' `
     'The dashboard must use a compact centered navigation header.'
-Assert-SourceContains $dashboardViews '(?s)ToolbarItem\s*\(placement:\s*\.principal\).*?BrandIcon\(\).*?frame\(width:\s*28,\s*height:\s*28\).*?Text\("H2"\)' `
+Assert-SourceContains $dashboardViews '(?s)ToolbarItem\s*\(placement:\s*\.principal\).*?H2BrandIcon\(\).*?frame\(width:\s*28,\s*height:\s*28\).*?Text\("H2"\)' `
     'The dashboard header must show the small cat icon beside H2.'
 if ($dashboardViews -match 'frame\(width:\s*76,\s*height:\s*76\)') {
     throw 'The dashboard scroll content must not repeat the large app logo.'
@@ -597,7 +597,7 @@ if ($dashboardViews -match 'frame\(width:\s*76,\s*height:\s*76\)') {
 Assert-SourceContains $dashboardViews '(?s)Bundle\.main\.path\(forResource:\s*"Icon-1024",\s*ofType:\s*"png"\).*?UIImage\(contentsOfFile:' `
     'The dashboard brand icon must load the loose Theos PNG directly from the app bundle.'
 $appRowBody = [regex]::Match($targetAppViews, '(?s)struct\s+AppRow:\s*View(?<body>.*?)actor\s+AppIconLoader').Groups['body'].Value
-if ($appRowBody -match 'Card|\.shadow\s*\(') {
+if ($appRowBody -match 'H2Card|\.shadow\s*\(') {
     throw 'Long target-app lists must use a lightweight row surface without card shadows.'
 }
 Assert-SourceContains $appRowBody '(?s)\.padding\(16\).*?\.background\(Color\.white.*?RoundedRectangle.*?\.overlay' `
@@ -608,13 +608,13 @@ Assert-SourceContains $targetAppViews '(?s)LazyVGrid\(columns:\s*filterColumns.*
     'Target-app filters must use a small-screen-friendly grid.'
 Assert-SourceContains $swiftDeviceService '(?s)withCheckedContinuation.*?DispatchQueue\.global\(qos:\s*\.userInitiated\)\.async.*?installedApplications\(\)' `
     'Installed-app discovery and icon processing must run away from the main animation thread.'
-Assert-SourceContains $swiftDeviceService '(?s)func\s+change\(to\s+name:\s*String,\s*currentProfile:\s*DeviceProfile,\s*apps:\s*\[TargetApp\],\s*settings:\s*ProfileGenerationSettings,\s*progress:.*?\).*?generator\.generate\(settings:\s*settings\).*?ProfileActivationService\.activateProfile' `
+Assert-SourceContains $swiftDeviceService '(?s)func\s+change\(to\s+name:\s*String,\s*currentProfile:\s*DeviceProfile,\s*apps:\s*\[TargetApp\],\s*settings:\s*ProfileGenerationSettings,\s*progress:.*?\).*?generator\.generate\(settings:\s*settings\).*?H2ProfileActivationService\.activateProfile' `
     'Change must generate a coherent profile from settings and activate it through the native bridge.'
 Assert-SourceContains $backupService '(?s)promoteBackupFromProfileID.*?moveItemAtURL:destination\s+toURL:previous.*?moveItemAtURL:source\s+toURL:destination.*?moveItemAtURL:previous\s+toURL:destination' `
     'Stable profile backup promotion must preserve and recover the previous slot on replacement failure.'
 Assert-SourceContains $swiftDeviceService '(?s)struct\s+ProfileRestoreService.*?func\s+run.*?backupAndClean.*?activate\(profile\).*?hasBackup.*?rollbackProfileID\(profile\.id\.uuidString,\s*failureMessage:.*?transaction\.finish' `
     'Restore must activate the target profile before restoring its app-data slot.'
-Assert-SourceContains $activationService '(?s)restoreOriginal.*?ConfigManager\s+sharedManager.*?restoreOriginal' `
+Assert-SourceContains $activationService '(?s)restoreOriginal.*?H2ConfigManager\s+sharedManager.*?restoreOriginal' `
     'Returning to the original profile must disable the generated fake runtime state.'
 Assert-SourceContains $swiftDeviceService 'struct\s+SendableBackupRecord:\s*Sendable' `
     'Native backup dictionaries must be converted to a Sendable Swift value before leaving background work.'
@@ -635,13 +635,13 @@ Assert-SourceContains $swiftDeviceService '(?s)case\s+nativeFailure\(String\).*?
 Assert-SourceContains $generatedDeviceProfile 'struct\s+GeneratedDeviceProfile:.*?Equatable.*?Hashable.*?Sendable' `
     'Generated profile values captured by detached work must be Sendable.'
 Assert-SourceContains $swiftStore '(?s)deviceService\.change\(.*?to:\s*name.*?currentProfile:\s*currentProfile.*?apps:\s*selectedApps.*?settings:\s*generationSettings.*?progress:' `
-    'Store must pass persisted generation settings into Change.'
+    'H2Store must pass persisted generation settings into Change.'
 Assert-SourceContains $swiftStore '(?s)deviceService\.change\(.*?progress:\s*\{\s*\[weak self\]\s+message\s+in\s+self\?\.operation\s*=\s*\.loading\(message\).*?deviceService\.restore\(.*?progress:\s*\{\s*\[weak self\]\s+message\s+in\s+self\?\.operation\s*=\s*\.loading\(message\)' `
-    'Store must display coarse native milestones for both Change and Restore.'
+    'H2Store must display coarse native milestones for both Change and Restore.'
 Assert-SourceContains $dashboardViews '(?s)struct\s+DashboardView.*?@State\s+private\s+var\s+isChanging.*?Button.*?isChanging\s*=\s*true.*?store\.change\(name:\s*store\.nextName\).*?\.disabled\(store\.apps\.filter\(\\\.fakeInfo\)\.isEmpty\s*\|\|\s*isChanging\)' `
     'Dashboard Change must execute immediately with the next automatic name and reject duplicate submissions.'
 Assert-SourceContains $swiftStore '(?s)func\s+change\(name:\s*String\)\s+async\s*->\s*Bool.*?return\s+true.*?return\s+false' `
-    'Store change must report completion to the direct dashboard action.'
+    'H2Store change must report completion to the direct dashboard action.'
 $keychainProfile = Get-Content (Join-Path $repoRoot 'Tweak/KeychainProfile.m') -Raw -ErrorAction SilentlyContinue
 Assert-SourceContains $keychainProfile '(?s)KeychainQueryForProfile.*?kSecClassGenericPassword.*?kSecAttrService.*?KeychainNamespace' `
     'Generic-password Keychain operations must be isolated by the active profile namespace.'
@@ -683,15 +683,15 @@ Assert-SourceContains $phoneAppDelegate '(?s)UncaughtExceptionHandler.*?exceptio
     'Uncaught Objective-C exceptions must persist actionable diagnostics for the next launch.'
 Assert-SourceContains $phoneAppDelegate '(?s)didFinishLaunchingWithOptions:.*?ConsumeLastCrashDiagnostic.*?UIAlertController.*?Lỗi lần chạy trước' `
     'The next launch must display the persisted crash reason without requiring an Analytics file transfer.'
-Assert-SourceContains $backupService '(?s)ReportBackupProgress.*?Logger\s+log:.*?LogTypeBackup.*?if\s*\(progress\)\s*progress' `
+Assert-SourceContains $backupService '(?s)ReportBackupProgress.*?H2Logger\s+log:.*?LogTypeBackup.*?if\s*\(progress\)\s*progress' `
     'Backup milestones must be persisted before notifying SwiftUI so crash diagnostics retain the last completed phase.'
 Assert-SourceContains $releaseWorkflow '(?s)release_version="\$\{GITHUB_REF_NAME#v\}".*?sed -i.*?\^Version:' `
     'Tagged packages must derive Debian Version metadata from the release tag shown by Sileo.'
 Assert-SourceContains $releaseWorkflow '(?s)PACKAGE_VERSION="\$release_version".*?THEOS_PACKAGE_BASE_VERSION="\$release_version"' `
     'Theos must receive the release tag version explicitly for both package schemes.'
-Assert-SourceContains $h2Message '(?s)enum\s+Message.*?static\s+func\s+from.*?DeviceServiceError.*?errorDescription.*?LocalizedError.*?errorDescription.*?isKind\(of:\s*NSError\.self\).*?NSLocalizedDescriptionKey' `
+Assert-SourceContains $h2Message '(?s)enum\s+H2Message.*?static\s+func\s+from.*?DeviceServiceError.*?errorDescription.*?LocalizedError.*?errorDescription.*?isKind\(of:\s*NSError\.self\).*?NSLocalizedDescriptionKey' `
     'SwiftUI must preserve Swift service messages before inspecting bridged native errors.'
-Assert-SourceContains $backupService '(?s)rollbackProfileID:.*?AppProcessController\s*\*process.*?for\s*\(NSURL\s*\*app\s+in\s+apps\).*?terminateAndWaitForBundleID:app\.lastPathComponent.*?CleanIncluded' `
+Assert-SourceContains $backupService '(?s)rollbackProfileID:.*?H2AppProcessController\s*\*process.*?for\s*\(NSURL\s*\*app\s+in\s+apps\).*?terminateAndWaitForBundleID:app\.lastPathComponent.*?CleanIncluded' `
     'Restoring a profile must close every application found in the target snapshot before replacing its data.'
 if ($backupService -match 'H2(?:Reset|Restart)PreferencesCache|F_SETPROTECTIONCLASS|VerifyIncludedTree') {
     throw 'Lightweight login backups must not reintroduce full-backup experiments.'
