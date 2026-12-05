@@ -6,7 +6,6 @@ struct DashboardView: View {
     @Binding var rollbackTarget: DeviceProfile?
     @State private var showProfiles = false
     @State private var isChanging = false
-    @State private var pairingCode: String?
 
     var body: some View {
         NavigationStack {
@@ -53,28 +52,6 @@ struct DashboardView: View {
                         }
                     }
                     .buttonStyle(.plain)
-
-                    H2Card {
-                        VStack(alignment: .leading, spacing: 10) {
-                            HStack {
-                                Label("Điều khiển máy tính", systemImage: "desktopcomputer")
-                                    .font(.headline)
-                                Spacer()
-                                Button { loadPairingCode() } label: { Image(systemName: "arrow.clockwise") }
-                                    .accessibilityLabel("Tải lại mã ghép đôi")
-                            }
-                            if let pairingCode {
-                                Text(pairingCode)
-                                    .font(.system(.title2, design: .monospaced).bold())
-                                    .textSelection(.enabled)
-                                Text("Dùng mã này để ghép đôi qua USB hoặc Wi‑Fi. Cổng: 29482")
-                                    .font(.caption).foregroundStyle(.secondary)
-                            } else {
-                                Text("Agent chưa tạo mã ghép đôi. Cài lại gói rồi tải lại.")
-                                    .font(.caption).foregroundStyle(.red)
-                            }
-                        }
-                    }
 
                     Button {
                         isChanging = true
@@ -132,13 +109,7 @@ struct DashboardView: View {
                     .accessibilityLabel("H2")
                 }
             }
-            .onAppear { loadPairingCode() }
         }
-    }
-
-    private func loadPairingCode() {
-        let path = "/var/mobile/Library/Preferences/com.h2phone.remote.plist"
-        pairingCode = (NSDictionary(contentsOfFile: path)?["pairingCode"] as? String)
     }
 
     private func metric(_ symbol: String, _ value: String, _ caption: String) -> some View {

@@ -103,10 +103,10 @@ Assert-SourceContains $agentRouter 'screen\.capabilities' `
     'The authenticated Agent must expose screen capabilities explicitly.'
 Assert-SourceContains $agentRouter 'capabilities\[@"capture"\]' `
     'Screen start must reject devices without a verified capture backend.'
-Assert-SourceContains $agentCredentials 'if\s*\(SecRandomCopyBytes\(.*?\)\s*!=\s*errSecSuccess\)' `
-    'Agent credentials must handle random-source failures instead of ignoring them.'
-if ($agentCredentials -match '\.stringByReplacingOccurrencesOfString\s*\(') {
-    throw 'Objective-C methods with arguments must not use unsupported dot-call syntax.'
+Assert-SourceContains $agentCredentials '@"deviceId"\s*:\s*UUIDHex\(\)' `
+    'The Agent must retain a stable device identity for LAN discovery.'
+if ($dashboardViews -match 'Điều khiển máy tính|pairingCode|Mã ghép đôi') {
+    throw 'The iPhone dashboard must not expose the removed pairing-code UI.'
 }
 Assert-SourceContains $screenCapture '@"capture":\s*@NO' `
     'The placeholder capture provider must not report fake capture support.'

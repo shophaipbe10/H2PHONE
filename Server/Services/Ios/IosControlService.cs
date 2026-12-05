@@ -64,7 +64,10 @@ public sealed class IosControlService(IosAgentClient client, IosUsbMuxService us
             .Where(item => item.Address.AddressFamily == AddressFamily.InterNetwork)
             .Select(item => item.Address.GetAddressBytes())
             .Where(bytes => bytes[0] == 10 || (bytes[0] == 192 && bytes[1] == 168) || (bytes[0] == 172 && bytes[1] is >= 16 and <= 31))
-            .Select(bytes => $"{bytes[0]}.{bytes[1]}.{bytes[2]}").Distinct().ToArray();
+            .Select(bytes => $"{bytes[0]}.{bytes[1]}.{bytes[2]}")
+            .Append("192.168.1")
+            .Distinct()
+            .ToArray();
         var found = new ConcurrentBag<IosConnection>();
         using var gate = new SemaphoreSlim(48);
         var tasks = prefixes.SelectMany(prefix => Enumerable.Range(1, 254).Select(async last =>
