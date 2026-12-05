@@ -1,0 +1,13 @@
+* text=auto
+*.m text eol=lf
+*.h text eol=lf
+*.xm text eol=lf
+Makefile text eol=lf
+**/Makefile text eol=lf
+*.plist text eol=lf
+control text eol=lf
+*.md text eol=lf
+*.sh text eol=lf
+*.ps1 text eol=lf
+*.swift text eol=lf
+*.json text eol=lf

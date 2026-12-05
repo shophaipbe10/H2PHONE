@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationIcon>meo.ico</ApplicationIcon>
+    <AssemblyName>H2.Server</AssemblyName>
+    <RootNamespace>H2.Server</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
+    <PackageReference Include="System.Security.Permissions" Version="10.0.8" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Platforms\Android\Core\Android.Core.csproj" />
+    <ProjectReference Include="..\Platforms\iOS\Core\iOS.Core.csproj" />
+  </ItemGroup>
+	<ItemGroup>
+		<None Include="Resources\**\*.*" CopyToOutputDirectory="PreserveNewest" />
+		<None Include="Database\**\*.*" CopyToOutputDirectory="PreserveNewest" />
+		<None Include="..\anhnen.jpg" Link="Resources\Wallpapers\anhnen.jpg" CopyToOutputDirectory="PreserveNewest" />
+	</ItemGroup>
+	<ItemGroup>
+	  <Content Include="meo.ico" />
+	</ItemGroup>
+
+</Project>

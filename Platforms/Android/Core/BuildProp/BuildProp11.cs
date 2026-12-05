@@ -1,0 +1,115 @@
+using H2.Android.Core.Services.RandomInfo;
+using H2.Android.Core.Models.Devices;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace H2.Android.Core.BuildProp
+{
+    public class BuildProp11
+    {
+        public Dictionary<string, string> info;
+        public BuildProp11(DeviceModel deviceModel)
+        {
+            info = new Dictionary<string, string>
+            {
+                { BuildKeys.Common.SOC_MODEL, deviceModel.Platform },
+                { BuildKeys.Common.SOC_MANUFACTURER, RandomService.GetSocManufacturer(deviceModel.Platform, deviceModel.Manufacturer) },
+                { BuildKeys.Common.DEBUGGABLE, "0" },
+                { BuildKeys.Common.COM_GOOGLE_CLIENTIDBASE, "android-" + deviceModel.Manufacturer },
+                { BuildKeys.Common.PRODUCT_BRAND, deviceModel.Manufacturer },
+                { BuildKeys.Common.PRODUCT_MODEL, deviceModel.Model },
+                { BuildKeys.Common.PRODUCT_MANUFACTURER, deviceModel.Manufacturer },
+                { BuildKeys.Common.PRODUCT_DEVICE, deviceModel.Code },
+                { BuildKeys.Common.OMNI_DEVICE, deviceModel.Code },
+                { BuildKeys.Common.OMNI_VERSION, deviceModel.BuildDescription },
+                { BuildKeys.BootImage.BUILD_DATE, deviceModel.BuildDate },
+                { BuildKeys.Common.BUILD_DATE, deviceModel.BuildDate },
+                { BuildKeys.BootImage.BUILD_DATE_UTC, deviceModel.BuildDateUtc },
+                { BuildKeys.Common.BUILD_DATE_UTC, deviceModel.BuildDateUtc },
+                { BuildKeys.BootImage.BUILD_FINGERPRINT, deviceModel.Fingerprint },
+                { BuildKeys.Common.BUILD_FINGERPRINT, deviceModel.Fingerprint },
+                { BuildKeys.Common.BUILD_ID, deviceModel.BuildId },
+                { BuildKeys.Common.BUILD_DISPLAY_ID, deviceModel.BuildDisplayId },
+                { BuildKeys.Common.MODVERSION, deviceModel.BuildDescription },
+                { BuildKeys.Common.BUILD_TAGS, "release-keys" },
+                { BuildKeys.Common.BUILD_TYPE, "user" },
+                { BuildKeys.Common.BUILD_VERSION_INCREMENTAL, deviceModel.BuildIncremental },
+                { BuildKeys.Common.PRODUCT_NAME, deviceModel.Product },
+                { BuildKeys.Common.BUILD_USER, "user" },
+                { BuildKeys.Common.BUILD_HOST, deviceModel.BuildHost },
+                { BuildKeys.Common.BUILD_FLAVOR, deviceModel.BuildFlavor },
+                { BuildKeys.Common.BUILD_PRODUCT, deviceModel.Code },
+                { BuildKeys.Common.BUILD_DESCRIPTION, deviceModel.BuildDescription },
+                { BuildKeys.Odm.BRAND, deviceModel.Manufacturer },
+                { BuildKeys.Odm.MODEL, deviceModel.Model },
+                { BuildKeys.Odm.MANUFACTURER, deviceModel.Manufacturer },
+                { BuildKeys.Odm.DEVICE, deviceModel.Code },
+                { BuildKeys.Odm.BUILD_DATE, deviceModel.BuildDate },
+                { BuildKeys.Odm.BUILD_DATE_UTC, deviceModel.BuildDateUtc },
+                { BuildKeys.Odm.BUILD_FINGERPRINT, deviceModel.Fingerprint },
+                { BuildKeys.Odm.BUILD_ID, deviceModel.BuildId },
+                { BuildKeys.Odm.BUILD_TAGS, "release-keys" },
+                { BuildKeys.Odm.BUILD_TYPE, "user" },
+                { BuildKeys.Odm.BUILD_VERSION_INCREMENTAL, deviceModel.BuildIncremental },
+                { BuildKeys.Odm.NAME, deviceModel.Product },
+                { BuildKeys.System.BRAND, deviceModel.Manufacturer },
+                { BuildKeys.System.MODEL, deviceModel.Model },
+                { BuildKeys.System.MANUFACTURER, deviceModel.Manufacturer },
+                { BuildKeys.System.DEVICE, deviceModel.Code },
+                { BuildKeys.Common.LINEAGE_DEVICE, deviceModel.Code },
+                { BuildKeys.System.BUILD_DATE, deviceModel.BuildDate },
+                { BuildKeys.System.BUILD_DATE_UTC, deviceModel.BuildDateUtc },
+                { BuildKeys.System.BUILD_FINGERPRINT, deviceModel.Fingerprint },
+                { BuildKeys.System.BUILD_ID, deviceModel.BuildId },
+                { BuildKeys.System.BUILD_TAGS, "release-keys" },
+                { BuildKeys.System.BUILD_TYPE, "user" },
+                { BuildKeys.System.BUILD_VERSION_INCREMENTAL, deviceModel.BuildIncremental },
+                { BuildKeys.System.NAME, deviceModel.Product },
+                { BuildKeys.Common.LINEAGE_VERSION, deviceModel.BuildDisplayId },
+                { BuildKeys.Common.LINEAGE_DISPLAY_VERSION, deviceModel.BuildDisplayId },
+                { BuildKeys.Common.LINEAGE_RELEASETYPE, "OFFICIAL" },
+                { BuildKeys.Vendor.BRAND, deviceModel.Manufacturer },
+                { BuildKeys.Vendor.MODEL, deviceModel.Model },
+                { BuildKeys.Vendor.MANUFACTURER, deviceModel.Manufacturer },
+                { BuildKeys.Vendor.DEVICE, deviceModel.Code },
+                { BuildKeys.Vendor.BUILD_DATE, deviceModel.BuildDate },
+                { BuildKeys.Vendor.BUILD_DATE_UTC, deviceModel.BuildDateUtc },
+                { BuildKeys.Vendor.BUILD_FINGERPRINT, deviceModel.Fingerprint },
+                { BuildKeys.Vendor.BUILD_ID, deviceModel.BuildId },
+                { BuildKeys.Vendor.BUILD_TAGS, "release-keys" },
+                { BuildKeys.Vendor.BUILD_TYPE, "user" },
+                { BuildKeys.Vendor.BUILD_VERSION_INCREMENTAL, deviceModel.BuildIncremental },
+                { BuildKeys.Vendor.NAME, deviceModel.Product },
+                { BuildKeys.Common.PRODUCT_BOARD, deviceModel.Board },
+                { BuildKeys.SystemExt.BUILD_DATE, deviceModel.BuildDate },
+                { BuildKeys.SystemExt.BUILD_DATE_UTC, deviceModel.BuildDateUtc },
+                { BuildKeys.SystemExt.BUILD_FINGERPRINT, deviceModel.Fingerprint },
+                { BuildKeys.SystemExt.BUILD_ID, deviceModel.BuildId },
+                { BuildKeys.SystemExt.BUILD_TAGS, "release-keys" },
+                { BuildKeys.SystemExt.BUILD_TYPE, "user" },
+                { BuildKeys.SystemExt.BUILD_VERSION_INCREMENTAL, deviceModel.BuildIncremental },
+                { BuildKeys.SystemExt.BRAND, deviceModel.Brand },
+                { BuildKeys.SystemExt.DEVICE, deviceModel.Code },
+                { BuildKeys.SystemExt.MANUFACTURER, deviceModel.Manufacturer },
+                { BuildKeys.SystemExt.MODEL, deviceModel.Model },
+                { BuildKeys.SystemExt.NAME, deviceModel.Product },
+                { BuildKeys.Product.BRAND, deviceModel.Manufacturer },
+                { BuildKeys.Product.MODEL, deviceModel.Model },
+                { BuildKeys.Product.MANUFACTURER, deviceModel.Manufacturer },
+                { BuildKeys.Product.NAME, deviceModel.Product },
+                { BuildKeys.Product.DEVICE, deviceModel.Code },
+                { BuildKeys.Product.BUILD_DATE, deviceModel.BuildDate },
+                { BuildKeys.Product.BUILD_DATE_UTC, deviceModel.BuildDateUtc },
+                { BuildKeys.Product.BUILD_FINGERPRINT, deviceModel.Fingerprint },
+                { BuildKeys.Product.BUILD_ID, deviceModel.BuildId },
+                { BuildKeys.Product.BUILD_TAGS, "release-keys" },
+                { BuildKeys.Product.BUILD_TYPE, "user" },
+                { BuildKeys.Product.BUILD_VERSION_INCREMENTAL, deviceModel.BuildIncremental },
+            };
+        }
+
+    }
+}

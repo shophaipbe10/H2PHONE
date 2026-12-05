@@ -1,0 +1,17 @@
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+$required = @(
+    'App/main.m', 'App/AppDelegate.m', 'Tweak/Tweak.xm',
+    'Tweak/WebFingerprint.h', 'Tweak/WebFingerprint.m',
+    'Tweak/Hook.plist', 'App/ConfigManager.m',
+    'Makefile', 'control', 'README.md', 'docs/build-install.md'
+)
+foreach ($item in $required) {
+    if (-not (Test-Path -LiteralPath (Join-Path $root $item))) { throw "Missing: $item" }
+}
+if (Test-Path -LiteralPath (Join-Path $root 'DEV')) { throw 'DEV must not be present in the v0.3 source tree' }
+$filter = Get-Content -Raw -LiteralPath (Join-Path $root 'Tweak/Hook.plist')
+if ($filter -notmatch 'com\.apple\.UIKit') { throw 'Missing UIKit application filter' }
+$tweak = Get-Content -Raw -LiteralPath (Join-Path $root 'Tweak/Tweak.xm')
+if ($tweak -notmatch 'CurrentConfig' -or $tweak -notmatch 'bundleID' -or $tweak -notmatch '\[@"enabled"\]') { throw 'Missing per-app guard' }
+Write-Host 'Structure and per-app guard OK'

@@ -41,7 +41,16 @@ coverage/
 **/tests/
 **/Tests/
 **/*.Tests.csproj
-!H2PHONE.Core.Tests/H2PHONE.Core.Tests.csproj
+!Platforms/Android/Core.Tests/
+!Platforms/Android/Core.Tests/**
+!Platforms/iOS/Device/Tests/
+!Platforms/iOS/Device/Tests/**
+!Platforms/iOS/Core.Tests/
+!Platforms/iOS/Core.Tests/**
+
+# Theos output inside the imported iOS device source
+Platforms/iOS/Device/.theos/
+Platforms/iOS/Device/packages/
 
 .vite/
 .cache/
@@ -71,4 +80,15 @@ Thumbs.db
 desktop.ini
 
 # Ignore Whisper model files (local only, >100 MB)
-H2PHONE.Server/Resources/whisper/*.bin
+Server/Resources/whisper/*.bin
+
+# Keep the operational database visible to Git while ignoring other build output.
+!Server/bin/
+Server/bin/*
+!Server/bin/Debug/
+Server/bin/Debug/*
+!Server/bin/Debug/net8.0/
+Server/bin/Debug/net8.0/*
+!Server/bin/Debug/net8.0/Database/
+Server/bin/Debug/net8.0/Database/*
+!Server/bin/Debug/net8.0/Database/H2PHONEDB.db

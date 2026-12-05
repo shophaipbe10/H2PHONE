@@ -1,0 +1,50 @@
+import Foundation
+
+struct DeviceFirmware: Codable, Hashable {
+    let version: String
+    let build: String
+    let darwin: String
+}
+
+struct DeviceCatalogEntry: Codable, Hashable, Identifiable {
+    let identifier: String
+    let name: String
+    let boards: [String]
+    let models: [String]
+    let released: String?
+    let firmwares: [DeviceFirmware]
+
+    var id: String { identifier }
+}
+
+struct DeviceCatalogDocument: Codable, Equatable {
+    let schemaVersion: Int
+    let source: String
+    let devices: [DeviceCatalogEntry]
+}
+
+enum DeviceCatalog {
+    static let bundled: DeviceCatalogDocument = load()
+
+    static func load(bundle: Bundle = .main) -> DeviceCatalogDocument {
+        guard let url = bundle.url(forResource: "DeviceCatalog", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let catalog = try? JSONDecoder().decode(DeviceCatalogDocument.self, from: data),
+              catalog.schemaVersion == 1 else {
+            return empty
+        }
+        return catalog
+    }
+
+    static func device(identifier: String, in catalog: DeviceCatalogDocument = bundled) -> DeviceCatalogEntry? {
+        catalog.devices.first { $0.identifier == identifier }
+    }
+
+    static var empty: DeviceCatalogDocument {
+        DeviceCatalogDocument(
+            schemaVersion: 1,
+            source: "https://github.com/littlebyteorg/appledb",
+            devices: []
+        )
+    }
+}

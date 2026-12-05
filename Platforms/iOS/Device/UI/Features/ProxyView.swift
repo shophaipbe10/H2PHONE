@@ -1,0 +1,168 @@
+import SwiftUI
+
+struct ProxyView: View {
+    @State private var settings = ProxySettings()
+    @State private var endpoint = ""
+    @State private var status: String?
+    @State private var loaded = false
+    @State private var applyingSystemProxy = false
+    @FocusState private var isInputFocused: Bool
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Picker("Loại", selection: $settings.kind) {
+                        ForEach(ProxyKind.allCases) { Text($0.title).tag($0) }
+                    }
+                    TextField("IP:Port", text: $endpoint)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .keyboardType(.URL)
+                        .focused($isInputFocused)
+                    TextField("Tên đăng nhập (nếu có)", text: $settings.username).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .focused($isInputFocused)
+                    TextField("Mật khẩu (nếu có)", text: $settings.password)
+                        .focused($isInputFocused)
+                } header: {
+                    Text("Máy chủ")
+                } footer: {
+                    Label("Chỉ áp dụng khi dùng Wi‑Fi.", systemImage: "info.circle")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(Color(red: 0.10, green: 0.48, blue: 0.25))
+                }
+
+                Section {
+                    Button(role: systemProxyApplied ? .destructive : nil) {
+                        isInputFocused = false
+                        if systemProxyApplied {
+                            restoreSystemProxy()
+                        } else {
+                            save()
+                        }
+                    } label: {
+                        Text(systemProxyApplied ? "Ngắt kết nối proxy" : "Kết nối proxy")
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 11)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(applyingSystemProxy || (!systemProxyApplied && !isEndpointValid))
+                    .listRowInsets(EdgeInsets())
+                } footer: {
+                    VStack(alignment: .leading, spacing: 6) {
+                        if let status {
+                            Text(status).foregroundStyle(.red)
+                        }
+                    }
+                }
+
+            }
+            .navigationTitle("Cấu hình Proxy")
+            .navigationBarTitleDisplayMode(.inline)
+            .task { load() }
+        }
+    }
+
+    private var systemProxyApplied: Bool {
+        get { UserDefaults.standard.bool(forKey: "h2.systemWiFiProxyApplied") }
+        nonmutating set { UserDefaults.standard.set(newValue, forKey: "h2.systemWiFiProxyApplied") }
+    }
+
+    private var isEndpointValid: Bool {
+        parsedEndpoint != nil
+    }
+
+    private var parsedEndpoint: (host: String, port: String)? {
+        let value = endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
+        let host: String
+        let port: String
+        if value.hasPrefix("["), let closing = value.firstIndex(of: "]") {
+            let separator = value.index(after: closing)
+            guard separator < value.endIndex, value[separator] == ":" else { return nil }
+            host = String(value[value.index(after: value.startIndex)..<closing])
+            port = String(value[value.index(after: separator)...])
+        } else {
+            guard let separator = value.lastIndex(of: ":") else { return nil }
+            host = String(value[..<separator]).trimmingCharacters(in: .whitespacesAndNewlines)
+            port = String(value[value.index(after: separator)...]).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        guard !host.isEmpty, (1...65535).contains(Int(port) ?? 0) else { return nil }
+        return (host, port)
+    }
+
+    private func load() {
+        guard !loaded else { return }
+#if THEOS
+        settings = ProxySettings(propertyList: ProxyConfigService.configuration())
+#endif
+        if !settings.host.isEmpty, !settings.port.isEmpty {
+            let displayedHost = settings.host.contains(":") ? "[\(settings.host)]" : settings.host
+            endpoint = "\(displayedHost):\(settings.port)"
+        }
+        loaded = true
+    }
+
+    private func save() {
+        guard !applyingSystemProxy else { return }
+        guard let parsedEndpoint else { status = "IP:Port không hợp lệ."; return }
+        settings.host = parsedEndpoint.host
+        settings.port = parsedEndpoint.port
+        guard settings.username.isEmpty == settings.password.isEmpty else {
+            status = "Cần nhập đủ cả tên đăng nhập và mật khẩu, hoặc để trống cả hai."
+            return
+        }
+        settings.enabled = true
+#if THEOS
+        var failure: NSString?
+        guard ProxyConfigService.saveConfiguration(settings.propertyList, failureMessage: &failure) else {
+            status = (failure as String?) ?? "Không thể lưu cấu hình proxy."
+            return
+        }
+        applyingSystemProxy = true
+        let type = settings.kind.rawValue, host = settings.host, port = settings.port
+        let username = settings.username, password = settings.password
+        DispatchQueue.global(qos: .userInitiated).async {
+            var nativeFailure: NSString?
+            SystemWiFiProxyClient.setPreferXPC(true)
+            let success = SystemWiFiProxyClient.applyType(type, host: host, port: port, username: username, password: password, errorMessage: &nativeFailure)
+            let message = nativeFailure as String?
+            DispatchQueue.main.async {
+                applyingSystemProxy = false
+                if success { systemProxyApplied = true }
+                status = success ? nil : (message ?? "Không thể áp dụng proxy cho Wi‑Fi hiện tại.")
+            }
+        }
+#else
+        status = "Chỉ có thể áp dụng trên bản cài cho thiết bị jailbreak."
+#endif
+    }
+
+    private func restoreSystemProxy() {
+        guard !applyingSystemProxy else { return }
+#if THEOS
+        applyingSystemProxy = true
+        DispatchQueue.global(qos: .userInitiated).async {
+            var nativeFailure: NSString?
+            SystemWiFiProxyClient.setPreferXPC(true)
+            let success = SystemWiFiProxyClient.restoreWithErrorMessage(&nativeFailure)
+            let message = nativeFailure as String?
+            DispatchQueue.main.async {
+                applyingSystemProxy = false
+                if success {
+                    systemProxyApplied = false
+                    settings.enabled = false
+                    var saveFailure: NSString?
+                    if !ProxyConfigService.saveConfiguration(settings.propertyList, failureMessage: &saveFailure), let saveFailure {
+                        status = saveFailure as String
+                        return
+                    }
+                }
+                status = success ? nil : (message ?? "Không thể khôi phục cấu hình Wi‑Fi trước đó.")
+            }
+        }
+#else
+        status = "Chỉ có thể khôi phục trên thiết bị jailbreak."
+#endif
+    }
+}
