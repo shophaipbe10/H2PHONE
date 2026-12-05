@@ -2,10 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>CFBundleDevelopmentRegion</key><string>en</string>
-<key>CFBundleExecutable</key><string>H2</string>
+<key>CFBundleExecutable</key><string>H2PHONE</string>
 <key>CFBundleIdentifier</key><string>com.h2phone.app</string>
 <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-<key>CFBundleName</key><string>H2</string>
+<key>CFBundleName</key><string>H2PHONE</string>
 <key>CFBundleDisplayName</key><string>H2PHONE</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleIconFiles</key><array><string>Icon-20</string><string>Icon-29</string><string>Icon-40</string><string>Icon-60</string></array>

@@ -9,6 +9,7 @@ $phoneEntitlements = Get-Content -Raw (Join-Path $repoRoot 'App/App.entitlements
 $phoneRootHideEntitlementsPath = Join-Path $repoRoot 'App/App.roothide.entitlements'
 $phoneRootHideEntitlements = if (Test-Path $phoneRootHideEntitlementsPath) { Get-Content -Raw $phoneRootHideEntitlementsPath } else { '' }
 $phoneMakefile = Get-Content -Raw (Join-Path $repoRoot 'App/Makefile')
+$phoneInfoPlist = Get-Content -Raw (Join-Path $repoRoot 'App/Resources/Info.plist')
 $phoneAppDelegate = Get-Content -Raw (Join-Path $repoRoot 'App/H2AppDelegate.m')
 $swiftFactoryPath = Join-Path $repoRoot 'UI/App/H2RootViewControllerFactory.swift'
 $swiftFactory = if (Test-Path $swiftFactoryPath) { Get-Content -Raw $swiftFactoryPath } else { '' }
@@ -77,6 +78,13 @@ function Assert-SourceContains {
     param([string]$Source, [string]$Pattern, [string]$H2Message)
     if ($Source -notmatch $Pattern) { throw $H2Message }
 }
+
+Assert-SourceContains $phoneMakefile '(?m)^APPLICATION_NAME\s*=\s*H2PHONE\s*$' `
+    'The application executable name must remain H2PHONE.'
+Assert-SourceContains $phoneInfoPlist '<key>CFBundleExecutable</key><string>H2PHONE</string>' `
+    'CFBundleExecutable must match the H2PHONE executable produced by Theos.'
+Assert-SourceContains $phoneInfoPlist '<key>CFBundleName</key><string>H2PHONE</string>' `
+    'CFBundleName must remain H2PHONE.'
 
 Assert-SourceContains $fingerprint 'NSJSONSerialization\s+dataWithJSONObject' `
     'Fingerprint User-Agent must be encoded with NSJSONSerialization.'
