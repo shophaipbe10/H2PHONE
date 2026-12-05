@@ -1,12 +1,20 @@
 #import "H2AgentCredentials.h"
 #import <Security/Security.h>
+#import <stdlib.h>
 
 static NSString * const CredentialsPath = @"/var/mobile/Library/Preferences/com.h2phone.remote.plist";
+
+static NSString *UUIDHex(void) {
+    NSString *uuid = [[[NSUUID UUID] UUIDString] lowercaseString];
+    return [uuid stringByReplacingOccurrencesOfString:@"-" withString:@""];
+}
 
 static NSString *RandomHex(NSUInteger byteCount) {
     NSMutableData *data = [NSMutableData dataWithLength:byteCount];
     if (SecRandomCopyBytes(kSecRandomDefault, byteCount, data.mutableBytes) != errSecSuccess) {
-        return NSUUID.UUID.UUIDString.lowercaseString.stringByReplacingOccurrencesOfString(@"-", @"");
+        NSMutableString *fallback = [NSMutableString stringWithCapacity:byteCount * 2];
+        while (fallback.length < byteCount * 2) [fallback appendString:UUIDHex()];
+        return [fallback substringToIndex:byteCount * 2];
     }
     const uint8_t *bytes = data.bytes;
     NSMutableString *result = [NSMutableString stringWithCapacity:byteCount * 2];
@@ -16,7 +24,9 @@ static NSString *RandomHex(NSUInteger byteCount) {
 
 static NSDictionary<NSString *, NSString *> *CreateCredentials(void) {
     uint32_t value = 0;
-    SecRandomCopyBytes(kSecRandomDefault, sizeof(value), (uint8_t *)&value);
+    if (SecRandomCopyBytes(kSecRandomDefault, sizeof(value), (uint8_t *)&value) != errSecSuccess) {
+        value = arc4random_uniform(1000000);
+    }
     NSDictionary *credentials = @{
         @"schema": @"1",
         @"token": RandomHex(32),

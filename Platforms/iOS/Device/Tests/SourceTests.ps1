@@ -69,6 +69,7 @@ $systemConfigurationShim = Get-Content -Raw (Join-Path $repoRoot 'ProxyHelper/Sy
 $agentMain = Get-Content -Raw (Join-Path $repoRoot 'Agent/main.m')
 $agentMakefile = Get-Content -Raw (Join-Path $repoRoot 'Agent/Makefile')
 $agentRouter = Get-Content -Raw (Join-Path $repoRoot 'Agent/H2AgentRouter.m')
+$agentCredentials = Get-Content -Raw (Join-Path $repoRoot 'Agent/H2AgentCredentials.m')
 $screenCapture = Get-Content -Raw (Join-Path $repoRoot 'ScreenHelper/H2ScreenCapture.m')
 $agentRootlessJob = Get-Content -Raw (Join-Path $repoRoot 'layout/Library/LaunchDaemons/com.h2phone.agent.plist')
 $agentRootHideJob = Get-Content -Raw (Join-Path $repoRoot 'layout/usr/share/h2phone/com.h2phone.agent.roothide.plist')
@@ -101,6 +102,11 @@ Assert-SourceContains $agentRouter 'screen\.capabilities' `
     'The authenticated Agent must expose screen capabilities explicitly.'
 Assert-SourceContains $agentRouter 'capabilities\[@"capture"\]' `
     'Screen start must reject devices without a verified capture backend.'
+Assert-SourceContains $agentCredentials 'if\s*\(SecRandomCopyBytes\(.*?\)\s*!=\s*errSecSuccess\)' `
+    'Agent credentials must handle random-source failures instead of ignoring them.'
+if ($agentCredentials -match '\.stringByReplacingOccurrencesOfString\s*\(') {
+    throw 'Objective-C methods with arguments must not use unsupported dot-call syntax.'
+}
 Assert-SourceContains $screenCapture '@"capture":\s*@NO' `
     'The placeholder capture provider must not report fake capture support.'
 Assert-SourceContains $screenCapture '(?s)sendTouchEvent:.*?return\s+NO' `
