@@ -31,6 +31,7 @@ jobs:
           release_dir="$RUNNER_TEMP/h2phone-ios-release"
           rm -rf "$release_dir"
           mkdir -p "$release_dir"
+          chmod 0755 layout/DEBIAN/postinst layout/DEBIAN/prerm
 
           rm -f packages/*.deb
           THEOS="$GITHUB_WORKSPACE/theos-rootless" make clean package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless PACKAGE_VERSION="$release_version" THEOS_PACKAGE_BASE_VERSION="$release_version"

@@ -190,7 +190,7 @@ Assert-SourceContains $tweak '%hook\s+UIWebView' 'Legacy UIWebView User-Agent re
 Assert-SourceContains $tweak '%hook\s+NSUserDefaults' 'Cached User-Agent reads must be covered.'
 Assert-SourceContains $tweak '%hook\s+NSMutableURLRequest' 'Outgoing User-Agent headers must be covered.'
 Assert-SourceContains $rootMakefile 'ARCHS = arm64 arm64e' 'Safari support requires an arm64e tweak slice.'
-Assert-SourceContains $systemConfigurationShim '#define\s+SCPreferencesGetValue\s+ShimSCPreferencesGetValue' `
+Assert-SourceContains $systemConfigurationShim '#define\s+SCPreferencesGetValue\s+H2SCPreferencesGetValue' `
     'The SystemConfiguration shim must map SCPreferences calls to declared wrapper functions.'
 if ($systemConfigurationShim -match '#define\s+(SCPreferences\w+)\s+\1\b') {
     throw 'The SystemConfiguration shim must not define self-referential aliases.'
@@ -724,6 +724,8 @@ Assert-SourceContains $releaseWorkflow 'THEOS_PACKAGE_SCHEME=rootless' `
     'The rootless build must select the rootless package scheme explicitly.'
 Assert-SourceContains $releaseWorkflow 'THEOS_PACKAGE_SCHEME=roothide' `
     'The RootHide build must select the roothide package scheme explicitly.'
+Assert-SourceContains $releaseWorkflow 'chmod\s+0755\s+layout/DEBIAN/postinst\s+layout/DEBIAN/prerm' `
+    'The release workflow must make Debian maintainer scripts executable before packaging.'
 Assert-SourceContains $releaseWorkflow 'com\.h2phone\.ios-rootless\.deb' `
     'The rootless release asset must have a stable, distinct filename.'
 Assert-SourceContains $releaseWorkflow 'com\.h2phone\.ios-roothide\.deb' `
