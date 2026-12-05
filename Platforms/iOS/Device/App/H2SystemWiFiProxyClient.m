@@ -54,7 +54,7 @@ static NSString *ExtractHelperLog(NSString *text) {
 // Chạy helper setuid-root trực tiếp. Trả về YES nếu đã chạy được với quyền root,
 // khi đó success/message là kết quả thật; NO nghĩa là cần chuyển sang XPC.
 static BOOL RunHelperCommandLine(NSArray<NSString *> *arguments, NSString *stdinText, BOOL *success, NSString **message) {
-    SetDiag(@"không tìm thấy file ProxyHelper");
+    SetDiag(@"không tìm thấy file H2ProxyHelper");
     for (NSString *path in HelperCandidatePaths()) {
         if (access(path.fileSystemRepresentation, X_OK) != 0) continue;
         SetDiag([NSString stringWithFormat:@"không chạy được %@", path]);
@@ -171,7 +171,7 @@ static BOOL SendProxyRequest(void (^send)(id<H2ProxyHelperProtocol>, void (^)(BO
     NSString *savedDiagnostic = CLIDiagnostic; BOOL diagSuccess = NO; NSString *diagMessage = nil;
     RunHelperCommandLine(@[@"--cli-diag"], nil, &diagSuccess, &diagMessage);
     CLIDiagnostic = savedDiagnostic;
-    if (errorMessage) *errorMessage = [NSString stringWithFormat:@"Helper proxy chưa chạy (%@). Hãy cài lại gói H2 rồi thử lại.", CLIDiagnostic ?: failureReason ?: @"không rõ lý do"];
+    if (errorMessage) *errorMessage = [NSString stringWithFormat:@"Helper proxy chưa chạy (%@). Hãy cài lại gói H2PHONE rồi thử lại.", CLIDiagnostic ?: failureReason ?: @"không rõ lý do"];
     return NO;
 }
 

@@ -44,10 +44,10 @@ RootHide and ordinary rootless packages intentionally use different static plist
 
 ## XPC authorization
 
-The helper first accepts the signing identifiers `com.h2phone.app` and `H2`. RootHide may not expose a usable signing identifier through the audit token, so the restricted fallback requires both:
+The helper first accepts the signing identifiers `com.h2phone.app` and `H2PHONE`. RootHide may not expose a usable signing identifier through the audit token, so the restricted fallback requires both:
 
 - effective client UID `501`; and
-- an executable named `H2` inside `H2.app`.
+- an executable named `H2PHONE` inside `H2PHONE.app`.
 
 Do not remove these checks or accept arbitrary user-domain clients because the helper has effective root privileges.
 

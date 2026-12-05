@@ -56,12 +56,12 @@ static BOOL IsAuthorizedClient(NSXPCConnection *connection) {
     // Theos/ldid may expose either the bundle identifier or executable name as
     // the signing identifier, depending on the jailbreak signing pipeline.
     NSString *identifier = ClientIdentifier(connection);
-    if ([identifier isEqualToString:AppIdentifier] || [identifier isEqualToString:@"H2"]) return YES;
+    if ([identifier isEqualToString:AppIdentifier] || [identifier isEqualToString:@"H2PHONE"]) return YES;
     // RootHide đôi khi không trả signing identifier qua audit token. Chỉ fallback
-    // cho app mobile có executable H2 nằm trong bundle H2.app.
+    // cho app mobile có executable H2PHONE nằm trong bundle H2PHONE.app.
     NSString *path = ClientExecutablePath(connection);
-    BOOL expectedPath = [path.lastPathComponent isEqualToString:@"H2"] &&
-                        [path.stringByDeletingLastPathComponent.lastPathComponent isEqualToString:@"H2.app"];
+    BOOL expectedPath = [path.lastPathComponent isEqualToString:@"H2PHONE"] &&
+                        [path.stringByDeletingLastPathComponent.lastPathComponent isEqualToString:@"H2PHONE.app"];
     return connection.effectiveUserIdentifier == 501 && expectedPath;
 }
 
@@ -204,7 +204,7 @@ static BOOL Restore(SCPreferencesRef preferences, NSDictionary *state, NSString 
     BOOL alreadyOriginal = hadOriginal ? SameProxies(current, original) : current == nil;
     if (alreadyOriginal) { [NSFileManager.defaultManager removeItemAtPath:StatePath() error:nil]; return YES; }
     if (!SameProxies(current, applied)) {
-        if (message) *message = @"Proxy Wi‑Fi đã được đổi bên ngoài H2; không ghi đè cấu hình mới."; return NO;
+        if (message) *message = @"Proxy Wi‑Fi đã được đổi bên ngoài H2PHONE; không ghi đè cấu hình mới."; return NO;
     }
     NSMutableDictionary *updatedServices = [services mutableCopy];
     NSMutableDictionary *service = [updatedServices[serviceID] mutableCopy];
@@ -289,7 +289,7 @@ static void (^TracedReply(void (^reply)(BOOL, NSString *)))(BOOL, NSString *) {
     NSDictionary *original = state ? state[@"original"] : current;
     BOOL hadOriginal = state ? [state[@"hadOriginal"] boolValue] : current != nil;
     if (state && !SameProxies(current, state[@"applied"])) {
-        SCPreferencesUnlock(preferences); CFRelease(preferences); reply(NO, @"Proxy Wi‑Fi đã đổi bên ngoài H2; hãy khôi phục thủ công trước."); return;
+        SCPreferencesUnlock(preferences); CFRelease(preferences); reply(NO, @"Proxy Wi‑Fi đã đổi bên ngoài H2PHONE; hãy khôi phục thủ công trước."); return;
     }
 
     NSMutableDictionary *applied = current ? [current mutableCopy] : [NSMutableDictionary dictionary];
@@ -457,8 +457,8 @@ static int RunCommandLine(int argc, char *argv[]) {
     // Một số môi trường RootHide không cho đọc đường dẫn tiến trình cha; khi đó chỉ chấp nhận user mobile.
     if (parentPathLength <= 0) {
         if (getuid() != 501) { printf("Không đọc được tiến trình cha (errno %d).\n", errno); return 4; }
-    } else if (!strstr(parentPath, "H2")) {
-        printf("Chỉ H2 được phép gọi helper proxy (cha: %s).\n", parentPath); return 4;
+    } else if (!strstr(parentPath, "H2PHONE")) {
+        printf("Chỉ H2PHONE được phép gọi helper proxy (cha: %s).\n", parentPath); return 4;
     }
     if (argc == 2 && strcmp(argv[1], "--cli-diag") == 0) { puts(Diagnostics().UTF8String); return 0; }
     setgid(0); setuid(0);

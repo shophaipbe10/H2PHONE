@@ -67,6 +67,7 @@ $releaseWorkflow = Get-Content -Raw (Join-Path $monorepoRoot '.github/workflows/
 $buildDocs = Get-Content -Raw (Join-Path $repoRoot 'docs/build-install.md')
 $systemConfigurationShim = Get-Content -Raw (Join-Path $repoRoot 'ProxyHelper/SystemConfigurationShim.h')
 $proxyHelperMakefile = Get-Content -Raw (Join-Path $repoRoot 'ProxyHelper/Makefile')
+$proxyHelperMain = Get-Content -Raw (Join-Path $repoRoot 'ProxyHelper/main.m')
 $agentMain = Get-Content -Raw (Join-Path $repoRoot 'Agent/main.m')
 $agentMakefile = Get-Content -Raw (Join-Path $repoRoot 'Agent/Makefile')
 $agentRouter = Get-Content -Raw (Join-Path $repoRoot 'Agent/H2AgentRouter.m')
@@ -121,6 +122,8 @@ Assert-SourceContains $agentRootlessJob '<key>UserName</key><string>mobile</stri
     'The rootless Agent must run as mobile, not root.'
 Assert-SourceContains $agentRootHideJob '<string>/basebin/H2Agent</string>' `
     'The RootHide Agent job must use the basebin path.'
+Assert-SourceContains $buildDocs '(?s)USB.*?Wi-Fi|Wi-Fi.*?USB' `
+    'Build documentation must describe both Agent transports.'
 
 Assert-SourceContains $fingerprint 'NSJSONSerialization\s+dataWithJSONObject' `
     'Fingerprint User-Agent must be encoded with NSJSONSerialization.'
@@ -762,6 +765,10 @@ Assert-SourceContains $rootMakefile 'SUBPROJECTS\s*=\s*App\s+Tweak\s+ProxyHelper
     'The package must build the App, Tweak, and ProxyHelper projects.'
 Assert-SourceContains $proxyHelperMakefile '(?m)^TOOL_NAME\s*=\s*H2ProxyHelper\s*$' `
     'The privileged helper executable must retain its RootHide-compatible H2ProxyHelper runtime name.'
+Assert-SourceContains $proxyHelperMain '(?s)IsAuthorizedClient.*?identifier.*?@"H2PHONE".*?lastPathComponent.*?@"H2PHONE".*?@"H2PHONE\.app"' `
+    'The XPC helper whitelist must match the H2PHONE executable and application bundle names.'
+Assert-SourceContains $proxyHelperMain 'strstr\(parentPath,\s*"H2PHONE"\)' `
+    'The setuid diagnostic path must authorize the actual H2PHONE executable name.'
 Assert-SourceContains $releaseWorkflow 'https://github\.com/theos/theos\.git' `
     'The release workflow must retain the official Theos checkout for rootless builds.'
 Assert-SourceContains $releaseWorkflow 'https://github\.com/(?:RootHide|roothide)/theos\.git' `

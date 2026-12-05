@@ -97,14 +97,24 @@ if [ -f "$prefix/usr/libexec/H2Agent" ]; then
     chmod 0755 "$agent" >/dev/null 2>&1 || true
     chmod 0644 "$agent_job" >/dev/null 2>&1 || true
     chown root:wheel "$agent_job" >/dev/null 2>&1 || true
-    (
-        launchctl bootout system/com.h2phone.agent >/dev/null 2>&1
-        launchctl bootout user/501/com.h2phone.agent >/dev/null 2>&1
-        launchctl enable "$agent_domain/com.h2phone.agent" >>"$LOG" 2>&1
-        launchctl bootstrap "$agent_domain" "$agent_job_arg" >>"$LOG" 2>&1 || launchctl load -w "$agent_job_arg" >>"$LOG" 2>&1
-        launchctl kickstart -k "$agent_domain/com.h2phone.agent" >>"$LOG" 2>&1
-    ) </dev/null >/dev/null 2>&1 &
-    log "agent=$agent domain=$agent_domain"
+    launchctl bootout system/com.h2phone.agent >/dev/null 2>&1 || true
+    launchctl bootout user/501/com.h2phone.agent >/dev/null 2>&1 || true
+    launchctl enable "$agent_domain/com.h2phone.agent" >>"$LOG" 2>&1 || true
+    agent_loaded=0
+    for step in "bootstrap $agent_domain" "load -w"; do
+        log "agent thử: launchctl $step $agent_job_arg"
+        launchctl $step "$agent_job_arg" >>"$LOG" 2>&1 || true
+        if launchctl print "$agent_domain/com.h2phone.agent" >>"$LOG" 2>&1; then
+            launchctl kickstart -k "$agent_domain/com.h2phone.agent" >>"$LOG" 2>&1 || true
+            agent_loaded=1
+            break
+        fi
+    done
+    if [ "$agent_loaded" = 1 ]; then
+        log "agent đã nạp: binary=$agent domain=$agent_domain"
+    else
+        log "không nạp được agent: binary=$agent job=$agent_job_arg domain=$agent_domain"
+    fi
 else
     log "missing agent=$prefix/usr/libexec/H2Agent"
 fi
