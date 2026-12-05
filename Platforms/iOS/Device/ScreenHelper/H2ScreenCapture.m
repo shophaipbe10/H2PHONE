@@ -29,7 +29,6 @@ static void (*H2HIDAppend)(H2HIDEventRef, H2HIDEventRef, uint32_t);
 static void (*H2HIDSetInteger)(H2HIDEventRef, uint32_t, int64_t);
 static void (*H2HIDSetSender)(H2HIDEventRef, uint64_t);
 
-static const uint32_t H2DigitizerRange = 1u;
 static const uint32_t H2DigitizerTouch = 2u;
 static const uint32_t H2DigitizerPosition = 4u;
 static const uint32_t H2DigitizerIdentity = 32u;
