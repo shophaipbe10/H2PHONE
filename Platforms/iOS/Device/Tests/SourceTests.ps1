@@ -74,6 +74,7 @@ $postinst = Get-Content -Raw (Join-Path $repoRoot 'layout/DEBIAN/postinst')
 $tunnelProvider = Get-Content -Raw (Join-Path $repoRoot 'TunnelProvider/H2PacketTunnelProvider.m')
 $tunnelMakefile = Get-Content -Raw (Join-Path $repoRoot 'TunnelProvider/Makefile')
 $tunnelManager = Get-Content -Raw (Join-Path $repoRoot 'App/H2TunnelManager.m')
+$tunnelEntitlements = Get-Content -Raw (Join-Path $repoRoot 'TunnelProvider/TunnelProvider.entitlements')
 
 if ($processController -match 'Class\s*<\s*RunningBoardRuntime\s*>\s*requestClass') {
     throw 'The dynamic RBSTerminateRequest class must remain an unqualified Class so Clang exposes NSObject class methods.'
@@ -758,6 +759,12 @@ Assert-SourceContains $tunnelManager 'providerBundleIdentifier\s*=\s*H2TunnelBun
     'The app VPN manager must target the packaged tunnel extension identifier.'
 Assert-SourceContains $tunnelManager 'com\.h2phone\.app\.tunnel-provider' `
     'The tunnel provider identifier must be nested below the containing com.h2phone.app bundle identifier.'
+Assert-SourceContains $phoneEntitlements '<key>application-identifier</key><string>H2PHONE001\.com\.h2phone\.app</string>' `
+    'The containing app must carry a stable application identifier for NetworkExtension ownership checks.'
+Assert-SourceContains $tunnelEntitlements '<key>application-identifier</key><string>H2PHONE001\.com\.h2phone\.app\.tunnel-provider</string>' `
+    'The tunnel extension application identifier must be nested below the containing app identifier.'
+Assert-SourceContains $tunnelEntitlements '<key>com\.apple\.developer\.team-identifier</key><string>H2PHONE001</string>' `
+    'The tunnel extension and containing app must share a stable signing team identifier.'
 Assert-SourceContains $releaseWorkflow '71ca63da61426ac5cda782ae5465fb7c146db0e4' `
     'The release must build a reproducibly pinned tun2proxy revision.'
 Assert-SourceContains $proxyHelperMakefile '(?m)^TOOL_NAME\s*=\s*H2ProxyHelper\s*$' `
