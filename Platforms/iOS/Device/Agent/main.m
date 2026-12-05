@@ -52,9 +52,9 @@ int main(void) {
         address.sin6_len = sizeof(address);
         address.sin6_family = AF_INET6;
         address.sin6_port = htons(AgentPort);
-        // USB/usbmux can reach a loopback listener without exposing the API to LAN.
-        // Wi-Fi transport must be explicitly enabled only after its TLS/auth boundary is chosen.
-        address.sin6_addr = in6addr_loopback;
+        // One authenticated JSON-RPC endpoint serves USB/usbmux and the local Wi-Fi LAN.
+        // The daemon runs as mobile; privileged operations remain behind the XPC helper.
+        address.sin6_addr = in6addr_any;
         if (bind(server, (struct sockaddr *)&address, sizeof(address)) != 0 || listen(server, 16) != 0) return 2;
         NSLog(@"Agent listening on TCP %u", AgentPort);
         while (YES) {

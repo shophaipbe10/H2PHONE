@@ -5,6 +5,8 @@ using H2.Android.Core.Services.WorkFlow;
 using H2.Server.Hubs;
 using H2.Android.Core.Services.ProviderConfig;
 using H2.Server.Services.Devices;
+using H2.Server.Services.Ios;
+using H2.iOS.Core;
 using H2.Server.Services.WorkFlow;
 using H2.Android.Core.Services.Network;
 using H2.Android.Core.Services.Box;
@@ -57,6 +59,9 @@ builder.Services.AddSingleton<BoxControlService>();
 builder.Services.AddHostedService<H2.Server.Services.Box.BoxRealtimeService>();
 builder.Services.AddSingleton<DeviceMirrorService>();
 builder.Services.AddHostedService<DeviceStatusMonitorService>();
+builder.Services.AddSingleton<IosAgentClient>();
+builder.Services.AddSingleton<IosUsbMuxService>();
+builder.Services.AddSingleton<IosControlService>();
 
 
 // ================================

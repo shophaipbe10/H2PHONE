@@ -66,6 +66,10 @@ $monorepoRoot = [System.IO.Path]::GetFullPath((Join-Path $repoRoot '../../..'))
 $releaseWorkflow = Get-Content -Raw (Join-Path $monorepoRoot '.github/workflows/ios-release.yml')
 $buildDocs = Get-Content -Raw (Join-Path $repoRoot 'docs/build-install.md')
 $systemConfigurationShim = Get-Content -Raw (Join-Path $repoRoot 'ProxyHelper/SystemConfigurationShim.h')
+$agentMain = Get-Content -Raw (Join-Path $repoRoot 'Agent/main.m')
+$agentMakefile = Get-Content -Raw (Join-Path $repoRoot 'Agent/Makefile')
+$agentRootlessJob = Get-Content -Raw (Join-Path $repoRoot 'layout/Library/LaunchDaemons/com.h2phone.agent.plist')
+$agentRootHideJob = Get-Content -Raw (Join-Path $repoRoot 'layout/usr/share/h2phone/com.h2phone.agent.roothide.plist')
 
 if ($processController -match 'Class\s*<\s*RunningBoardRuntime\s*>\s*requestClass') {
     throw 'The dynamic RBSTerminateRequest class must remain an unqualified Class so Clang exposes NSObject class methods.'
@@ -85,6 +89,16 @@ Assert-SourceContains $phoneInfoPlist '<key>CFBundleExecutable</key><string>H2PH
     'CFBundleExecutable must match the H2PHONE executable produced by Theos.'
 Assert-SourceContains $phoneInfoPlist '<key>CFBundleName</key><string>H2PHONE</string>' `
     'CFBundleName must remain H2PHONE.'
+Assert-SourceContains $rootMakefile '(?m)^SUBPROJECTS\s*=.*\bAgent\b' `
+    'The Agent must be built as an independent iOS subproject.'
+Assert-SourceContains $agentMakefile '(?m)^TOOL_NAME\s*=\s*H2Agent\s*$' `
+    'The device control binary must have the stable H2Agent name.'
+Assert-SourceContains $agentMain 'address\.sin6_addr\s*=\s*in6addr_any' `
+    'The authenticated Agent endpoint must support USB and Wi-Fi transports.'
+Assert-SourceContains $agentRootlessJob '<key>UserName</key><string>mobile</string>' `
+    'The rootless Agent must run as mobile, not root.'
+Assert-SourceContains $agentRootHideJob '<string>/basebin/H2Agent</string>' `
+    'The RootHide Agent job must use the basebin path.'
 
 Assert-SourceContains $fingerprint 'NSJSONSerialization\s+dataWithJSONObject' `
     'Fingerprint User-Agent must be encoded with NSJSONSerialization.'

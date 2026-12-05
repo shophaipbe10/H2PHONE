@@ -80,6 +80,8 @@ Do not create a `docs` directory for every source folder. Small implementation f
 
 See [docs/README.md](docs/README.md) for the documentation index.
 
+See [BUILD.md](BUILD.md) for complete build commands and output locations for every component.
+
 ## Build and test
 
 ### .NET

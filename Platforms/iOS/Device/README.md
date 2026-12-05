@@ -7,7 +7,7 @@ Native iPhone controller and isolated API test tweak for iPhone XS on iOS 16.1 w
 - `App/`: UIKit controller with Dashboard, installed user app selection, Profiles, Fake ON/OFF, Restore Original, Debug Logs, and selected-app data snapshots for profile changes.
 - `Tweak/`: Logos hook, loaded in UIKit apps with a per-app allowlist check before returning fake values.
 - `UI/`: SwiftUI screens, state, models, and application services.
-- `Agent/`: device communication agent.
+- `Agent/`: unprivileged JSON-RPC device agent used by both USB/usbmux and Wi-Fi LAN on port `29482`.
 - `App/H2ConfigManager.*`: file-based Config Manager shared with the tweak.
 - `ProxyHelper/`: privileged helper used by H2 for the system Wi-Fi proxy workflow.
 - `Scripts/`: local structure verification.
