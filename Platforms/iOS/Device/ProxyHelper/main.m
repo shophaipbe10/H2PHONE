@@ -126,12 +126,14 @@ static NSArray<NSString *> *AuthKeys(void) {
     return keys;
 }
 
-// iOS cất mật khẩu vào keychain nên không đọc lại được; bỏ khỏi phép so sánh và file trạng thái.
+// Bỏ mật khẩu khỏi file trạng thái vì lý do bảo mật (không lưu plaintext vào disk).
 static NSDictionary *WithoutSecrets(NSDictionary *proxies) {
     if (![proxies isKindOfClass:NSDictionary.class]) return proxies;
     NSMutableDictionary *copy = [proxies mutableCopy];
-    for (NSString *prefix in @[@"HTTP", @"HTTPS", @"SOCKS"]) [copy removeObjectForKey:[prefix stringByAppendingString:@"ProxyPassword"]];
-    [copy removeObjectsForKeys:@[@"HTTPPassword", @"HTTPSPassword", @"SOCKSPassword"]];
+    for (NSString *prefix in @[@"HTTP", @"HTTPS", @"SOCKS"]) {
+        [copy removeObjectForKey:[prefix stringByAppendingString:@"ProxyPassword"]];
+        [copy removeObjectForKey:[prefix stringByAppendingString:@"Password"]];
+    }
     return copy;
 }
 
@@ -304,6 +306,8 @@ static void (^TracedReply(void (^reply)(BOOL, NSString *)))(BOOL, NSString *) {
                 applied[[prefix stringByAppendingString:@"ProxyAuthenticated"]]=@1;
                 applied[[prefix stringByAppendingString:@"ProxyUsername"]]=username;
                 applied[[prefix stringByAppendingString:@"ProxyPassword"]]=password;
+                applied[[prefix stringByAppendingString:@"User"]]=username;
+                applied[[prefix stringByAppendingString:@"Password"]]=password;
             }
         }
     } else {
@@ -312,6 +316,8 @@ static void (^TracedReply(void (^reply)(BOOL, NSString *)))(BOOL, NSString *) {
             applied[@"SOCKSProxyAuthenticated"]=@1;
             applied[@"SOCKSProxyUsername"]=username;
             applied[@"SOCKSProxyPassword"]=password;
+            applied[@"SOCKSUser"]=username;
+            applied[@"SOCKSPassword"]=password;
         }
     }
     NSMutableDictionary *updatedServices = [services mutableCopy];
