@@ -68,6 +68,8 @@ $buildDocs = Get-Content -Raw (Join-Path $repoRoot 'docs/build-install.md')
 $systemConfigurationShim = Get-Content -Raw (Join-Path $repoRoot 'ProxyHelper/SystemConfigurationShim.h')
 $proxyHelperMakefile = Get-Content -Raw (Join-Path $repoRoot 'ProxyHelper/Makefile')
 $proxyHelperMain = Get-Content -Raw (Join-Path $repoRoot 'ProxyHelper/main.m')
+$proxyClient = Get-Content -Raw (Join-Path $repoRoot 'App/H2SystemWiFiProxyClient.m')
+$proxyView = Get-Content -Raw (Join-Path $repoRoot 'UI/Features/ProxyView.swift')
 $agentMain = Get-Content -Raw (Join-Path $repoRoot 'Agent/main.m')
 $agentMakefile = Get-Content -Raw (Join-Path $repoRoot 'Agent/Makefile')
 $agentRouter = Get-Content -Raw (Join-Path $repoRoot 'Agent/H2AgentRouter.m')
@@ -75,6 +77,7 @@ $agentCredentials = Get-Content -Raw (Join-Path $repoRoot 'Agent/H2AgentCredenti
 $screenCapture = Get-Content -Raw (Join-Path $repoRoot 'ScreenHelper/H2ScreenCapture.m')
 $agentRootlessJob = Get-Content -Raw (Join-Path $repoRoot 'layout/Library/LaunchDaemons/com.h2phone.agent.plist')
 $agentRootHideJob = Get-Content -Raw (Join-Path $repoRoot 'layout/usr/share/h2phone/com.h2phone.agent.roothide.plist')
+$postinst = Get-Content -Raw (Join-Path $repoRoot 'layout/DEBIAN/postinst')
 
 if ($processController -match 'Class\s*<\s*RunningBoardRuntime\s*>\s*requestClass') {
     throw 'The dynamic RBSTerminateRequest class must remain an unqualified Class so Clang exposes NSObject class methods.'
@@ -109,10 +112,14 @@ Assert-SourceContains $agentCredentials '@"deviceId"\s*:\s*UUIDHex\(\)' `
 if ($dashboardViews -match 'Điều khiển máy tính|pairingCode|Mã ghép đôi') {
     throw 'The iPhone dashboard must not expose the removed pairing-code UI.'
 }
-Assert-SourceContains $screenCapture '@"capture":\s*@NO' `
-    'The placeholder capture provider must not report fake capture support.'
-Assert-SourceContains $screenCapture '(?s)sendTouchEvent:.*?return\s+NO' `
-    'The placeholder HID provider must not report fake touch success.'
+Assert-SourceContains $screenCapture 'dlsym\(quartz,\s*"CARenderServerRenderDisplay"\)' `
+    'System-screen capture must resolve the render-server API dynamically.'
+Assert-SourceContains $screenCapture '(?s)CMVideoFormatDescriptionGetH264ParameterSetAtIndex.*?ntohl\(nalLength\).*?H2AppendNAL' `
+    'H.264 output must prepend parameter sets and convert AVCC NAL units to Annex-B.'
+Assert-SourceContains $screenCapture '(?s)IOHIDEventSystemClientDispatchEvent.*?IOHIDEventCreateDigitizerEvent.*?IOHIDEventCreateDigitizerFingerEvent' `
+    'Touch control must require the complete dynamically resolved HID backend.'
+Assert-SourceContains $screenCapture '(?s)H2SendAll.*?while\s*\(length\s*>\s*0\)' `
+    'Screen transport must handle partial socket writes.'
 if ($screenCapture -match '\[UIApplication\s+sharedApplication\]|drawViewHierarchyInRect') {
     throw 'A LaunchDaemon must not pretend UIApplication keyWindow is the system screen.'
 }
@@ -122,6 +129,15 @@ Assert-SourceContains $agentRootlessJob '<key>UserName</key><string>mobile</stri
     'The rootless Agent must run as mobile, not root.'
 Assert-SourceContains $agentRootHideJob '<string>/basebin/H2Agent</string>' `
     'The RootHide Agent job must use the basebin path.'
+if ($postinst -match '\)\s*</dev/null\s*>/dev/null\s*2>&1\s*&\s*\r?\n\s*# Agent') {
+    throw 'ProxyHelper bootstrap must finish before H2Agent mutates the same RootHide launchd domain.'
+}
+Assert-SourceContains $proxyClient '(?s)RunHelperCommandLine.*?--cli-diag.*?--cli-apply.*?!PreferXPC.*?--cli-restore' `
+    'The completed hidden CLI diagnostics and recovery path must remain available behind XPC preference.'
+Assert-SourceContains $proxyHelperMain '(?s)--cli-diag.*?--cli-restore.*?--cli-apply' `
+    'H2ProxyHelper must retain all legacy hidden CLI commands.'
+Assert-SourceContains $proxyView '(?s)setPreferXPC\(true\).*?applyType.*?setPreferXPC\(true\).*?restore' `
+    'The visible proxy UI must always use XPC while keeping CLI hidden.'
 Assert-SourceContains $buildDocs '(?s)USB.*?Wi-Fi|Wi-Fi.*?USB' `
     'Build documentation must describe both Agent transports.'
 

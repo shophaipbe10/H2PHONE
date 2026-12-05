@@ -74,7 +74,7 @@ log "helper=$helper job=$job job_arg=$job_arg"
         fi
     done
     log "không nạp được dịch vụ vào domain $domain"
-) </dev/null >/dev/null 2>&1 &
+) </dev/null >/dev/null 2>&1
 
 # Agent điều khiển luôn chạy không đặc quyền. USB/usbmux và Wi-Fi LAN dùng chung
 # endpoint JSON-RPC; các thao tác root vẫn được chuyển tiếp tới ProxyHelper qua XPC.
