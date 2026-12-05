@@ -7,6 +7,7 @@ struct ProxyView: View {
     @State private var loaded = false
     @State private var applyingTunnel = false
     @State private var tunnelConnected = false
+    @State private var tunnelLog = ""
     @FocusState private var isInputFocused: Bool
 
     var body: some View {
@@ -55,6 +56,12 @@ struct ProxyView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         if let status {
                             Text(status).foregroundStyle(.red)
+                        }
+                        if !tunnelLog.isEmpty {
+                            Text(tunnelLog)
+                                .font(.caption.monospaced())
+                                .foregroundStyle(.secondary)
+                                .textSelection(.enabled)
                         }
                     }
                 }
@@ -118,6 +125,7 @@ struct ProxyView: View {
             return
         }
         applyingTunnel = true
+        tunnelLog = ""
         let type = settings.kind.rawValue, host = settings.host, port = settings.port
         let username = settings.username, password = settings.password
         // Remove the legacy Wi-Fi proxy first. Leaving both paths active can create
@@ -133,6 +141,7 @@ struct ProxyView: View {
                         applyingTunnel = false
                         tunnelConnected = success
                         status = success ? nil : (message ?? "Không thể khởi động TUN proxy.")
+                        tunnelLog = success ? "" : H2TunnelManager.diagnosticLog()
                     }
                 }
             }
@@ -159,6 +168,7 @@ struct ProxyView: View {
                     }
                 }
                 status = success ? nil : (message ?? "Không thể dừng TUN proxy.")
+                if !success { tunnelLog = H2TunnelManager.diagnosticLog() }
             }
         }
 #else
@@ -173,6 +183,7 @@ struct ProxyView: View {
                 tunnelConnected = connected
                 applyingTunnel = transitioning
                 if let message { status = message }
+                if !connected && !transitioning { tunnelLog = H2TunnelManager.diagnosticLog() }
             }
         }
 #endif

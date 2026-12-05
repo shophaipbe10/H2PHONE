@@ -84,4 +84,14 @@ launchctl unload /basebin/LaunchDaemons/com.h2phone.agent.plist >/dev/null 2>&1 
 launchctl unload /var/jb/Library/LaunchDaemons/com.h2phone.agent.plist >/dev/null 2>&1 || true
 rm -f "$prefix/basebin/H2Agent" "$prefix/basebin/LaunchDaemons/com.h2phone.agent.plist"
 rm -f "$prefix/usr/libexec/H2Agent" "$prefix/Library/LaunchDaemons/com.h2phone.agent.plist"
+
+# Bản nâng cấp có thể thêm Packet Tunnel extension vào H2PHONE.app. Đăng ký lại
+# bundle để nesessionmanager nhìn thấy provider mới ngay sau khi cài gói.
+for cache_tool in /basebin/uicache /var/jb/usr/bin/uicache /usr/bin/uicache; do
+    if [ -x "$cache_tool" ]; then
+        log "register app extensions: $cache_tool -a"
+        "$cache_tool" -a >>"$LOG" 2>&1 || log "uicache failed: $?"
+        break
+    fi
+done
 exit 0
