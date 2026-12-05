@@ -2,7 +2,6 @@ import { ROUTES } from '@/constants/routes'
 import { IMAGES } from '@/constants/IMAGES'
 import {
   AppstoreOutlined,
-  AppleOutlined,
   BarChartOutlined,
   HddOutlined,
   PlayCircleOutlined,
@@ -57,16 +56,6 @@ const menuItems = [
     key: ROUTES.DEVICES,
     icon: <AppstoreOutlined />,
     label: <Link to={ROUTES.DEVICES}>Thiết bị</Link>,
-  },
-  {
-    key: ROUTES.IOS,
-    icon: <AppleOutlined />,
-    label: <Link to={ROUTES.IOS}>Thiết bị iOS</Link>,
-  },
-  {
-    key: ROUTES.IOS_MIRROR,
-    icon: <AppleOutlined />,
-    label: <Link to={ROUTES.IOS_MIRROR}>Màn hình iOS</Link>,
   },
   {
     key: ROUTES.STATISTICS,

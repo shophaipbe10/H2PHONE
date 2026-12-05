@@ -7,7 +7,6 @@ Native iPhone controller and isolated API test tweak for iPhone XS on iOS 16.1 w
 - `App/`: UIKit controller with Dashboard, installed user app selection, Profiles, Fake ON/OFF, Restore Original, Debug Logs, and selected-app data snapshots for profile changes.
 - `Tweak/`: Logos hook, loaded in UIKit apps with a per-app allowlist check before returning fake values.
 - `UI/`: SwiftUI screens, state, models, and application services.
-- `Agent/`: unprivileged JSON-RPC device agent used by both USB/usbmux and Wi-Fi LAN on port `29482`.
 - `App/H2ConfigManager.*`: file-based Config Manager shared with the tweak.
 - `ProxyHelper/`: privileged helper used by H2 for the system Wi-Fi proxy workflow.
 - `Scripts/`: local structure verification.
@@ -27,7 +26,7 @@ Apps such as AIDA64 may read other APIs or cache results. Selecting an app does 
 
 Version 0.1.10 adds selected-app hooks for IDFA (only when ATT already exposes a nonzero identifier), GPS coordinates (Hanoi), Vietnamese locale/time zone, Viettel carrier fields, LTE radio technology, battery level/state, and selected CoreMotion vectors. Public IP, IMEI, and full web fingerprinting are not spoofed by these hooks.
 
-The Proxy tab uses a root XPC helper and SystemConfiguration to apply one HTTP/HTTPS or SOCKS5 endpoint to the current Wi-Fi service. It snapshots the original proxy dictionary before applying and restores it when disconnected. This mode affects apps that honor the iOS Wi-Fi proxy, does not cover cellular data, and cannot force raw sockets, UDP, or QUIC through the proxy.
+The Proxy tab now starts an on-device Packet Tunnel Provider backed by the pinned `tun2proxy` userspace TCP/IP engine. HTTP proxies use CONNECT with Basic/Digest authentication and SOCKS5 supports username/password. Virtual DNS is routed through the tunnel. The completed XPC/SystemConfiguration implementation and hidden CLI remain available as recovery code, but the visible workflow restores that legacy Wi-Fi proxy before starting TUN so the two paths cannot loop through each other.
 
 Version 0.1.11 added synthetic primary/secondary IMEI responses for the MobileGestalt API inside selected apps, plus experimental JavaScript language/time-zone/User-Agent and Canvas readout overrides in selected apps' `WKWebView` pages. Earlier v0.1 packages included the H2DEV diagnostic app; it is removed from the v0.3 source and package.
 

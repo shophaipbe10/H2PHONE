@@ -18,6 +18,15 @@ jobs:
       - name: Install packaging tools
         run: brew install ldid xz
 
+      - name: Build pinned tun2proxy engine for iOS
+        run: |
+          git clone https://github.com/tun2proxy/tun2proxy.git "$RUNNER_TEMP/tun2proxy"
+          git -C "$RUNNER_TEMP/tun2proxy" checkout 71ca63da61426ac5cda782ae5465fb7c146db0e4
+          rustup target add aarch64-apple-ios
+          cargo build --manifest-path "$RUNNER_TEMP/tun2proxy/Cargo.toml" --release --target aarch64-apple-ios --no-default-features
+          mkdir -p Platforms/iOS/Device/Vendor/Tun2Proxy/lib
+          cp "$RUNNER_TEMP/tun2proxy/target/aarch64-apple-ios/release/libtun2proxy.a" Platforms/iOS/Device/Vendor/Tun2Proxy/lib/libtun2proxy.a
+
       - name: Install Theos toolchains
         run: |
           git clone --recursive https://github.com/theos/theos.git "$GITHUB_WORKSPACE/theos-rootless"

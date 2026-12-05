@@ -57,7 +57,7 @@ npm run build
 cd ..
 ```
 
-`H2.slnx` builds Desktop, Server, Android Core, and iOS Core. Web is built separately because it uses Node.js.
+`H2.slnx` builds Desktop, Server, and Android Core. Web is built separately because it uses Node.js.
 
 ## Desktop
 
@@ -149,23 +149,6 @@ Platforms/Android/Core/bin/Release/net8.0/
 ```
 
 Android Core is a library used by Server; it is not a standalone application.
-
-## iOS Core
-
-Build the host-side .NET library:
-
-```powershell
-cd D:\HAIDEV\H2PHONE
-dotnet build .\Platforms\iOS\Core\iOS.Core.csproj -c Release
-```
-
-Output directory:
-
-```text
-Platforms/iOS/Core/bin/Release/net8.0/
-```
-
-iOS Core is the host-side library for iOS discovery, transport, and commands. It is separate from the native package installed on the iPhone.
 
 ## iOS device source checks
 

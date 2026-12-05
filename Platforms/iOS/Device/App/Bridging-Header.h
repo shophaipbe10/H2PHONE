@@ -3,4 +3,5 @@
 #import "H2AppDataBackupService.h"
 #import "H2ProxyConfigService.h"
 #import "H2SystemWiFiProxyClient.h"
+#import "H2TunnelManager.h"
 #import "H2Logger.h"

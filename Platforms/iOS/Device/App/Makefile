@@ -1,7 +1,7 @@
 include $(THEOS)/makefiles/common.mk
 
 APPLICATION_NAME = H2PHONE
-H2PHONE_FILES = main.m H2AppDelegate.m H2ConfigManager.m H2Logger.m H2InstalledAppService.m H2ProfileActivationService.m H2ProxyConfigService.m H2SystemWiFiProxyClient.m H2AppDataBackupTypes.m H2AppContainerResolver.m H2AppProcessController.m H2AppDataBackupService.m
+H2PHONE_FILES = main.m H2AppDelegate.m H2ConfigManager.m H2Logger.m H2InstalledAppService.m H2ProfileActivationService.m H2ProxyConfigService.m H2SystemWiFiProxyClient.m H2TunnelManager.m H2AppDataBackupTypes.m H2AppContainerResolver.m H2AppProcessController.m H2AppDataBackupService.m
 H2PHONE_SWIFT_FILES = \
     ../UI/App/H2App.swift \
     ../UI/App/H2RootViewControllerFactory.swift \
@@ -43,7 +43,7 @@ H2PHONE_CFLAGS = -fobjc-arc
 H2PHONE_SWIFTFLAGS = -D THEOS
 H2PHONE_SWIFT_VERSION = 5
 H2PHONE_SWIFT_BRIDGING_HEADER = Bridging-Header.h
-H2PHONE_FRAMEWORKS = UIKit Foundation SwiftUI Combine
+H2PHONE_FRAMEWORKS = UIKit Foundation SwiftUI Combine NetworkExtension
 H2PHONE_RESOURCE_DIRS = Resources
 ifeq ($(THEOS_PACKAGE_SCHEME),roothide)
 H2PHONE_CODESIGN_FLAGS = -S$(THEOS_PROJECT_DIR)/App/App.roothide.entitlements

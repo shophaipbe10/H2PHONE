@@ -5,7 +5,8 @@ struct ProxyView: View {
     @State private var endpoint = ""
     @State private var status: String?
     @State private var loaded = false
-    @State private var applyingSystemProxy = false
+    @State private var applyingTunnel = false
+    @State private var tunnelConnected = false
     @FocusState private var isInputFocused: Bool
 
     var body: some View {
@@ -27,28 +28,28 @@ struct ProxyView: View {
                 } header: {
                     Text("Máy chủ")
                 } footer: {
-                    Label("Chỉ áp dụng khi dùng Wi‑Fi.", systemImage: "info.circle")
+                    Label("TUN áp dụng cho toàn thiết bị trên Wi‑Fi và dữ liệu di động.", systemImage: "info.circle")
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(Color(red: 0.10, green: 0.48, blue: 0.25))
                 }
-                .disabled(systemProxyApplied || applyingSystemProxy)
+                .disabled(tunnelConnected || applyingTunnel)
 
                 Section {
-                    Button(role: systemProxyApplied ? .destructive : nil) {
+                    Button(role: tunnelConnected ? .destructive : nil) {
                         isInputFocused = false
-                        if systemProxyApplied {
-                            restoreSystemProxy()
+                        if tunnelConnected {
+                            stopTunnel()
                         } else {
-                            save()
+                            saveAndStartTunnel()
                         }
                     } label: {
-                        Text(systemProxyApplied ? "Ngắt kết nối proxy" : "Kết nối proxy")
+                        Text(tunnelConnected ? "Ngắt kết nối proxy" : "Kết nối proxy")
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 11)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.borderless)
-                    .disabled(applyingSystemProxy || (!systemProxyApplied && !isEndpointValid))
+                    .disabled(applyingTunnel || (!tunnelConnected && !isEndpointValid))
                     .listRowInsets(EdgeInsets())
                 } footer: {
                     VStack(alignment: .leading, spacing: 6) {
@@ -61,14 +62,9 @@ struct ProxyView: View {
             }
             .navigationTitle("Cấu hình Proxy")
             .navigationBarTitleDisplayMode(.inline)
-            .task { load() }
-            .onChange(of: applyingSystemProxy) { _ in isInputFocused = false }
+            .task { load(); refreshTunnelStatus() }
+            .onChange(of: applyingTunnel) { _ in isInputFocused = false }
         }
-    }
-
-    private var systemProxyApplied: Bool {
-        get { UserDefaults.standard.bool(forKey: "h2.systemWiFiProxyApplied") }
-        nonmutating set { UserDefaults.standard.set(newValue, forKey: "h2.systemWiFiProxyApplied") }
     }
 
     private var isEndpointValid: Bool {
@@ -105,8 +101,8 @@ struct ProxyView: View {
         loaded = true
     }
 
-    private func save() {
-        guard !applyingSystemProxy else { return }
+    private func saveAndStartTunnel() {
+        guard !applyingTunnel else { return }
         guard let parsedEndpoint else { status = "IP:Port không hợp lệ."; return }
         settings.host = parsedEndpoint.host
         settings.port = parsedEndpoint.port
@@ -121,18 +117,24 @@ struct ProxyView: View {
             status = (failure as String?) ?? "Không thể lưu cấu hình proxy."
             return
         }
-        applyingSystemProxy = true
+        applyingTunnel = true
         let type = settings.kind.rawValue, host = settings.host, port = settings.port
         let username = settings.username, password = settings.password
+        // Remove the legacy Wi-Fi proxy first. Leaving both paths active can create
+        // a proxy loop when the TUN engine opens its authenticated upstream socket.
         DispatchQueue.global(qos: .userInitiated).async {
-            var nativeFailure: NSString?
+            var ignoredRestoreFailure: NSString?
             H2SystemWiFiProxyClient.setPreferXPC(true)
-            let success = H2SystemWiFiProxyClient.applyType(type, host: host, port: port, username: username, password: password, errorMessage: &nativeFailure)
-            let message = nativeFailure as String?
+            _ = H2SystemWiFiProxyClient.restoreWithErrorMessage(&ignoredRestoreFailure)
             DispatchQueue.main.async {
-                applyingSystemProxy = false
-                if success { systemProxyApplied = true }
-                status = success ? nil : (message ?? "Không thể áp dụng proxy cho Wi‑Fi hiện tại.")
+                UserDefaults.standard.set(false, forKey: "h2.systemWiFiProxyApplied")
+                H2TunnelManager.startType(type, host: host, port: port, username: username, password: password) { success, message in
+                    DispatchQueue.main.async {
+                        applyingTunnel = false
+                        tunnelConnected = success
+                        status = success ? nil : (message ?? "Không thể khởi động TUN proxy.")
+                    }
+                }
             }
         }
 #else
@@ -140,19 +142,15 @@ struct ProxyView: View {
 #endif
     }
 
-    private func restoreSystemProxy() {
-        guard !applyingSystemProxy else { return }
+    private func stopTunnel() {
+        guard !applyingTunnel else { return }
 #if THEOS
-        applyingSystemProxy = true
-        DispatchQueue.global(qos: .userInitiated).async {
-            var nativeFailure: NSString?
-            H2SystemWiFiProxyClient.setPreferXPC(true)
-            let success = H2SystemWiFiProxyClient.restoreWithErrorMessage(&nativeFailure)
-            let message = nativeFailure as String?
+        applyingTunnel = true
+        H2TunnelManager.stop { success, message in
             DispatchQueue.main.async {
-                applyingSystemProxy = false
+                applyingTunnel = false
                 if success {
-                    systemProxyApplied = false
+                    tunnelConnected = false
                     settings.enabled = false
                     var saveFailure: NSString?
                     if !H2ProxyConfigService.saveConfiguration(settings.propertyList, failureMessage: &saveFailure), let saveFailure {
@@ -160,11 +158,23 @@ struct ProxyView: View {
                         return
                     }
                 }
-                status = success ? nil : (message ?? "Không thể khôi phục cấu hình Wi‑Fi trước đó.")
+                status = success ? nil : (message ?? "Không thể dừng TUN proxy.")
             }
         }
 #else
         status = "Chỉ có thể khôi phục trên thiết bị jailbreak."
+#endif
+    }
+
+    private func refreshTunnelStatus() {
+#if THEOS
+        H2TunnelManager.status { connected, transitioning, message in
+            DispatchQueue.main.async {
+                tunnelConnected = connected
+                applyingTunnel = transitioning
+                if let message { status = message }
+            }
+        }
 #endif
     }
 }

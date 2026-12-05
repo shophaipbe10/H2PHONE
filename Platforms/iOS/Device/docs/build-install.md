@@ -24,15 +24,6 @@ Transfer the matching `.deb` to the jailbroken iPhone and install it with Sileo 
 
 Device behavior must be verified on the target iPhone. A successful CI build proves compilation and packaging only; it does not prove that every private API or fingerprint path behaves identically on every iOS/jailbreak combination.
 
-## Device control transports
-
-The package installs `H2Agent` as a separate launchd job running as `mobile`. H2PHONE displays the six-digit pairing code on its Dashboard.
-
-- USB: install the Apple Devices/iTunes USB driver and `libimobiledevice` on Windows so `idevice_id` and `iproxy` are available in `PATH`. The Server discovers the UDID and forwards a random local port to device port `29482`.
-- Wi-Fi: connect the computer and iPhone to the same LAN, enter the iPhone's private IP address, port `29482`, and the pairing code.
-
-Both transports use the same token-authenticated JSON-RPC protocol. The Wi-Fi MVP is intended only for a trusted LAN and is not an Internet-facing service. Root operations remain behind `ProxyHelper` XPC.
-
 ## Lightweight login backup test
 
 New snapshots use the v0.1.76-style login scope: main and App Group containers, including hidden files and `Library/Preferences`, excluding `Library/Caches`, `tmp` and iOS container-manager metadata. Files are copied with Foundation and regular-file sizes are checked. This is not a full-device or system Keychain backup. Existing Keychain profile isolation, fixed original-profile identity, activation-before-restore and empty-snapshot protection remain unchanged. Older extension snapshots remain readable; new snapshots do not include extension containers.

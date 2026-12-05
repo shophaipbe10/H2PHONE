@@ -16,7 +16,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Platforms\Android\Core\Android.Core.csproj" />
-    <ProjectReference Include="..\Platforms\iOS\Core\iOS.Core.csproj" />
   </ItemGroup>
 	<ItemGroup>
 		<None Include="Resources\**\*.*" CopyToOutputDirectory="PreserveNewest" />

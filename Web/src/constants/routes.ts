@@ -1,7 +1,5 @@
 export const ROUTES = {
   DEVICES: '/devices',
-  IOS: '/ios',
-  IOS_MIRROR: '/ios-mirror',
   BOX: '/box',
   DEVICE_MIRROR: '/device-mirror',
   WORKFLOW: '/workflow',

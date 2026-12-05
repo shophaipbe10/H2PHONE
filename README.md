@@ -1,6 +1,6 @@
 # H2PHONE
 
-H2PHONE is a multi-platform device-management monorepo. It contains the desktop host, HTTP/realtime server, web interface, Android control core, iOS control core, and the jailbreak-side iOS application.
+H2PHONE is a multi-platform device-management monorepo. It contains the desktop host, HTTP/realtime server, web interface, Android control core, and the jailbreak-side iOS application.
 
 ## Repository map
 
@@ -13,7 +13,6 @@ H2PHONE/
 │   ├── Android/
 │   │   └── Core/             Android domain and device-control implementation
 │   └── iOS/
-│       ├── Core/             Host-side iOS contracts and transport logic
 │       └── Device/           Native jailbreak-side iOS package
 ├── docs/                     Cross-platform architecture and historical decisions
 ├── .github/workflows/        CI and release workflows
@@ -26,24 +25,19 @@ H2PHONE/
 Web ───────────────┐
                    ▼
 Desktop ───────► Server
-                   ├──► Android Core ──► ADB / Appium / scrcpy ──► Android devices
-                   └──► iOS Core ──────► USB/usbmuxd or Wi-Fi ──► iOS Agent
-                                                                  └──► privileged XPC helper
+                   └──► Android Core ──► ADB / Appium / scrcpy ──► Android devices
 ```
 
 - `Web` is the operator interface and calls `Server`.
 - `Desktop` starts and supervises the local Server/Web processes.
 - `Server` owns APIs, realtime state, orchestration, and platform selection.
-- Platform Core projects keep Android- and iOS-specific host logic separate.
 - `Platforms/iOS/Device` runs on the jailbroken device. It is not a .NET Core project.
-
-Android and iOS intentionally do not share a platform Core assembly. They may share wire contracts through the Server when a stable cross-platform contract is actually required.
 
 ## Naming conventions
 
 - Product name: `H2PHONE`.
 - .NET assemblies and namespaces: `H2.*`.
-- Platform projects: `H2.Android.Core` and `H2.iOS.Core`.
+- Platform project: `H2.Android.Core`.
 - Physical folders use short responsibility names such as `Core`, `Device`, `App`, `UI`, and `ProxyHelper`.
 - iOS source filenames and internal symbols use responsibility names without a redundant product prefix.
 - Compatibility identifiers remain `com.h2phone.*` so package upgrades, preferences, XPC services, and existing installations continue to work.
@@ -55,7 +49,6 @@ Android and iOS intentionally do not share a platform Core assembly. They may sh
 Platforms/iOS/Device/
 ├── App/                       Native H2PHONE application and bridges
 ├── UI/                        SwiftUI screens, state, models, and services
-├── Agent/                     Device communication agent
 ├── ProxyHelper/               Privileged Wi-Fi proxy helper
 ├── Tweak/                     Injected hooks
 ├── layout/                    Debian package and launchd filesystem layout

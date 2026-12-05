@@ -1,6 +1,5 @@
 <Solution>
   <Project Path="Platforms/Android/Core/Android.Core.csproj" />
-  <Project Path="Platforms/iOS/Core/iOS.Core.csproj" />
   <Project Path="Desktop/H2.Desktop.csproj" Id="b10bc64c-802f-4d84-a740-80cf8e0b87e7" />
   <Project Path="Server/H2.Server.csproj" />
 </Solution>

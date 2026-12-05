@@ -1,15 +1,16 @@
 # System Wi-Fi proxy status
 
-Last updated: 2026-12-04
+Last updated: 2026-12-06
 
 Completed baseline release: `v0.2.47`. The RootHide XPC apply path was confirmed working on-device before this UI cleanup release.
 
-## Current behavior
+## Current visible behavior
 
-- The Proxy screen configures the active Wi-Fi service for all apps that honor the iOS system proxy. It does not cover cellular data.
-- The UI has two actions: **Save and apply** and **Disable and restore Wi-Fi**. There is no separate enable toggle.
-- XPC is the default and only user-facing execution path. Diagnostic controls and logs are hidden from the UI.
-- The CLI implementation remains in the codebase as an internal fallback/diagnostic path, but normal apply and restore actions set `preferXPC = true` and do not use CLI to change the proxy.
+- The Proxy screen starts an on-device Packet Tunnel Provider backed by pinned `tun2proxy` commit `71ca63da61426ac5cda782ae5465fb7c146db0e4`.
+- The TUN path supports authenticated HTTP CONNECT and SOCKS5, virtual DNS, Wi-Fi, and cellular routing.
+- Before TUN starts, H2PHONE restores any previously applied SystemConfiguration Wi-Fi proxy to avoid a routing/proxy loop.
+- The UI uses one connect/disconnect button and disables endpoint fields while connected or transitioning.
+- The XPC and hidden CLI implementations remain recovery paths but are no longer the visible apply workflow.
 - HTTP/HTTPS and SOCKS5 settings support host, port, and optional username/password. Username and password must either both be present or both be empty.
 
 ## Verified on Dopamine RootHide
@@ -67,3 +68,7 @@ Before applying a proxy, the helper saves the original Wi-Fi proxy dictionary. T
 ## Security note
 
 Proxy credentials are currently stored in the H2 proxy preferences plist as plain text. Avoid exposing that file in logs or support screenshots. A future hardening pass should move secrets to a protected credential store.
+
+## TUN verification status
+
+The source integration is implemented, but it is not considered device-verified yet. A tagged GitHub Actions build must compile the pinned Rust static library and both rootless packages. On-device verification must confirm that iOS accepts the packet-tunnel entitlement under the active jailbreak, that the provider can obtain the `utun` file descriptor, and that authenticated HTTP proxy traffic exits through the configured proxy. If TUN fails to start, the existing XPC/CLI recovery code remains available and the provider must not leave a default route active.
