@@ -1,7 +1,8 @@
 #import "H2TunnelManager.h"
 #import <NetworkExtension/NetworkExtension.h>
 
-static NSString * const H2TunnelBundleIdentifier = @"com.h2phone.tunnel-provider";
+static NSString * const H2TunnelBundleIdentifier = @"com.h2phone.app.tunnel-provider";
+static NSString * const H2LegacyTunnelBundleIdentifier = @"com.h2phone.tunnel-provider";
 static NSString * const H2TunnelDescription = @"H2PHONE Proxy";
 static NSString * const H2TunnelLogPath = @"/var/mobile/Library/Preferences/com.h2phone.tunnel.log";
 
@@ -17,7 +18,8 @@ static NSString * const H2TunnelLogPath = @"/var/mobile/Library/Preferences/com.
         if (error) { completion(nil, error); return; }
         for (NETunnelProviderManager *manager in managers) {
             NETunnelProviderProtocol *protocol = (NETunnelProviderProtocol *)manager.protocolConfiguration;
-            if ([protocol.providerBundleIdentifier isEqualToString:H2TunnelBundleIdentifier]) {
+            if ([protocol.providerBundleIdentifier isEqualToString:H2TunnelBundleIdentifier] ||
+                [protocol.providerBundleIdentifier isEqualToString:H2LegacyTunnelBundleIdentifier]) {
                 completion(manager, nil);
                 return;
             }

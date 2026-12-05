@@ -20,8 +20,25 @@ jobs:
 
       - name: Build pinned tun2proxy engine for iOS
         run: |
-          git clone https://github.com/tun2proxy/tun2proxy.git "$RUNNER_TEMP/tun2proxy"
-          git -C "$RUNNER_TEMP/tun2proxy" checkout 71ca63da61426ac5cda782ae5465fb7c146db0e4
+          clone_commit() {
+            repo="$1"
+            commit="$2"
+            destination="$3"
+            for attempt in 1 2 3; do
+              rm -rf "$destination"
+              mkdir -p "$destination"
+              git -C "$destination" init
+              git -C "$destination" remote add origin "$repo"
+              if GIT_TERMINAL_PROMPT=0 git -c credential.helper= -c http.version=HTTP/1.1 -C "$destination" fetch --depth 1 origin "$commit"; then
+                git -C "$destination" checkout --detach FETCH_HEAD
+                return 0
+              fi
+              echo "Fetch attempt $attempt failed for $repo" >&2
+              sleep $((attempt * 5))
+            done
+            return 1
+          }
+          clone_commit https://github.com/tun2proxy/tun2proxy.git 71ca63da61426ac5cda782ae5465fb7c146db0e4 "$RUNNER_TEMP/tun2proxy"
           rustup target add aarch64-apple-ios
           cargo build --manifest-path "$RUNNER_TEMP/tun2proxy/Cargo.toml" --release --target aarch64-apple-ios --no-default-features
           mkdir -p Platforms/iOS/Device/Vendor/Tun2Proxy/lib
@@ -29,8 +46,21 @@ jobs:
 
       - name: Install Theos toolchains
         run: |
-          git clone --recursive https://github.com/theos/theos.git "$GITHUB_WORKSPACE/theos-rootless"
-          git clone --recursive https://github.com/RootHide/theos.git "$GITHUB_WORKSPACE/theos-roothide"
+          clone_recursive() {
+            repo="$1"
+            destination="$2"
+            for attempt in 1 2 3; do
+              rm -rf "$destination"
+              if GIT_TERMINAL_PROMPT=0 git -c credential.helper= -c http.version=HTTP/1.1 clone --depth 1 --recursive --shallow-submodules "$repo" "$destination"; then
+                return 0
+              fi
+              echo "Clone attempt $attempt failed for $repo" >&2
+              sleep $((attempt * 5))
+            done
+            return 1
+          }
+          clone_recursive https://github.com/theos/theos.git "$GITHUB_WORKSPACE/theos-rootless"
+          clone_recursive https://github.com/RootHide/theos.git "$GITHUB_WORKSPACE/theos-roothide"
 
       - name: Build rootless and RootHide packages
         working-directory: Platforms/iOS/Device

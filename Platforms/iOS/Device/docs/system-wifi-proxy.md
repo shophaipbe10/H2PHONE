@@ -72,3 +72,5 @@ Proxy credentials are currently stored in the H2 proxy preferences plist as plai
 ## TUN verification status
 
 The source integration is implemented, but it is not considered device-verified yet. A tagged GitHub Actions build must compile the pinned Rust static library and both rootless packages. On-device verification must confirm that iOS accepts the packet-tunnel entitlement under the active jailbreak, that the provider can obtain the `utun` file descriptor, and that authenticated HTTP proxy traffic exits through the configured proxy. If TUN fails to start, the existing XPC/CLI recovery code remains available and the provider must not leave a default route active.
+
+The provider bundle identifier is `com.h2phone.app.tunnel-provider`, intentionally nested below the containing app identifier `com.h2phone.app`; iOS does not register an embedded extension whose identifier is outside its containing app's identifier hierarchy.

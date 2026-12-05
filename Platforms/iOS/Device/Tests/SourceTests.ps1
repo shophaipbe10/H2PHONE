@@ -756,6 +756,8 @@ Assert-SourceContains $tunnelMakefile 'libtun2proxy\.a' `
     'The TunnelProvider must link the pinned tun2proxy static library.'
 Assert-SourceContains $tunnelManager 'providerBundleIdentifier\s*=\s*H2TunnelBundleIdentifier' `
     'The app VPN manager must target the packaged tunnel extension identifier.'
+Assert-SourceContains $tunnelManager 'com\.h2phone\.app\.tunnel-provider' `
+    'The tunnel provider identifier must be nested below the containing com.h2phone.app bundle identifier.'
 Assert-SourceContains $releaseWorkflow '71ca63da61426ac5cda782ae5465fb7c146db0e4' `
     'The release must build a reproducibly pinned tun2proxy revision.'
 Assert-SourceContains $proxyHelperMakefile '(?m)^TOOL_NAME\s*=\s*H2ProxyHelper\s*$' `
