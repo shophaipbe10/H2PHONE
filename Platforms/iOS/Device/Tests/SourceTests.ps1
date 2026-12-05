@@ -66,6 +66,7 @@ $monorepoRoot = [System.IO.Path]::GetFullPath((Join-Path $repoRoot '../../..'))
 $releaseWorkflow = Get-Content -Raw (Join-Path $monorepoRoot '.github/workflows/ios-release.yml')
 $buildDocs = Get-Content -Raw (Join-Path $repoRoot 'docs/build-install.md')
 $systemConfigurationShim = Get-Content -Raw (Join-Path $repoRoot 'ProxyHelper/SystemConfigurationShim.h')
+$proxyHelperMakefile = Get-Content -Raw (Join-Path $repoRoot 'ProxyHelper/Makefile')
 $agentMain = Get-Content -Raw (Join-Path $repoRoot 'Agent/main.m')
 $agentMakefile = Get-Content -Raw (Join-Path $repoRoot 'Agent/Makefile')
 $agentRouter = Get-Content -Raw (Join-Path $repoRoot 'Agent/H2AgentRouter.m')
@@ -759,6 +760,8 @@ if (Test-Path (Join-Path $repoRoot 'DEV')) {
 }
 Assert-SourceContains $rootMakefile 'SUBPROJECTS\s*=\s*App\s+Tweak\s+ProxyHelper' `
     'The package must build the App, Tweak, and ProxyHelper projects.'
+Assert-SourceContains $proxyHelperMakefile '(?m)^TOOL_NAME\s*=\s*H2ProxyHelper\s*$' `
+    'The privileged helper executable must retain its RootHide-compatible H2ProxyHelper runtime name.'
 Assert-SourceContains $releaseWorkflow 'https://github\.com/theos/theos\.git' `
     'The release workflow must retain the official Theos checkout for rootless builds.'
 Assert-SourceContains $releaseWorkflow 'https://github\.com/(?:RootHide|roothide)/theos\.git' `

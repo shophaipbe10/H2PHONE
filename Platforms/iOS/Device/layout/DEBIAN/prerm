@@ -1,8 +1,8 @@
 #!/bin/sh
 case "$1" in
 remove|deconfigure)
-    helper=/basebin/ProxyHelper
-    if [ ! -x "$helper" ]; then helper=/var/jb/usr/libexec/ProxyHelper; fi
+    helper=/basebin/H2ProxyHelper
+    if [ ! -x "$helper" ]; then helper=/var/jb/usr/libexec/H2ProxyHelper; fi
     if [ -x "$helper" ] && ! "$helper" --restore; then
         echo "H2 could not safely restore the Wi-Fi proxy." >&2
         exit 1
@@ -15,7 +15,7 @@ remove|deconfigure)
     launchctl bootout user/501/com.h2phone.agent >/dev/null 2>&1 || true
     launchctl unload /basebin/LaunchDaemons/com.h2phone.agent.plist >/dev/null 2>&1 || true
     launchctl unload /var/jb/Library/LaunchDaemons/com.h2phone.agent.plist >/dev/null 2>&1 || true
-    rm -f /basebin/ProxyHelper /basebin/LaunchDaemons/com.h2phone.proxy-helper.plist
+    rm -f /basebin/H2ProxyHelper /basebin/LaunchDaemons/com.h2phone.proxy-helper.plist
     rm -f /basebin/H2Agent /basebin/LaunchDaemons/com.h2phone.agent.plist
     ;;
 esac

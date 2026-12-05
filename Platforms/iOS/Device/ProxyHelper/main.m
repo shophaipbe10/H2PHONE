@@ -386,7 +386,7 @@ static NSString *Diagnostics(void) {
     proc_pidpath(getpid(), selfPath, sizeof(selfPath));
     [lines addObject:[NSString stringWithFormat:@"diag: helper chạy từ %s (uid=%d euid=%d)", selfPath, getuid(), geteuid()]];
     NSString *self = @(selfPath);
-    NSString *suffix = @"/usr/libexec/ProxyHelper";
+    NSString *suffix = @"/usr/libexec/H2ProxyHelper";
     NSString *rootHidePrefix = [self hasSuffix:suffix] ? [self substringToIndex:self.length - suffix.length] : nil;
     if (!rootHidePrefix.length) {
         NSString *bundles = @"/private/var/containers/Bundle/Application";
@@ -396,10 +396,10 @@ static NSString *Diagnostics(void) {
         }
         if (!rootHidePrefix.length) [lines addObject:[NSString stringWithFormat:@"diag: không dò được .jbroot-* (%@)", listError.localizedDescription ?: @"không có thư mục"]];
     }
-    NSMutableArray<NSString *> *paths = [NSMutableArray arrayWithArray:@[@"/basebin/ProxyHelper", @"/basebin/LaunchDaemons/com.h2phone.proxy-helper.plist", @"/var/jb/usr/libexec/ProxyHelper", @"/var/jb/Library/LaunchDaemons/com.h2phone.proxy-helper.plist"]];
+    NSMutableArray<NSString *> *paths = [NSMutableArray arrayWithArray:@[@"/basebin/H2ProxyHelper", @"/basebin/LaunchDaemons/com.h2phone.proxy-helper.plist", @"/var/jb/usr/libexec/H2ProxyHelper", @"/var/jb/Library/LaunchDaemons/com.h2phone.proxy-helper.plist"]];
     if (rootHidePrefix.length) {
         [lines addObject:[@"diag: prefix RootHide suy ra " stringByAppendingString:rootHidePrefix]];
-        [paths addObject:[rootHidePrefix stringByAppendingString:@"/basebin/ProxyHelper"]];
+        [paths addObject:[rootHidePrefix stringByAppendingString:@"/basebin/H2ProxyHelper"]];
         [paths addObject:[rootHidePrefix stringByAppendingString:@"/basebin/LaunchDaemons/com.h2phone.proxy-helper.plist"]];
     }
     for (NSString *path in paths) {

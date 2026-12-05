@@ -28,7 +28,7 @@ RootHide and ordinary rootless packages intentionally use different static plist
 ### RootHide
 
 - Launch domain: `user/501`
-- Helper path: `/basebin/ProxyHelper`
+- Helper path: `/basebin/H2ProxyHelper`
 - Packaged template: `layout/usr/share/h2phone/com.h2phone.proxy-helper.roothide.plist`
 - The plist does not contain `UserName`.
 - The helper is owned by root with mode `4755`, so a user-domain launch receives effective root privileges.
@@ -37,7 +37,7 @@ RootHide and ordinary rootless packages intentionally use different static plist
 ### Rootless
 
 - Launch domain: `system`
-- Helper path: `/var/jb/usr/libexec/ProxyHelper`
+- Helper path: `/var/jb/usr/libexec/H2ProxyHelper`
 - Packaged plist: `layout/Library/LaunchDaemons/com.h2phone.proxy-helper.plist`
 - The plist contains `UserName=root`.
 - The client uses `NSXPCConnectionPrivileged` if the user-domain service is unavailable.

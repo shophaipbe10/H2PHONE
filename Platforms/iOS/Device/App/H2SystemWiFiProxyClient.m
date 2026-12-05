@@ -9,12 +9,12 @@ static NSString * const ProxyHelperServiceName = @"com.h2phone.proxy-helper";
 
 // Tìm helper theo từng loại jailbreak (rootless, RootHide với thư mục .jbroot-* ngẫu nhiên).
 static NSArray<NSString *> *HelperCandidatePaths(void) {
-    NSMutableArray *paths = [NSMutableArray arrayWithObjects:@"/var/jb/usr/libexec/ProxyHelper", @"/usr/libexec/ProxyHelper", @"/basebin/ProxyHelper", nil];
+    NSMutableArray *paths = [NSMutableArray arrayWithObjects:@"/var/jb/usr/libexec/H2ProxyHelper", @"/usr/libexec/H2ProxyHelper", @"/basebin/H2ProxyHelper", nil];
     NSString *bundleRoot = @"/var/containers/Bundle/Application";
     for (NSString *name in [NSFileManager.defaultManager contentsOfDirectoryAtPath:bundleRoot error:nil]) {
         if (![name hasPrefix:@".jbroot-"]) continue;
-        [paths addObject:[NSString stringWithFormat:@"%@/%@/usr/libexec/ProxyHelper", bundleRoot, name]];
-        [paths addObject:[NSString stringWithFormat:@"%@/%@/basebin/ProxyHelper", bundleRoot, name]];
+        [paths addObject:[NSString stringWithFormat:@"%@/%@/usr/libexec/H2ProxyHelper", bundleRoot, name]];
+        [paths addObject:[NSString stringWithFormat:@"%@/%@/basebin/H2ProxyHelper", bundleRoot, name]];
     }
     return paths;
 }

@@ -10,11 +10,11 @@ log() { echo "$(date 2>/dev/null) $*" >> "$LOG" 2>/dev/null; }
 prefix=""
 if command -v jbroot >/dev/null 2>&1; then
     candidate="$(jbroot)"
-    if [ -f "$candidate/usr/libexec/ProxyHelper" ]; then prefix="$candidate"; fi
+    if [ -f "$candidate/usr/libexec/H2ProxyHelper" ]; then prefix="$candidate"; fi
 fi
 if [ -z "$prefix" ]; then
     for d in /private/var/containers/Bundle/Application/.jbroot-*; do
-        if [ -f "$d/usr/libexec/ProxyHelper" ] && [ -f "$d/usr/share/h2phone/com.h2phone.proxy-helper.roothide.plist" ]; then
+        if [ -f "$d/usr/libexec/H2ProxyHelper" ] && [ -f "$d/usr/share/h2phone/com.h2phone.proxy-helper.roothide.plist" ]; then
             prefix="$d"
             break
         fi
@@ -23,9 +23,9 @@ fi
 
 if [ -n "$prefix" ]; then
     log "roothide prefix=$prefix"
-    source_helper="$prefix/usr/libexec/ProxyHelper"
+    source_helper="$prefix/usr/libexec/H2ProxyHelper"
     source_job="$prefix/usr/share/h2phone/com.h2phone.proxy-helper.roothide.plist"
-    helper="$prefix/basebin/ProxyHelper"
+    helper="$prefix/basebin/H2ProxyHelper"
     job="$prefix/basebin/LaunchDaemons/com.h2phone.proxy-helper.plist"
     # RootHide nạp job đặc quyền từ basebin/LaunchDaemons.
     mkdir -p "$prefix/basebin/LaunchDaemons"
@@ -41,13 +41,13 @@ else
     domain="system"
     log "rootless"
     prefix=/var/jb
-    helper=/var/jb/usr/libexec/ProxyHelper
+    helper=/var/jb/usr/libexec/H2ProxyHelper
     job=/var/jb/Library/LaunchDaemons/com.h2phone.proxy-helper.plist
     job_arg="$job"
 fi
 if [ ! -x "$helper" ] || [ ! -f "$job" ]; then log "missing helper=$helper job=$job"; exit 0; fi
 # setuid-root để app gọi helper trực tiếp, không phụ thuộc launchd/XPC (đường dự phòng cho RootHide).
-for target in "$helper" "$prefix/usr/libexec/ProxyHelper"; do
+for target in "$helper" "$prefix/usr/libexec/H2ProxyHelper"; do
     if [ -f "$target" ]; then
         chown root:wheel "$target" >/dev/null 2>&1 || true
         chmod 4755 "$target" >/dev/null 2>&1 || true

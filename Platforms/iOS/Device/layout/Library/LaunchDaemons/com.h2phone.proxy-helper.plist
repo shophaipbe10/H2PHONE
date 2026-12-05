@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>Label</key><string>com.h2phone.proxy-helper</string>
-<key>ProgramArguments</key><array><string>/var/jb/usr/libexec/ProxyHelper</string></array>
+<key>ProgramArguments</key><array><string>/var/jb/usr/libexec/H2ProxyHelper</string></array>
 <key>MachServices</key><dict><key>com.h2phone.proxy-helper</key><true/></dict>
 <key>UserName</key><string>root</string>
 <key>StandardErrorPath</key><string>/var/tmp/h2proxyhelper.log</string>
