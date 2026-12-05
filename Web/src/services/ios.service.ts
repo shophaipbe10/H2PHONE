@@ -19,6 +19,11 @@ export const iosApi = baseApi.injectEndpoints({
       transformResponse: getResponseData<IosConnection>,
       invalidatesTags: ['IosConnections'],
     }),
+    scanIosWifi: builder.mutation<IosConnection[], void>({
+      query: () => ({ url: '/ios/scan-wifi', method: 'POST' }),
+      transformResponse: getResponseData<IosConnection[]>,
+      invalidatesTags: ['IosConnections'],
+    }),
     disconnectIos: builder.mutation<{ id: string }, string>({
       query: (id) => ({ url: `/ios/connections/${id}`, method: 'DELETE' }),
       transformResponse: getResponseData<{ id: string }>,
@@ -34,6 +39,7 @@ export const {
   useGetIosUsbDevicesQuery,
   useGetIosConnectionsQuery,
   useConnectIosMutation,
+  useScanIosWifiMutation,
   useDisconnectIosMutation,
   useCallIosMutation,
 } = iosApi

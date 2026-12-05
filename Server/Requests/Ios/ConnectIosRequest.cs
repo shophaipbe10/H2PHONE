@@ -6,5 +6,4 @@ public sealed class ConnectIosRequest
     public string? Udid { get; set; }
     public string? Address { get; set; }
     public int? Port { get; set; }
-    public string PairingCode { get; set; } = string.Empty;
 }

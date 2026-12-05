@@ -9,7 +9,7 @@
 static const uint16_t AgentPort = 29482;
 static const NSUInteger MaximumRequestBytes = 1024 * 1024;
 
-static void ServeClient(int client) {
+static void ServeClient(int client, BOOL localTransport) {
     @autoreleasepool {
         NSMutableData *input = [NSMutableData data];
         uint8_t buffer[4096];
@@ -25,7 +25,7 @@ static void ServeClient(int client) {
             ? [NSJSONSerialization JSONObjectWithData:input options:0 error:nil]
             : nil;
         NSDictionary *response = [request isKindOfClass:NSDictionary.class]
-            ? [H2AgentRouter responseForRequest:request]
+            ? [H2AgentRouter responseForRequest:request localTransport:localTransport]
             : @{ @"jsonrpc": @"2.0", @"id": NSNull.null, @"error": @{ @"code": @(-32700), @"message": @"JSON không hợp lệ." } };
         NSMutableData *output = [[NSJSONSerialization dataWithJSONObject:response options:0 error:nil] mutableCopy];
         [output appendBytes:"\n" length:1];
@@ -58,9 +58,14 @@ int main(void) {
         if (bind(server, (struct sockaddr *)&address, sizeof(address)) != 0 || listen(server, 16) != 0) return 2;
         NSLog(@"Agent listening on TCP %u", AgentPort);
         while (YES) {
-            int client = accept(server, NULL, NULL);
+            struct sockaddr_storage peer = {0};
+            socklen_t peerLength = sizeof(peer);
+            int client = accept(server, (struct sockaddr *)&peer, &peerLength);
             if (client < 0) continue;
-            dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{ ServeClient(client); });
+            BOOL localTransport = NO;
+            if (peer.ss_family == AF_INET6) localTransport = IN6_IS_ADDR_LOOPBACK(&((struct sockaddr_in6 *)&peer)->sin6_addr);
+            else if (peer.ss_family == AF_INET) localTransport = ntohl(((struct sockaddr_in *)&peer)->sin_addr.s_addr) == INADDR_LOOPBACK;
+            dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{ ServeClient(client, localTransport); });
         }
     }
 }

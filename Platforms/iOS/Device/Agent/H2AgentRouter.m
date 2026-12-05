@@ -18,17 +18,20 @@ static NSDictionary *Error(id requestID, NSInteger code, NSString *message) {
 @implementation H2AgentRouter
 
 + (NSDictionary<NSString *,id> *)responseForRequest:(NSDictionary<NSString *,id> *)request {
+    return [self responseForRequest:request localTransport:NO];
+}
+
++ (NSDictionary<NSString *,id> *)responseForRequest:(NSDictionary<NSString *,id> *)request localTransport:(BOOL)localTransport {
     id requestID = request[@"id"];
     NSString *method = request[@"method"];
     NSDictionary *params = [request[@"params"] isKindOfClass:NSDictionary.class] ? request[@"params"] : @{};
     if (![method isKindOfClass:NSString.class]) return Error(requestID, -32600, @"Request không hợp lệ.");
 
-    if ([method isEqualToString:@"pair"]) {
-        if (![H2AgentCredentials pairingCodeMatches:params[@"code"]]) return Error(requestID, 401, @"Mã ghép đôi không đúng.");
-        return Result(requestID, @{ @"token": H2AgentCredentials.current[@"token"], @"device": NSProcessInfo.processInfo.hostName ?: @"iPhone" });
-    }
+    (void)localTransport;
 
-    if (![H2AgentCredentials tokenMatches:request[@"token"]]) return Error(requestID, 401, @"Chưa xác thực.");
+    if ([method isEqualToString:@"discover"])
+        return Result(requestID, @{ @"device": NSProcessInfo.processInfo.hostName ?: @"iPhone", @"deviceId": H2AgentCredentials.current[@"deviceId"] });
+
     if ([method isEqualToString:@"health"]) return Result(requestID, @{ @"ok": @YES, @"protocol": @1, @"agent": @"Agent" });
 
     if ([method isEqualToString:@"device.info"]) {

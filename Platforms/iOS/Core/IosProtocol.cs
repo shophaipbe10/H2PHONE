@@ -21,8 +21,7 @@ public sealed record IosConnectionRequest(
     IosTransport Transport,
     string? Udid,
     string? Address,
-    int? Port,
-    string PairingCode);
+    int? Port);
 
 public sealed record IosConnection(
     string Id,

@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using System.Text.Json;
 using H2.iOS.Core;
 
@@ -7,7 +9,7 @@ namespace H2.Server.Services.Ios;
 
 public sealed class IosControlService(IosAgentClient client, IosUsbMuxService usbMux)
 {
-    private sealed record ActiveConnection(IosConnection Public, string Host, int Port);
+    private sealed record ActiveConnection(IosConnection Public, string Host, int Port, string DeviceId);
     private readonly ConcurrentDictionary<string, ActiveConnection> connections = new(StringComparer.OrdinalIgnoreCase);
 
     public Task<IReadOnlyList<IosUsbDevice>> ListUsbDevicesAsync(CancellationToken cancellationToken) =>
@@ -15,9 +17,8 @@ public sealed class IosControlService(IosAgentClient client, IosUsbMuxService us
 
     public IReadOnlyList<IosConnection> ListConnections() => connections.Values.Select(value => value.Public).ToArray();
 
-    public async Task<IosConnection> ConnectAsync(string transportValue, string? udid, string? address, int? requestedPort, string pairingCode, CancellationToken cancellationToken)
+    public async Task<IosConnection> ConnectAsync(string transportValue, string? udid, string? address, int? requestedPort, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(pairingCode)) throw new ArgumentException("Nhập mã ghép đôi đang hiển thị trên iPhone.");
         bool usb = string.Equals(transportValue, "usb", StringComparison.OrdinalIgnoreCase);
         string host;
         int port;
@@ -38,13 +39,14 @@ public sealed class IosControlService(IosAgentClient client, IosUsbMuxService us
 
         try
         {
-            JsonElement pair = await client.CallAsync(host, port, "pair", new { code = pairingCode.Trim() }, cancellationToken: cancellationToken);
-            string token = pair.GetProperty("token").GetString() ?? throw new InvalidDataException("Agent không trả token.");
-            string deviceName = pair.TryGetProperty("device", out JsonElement device) ? device.GetString() ?? "iPhone" : "iPhone";
-            await client.CallAsync(host, port, "health", token: token, cancellationToken: cancellationToken);
+            JsonElement discovery = await client.CallAsync(host, port, "discover", cancellationToken: cancellationToken);
+            string token = string.Empty;
+            string deviceId = discovery.GetProperty("deviceId").GetString() ?? throw new InvalidDataException("Agent không trả deviceId.");
+            string deviceName = discovery.TryGetProperty("device", out JsonElement device) ? device.GetString() ?? "iPhone" : "iPhone";
+            await client.CallAsync(host, port, "health", cancellationToken: cancellationToken);
             string id = Guid.NewGuid().ToString("N");
             var connection = new IosConnection(id, transport == IosTransport.Usb ? "usb" : "wifi", $"{host}:{port}", udid, token, deviceName);
-            connections[id] = new ActiveConnection(connection, host, port);
+            connections[id] = new ActiveConnection(connection, host, port, deviceId);
             return connection;
         }
         catch
@@ -52,6 +54,42 @@ public sealed class IosControlService(IosAgentClient client, IosUsbMuxService us
             if (usb && !string.IsNullOrWhiteSpace(udid)) usbMux.StopForward(udid);
             throw;
         }
+    }
+
+    public async Task<IReadOnlyList<IosConnection>> ScanWifiAsync(CancellationToken cancellationToken)
+    {
+        var prefixes = NetworkInterface.GetAllNetworkInterfaces()
+            .Where(item => item.OperationalStatus == OperationalStatus.Up)
+            .SelectMany(item => item.GetIPProperties().UnicastAddresses)
+            .Where(item => item.Address.AddressFamily == AddressFamily.InterNetwork)
+            .Select(item => item.Address.GetAddressBytes())
+            .Where(bytes => bytes[0] == 10 || (bytes[0] == 192 && bytes[1] == 168) || (bytes[0] == 172 && bytes[1] is >= 16 and <= 31))
+            .Select(bytes => $"{bytes[0]}.{bytes[1]}.{bytes[2]}").Distinct().ToArray();
+        var found = new ConcurrentBag<IosConnection>();
+        using var gate = new SemaphoreSlim(48);
+        var tasks = prefixes.SelectMany(prefix => Enumerable.Range(1, 254).Select(async last =>
+        {
+            await gate.WaitAsync(cancellationToken);
+            try
+            {
+                string host = $"{prefix}.{last}";
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                timeout.CancelAfter(700);
+                JsonElement discovery = await client.CallAsync(host, IosProtocol.DefaultPort, "discover", cancellationToken: timeout.Token);
+                string? deviceId = discovery.GetProperty("deviceId").GetString();
+                if (string.IsNullOrWhiteSpace(deviceId) || connections.Values.Any(value => value.Host == host)) return;
+                await client.CallAsync(host, IosProtocol.DefaultPort, "health", cancellationToken: timeout.Token);
+                string id = Guid.NewGuid().ToString("N");
+                string name = discovery.TryGetProperty("device", out JsonElement value) ? value.GetString() ?? "iPhone" : "iPhone";
+                var connection = new IosConnection(id, "wifi", $"{host}:{IosProtocol.DefaultPort}", null, string.Empty, name);
+                connections[id] = new ActiveConnection(connection, host, IosProtocol.DefaultPort, deviceId!);
+                found.Add(connection);
+            }
+            catch { }
+            finally { gate.Release(); }
+        })).ToArray();
+        await Task.WhenAll(tasks);
+        return found.ToArray();
     }
 
     public async Task<JsonElement> CallAsync(string connectionId, string method, JsonElement parameters, CancellationToken cancellationToken)

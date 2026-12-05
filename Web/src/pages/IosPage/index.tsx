@@ -1,5 +1,5 @@
 import { AppleOutlined, ReloadOutlined } from '@ant-design/icons'
-import { Form, Radio, message } from 'antd'
+import { Form, message } from 'antd'
 import { useState } from 'react'
 import ActionButton from '@/components/ActionButton'
 import Badge from '@/components/Badge'
@@ -12,16 +12,17 @@ import {
   useDisconnectIosMutation,
   useGetIosConnectionsQuery,
   useGetIosUsbDevicesQuery,
+  useScanIosWifiMutation,
 } from '@/services/ios.service'
 import type { ConnectIosPayload } from '@/types/ios.type'
 import { notiError } from '@/utils/notiError'
 
 export default function IosPage() {
   const [form] = Form.useForm<ConnectIosPayload>()
-  const transport = Form.useWatch('transport', form) ?? 'usb'
   const { data: usbDevices = [], isFetching: scanning, refetch: scanUsb } = useGetIosUsbDevicesQuery()
   const { data: connections = [] } = useGetIosConnectionsQuery(undefined, { pollingInterval: 5000 })
   const [connect, { isLoading: connecting }] = useConnectIosMutation()
+  const [scanWifi, { isLoading: scanningWifi }] = useScanIosWifiMutation()
   const [disconnect, { isLoading: disconnecting }] = useDisconnectIosMutation()
   const [call, { isLoading: calling }] = useCallIosMutation()
   const [lastResult, setLastResult] = useState('')
@@ -29,7 +30,7 @@ export default function IosPage() {
   const submit = async () => {
     try {
       const values = await form.validateFields()
-      await connect({ ...values, port: values.port ? Number(values.port) : undefined }).unwrap()
+      await connect({ ...values, transport: 'usb' }).unwrap()
       message.success('Đã kết nối iPhone')
     } catch (error) {
       if (error && typeof error === 'object' && 'errorFields' in error) return
@@ -50,24 +51,17 @@ export default function IosPage() {
     <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(280px,380px)_minmax(0,1fr)]">
       <section className="flex flex-col gap-4 rounded-2xl border border-[#AAD6FF] bg-white p-4 shadow-[0px_4px_4px_0px_#ACC9FF99]">
         <div><h3 className="m-0 text-base font-semibold text-[var(--text-primary)]">Kết nối mới</h3>
-          <p className="m-0 mt-1 text-sm text-[var(--text-tertiary)]">Mã ghép đôi hiển thị trong H2PHONE trên iPhone.</p></div>
-        <Form form={form} initialValues={{ transport: 'usb', port: 29482 }} className="flex flex-col gap-4 [&_.ant-form-item]:!mb-0">
-          <Form.Item name="transport"><Radio.Group buttonStyle="solid" className="grid w-full grid-cols-2">
-            <Radio.Button className="text-center" value="usb">USB</Radio.Button>
-            <Radio.Button className="text-center" value="wifi">Wi-Fi</Radio.Button>
-          </Radio.Group></Form.Item>
-          {transport === 'usb' ? <>
+          <p className="m-0 mt-1 text-sm text-[var(--text-tertiary)]">Quét port H2Agent và tự kết nối, không cần mã ghép đôi.</p></div>
+        <Form form={form} className="flex flex-col gap-4 [&_.ant-form-item]:!mb-0">
             <FloatingField name="udid" watchName="udid" label="iPhone USB" type="select" required style={STYLES.DEFAULT}
               options={usbDevices.map(({ udid }) => ({ value: udid, label: udid }))}
               config={{ loading: scanning, select: { showSearch: true } }} />
             <ActionButton variant="secondary" icon={<ReloadOutlined />} loading={scanning} onClick={() => void scanUsb()}>Quét lại USB</ActionButton>
-          </> : <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_110px]">
-            <FloatingField name="address" watchName="address" label="IP LAN của iPhone" required style={STYLES.DEFAULT} />
-            <FloatingField name="port" watchName="port" label="Port" type="number" required style={STYLES.DEFAULT}
-              config={{ number: { min: 1, max: 65535 } }} />
-          </div>}
-          <FloatingField name="pairingCode" watchName="pairingCode" label="Mã ghép đôi" required style={STYLES.DEFAULT} />
-          <ActionButton className="w-full" loading={connecting} onClick={() => void submit()}>Kết nối iPhone</ActionButton>
+          <ActionButton className="w-full" loading={connecting} onClick={() => void submit()}>Kết nối USB</ActionButton>
+          <ActionButton className="w-full" variant="secondary" icon={<ReloadOutlined />} loading={scanningWifi}
+            onClick={() => void scanWifi().unwrap().then((items) => message.success(`Đã tìm thấy ${items.length} iPhone qua Wi-Fi`)).catch((error) => notiError(error, 'Không quét được iPhone'))}>
+            Quét IP và tự kết nối Wi-Fi
+          </ActionButton>
         </Form>
       </section>
       <section className="flex min-w-0 flex-col gap-4 rounded-2xl border border-[#AAD6FF] bg-white p-4 shadow-[0px_4px_4px_0px_#ACC9FF99]">

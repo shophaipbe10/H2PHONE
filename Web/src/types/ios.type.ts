@@ -15,5 +15,4 @@ export type ConnectIosPayload = {
   udid?: string
   address?: string
   port?: number
-  pairingCode: string
 }

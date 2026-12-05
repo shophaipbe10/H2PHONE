@@ -29,6 +29,7 @@ static NSDictionary<NSString *, NSString *> *CreateCredentials(void) {
     }
     NSDictionary *credentials = @{
         @"schema": @"1",
+        @"deviceId": UUIDHex(),
         @"token": RandomHex(32),
         @"pairingCode": [NSString stringWithFormat:@"%06u", value % 1000000],
     };
@@ -45,8 +46,10 @@ static NSDictionary<NSString *, NSString *> *CreateCredentials(void) {
         NSDictionary *stored = [NSDictionary dictionaryWithContentsOfFile:CredentialsPath];
         NSString *token = stored[@"token"];
         NSString *code = stored[@"pairingCode"];
+        NSString *deviceID = stored[@"deviceId"];
         if ([token isKindOfClass:NSString.class] && token.length == 64 &&
-            [code isKindOfClass:NSString.class] && code.length == 6) return stored;
+            [code isKindOfClass:NSString.class] && code.length == 6 &&
+            [deviceID isKindOfClass:NSString.class] && deviceID.length == 32) return stored;
         return CreateCredentials();
     }
 }

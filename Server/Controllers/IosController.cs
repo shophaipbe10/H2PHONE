@@ -17,7 +17,11 @@ public sealed class IosController(IosControlService service) : ControllerBase
 
     [HttpPost("connections")]
     public async Task<IActionResult> Connect([FromBody] ConnectIosRequest request, CancellationToken cancellationToken) =>
-        await ExecuteAsync(() => service.ConnectAsync(request.Transport, request.Udid, request.Address, request.Port, request.PairingCode, cancellationToken));
+        await ExecuteAsync(() => service.ConnectAsync(request.Transport, request.Udid, request.Address, request.Port, cancellationToken));
+
+    [HttpPost("scan-wifi")]
+    public async Task<IActionResult> ScanWifi(CancellationToken cancellationToken) =>
+        await ExecuteAsync(() => service.ScanWifiAsync(cancellationToken));
 
     [HttpDelete("connections/{id}")]
     public IActionResult Disconnect(string id) => service.Disconnect(id)
