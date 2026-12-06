@@ -73,6 +73,7 @@ $proxyView = Get-Content -Raw (Join-Path $repoRoot 'UI/Features/ProxyView.swift'
 $postinst = Get-Content -Raw (Join-Path $repoRoot 'layout/DEBIAN/postinst')
 $tunnelDaemon = Get-Content -Raw (Join-Path $repoRoot 'TunnelDaemon/main.m')
 $tunnelMakefile = Get-Content -Raw (Join-Path $repoRoot 'TunnelDaemon/Makefile')
+$kernelControlShim = Get-Content -Raw (Join-Path $repoRoot 'TunnelDaemon/KernelControlShim.h')
 $tunnelManager = Get-Content -Raw (Join-Path $repoRoot 'App/H2TunnelManager.m')
 
 if ($processController -match 'Class\s*<\s*RunningBoardRuntime\s*>\s*requestClass') {
@@ -750,6 +751,11 @@ Assert-SourceContains $rootMakefile 'SUBPROJECTS\s*=\s*App\s+Tweak\s+ProxyHelper
     'The package must build App, Tweak, ProxyHelper, and the root TUN diagnostic daemon.'
 Assert-SourceContains $tunnelDaemon 'com\.apple\.net\.utun_control' `
     'The diagnostic daemon must create utun through the Darwin kernel control socket.'
+if ($tunnelDaemon -match 'sys/kern_control\.h') {
+    throw 'The iPhone SDK does not expose sys/kern_control.h; the daemon must use the ABI shim.'
+}
+Assert-SourceContains $kernelControlShim "CTLIOCGINFO\s+_IOWR\('N',\s*3" `
+    'The kernel-control shim must preserve the Darwin CTLIOCGINFO ABI.'
 Assert-SourceContains $tunnelDaemon '(?s)H2CreateUTUN.*?close\(fd\).*?Chưa thay đổi route' `
     'The first diagnostic release must close utun without changing routes.'
 Assert-SourceContains $tunnelMakefile '(?m)^TOOL_NAME\s*=\s*H2TunnelDaemon\s*$' `

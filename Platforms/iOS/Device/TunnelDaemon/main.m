@@ -1,14 +1,13 @@
 #import <Foundation/Foundation.h>
 #import <Security/Security.h>
-#import <sys/kern_control.h>
 #import <sys/socket.h>
-#import <sys/sys_domain.h>
 #import <sys/ioctl.h>
 #import <net/if.h>
 #import <unistd.h>
 #import <errno.h>
 #import <string.h>
 #import "H2TunnelDaemonProtocol.h"
+#import "KernelControlShim.h"
 
 extern int proc_pidpath(int pid, void *buffer, uint32_t size);
 static NSString * const H2TunnelServiceName = @"com.h2phone.tunnel-daemon";
@@ -40,16 +39,16 @@ static BOOL H2Authorized(NSXPCConnection *connection) {
 static BOOL H2CreateUTUN(int *resultFD, NSString **resultName, NSString **errorMessage) {
     int fd = socket(PF_SYSTEM, SOCK_DGRAM, SYSPROTO_CONTROL);
     if (fd < 0) { if (errorMessage) *errorMessage = [NSString stringWithFormat:@"socket(PF_SYSTEM) lỗi errno %d: %s", errno, strerror(errno)]; return NO; }
-    struct ctl_info info = {0};
+    struct h2_ctl_info info = {0};
     strlcpy(info.ctl_name, "com.apple.net.utun_control", sizeof(info.ctl_name));
     if (ioctl(fd, CTLIOCGINFO, &info) < 0) {
         if (errorMessage) *errorMessage = [NSString stringWithFormat:@"CTLIOCGINFO lỗi errno %d: %s", errno, strerror(errno)];
         close(fd); return NO;
     }
-    struct sockaddr_ctl address = {0};
+    struct h2_sockaddr_ctl address = {0};
     address.sc_len = sizeof(address);
     address.sc_family = AF_SYSTEM;
-    address.sc_sysaddr = AF_SYS_CONTROL;
+    address.ss_sysaddr = AF_SYS_CONTROL;
     address.sc_id = info.ctl_id;
     address.sc_unit = 0;
     if (connect(fd, (struct sockaddr *)&address, sizeof(address)) < 0) {
@@ -57,7 +56,7 @@ static BOOL H2CreateUTUN(int *resultFD, NSString **resultName, NSString **errorM
         close(fd); return NO;
     }
     char interfaceName[IFNAMSIZ] = {0}; socklen_t nameLength = sizeof(interfaceName);
-    if (getsockopt(fd, SYSPROTO_CONTROL, 2, interfaceName, &nameLength) < 0 || interfaceName[0] == '\0') {
+    if (getsockopt(fd, SYSPROTO_CONTROL, H2_UTUN_OPT_IFNAME, interfaceName, &nameLength) < 0 || interfaceName[0] == '\0') {
         if (errorMessage) *errorMessage = [NSString stringWithFormat:@"đọc tên utun lỗi errno %d: %s", errno, strerror(errno)];
         close(fd); return NO;
     }
