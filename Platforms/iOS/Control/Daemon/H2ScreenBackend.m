@@ -167,7 +167,9 @@ static NSString *DisplayName(void) {
         return nil;
     }
     NSLog(@"H2Control capture: IOSurface %@ ok (%zux%zu row=%zu alloc=%zu)", surfaceMode, width, height, rowBytes, allocation);
-    RenderDisplay(0, (__bridge CFStringRef)DisplayName(), (void *)surface, 0, 0);
+    // IcliKit uses the stable render-server display identifier. CADisplay's
+    // localized/runtime name is only useful for capability discovery.
+    RenderDisplay(0, CFSTR("LCD"), (void *)surface, 0, 0);
     SurfaceLock(surface, 1, NULL);
     void *bytes = SurfaceBase(surface);
     size_t stride = SurfaceRowBytes(surface);
