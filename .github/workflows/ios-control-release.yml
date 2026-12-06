@@ -15,6 +15,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Checkout pinned IcliKit backend
+        uses: actions/checkout@v4
+        with:
+          repository: owngoal-dev/icli
+          ref: bd25a1d08ce951e10ac4ee572f432550525bd353
+          path: vendor/icli
+
       - name: Install packaging tools
         run: brew install ldid xz
 
@@ -24,6 +31,14 @@ jobs:
           set -euo pipefail
           git clone --recursive --depth 1 https://github.com/theos/theos.git "$GITHUB_WORKSPACE/theos-rootless"
           git clone --recursive --depth 1 https://github.com/RootHide/theos.git "$GITHUB_WORKSPACE/theos-roothide"
+
+      - name: Build pinned IcliKit worker
+        working-directory: vendor/icli
+        shell: bash
+        run: |
+          set -euo pipefail
+          make all
+          install -m 0755 .build/icli "$GITHUB_WORKSPACE/Platforms/iOS/Control/layout/usr/libexec/H2ControlWorker"
 
       - name: Build H2Control packages
         working-directory: Platforms/iOS/Control

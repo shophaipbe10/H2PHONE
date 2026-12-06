@@ -2,10 +2,11 @@
 
 ## Capture/input backend
 
-The original experimental IOSurface/ImageIO implementation has been removed.
-The current adapter follows IcliKit's screenshot and HID flow, pinned to
-upstream commit `bd25a1d08ce951e10ac4ee572f432550525bd353`. Attribution and the
-MIT license are kept in `THIRD_PARTY_NOTICES.md` and `Vendor/IcliKit/LICENSE`.
+The original in-process IOSurface/ImageIO implementation has been removed.
+Capture runs through a separately packaged upstream IcliKit worker pinned to
+commit `bd25a1d08ce951e10ac4ee572f432550525bd353`, so a private capture failure
+cannot terminate the HTTP service. Attribution and the MIT license are kept in
+`THIRD_PARTY_NOTICES.md` and `Vendor/IcliKit/LICENSE`.
 
 Gói điều khiển iOS độc lập, không được đóng chung với `Platforms/iOS/Device` (H2PHONE backup/proxy).
 

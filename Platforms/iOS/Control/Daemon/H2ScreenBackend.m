@@ -1,13 +1,16 @@
-// Capture/input adapter derived from IcliKit commit bd25a1d08ce951e10ac4ee572f432550525bd353.
-// Copyright (c) 2026 OwnGoal Studio, MIT License.
+// HID adapter derived from IcliKit commit bd25a1d08ce951e10ac4ee572f432550525bd353.
+// Screen capture runs in the separately packaged upstream IcliKit executable,
+// so a private-API failure cannot terminate the HTTP daemon.
 #import "H2ScreenBackend.h"
-#import <UIKit/UIKit.h>
 #import <dlfcn.h>
 #import <mach/mach_time.h>
+#import <mach-o/dyld.h>
 #import <math.h>
+#import <spawn.h>
+#import <sys/wait.h>
 #import <unistd.h>
 
-OBJC_EXTERN UIImage *_UICreateScreenUIImage(void) NS_RETURNS_RETAINED;
+extern char **environ;
 typedef void *H2HIDClientRef;
 typedef void *H2HIDEventRef;
 static H2HIDClientRef (*HIDCreate)(CFAllocatorRef);
@@ -44,27 +47,53 @@ static const uint64_t H2Sender = 0x8000000817319372ULL;
     return @{ @"capture": @YES, @"tap": @(input), @"swipe": @(input), @"transport": @"jpeg-http-iclikit", @"port": @29482 };
 }
 
-- (NSData *)captureOnMainThread:(CGFloat)quality error:(NSString **)error {
-    @autoreleasepool {
-        if (UIScreen.mainScreen.bounds.size.width < 1) { if (error) *error = @"Màn hình chưa sẵn sàng để chụp."; return nil; }
-        UIImage *raw = _UICreateScreenUIImage();
-        if (!raw.CGImage) { if (error) *error = @"IcliKit không lấy được framebuffer UIKit."; return nil; }
-        UIGraphicsBeginImageContextWithOptions(raw.size, YES, 1);
-        [raw drawInRect:(CGRect){ CGPointZero, raw.size }];
-        UIImage *baked = UIGraphicsGetImageFromCurrentImageContext();
-        UIGraphicsEndImageContext();
-        NSData *jpeg = baked ? UIImageJPEGRepresentation(baked, MIN(1, MAX(0.2, quality))) : nil;
-        if (!jpeg.length && error) *error = [NSString stringWithFormat:@"IcliKit lấy được ảnh %.0fx%.0f nhưng UIKit không mã hóa được JPEG.", raw.size.width, raw.size.height];
-        return jpeg;
+static NSString *H2WorkerPath(void) {
+    uint32_t size = 0;
+    _NSGetExecutablePath(NULL, &size);
+    NSMutableData *buffer = [NSMutableData dataWithLength:size + 1];
+    if (_NSGetExecutablePath(buffer.mutableBytes, &size) == 0) {
+        NSString *daemon = [NSString stringWithUTF8String:buffer.bytes];
+        NSString *sibling = [[daemon stringByDeletingLastPathComponent] stringByAppendingPathComponent:@"H2ControlWorker"];
+        if ([[NSFileManager defaultManager] isExecutableFileAtPath:sibling]) return sibling;
     }
+    for (NSString *path in @[@"/basebin/H2ControlWorker", @"/var/jb/usr/libexec/H2ControlWorker", @"/usr/libexec/H2ControlWorker"]) {
+        if ([[NSFileManager defaultManager] isExecutableFileAtPath:path]) return path;
+    }
+    return nil;
 }
 
 - (NSData *)captureJPEGWithQuality:(CGFloat)quality error:(NSString **)error {
-    if (NSThread.isMainThread) return [self captureOnMainThread:quality error:error];
-    __block NSData *data; __block NSString *message;
-    dispatch_sync(dispatch_get_main_queue(), ^{ data = [self captureOnMainThread:quality error:&message]; });
-    if (!data && error) *error = message;
-    return data;
+    (void)quality;
+    NSString *worker = H2WorkerPath();
+    if (!worker) { if (error) *error = @"Không tìm thấy H2ControlWorker (IcliKit)."; return nil; }
+    NSString *output = [NSTemporaryDirectory() stringByAppendingPathComponent:
+        [NSString stringWithFormat:@"h2control-%@.jpg", NSUUID.UUID.UUIDString]];
+    const char *argv[] = { worker.fileSystemRepresentation, "screen", "shot", "--output",
+        output.fileSystemRepresentation, NULL };
+    pid_t pid = 0;
+    int spawnResult = posix_spawn(&pid, argv[0], NULL, NULL, (char *const *)argv, environ);
+    if (spawnResult != 0) {
+        if (error) *error = [NSString stringWithFormat:@"Không chạy được IcliKit worker (errno %d).", spawnResult];
+        return nil;
+    }
+    int status = 0;
+    if (waitpid(pid, &status, 0) < 0) {
+        if (error) *error = @"Không đọc được trạng thái IcliKit worker.";
+        return nil;
+    }
+    NSData *jpeg = [NSData dataWithContentsOfFile:output];
+    [[NSFileManager defaultManager] removeItemAtPath:output error:nil];
+    const uint8_t *bytes = jpeg.bytes;
+    BOOL validJPEG = jpeg.length > 4 && bytes[0] == 0xff && bytes[1] == 0xd8;
+    if (!WIFEXITED(status) || WEXITSTATUS(status) != 0 || !validJPEG) {
+        if (error) {
+            *error = WIFSIGNALED(status)
+                ? [NSString stringWithFormat:@"IcliKit worker bị dừng bởi signal %d; daemon vẫn hoạt động.", WTERMSIG(status)]
+                : [NSString stringWithFormat:@"IcliKit worker không tạo được JPEG (exit %d); daemon vẫn hoạt động.", WIFEXITED(status) ? WEXITSTATUS(status) : -1];
+        }
+        return nil;
+    }
+    return jpeg;
 }
 
 - (BOOL)dispatchX:(double)x y:(double)y phase:(NSUInteger)phase {
