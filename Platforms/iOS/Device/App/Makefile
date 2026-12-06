@@ -43,7 +43,7 @@ H2PHONE_CFLAGS = -fobjc-arc
 H2PHONE_SWIFTFLAGS = -D THEOS
 H2PHONE_SWIFT_VERSION = 5
 H2PHONE_SWIFT_BRIDGING_HEADER = Bridging-Header.h
-H2PHONE_FRAMEWORKS = UIKit Foundation SwiftUI Combine NetworkExtension
+H2PHONE_FRAMEWORKS = UIKit Foundation SwiftUI Combine
 H2PHONE_RESOURCE_DIRS = Resources
 ifeq ($(THEOS_PACKAGE_SCHEME),roothide)
 H2PHONE_CODESIGN_FLAGS = -S$(THEOS_PROJECT_DIR)/App/App.roothide.entitlements

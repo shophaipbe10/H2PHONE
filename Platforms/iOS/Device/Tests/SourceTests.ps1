@@ -71,10 +71,9 @@ $proxyHelperMain = Get-Content -Raw (Join-Path $repoRoot 'ProxyHelper/main.m')
 $proxyClient = Get-Content -Raw (Join-Path $repoRoot 'App/H2SystemWiFiProxyClient.m')
 $proxyView = Get-Content -Raw (Join-Path $repoRoot 'UI/Features/ProxyView.swift')
 $postinst = Get-Content -Raw (Join-Path $repoRoot 'layout/DEBIAN/postinst')
-$tunnelProvider = Get-Content -Raw (Join-Path $repoRoot 'TunnelProvider/H2PacketTunnelProvider.m')
-$tunnelMakefile = Get-Content -Raw (Join-Path $repoRoot 'TunnelProvider/Makefile')
+$tunnelDaemon = Get-Content -Raw (Join-Path $repoRoot 'TunnelDaemon/main.m')
+$tunnelMakefile = Get-Content -Raw (Join-Path $repoRoot 'TunnelDaemon/Makefile')
 $tunnelManager = Get-Content -Raw (Join-Path $repoRoot 'App/H2TunnelManager.m')
-$tunnelEntitlements = Get-Content -Raw (Join-Path $repoRoot 'TunnelProvider/TunnelProvider.entitlements')
 
 if ($processController -match 'Class\s*<\s*RunningBoardRuntime\s*>\s*requestClass') {
     throw 'The dynamic RBSTerminateRequest class must remain an unqualified Class so Clang exposes NSObject class methods.'
@@ -747,26 +746,16 @@ if ($targetAppViews -match 'cachedFiltered|\.onChange\(of:') {
 if (Test-Path (Join-Path $repoRoot 'DEV')) {
     throw 'DEV must not be present in the v0.3 source tree.'
 }
-Assert-SourceContains $rootMakefile 'SUBPROJECTS\s*=\s*App\s+Tweak\s+ProxyHelper\s+TunnelProvider' `
-    'The package must build App, Tweak, ProxyHelper, and the authenticated TunnelProvider.'
-Assert-SourceContains $tunnelProvider 'tun2proxy_run_with_cli_args' `
-    'The packet tunnel must use the userspace TCP/IP engine instead of forwarding raw TCP packets.'
-Assert-SourceContains $tunnelProvider '(?s)198\.18\.0\.1.*?--dns virtual.*?--tcp-mss 1360' `
-    'The tunnel must configure virtual DNS and a conservative TCP MSS.'
-Assert-SourceContains $tunnelMakefile 'libtun2proxy\.a' `
-    'The TunnelProvider must link the pinned tun2proxy static library.'
-Assert-SourceContains $tunnelManager 'providerBundleIdentifier\s*=\s*H2TunnelBundleIdentifier' `
-    'The app VPN manager must target the packaged tunnel extension identifier.'
-Assert-SourceContains $tunnelManager 'com\.h2phone\.app\.tunnel-provider' `
-    'The tunnel provider identifier must be nested below the containing com.h2phone.app bundle identifier.'
-Assert-SourceContains $phoneEntitlements '<key>application-identifier</key><string>H2PHONE001\.com\.h2phone\.app</string>' `
-    'The containing app must carry a stable application identifier for NetworkExtension ownership checks.'
-Assert-SourceContains $tunnelEntitlements '<key>application-identifier</key><string>H2PHONE001\.com\.h2phone\.app\.tunnel-provider</string>' `
-    'The tunnel extension application identifier must be nested below the containing app identifier.'
-Assert-SourceContains $tunnelEntitlements '<key>com\.apple\.developer\.team-identifier</key><string>H2PHONE001</string>' `
-    'The tunnel extension and containing app must share a stable signing team identifier.'
-Assert-SourceContains $releaseWorkflow '71ca63da61426ac5cda782ae5465fb7c146db0e4' `
-    'The release must build a reproducibly pinned tun2proxy revision.'
+Assert-SourceContains $rootMakefile 'SUBPROJECTS\s*=\s*App\s+Tweak\s+ProxyHelper\s+TunnelDaemon' `
+    'The package must build App, Tweak, ProxyHelper, and the root TUN diagnostic daemon.'
+Assert-SourceContains $tunnelDaemon 'com\.apple\.net\.utun_control' `
+    'The diagnostic daemon must create utun through the Darwin kernel control socket.'
+Assert-SourceContains $tunnelDaemon '(?s)H2CreateUTUN.*?close\(fd\).*?Chưa thay đổi route' `
+    'The first diagnostic release must close utun without changing routes.'
+Assert-SourceContains $tunnelMakefile '(?m)^TOOL_NAME\s*=\s*H2TunnelDaemon\s*$' `
+    'The root diagnostic daemon must retain its stable executable name.'
+Assert-SourceContains $tunnelManager 'com\.h2phone\.tunnel-daemon' `
+    'The app must contact the root TUN daemon through its dedicated Mach service.'
 Assert-SourceContains $proxyHelperMakefile '(?m)^TOOL_NAME\s*=\s*H2ProxyHelper\s*$' `
     'The privileged helper executable must retain its RootHide-compatible H2ProxyHelper runtime name.'
 Assert-SourceContains $proxyHelperMain '(?s)IsAuthorizedClient.*?identifier.*?@"H2PHONE".*?lastPathComponent.*?@"H2PHONE".*?@"H2PHONE\.app"' `

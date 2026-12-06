@@ -15,8 +15,13 @@ remove|deconfigure)
     launchctl bootout user/501/com.h2phone.agent >/dev/null 2>&1 || true
     launchctl unload /basebin/LaunchDaemons/com.h2phone.agent.plist >/dev/null 2>&1 || true
     launchctl unload /var/jb/Library/LaunchDaemons/com.h2phone.agent.plist >/dev/null 2>&1 || true
+    launchctl bootout system/com.h2phone.tunnel-daemon >/dev/null 2>&1 || true
+    launchctl bootout user/501/com.h2phone.tunnel-daemon >/dev/null 2>&1 || true
+    launchctl unload /basebin/LaunchDaemons/com.h2phone.tunnel-daemon.plist >/dev/null 2>&1 || true
+    launchctl unload /var/jb/Library/LaunchDaemons/com.h2phone.tunnel-daemon.plist >/dev/null 2>&1 || true
     rm -f /basebin/H2ProxyHelper /basebin/LaunchDaemons/com.h2phone.proxy-helper.plist
     rm -f /basebin/H2Agent /basebin/LaunchDaemons/com.h2phone.agent.plist
+    rm -f /basebin/H2TunnelDaemon /basebin/LaunchDaemons/com.h2phone.tunnel-daemon.plist
     ;;
 esac
 exit 0

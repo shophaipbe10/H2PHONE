@@ -26,7 +26,7 @@ Apps such as AIDA64 may read other APIs or cache results. Selecting an app does 
 
 Version 0.1.10 adds selected-app hooks for IDFA (only when ATT already exposes a nonzero identifier), GPS coordinates (Hanoi), Vietnamese locale/time zone, Viettel carrier fields, LTE radio technology, battery level/state, and selected CoreMotion vectors. Public IP, IMEI, and full web fingerprinting are not spoofed by these hooks.
 
-The Proxy tab now starts an on-device Packet Tunnel Provider backed by the pinned `tun2proxy` userspace TCP/IP engine. HTTP proxies use CONNECT with Basic/Digest authentication and SOCKS5 supports username/password. Virtual DNS is routed through the tunnel. The completed XPC/SystemConfiguration implementation and hidden CLI remain available as recovery code, but the visible workflow restores that legacy Wi-Fi proxy before starting TUN so the two paths cannot loop through each other.
+The Proxy tab is migrating from the completed Wi-Fi XPC helper to a jailbreak-native root TUN daemon. The current diagnostic stage only creates a Darwin `utun` interface, reports its name and privileges through XPC, and immediately closes it without changing routes or public IP. Full routing and authenticated proxy transport are intentionally deferred until this primitive is verified on RootHide and ordinary rootless devices. The completed XPC/SystemConfiguration implementation and hidden CLI remain recovery code.
 
 Version 0.1.11 added synthetic primary/secondary IMEI responses for the MobileGestalt API inside selected apps, plus experimental JavaScript language/time-zone/User-Agent and Canvas readout overrides in selected apps' `WKWebView` pages. Earlier v0.1 packages included the H2DEV diagnostic app; it is removed from the v0.3 source and package.
 

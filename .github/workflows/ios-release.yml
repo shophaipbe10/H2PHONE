@@ -18,32 +18,6 @@ jobs:
       - name: Install packaging tools
         run: brew install ldid xz
 
-      - name: Build pinned tun2proxy engine for iOS
-        run: |
-          clone_commit() {
-            repo="$1"
-            commit="$2"
-            destination="$3"
-            for attempt in 1 2 3; do
-              rm -rf "$destination"
-              mkdir -p "$destination"
-              git -C "$destination" init
-              git -C "$destination" remote add origin "$repo"
-              if GIT_TERMINAL_PROMPT=0 git -c credential.helper= -c http.version=HTTP/1.1 -C "$destination" fetch --depth 1 origin "$commit"; then
-                git -C "$destination" checkout --detach FETCH_HEAD
-                return 0
-              fi
-              echo "Fetch attempt $attempt failed for $repo" >&2
-              sleep $((attempt * 5))
-            done
-            return 1
-          }
-          clone_commit https://github.com/tun2proxy/tun2proxy.git 71ca63da61426ac5cda782ae5465fb7c146db0e4 "$RUNNER_TEMP/tun2proxy"
-          rustup target add aarch64-apple-ios
-          cargo build --manifest-path "$RUNNER_TEMP/tun2proxy/Cargo.toml" --release --target aarch64-apple-ios --no-default-features
-          mkdir -p Platforms/iOS/Device/Vendor/Tun2Proxy/lib
-          cp "$RUNNER_TEMP/tun2proxy/target/aarch64-apple-ios/release/libtun2proxy.a" Platforms/iOS/Device/Vendor/Tun2Proxy/lib/libtun2proxy.a
-
       - name: Install Theos toolchains
         run: |
           clone_recursive() {

@@ -85,13 +85,32 @@ launchctl unload /var/jb/Library/LaunchDaemons/com.h2phone.agent.plist >/dev/nul
 rm -f "$prefix/basebin/H2Agent" "$prefix/basebin/LaunchDaemons/com.h2phone.agent.plist"
 rm -f "$prefix/usr/libexec/H2Agent" "$prefix/Library/LaunchDaemons/com.h2phone.agent.plist"
 
-# Bản nâng cấp có thể thêm Packet Tunnel extension vào H2PHONE.app. Đăng ký lại
-# bundle để nesessionmanager nhìn thấy provider mới ngay sau khi cài gói.
-for cache_tool in /basebin/uicache /var/jb/usr/bin/uicache /usr/bin/uicache; do
-    if [ -x "$cache_tool" ]; then
-        log "register app extensions: $cache_tool -a"
-        "$cache_tool" -a >>"$LOG" 2>&1 || log "uicache failed: $?"
-        break
-    fi
-done
+# Tunnel daemon chẩn đoán utun. Bản này chưa thay đổi route.
+launchctl bootout system/com.h2phone.tunnel-daemon >/dev/null 2>&1 || true
+launchctl bootout user/501/com.h2phone.tunnel-daemon >/dev/null 2>&1 || true
+if [ "$prefix" = "/var/jb" ]; then
+    tunnel_daemon="$prefix/usr/libexec/H2TunnelDaemon"
+    tunnel_job="$prefix/Library/LaunchDaemons/com.h2phone.tunnel-daemon.plist"
+    tunnel_job_arg="$tunnel_job"
+    tunnel_domain="system"
+else
+    tunnel_daemon="$prefix/basebin/H2TunnelDaemon"
+    tunnel_job="$prefix/basebin/LaunchDaemons/com.h2phone.tunnel-daemon.plist"
+    tunnel_job_arg="/basebin/LaunchDaemons/com.h2phone.tunnel-daemon.plist"
+    tunnel_domain="user/501"
+    mkdir -p "$prefix/basebin/LaunchDaemons"
+    cp -f "$prefix/usr/libexec/H2TunnelDaemon" "$tunnel_daemon" || log "copy tunnel daemon failed"
+    cp -f "$prefix/usr/share/h2phone/com.h2phone.tunnel-daemon.roothide.plist" "$tunnel_job" || log "copy tunnel job failed"
+fi
+if [ -f "$tunnel_daemon" ] && [ -f "$tunnel_job" ]; then
+    chown root:wheel "$tunnel_daemon" "$tunnel_job" >/dev/null 2>&1 || true
+    chmod 4755 "$tunnel_daemon" >/dev/null 2>&1 || true
+    chmod 0644 "$tunnel_job" >/dev/null 2>&1 || true
+    launchctl enable "$tunnel_domain/com.h2phone.tunnel-daemon" >/dev/null 2>&1 || true
+    launchctl bootstrap "$tunnel_domain" "$tunnel_job_arg" >>"$LOG" 2>&1 || launchctl load -w "$tunnel_job_arg" >>"$LOG" 2>&1 || true
+    launchctl kickstart -k "$tunnel_domain/com.h2phone.tunnel-daemon" >>"$LOG" 2>&1 || true
+    log "tunnel daemon=$tunnel_daemon domain=$tunnel_domain"
+else
+    log "missing tunnel daemon=$tunnel_daemon job=$tunnel_job"
+fi
 exit 0
