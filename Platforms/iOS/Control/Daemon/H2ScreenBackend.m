@@ -16,6 +16,7 @@ typedef void *(*H2IOSurfaceGetBaseAddressFn)(H2IOSurfaceRef);
 typedef size_t (*H2IOSurfaceGetBytesPerRowFn)(H2IOSurfaceRef);
 typedef size_t (*H2IOSurfaceAlignPropertyFn)(CFStringRef, size_t);
 typedef void (*H2RenderDisplayFn)(mach_port_t, CFStringRef, void *, int32_t, int32_t);
+typedef UIImage *(*H2CreateScreenImageFn)(void);
 typedef void *H2HIDClientRef;
 typedef void *H2HIDEventRef;
 
@@ -33,6 +34,7 @@ static CFStringRef SurfacePixelFormatKey;
 static CFStringRef SurfaceAllocSizeKey;
 static CFStringRef SurfaceIsGlobalKey;
 static H2RenderDisplayFn RenderDisplay;
+static H2CreateScreenImageFn CreateScreenImage;
 static H2HIDClientRef (*HIDCreate)(CFAllocatorRef);
 static void (*HIDDispatch)(H2HIDClientRef, H2HIDEventRef);
 static H2HIDEventRef (*HIDDigitizer)(CFAllocatorRef, uint64_t, uint32_t, uint32_t, uint32_t, uint32_t,
@@ -95,6 +97,9 @@ static NSString *DisplayName(void) {
         SurfaceIsGlobalKey = SurfaceKey(surface, "kIOSurfaceIsGlobal");
         void *quartz = dlopen("/System/Library/Frameworks/QuartzCore.framework/QuartzCore", RTLD_NOW | RTLD_LOCAL);
         RenderDisplay = quartz ? dlsym(quartz, "CARenderServerRenderDisplay") : NULL;
+        void *uiKitCore = dlopen("/System/Library/PrivateFrameworks/UIKitCore.framework/UIKitCore", RTLD_NOW | RTLD_LOCAL);
+        CreateScreenImage = uiKitCore ? dlsym(uiKitCore, "_UICreateScreenUIImage") : NULL;
+        if (!CreateScreenImage) CreateScreenImage = dlsym(RTLD_DEFAULT, "_UICreateScreenUIImage");
         void *ioKit = dlopen("/System/Library/Frameworks/IOKit.framework/IOKit", RTLD_NOW | RTLD_LOCAL);
         HIDCreate = ioKit ? dlsym(ioKit, "IOHIDEventSystemClientCreate") : NULL;
         HIDDispatch = ioKit ? dlsym(ioKit, "IOHIDEventSystemClientDispatchEvent") : NULL;
@@ -110,9 +115,10 @@ static NSString *DisplayName(void) {
 }
 
 - (BOOL)canCapture {
-    return SurfaceCreate && SurfaceLock && SurfaceUnlock && SurfaceBase && SurfaceRowBytes && SurfaceAlign &&
+    BOOL renderServerAvailable = SurfaceCreate && SurfaceLock && SurfaceUnlock && SurfaceBase && SurfaceRowBytes && SurfaceAlign &&
         SurfaceWidthKey && SurfaceHeightKey && SurfaceBytesPerElementKey && SurfaceBytesPerRowKey &&
         SurfacePixelFormatKey && SurfaceAllocSizeKey && RenderDisplay && DisplayName().length;
+    return CreateScreenImage != NULL || renderServerAvailable;
 }
 
 - (NSDictionary<NSString *,id> *)capabilities {
@@ -124,6 +130,25 @@ static NSString *DisplayName(void) {
 
 - (NSData *)captureJPEGWithQuality:(CGFloat)quality error:(NSString **)error {
     if (![self canCapture]) { if (error) *error = @"Backend chụp màn hình không khả dụng."; return nil; }
+    if (CreateScreenImage) {
+        UIImage *screenImage = CreateScreenImage();
+        if (screenImage) {
+            NSData *jpeg = UIImageJPEGRepresentation(screenImage, MIN(1, MAX(0.2, quality)));
+            if (jpeg.length) {
+                CGImageRef cgImage = screenImage.CGImage;
+                NSLog(@"H2Control capture: UIKit screenshot ok (%zux%zu)",
+                    cgImage ? CGImageGetWidth(cgImage) : 0, cgImage ? CGImageGetHeight(cgImage) : 0);
+                return jpeg;
+            }
+            if (error) *error = @"UIKit chụp được ảnh nhưng không mã hóa được JPEG.";
+            return nil;
+        }
+        // Do not fall through to CARenderServerRenderDisplay on physical iOS:
+        // it terminates this RootHide daemon instead of returning an error.
+        NSLog(@"H2Control capture: _UICreateScreenUIImage returned nil");
+        if (error) *error = @"UIKit chưa lấy được ảnh màn hình; daemon vẫn hoạt động.";
+        return nil;
+    }
     CGRect bounds = UIScreen.mainScreen.nativeBounds;
     size_t width = (size_t)CGRectGetWidth(bounds), height = (size_t)CGRectGetHeight(bounds);
     if (!width || !height || width > 4096 || height > 4096) { if (error) *error = @"Kích thước màn hình không hợp lệ."; return nil; }
