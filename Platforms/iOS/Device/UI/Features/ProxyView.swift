@@ -32,23 +32,39 @@ struct ProxyView: View {
                 .disabled(tunnelConnected || applyingTunnel)
 
                 Section {
-                    Button(role: tunnelConnected ? .destructive : nil) {
-                        isInputFocused = false
-                        if tunnelConnected { stopTunnel() } else { startTunnel() }
-                    } label: {
-                        HStack(spacing: 9) {
-                            if applyingTunnel {
-                                ProgressView()
-                                    .controlSize(.small)
+                    HStack(spacing: 0) {
+                        Button(role: tunnelConnected ? .destructive : nil) {
+                            isInputFocused = false
+                            if tunnelConnected { stopTunnel() } else { startTunnel() }
+                        } label: {
+                            HStack(spacing: 9) {
+                                if applyingTunnel {
+                                    ProgressView()
+                                        .controlSize(.small)
+                                }
+                                Text(buttonTitle)
                             }
-                            Text(buttonTitle)
-                        }
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 11)
                             .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.borderless)
+                        .disabled(applyingTunnel || (!tunnelConnected && !isEndpointValid))
+
+                        Divider()
+
+                        Button(role: .destructive) {
+                            clearProxyFields()
+                        } label: {
+                            Label("Clear", systemImage: "trash")
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 11)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.borderless)
+                        .disabled(applyingTunnel || tunnelConnected || !hasStoredContent)
                     }
-                    .buttonStyle(.borderless)
-                    .disabled(applyingTunnel || (!tunnelConnected && !isEndpointValid))
+                    .frame(maxWidth: .infinity)
                     .listRowInsets(EdgeInsets())
                 } footer: {
                     VStack(alignment: .leading, spacing: 6) {
@@ -75,6 +91,10 @@ struct ProxyView: View {
 
     private var isEndpointValid: Bool {
         parsedEndpoint != nil
+    }
+
+    private var hasStoredContent: Bool {
+        !endpoint.isEmpty || !settings.username.isEmpty || !settings.password.isEmpty
     }
 
     private var buttonTitle: String {
@@ -171,6 +191,24 @@ struct ProxyView: View {
         }
 #else
         status = "Chỉ có thể khôi phục trên thiết bị jailbreak."
+#endif
+    }
+
+    private func clearProxyFields() {
+        guard !applyingTunnel, !tunnelConnected else { return }
+        isInputFocused = false
+        endpoint = ""
+        settings.host = ""
+        settings.port = ""
+        settings.username = ""
+        settings.password = ""
+        settings.enabled = false
+        status = nil
+#if THEOS
+        var failure: NSString?
+        if !H2ProxyConfigService.saveConfiguration(settings.propertyList, failureMessage: &failure) {
+            status = (failure as String?) ?? "Không thể xóa cấu hình proxy đã lưu."
+        }
 #endif
     }
 
