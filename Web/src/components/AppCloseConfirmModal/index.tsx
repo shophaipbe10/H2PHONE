@@ -32,7 +32,7 @@ export default function AppCloseConfirmModal({
                 <ExclamationCircleOutlined />
               </div>
               <h3 className="m-0 min-w-0 text-lg font-bold text-[var(--text-primary)]">
-                Xác nhận tắt H2
+                Xác nhận tắt H2PHONE
               </h3>
             </div>
             <button
@@ -81,7 +81,7 @@ export default function AppCloseConfirmModal({
               Đang có <strong className="text-red-600">{runningWorkflowCount} thiết bị</strong> chạy workflow.
             </p>
           )}
-          <p className="m-0">Tắt H2 sẽ dừng toàn bộ workflow đang chạy. Bạn vẫn muốn tắt?</p>
+          <p className="m-0">Tắt H2PHONE sẽ dừng toàn bộ workflow đang chạy. Bạn vẫn muốn tắt?</p>
         </section>
       </div>
     </Modal>

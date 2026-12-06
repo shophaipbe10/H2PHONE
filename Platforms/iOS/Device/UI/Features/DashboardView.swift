@@ -103,10 +103,10 @@ struct DashboardView: View {
                 ToolbarItem(placement: .principal) {
                     HStack(spacing: 7) {
                         H2BrandIcon().frame(width: 28, height: 28).clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                        Text("H2").font(.headline.bold())
+                        Text("H2PHONE").font(.headline.bold())
                     }
                     .accessibilityElement(children: .combine)
-                    .accessibilityLabel("H2")
+                    .accessibilityLabel("H2PHONE")
                 }
             }
         }

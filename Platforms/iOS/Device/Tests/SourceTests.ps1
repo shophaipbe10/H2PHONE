@@ -248,7 +248,7 @@ Assert-SourceContains $dashboardViews 'struct\s+DashboardView[\s\S]*?ScrollView\
     'The dashboard must remain vertically scrollable.'
 Assert-SourceContains $dashboardViews 'struct\s+H2BrandIcon:\s*View' `
     'The dashboard header must use the bundled cat app icon.'
-Assert-SourceContains $dashboardViews '(?s)ToolbarItem\s*\(placement:\s*\.principal\).*?HStack.*?H2BrandIcon\(\).*?Text\s*\(\s*"H2"\s*\)' `
+Assert-SourceContains $dashboardViews '(?s)ToolbarItem\s*\(placement:\s*\.principal\).*?HStack.*?H2BrandIcon\(\).*?Text\s*\(\s*"H2PHONE"\s*\)' `
     'The cat icon and H2 title must form a centered dashboard header.'
 Assert-SourceContains $dashboardViews '(?s)struct\s+ProfilesView.*?if\s+profile\.id\s*!=\s*store\.activeID.*?Button\s*\{\s*rollbackTarget\s*=\s*profile' `
     'Inactive profile cards must open rollback confirmation through their dedicated button.'
@@ -610,7 +610,7 @@ if ($targetAppViews -match 'navigationBarLeading.*?dismiss\(\)') {
 }
 Assert-SourceContains $dashboardViews '(?s)struct\s+DashboardView.*?NavigationStack\s*\{.*?ToolbarItem\s*\(placement:\s*\.principal\)' `
     'The dashboard must use a compact centered navigation header.'
-Assert-SourceContains $dashboardViews '(?s)ToolbarItem\s*\(placement:\s*\.principal\).*?H2BrandIcon\(\).*?frame\(width:\s*28,\s*height:\s*28\).*?Text\("H2"\)' `
+Assert-SourceContains $dashboardViews '(?s)ToolbarItem\s*\(placement:\s*\.principal\).*?H2BrandIcon\(\).*?frame\(width:\s*28,\s*height:\s*28\).*?Text\("H2PHONE"\)' `
     'The dashboard header must show the small cat icon beside H2.'
 if ($dashboardViews -match 'frame\(width:\s*76,\s*height:\s*76\)') {
     throw 'The dashboard scroll content must not repeat the large app logo.'

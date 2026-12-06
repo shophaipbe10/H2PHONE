@@ -28,7 +28,7 @@ public partial class Form1 : Form
             Path.Combine(AppContext.BaseDirectory, "meo.png")
         );
 
-        Text = "H2";
+        Text = "H2PHONE";
         WindowState = FormWindowState.Maximized;
         StartPosition = FormStartPosition.CenterScreen;
 
@@ -92,7 +92,7 @@ public partial class Form1 : Form
             Font = new Font("Segoe UI", 22, FontStyle.Bold),
             ForeColor = Color.FromArgb(35, 80, 219),
             Margin = new Padding(0, 0, 0, 12),
-            Text = "H2 PHONE"
+            Text = "H2PHONE"
         };
 
         _loadingStatusLabel.AutoSize = true;
@@ -279,7 +279,7 @@ public partial class Form1 : Form
                 _webView.NavigationCompleted -= HandleNavigationCompleted;
             }
 
-            Text = "H2";
+            Text = "H2PHONE";
             _loadingPanel.Visible = false;
         }
         catch (OperationCanceledException)
@@ -326,15 +326,14 @@ public partial class Form1 : Form
                     if (_webView.CoreWebView2 is null)
                     {
                         DialogResult result = MessageBox.Show(
-                            "Không kiểm tra được workflow đang chạy. Tắt H2 có thể dừng các workflow. Bạn vẫn muốn tắt?",
-                            "Xác nhận tắt H2",
+                            "Không kiểm tra được workflow đang chạy. Tắt H2PHONE có thể dừng các workflow. Bạn vẫn muốn tắt?",
+                            "Xác nhận tắt H2PHONE",
                             MessageBoxButtons.YesNo,
                             MessageBoxIcon.Warning
                         );
                         if (result == DialogResult.Yes)
                         {
-                            _closeConfirmed = true;
-                            BeginInvoke(Close);
+                            await CloseApplicationAsync();
                         }
                         return;
                     }
@@ -342,8 +341,7 @@ public partial class Form1 : Form
                     return;
                 }
 
-                _closeConfirmed = true;
-                BeginInvoke(Close);
+                await CloseApplicationAsync();
             }
             finally
             {
@@ -371,8 +369,7 @@ public partial class Form1 : Form
                 return;
             }
 
-            _closeConfirmed = true;
-            BeginInvoke(Close);
+            _ = CloseApplicationAsync();
         }
         catch (JsonException)
         {
@@ -396,6 +393,30 @@ public partial class Form1 : Form
         _serverService.Dispose();
         _shutdownCts.Dispose();
         _loadingLogo.Dispose();
+    }
+
+    private async Task CloseApplicationAsync()
+    {
+        if (_resourcesDisposed) return;
+        _resourcesDisposed = true;
+        _closeConfirmed = true;
+
+        Hide();
+        _shutdownCts.Cancel();
+
+        if (_webView.CoreWebView2 is not null)
+        {
+            _webView.CoreWebView2.WebMessageReceived -= HandleWebMessageReceived;
+        }
+
+        await Task.WhenAll(
+            Task.Run(_webService.Dispose),
+            Task.Run(_serverService.Dispose)
+        );
+
+        _shutdownCts.Dispose();
+        _loadingLogo.Dispose();
+        Close();
     }
 
 

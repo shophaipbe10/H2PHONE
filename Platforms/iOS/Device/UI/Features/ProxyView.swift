@@ -56,7 +56,11 @@ struct ProxyView: View {
                         Button(role: .destructive) {
                             clearProxyFields()
                         } label: {
-                            Label("Clear", systemImage: "trash")
+                            HStack(spacing: 6) {
+                                Image(systemName: "trash")
+                                Text("Clear")
+                            }
+                                .foregroundStyle(hasStoredContent ? Color.red : Color.secondary)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 11)
                                 .contentShape(Rectangle())

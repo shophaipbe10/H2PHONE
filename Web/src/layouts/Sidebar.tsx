@@ -135,10 +135,10 @@ export default function Sidebar({ collapsed, mobileOpen, onMobileClose }: Sideba
           isCollapsed ? 'justify-center !px-0' : 'gap-3',
         ].join(' ')}
       >
-        <Image preview={false} src={IMAGES.logo} alt="H2 PHONE" height={60} width={60} className=" shrink-0 rounded-xl object-cover " />
+        <Image preview={false} src={IMAGES.logo} alt="H2PHONE" height={60} width={60} className=" shrink-0 rounded-xl object-cover " />
         {!isCollapsed && (
           <div className="min-w-0">
-            <div className="truncate text-base font-bold text-[var(--text-primary)]">H2 PHONE</div>
+            <div className="truncate text-base font-bold text-[var(--text-primary)]">H2PHONE</div>
             <div className="truncate text-xs text-[var(--text-tertiary)]">Bảng điều khiển thiết bị</div>
           </div>
         )}

@@ -1,10 +1,10 @@
-# H2 PHONE — UI Design Instructions
+# H2PHONE — UI Design Instructions
 
 AI agents working in this repository must read and follow this file before changing UI code.
 
 ## Product identity
 
-- Product name: **H2 PHONE**.
+- Product name: **H2PHONE**.
 - The application is a device-management dashboard for ADB devices, workflow, proxy providers, Gmail providers, and Phone/OTP providers.
 - Preserve all existing business logic, API calls, payloads, Redux state, hooks, form field names, validation, and TypeScript types unless the user explicitly requests a logic change.
 
@@ -232,7 +232,7 @@ Do not use dark hard-coded colors such as `#020617`, `#0b1220`, `#111827`, `bg-s
 
 ## Sidebar and navigation
 
-- Brand text is **H2 PHONE**.
+- Brand text is **H2PHONE**.
 - Default menu text is dark slate, hover is primary blue, and selected text/icon is immediately white on a blue gradient.
 - Do not transition menu text/icon colors; this prevents a black/old-color flash during route changes.
 - Background, shadow, and transform transitions may remain subtle (approximately 150ms).

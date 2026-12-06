@@ -241,9 +241,9 @@ export default function DeviceMirrorControlCenter({
   const content = (
     <div className="max-h-[calc(100vh-32px)] w-[min(480px,calc(100vw-32px))] overflow-y-auto bg-white">
       <div className="flex items-center gap-3 rounded-t-xl border-b border-[#AAD6FF] bg-[#EAF5FF] px-4 py-3">
-        <img src={IMAGES.logo} alt="H2 PHONE" className="h-12 w-12 rounded-xl object-cover" />
+        <img src={IMAGES.logo} alt="H2PHONE" className="h-12 w-12 rounded-xl object-cover" />
         <div className="min-w-0 flex-1">
-          <div className="font-bold text-[var(--theme-primary)]">H2 PHONE</div>
+          <div className="font-bold text-[var(--theme-primary)]">H2PHONE</div>
           <div className="truncate text-xs text-[var(--text-tertiary)]">Trung tâm điều khiển thiết bị</div>
         </div>
         <Tooltip title={pinned ? 'Bỏ ghim' : 'Ghim trung tâm điều khiển'}>
@@ -325,7 +325,7 @@ export default function DeviceMirrorControlCenter({
           aria-label="Mở trung tâm điều khiển"
           className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl border-2 border-[#AAD6FF] bg-white shadow-[0_8px_20px_rgba(37,99,235,0.3)] transition hover:-translate-y-0.5 hover:border-blue-500"
         >
-          <img src={IMAGES.logo} alt="H2 PHONE" className="h-full w-full object-cover" />
+          <img src={IMAGES.logo} alt="H2PHONE" className="h-full w-full object-cover" />
         </button>
       </Popover>
 

@@ -378,7 +378,7 @@ public sealed class WebProcessService : IDisposable
                 entireProcessTree: true
             );
 
-            _webProcess.WaitForExit(3000);
+            _webProcess.WaitForExit(1000);
         }
         catch (Exception exception)
         {

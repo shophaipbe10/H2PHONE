@@ -234,19 +234,20 @@ public sealed class ServerProcessService : IDisposable
         try
         {
             // Server tự đóng các port proxy mà nó sở hữu; giữ ADB daemon dùng chung.
+            using CancellationTokenSource shutdownTimeout = new(TimeSpan.FromSeconds(1));
             using HttpResponseMessage response = _httpClient
-                .PostAsync($"{ServerUrl}/internal/shutdown", null)
+                .PostAsync($"{ServerUrl}/internal/shutdown", null, shutdownTimeout.Token)
                 .GetAwaiter().GetResult();
-            if (!_serverProcess.WaitForExit(5000))
-                _serverProcess.Kill(entireProcessTree: false);
-            _serverProcess.WaitForExit(3000);
+            if (!_serverProcess.WaitForExit(1000))
+                _serverProcess.Kill(entireProcessTree: true);
+            _serverProcess.WaitForExit(500);
         }
         catch (Exception exception)
         {
             Debug.WriteLine(
                 $"Không thể dừng Server: {exception.Message}"
             );
-            try { if (!_serverProcess.HasExited) _serverProcess.Kill(entireProcessTree: false); }
+            try { if (!_serverProcess.HasExited) _serverProcess.Kill(entireProcessTree: true); }
             catch (Exception) { }
         }
     }

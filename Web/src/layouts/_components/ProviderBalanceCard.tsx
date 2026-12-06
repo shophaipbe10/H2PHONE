@@ -55,7 +55,7 @@ export default function ProviderBalanceCard({ balances, loading, refreshing, pol
           <Image
             preview={false}
             src={IMAGES.logo}
-            alt="H2 PHONE"
+            alt="H2PHONE"
             width={38}
             height={38}
             className="!block shrink-0 rounded-xl border-2 border-white object-cover shadow-md ring-1 ring-blue-200"
