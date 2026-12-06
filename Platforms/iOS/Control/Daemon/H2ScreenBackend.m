@@ -1,5 +1,7 @@
 #import "H2ScreenBackend.h"
 #import <CoreGraphics/CoreGraphics.h>
+#import <CoreImage/CoreImage.h>
+#import <ImageIO/ImageIO.h>
 #import <QuartzCore/QuartzCore.h>
 #import <UIKit/UIKit.h>
 #import <dlfcn.h>
@@ -144,26 +146,37 @@ static NSString *DisplayName(void) {
     if (CreateScreenImage) {
         UIImage *screenImage = CreateScreenImage();
         if (screenImage) {
-            CGFloat scale = screenImage.scale > 0 ? screenImage.scale : UIScreen.mainScreen.scale;
-            CGSize size = screenImage.size;
-            if (size.width <= 0 || size.height <= 0) size = UIScreen.mainScreen.bounds.size;
-            UIGraphicsBeginImageContextWithOptions(size, YES, scale);
-            [screenImage drawInRect:(CGRect){ .origin = CGPointZero, .size = size }];
-            UIImage *bitmapImage = UIGraphicsGetImageFromCurrentImageContext();
-            UIGraphicsEndImageContext();
-            NSData *jpeg = bitmapImage
-                ? UIImageJPEGRepresentation(bitmapImage, MIN(1, MAX(0.2, quality)))
-                : nil;
+            CGImageRef cgImage = screenImage.CGImage;
+            CGImageRef renderedImage = NULL;
+            if (!cgImage && screenImage.CIImage) {
+                CIContext *context = [CIContext contextWithOptions:nil];
+                renderedImage = [context createCGImage:screenImage.CIImage fromRect:screenImage.CIImage.extent];
+                cgImage = renderedImage;
+            }
+            NSMutableData *jpeg = cgImage ? [NSMutableData data] : nil;
+            CGImageDestinationRef destination = jpeg ? CGImageDestinationCreateWithData(
+                (__bridge CFMutableDataRef)jpeg, CFSTR("public.jpeg"), 1, NULL) : NULL;
+            if (destination) {
+                NSDictionary *options = @{
+                    (__bridge NSString *)kCGImageDestinationLossyCompressionQuality:
+                        @(MIN(1, MAX(0.2, quality)))
+                };
+                CGImageDestinationAddImage(destination, cgImage, (__bridge CFDictionaryRef)options);
+                if (!CGImageDestinationFinalize(destination)) [jpeg setLength:0];
+                CFRelease(destination);
+            }
             if (jpeg.length) {
-                CGImageRef cgImage = bitmapImage.CGImage;
                 NSLog(@"H2Control capture: UIKit screenshot ok (%zux%zu)",
-                    cgImage ? CGImageGetWidth(cgImage) : 0, cgImage ? CGImageGetHeight(cgImage) : 0);
+                    CGImageGetWidth(cgImage), CGImageGetHeight(cgImage));
+                if (renderedImage) CGImageRelease(renderedImage);
                 return jpeg;
             }
             NSString *detail = [NSString stringWithFormat:
-                @"UIKit có ảnh nhưng không tạo được bitmap/JPEG (size=%.0fx%.0f scale=%.1f cg=%@ ci=%@).",
-                size.width, size.height, scale, screenImage.CGImage ? @"yes" : @"no",
+                @"UIKit có ảnh nhưng ImageIO không mã hóa được JPEG (size=%.0fx%.0f scale=%.1f cg=%@ ci=%@).",
+                screenImage.size.width, screenImage.size.height, screenImage.scale,
+                screenImage.CGImage ? @"yes" : @"no",
                 screenImage.CIImage ? @"yes" : @"no"];
+            if (renderedImage) CGImageRelease(renderedImage);
             NSLog(@"H2Control capture: %@", detail);
             if (error) *error = detail;
             return nil;
