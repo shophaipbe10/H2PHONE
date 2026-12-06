@@ -133,14 +133,28 @@ static NSString *DisplayName(void) {
     if (CreateScreenImage) {
         UIImage *screenImage = CreateScreenImage();
         if (screenImage) {
-            NSData *jpeg = UIImageJPEGRepresentation(screenImage, MIN(1, MAX(0.2, quality)));
+            CGFloat scale = screenImage.scale > 0 ? screenImage.scale : UIScreen.mainScreen.scale;
+            CGSize size = screenImage.size;
+            if (size.width <= 0 || size.height <= 0) size = UIScreen.mainScreen.bounds.size;
+            UIGraphicsBeginImageContextWithOptions(size, YES, scale);
+            [screenImage drawInRect:(CGRect){ .origin = CGPointZero, .size = size }];
+            UIImage *bitmapImage = UIGraphicsGetImageFromCurrentImageContext();
+            UIGraphicsEndImageContext();
+            NSData *jpeg = bitmapImage
+                ? UIImageJPEGRepresentation(bitmapImage, MIN(1, MAX(0.2, quality)))
+                : nil;
             if (jpeg.length) {
-                CGImageRef cgImage = screenImage.CGImage;
+                CGImageRef cgImage = bitmapImage.CGImage;
                 NSLog(@"H2Control capture: UIKit screenshot ok (%zux%zu)",
                     cgImage ? CGImageGetWidth(cgImage) : 0, cgImage ? CGImageGetHeight(cgImage) : 0);
                 return jpeg;
             }
-            if (error) *error = @"UIKit chụp được ảnh nhưng không mã hóa được JPEG.";
+            NSString *detail = [NSString stringWithFormat:
+                @"UIKit có ảnh nhưng không tạo được bitmap/JPEG (size=%.0fx%.0f scale=%.1f cg=%@ ci=%@).",
+                size.width, size.height, scale, screenImage.CGImage ? @"yes" : @"no",
+                screenImage.CIImage ? @"yes" : @"no"];
+            NSLog(@"H2Control capture: %@", detail);
+            if (error) *error = detail;
             return nil;
         }
         // Do not fall through to CARenderServerRenderDisplay on physical iOS:
