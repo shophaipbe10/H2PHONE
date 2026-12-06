@@ -1,0 +1,26 @@
+#!/bin/sh
+PATH="$PATH:/usr/bin:/usr/sbin:/bin:/sbin:/var/jb/usr/bin:/basebin"
+export PATH
+prefix=""
+if command -v jbroot >/dev/null 2>&1; then prefix="$(jbroot)"; fi
+if [ -z "$prefix" ]; then
+    for d in /private/var/containers/Bundle/Application/.jbroot-*; do
+        if [ -f "$d/usr/libexec/H2ControlDaemon" ]; then prefix="$d"; break; fi
+    done
+fi
+if [ -n "$prefix" ]; then
+    mkdir -p "$prefix/basebin/LaunchDaemons"
+    cp -f "$prefix/usr/libexec/H2ControlDaemon" "$prefix/basebin/H2ControlDaemon"
+    cp -f "$prefix/usr/share/h2control/com.h2phone.control.roothide.plist" "$prefix/basebin/LaunchDaemons/com.h2phone.control.plist"
+    chmod 0755 "$prefix/basebin/H2ControlDaemon"
+    chmod 0644 "$prefix/basebin/LaunchDaemons/com.h2phone.control.plist"
+    launchctl bootout user/501/com.h2phone.control >/dev/null 2>&1 || true
+    launchctl bootstrap user/501 /basebin/LaunchDaemons/com.h2phone.control.plist >/dev/null 2>&1 || true
+    launchctl kickstart -k user/501/com.h2phone.control >/dev/null 2>&1 || true
+else
+    chmod 0755 /var/jb/usr/libexec/H2ControlDaemon >/dev/null 2>&1 || true
+    launchctl bootout system/com.h2phone.control >/dev/null 2>&1 || true
+    launchctl bootstrap system /var/jb/Library/LaunchDaemons/com.h2phone.control.plist >/dev/null 2>&1 || true
+    launchctl kickstart -k system/com.h2phone.control >/dev/null 2>&1 || true
+fi
+exit 0

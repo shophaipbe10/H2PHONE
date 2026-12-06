@@ -1,0 +1,158 @@
+#import "H2ScreenBackend.h"
+#import <CoreGraphics/CoreGraphics.h>
+#import <QuartzCore/QuartzCore.h>
+#import <UIKit/UIKit.h>
+#import <dlfcn.h>
+#import <mach/mach_time.h>
+#import <math.h>
+#import <objc/message.h>
+#import <unistd.h>
+
+typedef CFTypeRef H2IOSurfaceRef;
+typedef H2IOSurfaceRef (*H2IOSurfaceCreateFn)(CFDictionaryRef);
+typedef int32_t (*H2IOSurfaceLockFn)(H2IOSurfaceRef, uint32_t, uint32_t *);
+typedef int32_t (*H2IOSurfaceUnlockFn)(H2IOSurfaceRef, uint32_t, uint32_t *);
+typedef void *(*H2IOSurfaceGetBaseAddressFn)(H2IOSurfaceRef);
+typedef size_t (*H2IOSurfaceGetBytesPerRowFn)(H2IOSurfaceRef);
+typedef void (*H2RenderDisplayFn)(mach_port_t, CFStringRef, void *, int32_t, int32_t);
+typedef void *H2HIDClientRef;
+typedef void *H2HIDEventRef;
+
+static H2IOSurfaceCreateFn SurfaceCreate;
+static H2IOSurfaceLockFn SurfaceLock;
+static H2IOSurfaceUnlockFn SurfaceUnlock;
+static H2IOSurfaceGetBaseAddressFn SurfaceBase;
+static H2IOSurfaceGetBytesPerRowFn SurfaceRowBytes;
+static H2RenderDisplayFn RenderDisplay;
+static H2HIDClientRef (*HIDCreate)(CFAllocatorRef);
+static void (*HIDDispatch)(H2HIDClientRef, H2HIDEventRef);
+static H2HIDEventRef (*HIDDigitizer)(CFAllocatorRef, uint64_t, uint32_t, uint32_t, uint32_t, uint32_t,
+                                    uint32_t, double, double, double, double, double, Boolean, Boolean, uint32_t);
+static H2HIDEventRef (*HIDFinger)(CFAllocatorRef, uint64_t, uint32_t, uint32_t, uint32_t,
+                                 double, double, double, double, double, Boolean, Boolean, uint32_t);
+static void (*HIDAppend)(H2HIDEventRef, H2HIDEventRef, uint32_t);
+static void (*HIDSetInteger)(H2HIDEventRef, uint32_t, int64_t);
+static void (*HIDSetSender)(H2HIDEventRef, uint64_t);
+
+static const uint32_t DigitizerTouch = 2u;
+static const uint32_t DigitizerPosition = 4u;
+static const uint32_t DigitizerIdentity = 32u;
+static const uint32_t DisplayIntegratedField = (11u << 16) | 25u;
+static const uint64_t SenderID = 0x8000000817319372ULL;
+
+static NSString *DisplayName(void) {
+    Class displayClass = NSClassFromString(@"CADisplay");
+    SEL mainSelector = NSSelectorFromString(@"mainDisplay");
+    id display = [displayClass respondsToSelector:mainSelector]
+        ? ((id (*)(id, SEL))objc_msgSend)(displayClass, mainSelector) : nil;
+    SEL nameSelector = NSSelectorFromString(@"name");
+    id name = display && [display respondsToSelector:nameSelector]
+        ? ((id (*)(id, SEL))objc_msgSend)(display, nameSelector) : nil;
+    return [name isKindOfClass:NSString.class] ? name : nil;
+}
+
+@interface H2ScreenBackend () { H2HIDClientRef _hidClient; }
+@end
+
+@implementation H2ScreenBackend
+
++ (instancetype)shared {
+    static H2ScreenBackend *backend;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ backend = [[self alloc] init]; });
+    return backend;
+}
+
+- (instancetype)init {
+    if ((self = [super init])) {
+        void *surface = dlopen("/System/Library/Frameworks/IOSurface.framework/IOSurface", RTLD_NOW | RTLD_LOCAL);
+        SurfaceCreate = surface ? dlsym(surface, "IOSurfaceCreate") : NULL;
+        SurfaceLock = surface ? dlsym(surface, "IOSurfaceLock") : NULL;
+        SurfaceUnlock = surface ? dlsym(surface, "IOSurfaceUnlock") : NULL;
+        SurfaceBase = surface ? dlsym(surface, "IOSurfaceGetBaseAddress") : NULL;
+        SurfaceRowBytes = surface ? dlsym(surface, "IOSurfaceGetBytesPerRow") : NULL;
+        void *quartz = dlopen("/System/Library/Frameworks/QuartzCore.framework/QuartzCore", RTLD_NOW | RTLD_LOCAL);
+        RenderDisplay = quartz ? dlsym(quartz, "CARenderServerRenderDisplay") : NULL;
+        void *ioKit = dlopen("/System/Library/Frameworks/IOKit.framework/IOKit", RTLD_NOW | RTLD_LOCAL);
+        HIDCreate = ioKit ? dlsym(ioKit, "IOHIDEventSystemClientCreate") : NULL;
+        HIDDispatch = ioKit ? dlsym(ioKit, "IOHIDEventSystemClientDispatchEvent") : NULL;
+        HIDDigitizer = ioKit ? dlsym(ioKit, "IOHIDEventCreateDigitizerEvent") : NULL;
+        HIDFinger = ioKit ? dlsym(ioKit, "IOHIDEventCreateDigitizerFingerEvent") : NULL;
+        HIDAppend = ioKit ? dlsym(ioKit, "IOHIDEventAppendEvent") : NULL;
+        HIDSetInteger = ioKit ? dlsym(ioKit, "IOHIDEventSetIntegerValue") : NULL;
+        HIDSetSender = ioKit ? dlsym(ioKit, "IOHIDEventSetSenderID") : NULL;
+        if (HIDCreate && HIDDispatch && HIDDigitizer && HIDFinger && HIDAppend && HIDSetInteger && HIDSetSender)
+            _hidClient = HIDCreate(kCFAllocatorDefault);
+    }
+    return self;
+}
+
+- (BOOL)canCapture {
+    return SurfaceCreate && SurfaceLock && SurfaceUnlock && SurfaceBase && SurfaceRowBytes && RenderDisplay && DisplayName().length;
+}
+
+- (NSDictionary<NSString *,id> *)capabilities {
+    BOOL capture = [self canCapture];
+    BOOL input = _hidClient != NULL;
+    return @{ @"capture": @(capture), @"tap": @(input), @"swipe": @(input),
+              @"transport": @"jpeg-http", @"port": @29482 };
+}
+
+- (NSData *)captureJPEGWithQuality:(CGFloat)quality error:(NSString **)error {
+    if (![self canCapture]) { if (error) *error = @"Backend chụp màn hình không khả dụng."; return nil; }
+    CGRect bounds = UIScreen.mainScreen.nativeBounds;
+    size_t width = (size_t)CGRectGetWidth(bounds), height = (size_t)CGRectGetHeight(bounds);
+    if (!width || !height || width > 4096 || height > 4096) { if (error) *error = @"Kích thước màn hình không hợp lệ."; return nil; }
+    size_t rowBytes = ((width * 4 + 63) / 64) * 64;
+    NSDictionary *properties = @{ @"IOSurfaceWidth": @(width), @"IOSurfaceHeight": @(height),
+        @"IOSurfaceBytesPerElement": @4, @"IOSurfaceBytesPerRow": @(rowBytes),
+        @"IOSurfacePixelFormat": @(0x42475241), @"IOSurfaceAllocSize": @(rowBytes * height) };
+    H2IOSurfaceRef surface = SurfaceCreate((__bridge CFDictionaryRef)properties);
+    if (!surface) { if (error) *error = @"Không tạo được IOSurface."; return nil; }
+    RenderDisplay(0, (__bridge CFStringRef)DisplayName(), (void *)surface, 0, 0);
+    SurfaceLock(surface, 1, NULL);
+    void *bytes = SurfaceBase(surface);
+    size_t stride = SurfaceRowBytes(surface);
+    CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
+    CGContextRef context = bytes ? CGBitmapContextCreate(bytes, width, height, 8, stride, colorSpace,
+        kCGBitmapByteOrder32Little | kCGImageAlphaPremultipliedFirst) : NULL;
+    CGImageRef image = context ? CGBitmapContextCreateImage(context) : NULL;
+    NSData *jpeg = image ? UIImageJPEGRepresentation([UIImage imageWithCGImage:image], MIN(1, MAX(0.2, quality))) : nil;
+    if (image) CGImageRelease(image);
+    if (context) CGContextRelease(context);
+    CGColorSpaceRelease(colorSpace);
+    SurfaceUnlock(surface, 1, NULL);
+    CFRelease(surface);
+    if (!jpeg && error) *error = @"Không mã hóa được ảnh JPEG.";
+    return jpeg;
+}
+
+- (void)digitizerX:(double)x y:(double)y touching:(BOOL)touch mask:(uint32_t)mask {
+    uint64_t timestamp = mach_absolute_time();
+    H2HIDEventRef hand = HIDDigitizer(kCFAllocatorDefault, timestamp, 1, 0, 0, mask, 0, x, y, 0, 0, 0, touch, touch, 0);
+    if (!hand) return;
+    HIDSetInteger(hand, DisplayIntegratedField, 1);
+    H2HIDEventRef finger = HIDFinger(kCFAllocatorDefault, timestamp, 1, 2, mask, x, y, 0, 0, 0, touch, touch, 0);
+    if (finger) { HIDSetInteger(finger, DisplayIntegratedField, 1); HIDAppend(hand, finger, 0); CFRelease(finger); }
+    HIDSetSender(hand, SenderID); HIDDispatch(_hidClient, hand); CFRelease(hand);
+}
+
+- (BOOL)tapAtX:(double)x y:(double)y {
+    if (!_hidClient || !isfinite(x) || !isfinite(y) || x < 0 || x > 1 || y < 0 || y > 1) return NO;
+    [self digitizerX:x y:y touching:YES mask:DigitizerTouch | DigitizerIdentity];
+    usleep(40000);
+    [self digitizerX:x y:y touching:NO mask:DigitizerTouch | DigitizerIdentity];
+    return YES;
+}
+
+- (BOOL)swipeFromX:(double)sx y:(double)sy toX:(double)ex y:(double)ey duration:(double)duration {
+    if (!_hidClient || sx < 0 || sx > 1 || sy < 0 || sy > 1 || ex < 0 || ex > 1 || ey < 0 || ey > 1) return NO;
+    duration = MAX(0.05, MIN(2, duration)); int steps = MAX(2, MIN(60, (int)(duration * 60)));
+    [self digitizerX:sx y:sy touching:YES mask:DigitizerTouch | DigitizerIdentity];
+    for (int i = 1; i < steps; i++) { double p = (double)i / steps; [self digitizerX:sx + (ex-sx)*p y:sy + (ey-sy)*p touching:YES mask:DigitizerPosition]; usleep((useconds_t)(duration * 1000000 / steps)); }
+    [self digitizerX:ex y:ey touching:NO mask:DigitizerTouch | DigitizerIdentity];
+    return YES;
+}
+
+- (void)dealloc { if (_hidClient) CFRelease((CFTypeRef)_hidClient); }
+@end

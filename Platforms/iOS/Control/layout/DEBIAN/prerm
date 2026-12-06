@@ -1,0 +1,9 @@
+#!/bin/sh
+case "$1" in
+remove|deconfigure)
+    launchctl bootout system/com.h2phone.control >/dev/null 2>&1 || true
+    launchctl bootout user/501/com.h2phone.control >/dev/null 2>&1 || true
+    rm -f /basebin/H2ControlDaemon /basebin/LaunchDaemons/com.h2phone.control.plist
+    ;;
+esac
+exit 0
