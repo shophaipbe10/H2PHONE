@@ -21,6 +21,7 @@ static NSString *H2ProxyAddress = nil;
 static NSString *H2ProxyGateway = nil;
 static NSString *H2ProxyInterface = nil;
 static NSString *H2RouteExecutable = nil;
+static NSString *H2IfconfigExecutable = nil;
 static BOOL H2EngineRunning = NO;
 static dispatch_queue_t H2TunnelQueue;
 extern char **environ;
@@ -100,10 +101,39 @@ static NSString *H2FindExecutable(NSArray<NSString *> *candidates) {
     return nil;
 }
 
+static NSString *H2RootHidePrefix(void) {
+    char selfPath[1024] = {0};
+    if (proc_pidpath(getpid(), selfPath, sizeof(selfPath)) <= 0) return nil;
+    NSString *path = @(selfPath);
+    NSRange marker = [path rangeOfString:@"/.jbroot-"];
+    if (marker.location == NSNotFound) return nil;
+    NSRange suffix = [[path substringFromIndex:NSMaxRange(marker)] rangeOfString:@"/"];
+    if (suffix.location == NSNotFound) return nil;
+    return [path substringToIndex:NSMaxRange(marker) + suffix.location];
+}
+
+static NSArray<NSString *> *H2ToolCandidates(NSString *name) {
+    NSMutableArray<NSString *> *paths = [NSMutableArray arrayWithArray:@[
+        [@"/sbin" stringByAppendingPathComponent:name],
+        [@"/usr/sbin" stringByAppendingPathComponent:name],
+        [@"/usr/bin" stringByAppendingPathComponent:name],
+        [@"/var/jb/usr/sbin" stringByAppendingPathComponent:name],
+        [@"/var/jb/usr/bin" stringByAppendingPathComponent:name],
+        [@"/basebin" stringByAppendingPathComponent:name]
+    ]];
+    NSString *prefix = H2RootHidePrefix();
+    if (prefix.length) {
+        for (NSString *directory in @[@"sbin", @"usr/sbin", @"usr/bin", @"basebin"])
+            [paths addObject:[[prefix stringByAppendingPathComponent:directory] stringByAppendingPathComponent:name]];
+    }
+    return paths;
+}
+
 static BOOL H2RouteForAddress(NSString *address, NSString **gateway, NSString **interface, NSString **errorMessage) {
-    NSString *route = H2FindExecutable(@[@"/sbin/route", @"/usr/sbin/route", @"/var/jb/usr/sbin/route", @"/basebin/route"]);
+    NSArray<NSString *> *candidates = H2ToolCandidates(@"route");
+    NSString *route = H2FindExecutable(candidates);
     if (!route.length) {
-        if (errorMessage) *errorMessage = @"Không tìm thấy lệnh route tại /sbin, /usr/sbin, /var/jb/usr/sbin hoặc /basebin.";
+        if (errorMessage) *errorMessage = [NSString stringWithFormat:@"Không tìm thấy lệnh route. Đã thử: %@", [candidates componentsJoinedByString:@", "]];
         return NO;
     }
     H2RouteExecutable = route;
@@ -180,6 +210,12 @@ static void H2CleanupRoutes(void) {
         if (port.integerValue < 1 || port.integerValue > 65535) { reply(NO, @"Port proxy không hợp lệ."); return; }
         NSString *gateway = nil; NSString *upstreamInterface = nil; NSString *error = nil;
         if (!H2RouteForAddress(host, &gateway, &upstreamInterface, &error)) { reply(NO, error); return; }
+        NSArray<NSString *> *ifconfigCandidates = H2ToolCandidates(@"ifconfig");
+        H2IfconfigExecutable = H2FindExecutable(ifconfigCandidates);
+        if (!H2IfconfigExecutable.length) {
+            reply(NO, [NSString stringWithFormat:@"Không tìm thấy lệnh ifconfig. Đã thử: %@", [ifconfigCandidates componentsJoinedByString:@", "]]);
+            return;
+        }
         int fd = -1; NSString *interface = nil;
         if (!H2CreateUTUN(&fd, &interface, &error)) { reply(NO, error); return; }
         H2TunnelFD = fd; H2TunnelInterface = interface; H2ProxyAddress = host; H2ProxyGateway = gateway; H2ProxyInterface = gateway.length ? nil : upstreamInterface;
@@ -187,7 +223,7 @@ static void H2CleanupRoutes(void) {
         NSArray<NSString *> *bypassArguments = gateway.length
             ? @[route, @"add", @"-host", host, gateway]
             : @[route, @"add", @"-host", host, @"-interface", upstreamInterface];
-        if (!H2Run(@[@"/sbin/ifconfig", interface, @"10.8.0.2", @"10.8.0.1", @"netmask", @"255.255.255.255", @"mtu", @"1500", @"up"], &error) ||
+        if (!H2Run(@[H2IfconfigExecutable, interface, @"10.8.0.2", @"10.8.0.1", @"netmask", @"255.255.255.255", @"mtu", @"1500", @"up"], &error) ||
             !H2Run(bypassArguments, &error) ||
             !H2Run(@[route, @"add", @"-net", @"0.0.0.0/1", @"-interface", interface], &error) ||
             !H2Run(@[route, @"add", @"-net", @"128.0.0.0/1", @"-interface", interface], &error)) {
