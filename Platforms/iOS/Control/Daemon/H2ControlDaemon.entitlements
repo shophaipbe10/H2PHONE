@@ -17,6 +17,7 @@
 <array>
     <string>IOSurfaceRootUserClient</string>
     <string>IOSurfaceAcceleratorClient</string>
+    <string>AppleJPEGDriverUserClient</string>
     <string>IOHIDLibUserClient</string>
     <string>IOHIDEventServiceFastPathUserClient</string>
 </array>
