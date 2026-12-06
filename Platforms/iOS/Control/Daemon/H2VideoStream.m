@@ -10,9 +10,15 @@
 
 extern char **environ;
 
-static BOOL H2SendAll(int fd, const void *bytes, size_t length) {
+static BOOL H2WriteAll(int fd, const void *bytes, size_t length) {
     const uint8_t *cursor = bytes;
     while (length) { ssize_t sent = send(fd, cursor, length, 0); if (sent <= 0) return NO; cursor += sent; length -= (size_t)sent; }
+    return YES;
+}
+
+static BOOL H2ReadAll(int fd, void *bytes, size_t length) {
+    uint8_t *cursor = bytes;
+    while (length) { ssize_t count = read(fd, cursor, length); if (count <= 0) return NO; cursor += count; length -= (size_t)count; }
     return YES;
 }
 
@@ -21,39 +27,24 @@ static BOOL H2SendBinary(int fd, NSData *payload) {
     if (count < 126) { header[1] = (uint8_t)count; headerLength = 2; }
     else if (count <= UINT16_MAX) { header[1] = 126; header[2] = count >> 8; header[3] = count; headerLength = 4; }
     else { header[1] = 127; uint64_t value = CFSwapInt64HostToBig((uint64_t)count); memcpy(header + 2, &value, 8); headerLength = 10; }
-    return H2SendAll(fd, header, headerLength) && H2SendAll(fd, payload.bytes, payload.length);
+    return H2WriteAll(fd, header, headerLength) && H2WriteAll(fd, payload.bytes, payload.length);
 }
 
-static NSString *H2Sibling(NSString *name) {
+static NSString *H2WorkerPath(void) {
     uint32_t size = 0; _NSGetExecutablePath(NULL, &size); NSMutableData *buffer = [NSMutableData dataWithLength:size + 1];
     if (_NSGetExecutablePath(buffer.mutableBytes, &size) == 0) {
-        NSString *path = [[[NSString stringWithUTF8String:buffer.bytes] stringByDeletingLastPathComponent] stringByAppendingPathComponent:name];
+        NSString *path = [[[NSString stringWithUTF8String:buffer.bytes] stringByDeletingLastPathComponent] stringByAppendingPathComponent:@"H2VideoWorker"];
         if ([NSFileManager.defaultManager isExecutableFileAtPath:path]) return path;
     }
     for (NSString *directory in @[@"/basebin", @"/var/jb/usr/libexec", @"/usr/libexec"]) {
-        NSString *path = [directory stringByAppendingPathComponent:name]; if ([NSFileManager.defaultManager isExecutableFileAtPath:path]) return path;
+        NSString *path = [directory stringByAppendingPathComponent:@"H2VideoWorker"];
+        if ([NSFileManager.defaultManager isExecutableFileAtPath:path]) return path;
     }
     return nil;
 }
 
-@interface H2VideoStream () { NSLock *_lock; pid_t _pid; NSString *_framePath; }
-@end
-
 @implementation H2VideoStream
 + (instancetype)shared { static H2VideoStream *value; static dispatch_once_t once; dispatch_once(&once, ^{ value = [self new]; }); return value; }
-- (instancetype)init { if ((self = [super init])) { _lock = [NSLock new]; _framePath = [NSTemporaryDirectory() stringByAppendingPathComponent:@"h2control-video.frame"]; } return self; }
-
-- (BOOL)ensureWorker:(NSString **)error {
-    [_lock lock]; int status = 0; BOOL running = _pid > 0 && waitpid(_pid, &status, WNOHANG) == 0;
-    if (!running) {
-        _pid = 0; [NSFileManager.defaultManager removeItemAtPath:_framePath error:nil]; NSString *worker = H2Sibling(@"H2VideoWorker");
-        if (!worker) { [_lock unlock]; if (error) *error = @"Không tìm thấy H2VideoWorker."; return NO; }
-        const char *argv[] = { worker.fileSystemRepresentation, _framePath.fileSystemRepresentation, "24", "2500000", NULL };
-        int result = posix_spawn(&_pid, argv[0], NULL, NULL, (char *const *)argv, environ);
-        if (result) { _pid = 0; [_lock unlock]; if (error) *error = [NSString stringWithFormat:@"Không chạy được H2VideoWorker (errno %d).", result]; return NO; }
-    }
-    [_lock unlock]; return YES;
-}
 
 - (BOOL)serveWebSocket:(int)client requestHeaders:(NSString *)headers error:(NSString **)error {
     NSRegularExpression *regex = [NSRegularExpression regularExpressionWithPattern:@"(?im)^Sec-WebSocket-Key:\\s*([^\\r\\n]+)" options:0 error:nil];
@@ -65,36 +56,28 @@ static NSString *H2Sibling(NSString *name) {
     NSString *accept = [[NSData dataWithBytes:digest length:sizeof(digest)] base64EncodedStringWithOptions:0];
     NSString *reply = [NSString stringWithFormat:@"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: %@\r\n\r\n", accept];
     NSData *replyData = [reply dataUsingEncoding:NSUTF8StringEncoding];
-    if (!H2SendAll(client, replyData.bytes, replyData.length) || ![self ensureWorker:error]) return NO;
+    if (!H2WriteAll(client, replyData.bytes, replyData.length)) return NO;
 
-    uint64_t lastSequence = 0;
-    NSUInteger idleFrames = 0;
-    useconds_t pollInterval = 5000; // Start with 5ms (200fps capable)
+    NSString *worker = H2WorkerPath();
+    if (!worker) { if (error) *error = @"Không tìm thấy H2VideoWorker."; return NO; }
+    int framePipe[2];
+    if (pipe(framePipe) != 0) { if (error) *error = @"Không tạo được video pipe."; return NO; }
+    posix_spawn_file_actions_t actions; posix_spawn_file_actions_init(&actions);
+    posix_spawn_file_actions_adddup2(&actions, framePipe[1], STDOUT_FILENO);
+    posix_spawn_file_actions_addclose(&actions, framePipe[0]);
+    posix_spawn_file_actions_addclose(&actions, framePipe[1]);
+    const char *argv[] = { worker.fileSystemRepresentation, "30", "2200000", NULL };
+    pid_t pid = 0; int result = posix_spawn(&pid, argv[0], &actions, NULL, (char *const *)argv, environ);
+    posix_spawn_file_actions_destroy(&actions); close(framePipe[1]);
+    if (result != 0) { close(framePipe[0]); if (error) *error = [NSString stringWithFormat:@"Không chạy được H2VideoWorker (errno %d).", result]; return NO; }
 
     while (YES) {
-        @autoreleasepool {
-            NSData *frame = [NSData dataWithContentsOfFile:_framePath options:NSDataReadingMappedIfSafe error:nil];
-            if (frame.length >= sizeof(H2VideoFrameHeader)) {
-                H2VideoFrameHeader header; [frame getBytes:&header length:sizeof(header)];
-                NSUInteger expected = sizeof(header) + header.configurationLength + header.payloadLength;
-                if (header.magic == H2VideoFrameMagic && expected == frame.length && header.sequence != lastSequence) {
-                    lastSequence = header.sequence;
-                    if (!H2SendBinary(client, frame)) break;
-
-                    // Frame sent successfully - speed up polling for next frame
-                    idleFrames = 0;
-                    pollInterval = 5000; // Reset to 5ms for low latency
-                } else {
-                    // No new frame - adaptive backoff to reduce CPU usage
-                    idleFrames++;
-                    if (idleFrames > 3 && pollInterval < 16000) pollInterval = 10000; // After 3 misses, go to ~10ms
-                    else if (idleFrames > 10 && pollInterval < 20000) pollInterval = 16000; // After 10 misses, go to ~16ms
-                }
-            }
-        }
-        usleep(pollInterval);
+        uint32_t length = 0;
+        if (!H2ReadAll(framePipe[0], &length, sizeof(length)) || length < sizeof(H2VideoFrameHeader) || length > 8 * 1024 * 1024) break;
+        NSMutableData *frame = [NSMutableData dataWithLength:length];
+        if (!H2ReadAll(framePipe[0], frame.mutableBytes, length) || !H2SendBinary(client, frame)) break;
     }
+    close(framePipe[0]); kill(pid, SIGTERM); waitpid(pid, NULL, 0);
     return YES;
 }
-- (void)dealloc { if (_pid > 0) kill(_pid, SIGTERM); }
 @end

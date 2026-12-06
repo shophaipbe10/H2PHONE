@@ -10,7 +10,7 @@ OBJC_EXTERN UIImage *_UICreateScreenUIImage(void) NS_RETURNS_RETAINED;
 
 @interface H2VideoEncoder () {
 @public
-    NSString *_path;
+    int _outputDescriptor;
     NSInteger _fps, _bitrate;
     uint32_t _width, _height;
     VTCompressionSessionRef _session;
@@ -53,12 +53,17 @@ static void H2EncodedFrame(void *refcon, void *source, OSStatus status,
     NSMutableData *frame = [NSMutableData dataWithBytes:&header length:sizeof(header)];
     if (configuration.length) [frame appendData:configuration];
     [frame appendData:payload];
-    if (![frame writeToFile:self->_path atomically:YES]) self->_callbackFailed = YES;
+    uint32_t packetLength = (uint32_t)frame.length;
+    const uint8_t *lengthBytes = (const uint8_t *)&packetLength;
+    size_t remaining = sizeof(packetLength);
+    while (remaining) { ssize_t written = write(self->_outputDescriptor, lengthBytes, remaining); if (written <= 0) { self->_callbackFailed = YES; return; } lengthBytes += written; remaining -= (size_t)written; }
+    const uint8_t *frameBytes = frame.bytes; remaining = frame.length;
+    while (remaining) { ssize_t written = write(self->_outputDescriptor, frameBytes, remaining); if (written <= 0) { self->_callbackFailed = YES; return; } frameBytes += written; remaining -= (size_t)written; }
 }
 
 @implementation H2VideoEncoder
-- (instancetype)initWithOutputPath:(NSString *)path framesPerSecond:(NSInteger)fps bitrate:(NSInteger)bitrate {
-    if ((self = [super init])) { _path = [path copy]; _fps = fps; _bitrate = bitrate; }
+- (instancetype)initWithOutputDescriptor:(int)descriptor framesPerSecond:(NSInteger)fps bitrate:(NSInteger)bitrate {
+    if ((self = [super init])) { _outputDescriptor = descriptor; _fps = fps; _bitrate = bitrate; }
     return self;
 }
 
