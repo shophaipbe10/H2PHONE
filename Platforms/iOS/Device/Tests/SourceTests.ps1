@@ -65,10 +65,6 @@ $bridgingHeader = if (Test-Path $bridgingHeaderPath) { Get-Content -Raw $bridgin
 $monorepoRoot = [System.IO.Path]::GetFullPath((Join-Path $repoRoot '../../..'))
 $releaseWorkflow = Get-Content -Raw (Join-Path $monorepoRoot '.github/workflows/ios-release.yml')
 $buildDocs = Get-Content -Raw (Join-Path $repoRoot 'docs/build-install.md')
-$systemConfigurationShim = Get-Content -Raw (Join-Path $repoRoot 'ProxyHelper/SystemConfigurationShim.h')
-$proxyHelperMakefile = Get-Content -Raw (Join-Path $repoRoot 'ProxyHelper/Makefile')
-$proxyHelperMain = Get-Content -Raw (Join-Path $repoRoot 'ProxyHelper/main.m')
-$proxyClient = Get-Content -Raw (Join-Path $repoRoot 'App/H2SystemWiFiProxyClient.m')
 $proxyView = Get-Content -Raw (Join-Path $repoRoot 'UI/Features/ProxyView.swift')
 $postinst = Get-Content -Raw (Join-Path $repoRoot 'layout/DEBIAN/postinst')
 $tunnelDaemon = Get-Content -Raw (Join-Path $repoRoot 'TunnelDaemon/main.m')
@@ -103,12 +99,9 @@ if ($dashboardViews -match 'Điều khiển máy tính|pairingCode|Mã ghép đ�
 if ($postinst -match 'H2Agent|com\.h2phone\.agent|29482') {
     throw 'The installer must not contain the removed device-control Agent migration.'
 }
-Assert-SourceContains $proxyClient '(?s)RunHelperCommandLine.*?--cli-diag.*?--cli-apply.*?!PreferXPC.*?--cli-restore' `
-    'The completed hidden CLI diagnostics and recovery path must remain available behind XPC preference.'
-Assert-SourceContains $proxyHelperMain '(?s)--cli-diag.*?--cli-restore.*?--cli-apply' `
-    'H2ProxyHelper must retain all legacy hidden CLI commands.'
-Assert-SourceContains $proxyView '(?s)restoreWithErrorMessage.*?H2TunnelManager\.startType' `
-    'TUN startup must first restore the legacy Wi-Fi proxy to avoid a proxy loop.'
+if ($proxyView -match 'H2SystemWiFiProxyClient|restoreWithErrorMessage') {
+    throw 'The active TUN UI must not invoke the legacy Wi-Fi proxy client.'
+}
 Assert-SourceContains $proxyView '\.disabled\(tunnelConnected\s*\|\|\s*applyingTunnel\)' `
     'Connected or in-flight TUN settings must be read-only until disconnect completes.'
 
@@ -224,12 +217,6 @@ Assert-SourceContains $tweak '%hook\s+UIWebView' 'Legacy UIWebView User-Agent re
 Assert-SourceContains $tweak '%hook\s+NSUserDefaults' 'Cached User-Agent reads must be covered.'
 Assert-SourceContains $tweak '%hook\s+NSMutableURLRequest' 'Outgoing User-Agent headers must be covered.'
 Assert-SourceContains $rootMakefile 'ARCHS = arm64 arm64e' 'Safari support requires an arm64e tweak slice.'
-Assert-SourceContains $systemConfigurationShim '#define\s+SCPreferencesGetValue\s+H2SCPreferencesGetValue' `
-    'The SystemConfiguration shim must map SCPreferences calls to declared wrapper functions.'
-if ($systemConfigurationShim -match '#define\s+(SCPreferences\w+)\s+\1\b') {
-    throw 'The SystemConfiguration shim must not define self-referential aliases.'
-}
-
 foreach ($entitlements in @($phoneRootHideEntitlements)) {
     Assert-SourceContains $entitlements '<key>platform-application</key>\s*<true\s*/>' `
         'RootHide apps require the platform-application entitlement.'
@@ -748,8 +735,11 @@ if ($targetAppViews -match 'cachedFiltered|\.onChange\(of:') {
 if (Test-Path (Join-Path $repoRoot 'DEV')) {
     throw 'DEV must not be present in the v0.3 source tree.'
 }
-Assert-SourceContains $rootMakefile 'SUBPROJECTS\s*=\s*App\s+Tweak\s+ProxyHelper\s+TunnelDaemon' `
-    'The package must build App, Tweak, ProxyHelper, and the root TUN diagnostic daemon.'
+Assert-SourceContains $rootMakefile 'SUBPROJECTS\s*=\s*App\s+Tweak\s+TunnelDaemon' `
+    'The package must build only App, Tweak, and TunnelDaemon.'
+if ($phoneMakefile -match 'H2SystemWiFiProxyClient\.m') {
+    throw 'The TUN-only app build must not include the removed Wi-Fi proxy client.'
+}
 Assert-SourceContains $tunnelDaemon 'com\.apple\.net\.utun_control' `
     'The diagnostic daemon must create utun through the Darwin kernel control socket.'
 if ($tunnelDaemon -match 'sys/kern_control\.h') {
@@ -774,12 +764,6 @@ Assert-SourceContains $tunnelMakefile '(?m)^ARCHS\s*=\s*arm64\s*$' `
     'The daemon must stay arm64 because the pinned Rust static library has no arm64e slice.'
 Assert-SourceContains $tunnelManager 'com\.h2phone\.tunnel-daemon' `
     'The app must contact the root TUN daemon through its dedicated Mach service.'
-Assert-SourceContains $proxyHelperMakefile '(?m)^TOOL_NAME\s*=\s*H2ProxyHelper\s*$' `
-    'The privileged helper executable must retain its RootHide-compatible H2ProxyHelper runtime name.'
-Assert-SourceContains $proxyHelperMain '(?s)IsAuthorizedClient.*?identifier.*?@"H2PHONE".*?lastPathComponent.*?@"H2PHONE".*?@"H2PHONE\.app"' `
-    'The XPC helper whitelist must match the H2PHONE executable and application bundle names.'
-Assert-SourceContains $proxyHelperMain 'strstr\(parentPath,\s*"H2PHONE"\)' `
-    'The setuid diagnostic path must authorize the actual H2PHONE executable name.'
 Assert-SourceContains $releaseWorkflow 'https://github\.com/theos/theos\.git' `
     'The release workflow must retain the official Theos checkout for rootless builds.'
 Assert-SourceContains $releaseWorkflow 'https://github\.com/(?:RootHide|roothide)/theos\.git' `

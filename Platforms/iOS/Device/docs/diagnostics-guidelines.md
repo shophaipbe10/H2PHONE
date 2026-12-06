@@ -8,7 +8,7 @@ Every new device-side feature that crosses a process boundary, calls a privilege
 - Include the selected implementation path, such as XPC user/system domain, CLI fallback, RootHide prefix, executable path, daemon UID/EUID, interface and non-secret endpoint.
 - Log the exact command or operation that failed, its spawn result, exit code, signal, and captured stdout/stderr when available.
 - Keep the short user-facing error separate from the full technical trace.
-- Expose the trace in the relevant UI and provide a `Sao chép log` action so an on-device failure can be reported without Terminal access.
+- During a diagnostic build, expose the trace in the relevant UI and provide a `Sao chép log` action so an on-device failure can be reported without Terminal access.
 - Preserve logs long enough to inspect a failed operation; clear them only when a new operation explicitly starts.
 - Never log passwords, tokens, Keychain values, cookies, private keys, authorization headers, or complete credential-bearing proxy URLs. State only whether authentication is present.
 - Cleanup and rollback operations must also be logged, especially after partial system changes.
@@ -24,4 +24,4 @@ Every new device-side feature that crosses a process boundary, calls a privilege
 6. Start the runtime engine and confirm it remains active.
 7. On failure, roll back completed mutations and log the rollback.
 
-The TUN proxy flow in `App/H2TunnelManager.m`, `TunnelDaemon/main.m`, and `UI/Features/ProxyView.swift` is the reference implementation for this pattern.
+Production builds intentionally hide the verbose `PASS/FAIL/INFO` list and copy button after a feature is stable. If a future issue is difficult to diagnose, temporarily restore the phase trace and copy action using Git history, collect the on-device report, fix the issue, and remove the verbose UI again before the finished release.

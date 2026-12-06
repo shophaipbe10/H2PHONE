@@ -8,11 +8,13 @@ Native iPhone controller and isolated API test tweak for iPhone XS on iOS 16.1 w
 - `Tweak/`: Logos hook, loaded in UIKit apps with a per-app allowlist check before returning fake values.
 - `UI/`: SwiftUI screens, state, models, and application services.
 - `App/H2ConfigManager.*`: file-based Config Manager shared with the tweak.
-- `ProxyHelper/`: privileged helper used by H2 for the system Wi-Fi proxy workflow.
+- `TunnelDaemon/`: privileged daemon used by the full-device TUN proxy workflow.
 - `Scripts/`: local structure verification.
 - `docs/`: build, installation, and architecture notes.
 
 See [docs/capability-matrix.md](docs/capability-matrix.md) for the complete implemented/partial/not-implemented coverage matrix and known limits.
+
+The shipping proxy path is TUN-only; app-to-`H2TunnelDaemon` XPC remains required.
 
 New privileged or jailbreak-dependent features must follow the [diagnostic logging guidelines](docs/diagnostics-guidelines.md): phase-by-phase `INFO/PASS/FAIL` traces, safe redaction, a short UI error, and a copyable technical log.
 
@@ -28,7 +30,7 @@ Apps such as AIDA64 may read other APIs or cache results. Selecting an app does 
 
 Version 0.1.10 adds selected-app hooks for IDFA (only when ATT already exposes a nonzero identifier), GPS coordinates (Hanoi), Vietnamese locale/time zone, Viettel carrier fields, LTE radio technology, battery level/state, and selected CoreMotion vectors. Public IP, IMEI, and full web fingerprinting are not spoofed by these hooks.
 
-The Proxy tab uses a jailbreak-native root TUN. `H2TunnelDaemon` creates `utun`, bypasses the numeric IPv4 upstream proxy, installs split-default IPv4 routes, captures IPv6 into a non-forwarding sink, and runs the pinned `tun2proxy` userspace engine for IPv4 TCP with HTTP/SOCKS authentication and virtual DNS. IPv6 and unsupported UDP/QUIC fail closed instead of leaking through the physical interface. An unexpected engine exit keeps the routes blocked; only an explicit disconnect restores the original network routes. The completed XPC/SystemConfiguration implementation and hidden CLI remain recovery code.
+The Proxy tab uses a jailbreak-native root TUN. `H2TunnelDaemon` creates `utun`, bypasses the numeric IPv4 upstream proxy, installs split-default IPv4 routes, captures IPv6 into a non-forwarding sink, and runs the pinned `tun2proxy` userspace engine for IPv4 TCP with HTTP/SOCKS authentication and virtual DNS. IPv6 and unsupported UDP/QUIC fail closed instead of leaking through the physical interface. An unexpected engine exit keeps the routes blocked; only an explicit disconnect restores the original network routes.
 
 Version 0.1.11 added synthetic primary/secondary IMEI responses for the MobileGestalt API inside selected apps, plus experimental JavaScript language/time-zone/User-Agent and Canvas readout overrides in selected apps' `WKWebView` pages. Earlier v0.1 packages included the H2DEV diagnostic app; it is removed from the v0.3 source and package.
 

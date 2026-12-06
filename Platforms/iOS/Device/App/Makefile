@@ -1,7 +1,7 @@
 include $(THEOS)/makefiles/common.mk
 
 APPLICATION_NAME = H2PHONE
-H2PHONE_FILES = main.m H2AppDelegate.m H2ConfigManager.m H2Logger.m H2InstalledAppService.m H2ProfileActivationService.m H2ProxyConfigService.m H2SystemWiFiProxyClient.m H2TunnelManager.m H2AppDataBackupTypes.m H2AppContainerResolver.m H2AppProcessController.m H2AppDataBackupService.m
+H2PHONE_FILES = main.m H2AppDelegate.m H2ConfigManager.m H2Logger.m H2InstalledAppService.m H2ProfileActivationService.m H2ProxyConfigService.m H2TunnelManager.m H2AppDataBackupTypes.m H2AppContainerResolver.m H2AppProcessController.m H2AppDataBackupService.m
 H2PHONE_SWIFT_FILES = \
     ../UI/App/H2App.swift \
     ../UI/App/H2RootViewControllerFactory.swift \

@@ -9,7 +9,7 @@ This directory contains documentation owned by the jailbreak-side iOS package.
 - [Build and installation](build-install.md)
 - [Diagnostic logging guidelines](diagnostics-guidelines.md)
 - [Capability matrix](capability-matrix.md)
-- [System Wi-Fi proxy](system-wifi-proxy.md)
+- [Full-device TUN proxy](system-wifi-proxy.md)
 - [Profile change and backup status](change-profile-backup-status.md)
 - [Device catalog](device-catalog.md)
 - [Spoof coverage](spoof-coverage.md)

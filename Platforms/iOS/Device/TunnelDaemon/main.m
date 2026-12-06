@@ -40,7 +40,8 @@ static void H2Trace(NSMutableArray<NSString *> *trace, BOOL pass, NSString *form
     [trace addObject:[NSString stringWithFormat:@"[%@] %@", pass ? @"PASS" : @"FAIL", message]];
 }
 static NSString *H2TraceReply(NSArray<NSString *> *trace, NSString *message) {
-    return [NSString stringWithFormat:@"%@\n%@", message ?: @"", [trace componentsJoinedByString:@"\n"]];
+    (void)trace;
+    return message ?: @"";
 }
 
 typedef struct { uint32_t val[8]; } H2AuditToken;

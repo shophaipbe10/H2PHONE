@@ -2,7 +2,7 @@ Package: com.h2phone.ios
 Name: H2PHONE
 Version: 0.3.14
 Architecture: iphoneos-arm64
-Description: H2 profile, backup, and system Wi-Fi proxy controller
+Description: H2 profile, backup, and full-device TUN proxy controller
 Maintainer: H2PHONE
 Author: H2PHONE
 Section: Utilities

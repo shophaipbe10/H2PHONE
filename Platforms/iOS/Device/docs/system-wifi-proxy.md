@@ -1,74 +1,23 @@
-# System Wi-Fi proxy status
+# Full-device TUN proxy
 
-Last updated: 2026-12-06
+H2PHONE ships one active proxy implementation: app-to-`H2TunnelDaemon` XPC plus a jailbreak-native utun and pinned `tun2proxy` engine.
 
-Completed baseline release: `v0.2.47`. The RootHide XPC apply path was confirmed working on-device before this UI cleanup release.
+## Runtime flow
 
-## Current visible behavior
+1. The Proxy screen validates and stores the endpoint and optional credentials.
+2. `H2TunnelManager` connects to `com.h2phone.tunnel-daemon`.
+3. The root daemon discovers the current upstream IPv4 route and installs a host bypass for the proxy server.
+4. The daemon creates and configures utun, installs split-default IPv4 routes, and captures IPv6 into the non-forwarding tunnel.
+5. `tun2proxy` handles IPv4 TCP and virtual DNS through the authenticated HTTP or SOCKS5 upstream.
+6. IPv6 and unsupported UDP/QUIC fail closed instead of using the physical IP.
 
-- The Proxy screen starts `H2TunnelDaemon`, which routes IPv4 TCP through the configured authenticated HTTP/SOCKS proxy.
-- Before TUN starts, H2PHONE restores any previously applied SystemConfiguration Wi-Fi proxy so the engine cannot loop through the legacy proxy path.
-- The TUN requires a numeric IPv4 upstream, bypasses it before installing split-default IPv4 routes, captures IPv6 into a non-forwarding sink, virtualizes DNS, and fails IPv6 plus unsupported UDP/QUIC closed so apps fall back to proxied IPv4 TCP.
-- The package depends on `network-cmds` because the root daemon uses its `route` and `ifconfig` tools. RootHide prefixes are discovered dynamically from the daemon executable path.
-- The XPC and hidden CLI implementations remain recovery paths but are no longer the visible apply workflow.
-- HTTP/HTTPS and SOCKS5 settings support host, port, and optional username/password. Username and password must either both be present or both be empty.
+An unexpected engine exit keeps the fail-closed routes installed. Only an explicit disconnect removes the routes and restores ordinary networking.
 
-## Verified on Dopamine RootHide
+## Packaging
 
-The RootHide XPC path has been verified on a device:
+- Rootless daemon: `/var/jb/usr/libexec/H2TunnelDaemon`, system launchd domain.
+- RootHide daemon: `/basebin/H2TunnelDaemon`, user/501 launchd domain with setuid root.
+- `network-cmds` supplies `route` and `ifconfig` until these operations are replaced with native routing sockets and ioctls.
+- The installer detects RootHide from the installed TunnelDaemon path and starts the launchd job in the background so Sileo does not wait for daemon bootstrap.
 
-- H2 connects to `com.h2phone.proxy-helper` in the user launchd domain.
-- The helper receives requests with `uid=0` and `euid=0`.
-- `SCPreferencesLock`, `SCPreferencesSetValue`, `SCPreferencesCommitChanges`, and `SCPreferencesApplyChanges` complete successfully.
-- A successful apply request completed in approximately 0.02 seconds in the observed test.
-
-## Launchd layout
-
-RootHide and ordinary rootless packages intentionally use different static plist files. Do not modify packaged plist files with `sed`: Theos/RootHide may convert them to binary plists, and text replacement corrupts them.
-
-### RootHide
-
-- Launch domain: `user/501`
-- Helper path: `/basebin/H2ProxyHelper`
-- Packaged template: `layout/usr/share/h2phone/com.h2phone.proxy-helper.roothide.plist`
-- The plist does not contain `UserName`.
-- The helper is owned by root with mode `4755`, so a user-domain launch receives effective root privileges.
-- The client first connects with `NSXPCConnection` options `0`.
-
-### Rootless
-
-- Launch domain: `system`
-- Helper path: `/var/jb/usr/libexec/H2ProxyHelper`
-- Packaged plist: `layout/Library/LaunchDaemons/com.h2phone.proxy-helper.plist`
-- The plist contains `UserName=root`.
-- The client uses `NSXPCConnectionPrivileged` if the user-domain service is unavailable.
-
-## XPC authorization
-
-The helper first accepts the signing identifiers `com.h2phone.app` and `H2PHONE`. RootHide may not expose a usable signing identifier through the audit token, so the restricted fallback requires both:
-
-- effective client UID `501`; and
-- an executable named `H2PHONE` inside `H2PHONE.app`.
-
-Do not remove these checks or accept arbitrary user-domain clients because the helper has effective root privileges.
-
-## Restore behavior
-
-Before applying a proxy, the helper saves the original Wi-Fi proxy dictionary. The restore action writes that original dictionary back and marks the saved application configuration as disabled. If a proxy causes loss of connectivity, use **Disable and restore Wi-Fi**.
-
-## Important files
-
-- `UI/Features/ProxyView.swift`: UI and apply/restore workflow.
-- `App/H2SystemWiFiProxyClient.m`: XPC client, domain selection, and retained CLI code.
-- `ProxyHelper/main.m`: XPC authorization and SystemConfiguration changes.
-- `layout/DEBIAN/postinst`: RootHide/rootless installation and launchd registration.
-- `layout/Library/LaunchDaemons/com.h2phone.proxy-helper.plist`: rootless system-domain job.
-- `layout/usr/share/h2phone/com.h2phone.proxy-helper.roothide.plist`: RootHide user-domain job.
-
-## Security note
-
-Proxy credentials are currently stored in the H2 proxy preferences plist as plain text. Avoid exposing that file in logs or support screenshots. A future hardening pass should move secrets to a protected credential store.
-
-## TUN verification status
-
-The ad-hoc NetworkExtension approach was removed after `nesessionmanager` rejected the embedded provider before its code ran. `H2TunnelDaemon` keeps the root-created utun descriptor open, attaches pinned `tun2proxy`, virtualizes DNS, and manages IPv4 proxy routes plus an IPv6 fail-closed sink. IPv6 processing is disabled. UDP/QUIC is intentionally fail-closed because an authenticated HTTP upstream cannot transport arbitrary UDP; apps are expected to fall back to TCP. If the engine exits unexpectedly after connection, routes remain blocked to prevent fallback to the physical IP. Only explicit disconnect removes the routes and closes utun.
+The former SystemConfiguration Wi-Fi proxy helper and CLI fallback live only in the separate historical H2Phone-IOS repository and are not part of this source tree or package.

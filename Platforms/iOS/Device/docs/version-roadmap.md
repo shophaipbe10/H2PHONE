@@ -24,7 +24,6 @@ Primary scope:
 - Apply HTTP/HTTPS or SOCKS5 proxy settings to the active Wi-Fi service.
 - Optional proxy username/password.
 - RootHide user-domain XPC and ordinary rootless system-domain XPC.
-- Save and safely restore the previous Wi-Fi proxy dictionary.
 - Single Connect/Disconnect proxy control in H2.
 - XPC is the normal UI path; CLI code remains only as an internal fallback/diagnostic path.
 

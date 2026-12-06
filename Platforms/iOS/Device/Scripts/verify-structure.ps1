@@ -5,7 +5,6 @@ $required = @(
     'Tweak/WebFingerprint.h', 'Tweak/WebFingerprint.m',
     'Tweak/Hook.plist', 'App/H2ConfigManager.m',
     'Makefile', 'control', 'README.md', 'docs/build-install.md',
-    'ProxyHelper/main.m', 'ProxyHelper/Makefile',
     'TunnelDaemon/main.m', 'TunnelDaemon/Makefile',
     'layout/Library/LaunchDaemons/com.h2phone.tunnel-daemon.plist',
     'layout/usr/share/h2phone/com.h2phone.tunnel-daemon.roothide.plist'

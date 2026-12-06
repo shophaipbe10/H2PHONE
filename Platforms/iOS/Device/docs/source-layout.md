@@ -16,9 +16,8 @@ Native application entry point and Objective-C services:
 - `H2AppContainerResolver.*`: main/App Group container discovery.
 - `H2AppProcessController.*`: process termination and quiescence checks.
 - `H2ProxyConfigService.*`: persisted proxy form configuration.
-- `H2SystemWiFiProxyClient.*`: XPC client and retained internal CLI fallback.
 - `H2Logger.h/.m`: shared native technical logger for System, Profile, Backup, and Proxy events. The header exposes categories/levels to Objective-C and Swift; the implementation formats entries and persists them through `H2ConfigManager`.
-- `H2ProxyHelperProtocol.h`: shared XPC protocol.
+- `H2TunnelManager.*` and `H2TunnelDaemonProtocol.h`: XPC control path for the privileged TUN daemon.
 
 The obsolete UIKit settings and app-list controllers were removed in v0.3 because `H2RootViewControllerFactory` installs the SwiftUI interface directly.
 
@@ -34,7 +33,7 @@ The obsolete UIKit settings and app-list controllers were removed in v0.3 becaus
   - `ProfilesView.swift`: searchable profile history, rollback selection, and deletion.
   - `TargetAppViews.swift`: installed-app list and per-app toggles.
   - `ProfileSettingsView.swift`: profile-generation settings.
-  - `ProxyView.swift`: system Wi-Fi proxy UI.
+  - `ProxyView.swift`: full-device TUN proxy UI and copyable diagnostics.
 - `Models/`: application data types and generated-profile models.
   - `DeviceProfile.swift`: profile and per-app backup summary.
   - `TargetApp.swift`: installed target-app state.
@@ -49,13 +48,13 @@ The obsolete UIKit settings and app-list controllers were removed in v0.3 becaus
 
 Injected hooks and selected-app runtime behavior. `Tweak.xm` is the main hook entry point; focused helpers own WebKit fingerprint, Keychain namespace, and legacy proxy-hook logic.
 
-## `ProxyHelper/`
+## `TunnelDaemon/`
 
-Privileged XPC daemon for SystemConfiguration Wi-Fi proxy changes. `SystemConfigurationShim.h` resolves the required SystemConfiguration symbols across ordinary rootless and RootHide environments.
+Privileged XPC daemon that creates utun, installs fail-closed routes, and runs the pinned tun2proxy engine.
 
 ## `layout/`
 
-Package installation scripts and static launchd property lists. RootHide and ordinary rootless intentionally use different proxy-helper plist files.
+Package installation scripts and static TunnelDaemon launchd property lists. RootHide and ordinary rootless intentionally use different daemon plist files.
 
 ## `Tests/` and `Scripts/`
 
@@ -73,7 +72,7 @@ Source-policy tests, generator/catalog tests, and repository structure checks.
 
 Keep technical diagnostics separate from text displayed to the user:
 
-- Call `H2Logger` for technical events, including successful operations, warnings, and failures. Supply an `LogType` and `LogLevel`. The native Objective-C implementation is intentional because Profile, Backup, and Proxy XPC/CLI are native Objective-C callers. Swift can access it through `Bridging-Header.h`; do not add a duplicate `H2Logger.swift`.
+- Call `H2Logger` for technical events, including successful operations, warnings, and failures. Supply a `LogType` and `LogLevel`. Swift can access it through `Bridging-Header.h`; do not add a duplicate `H2Logger.swift`.
 - Call `H2Message.from(error)` only when an `Error` must become a user-facing SwiftUI message. It prefers typed localized errors and safely falls back to `NSError`. It is not a logger and must not be used as the diagnostic store.
-- `H2SystemWiFiProxyClient` keeps its per-request XPC/CLI log buffer so the existing proxy diagnostics behavior remains available. Each line also passes through `H2Logger` for the shared persistent log.
+- `H2TunnelManager` keeps the active TUN diagnostic trace for display and copying from the Proxy screen.
 - UI success/error presentation remains owned by feature/store state. Adding a diagnostic entry must not automatically expose internal logs in the UI.
