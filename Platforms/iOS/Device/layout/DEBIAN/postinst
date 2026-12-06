@@ -57,37 +57,15 @@ chmod 0644 "$job"
 chown root:wheel "$job" >/dev/null 2>&1 || true
 log "helper=$helper job=$job job_arg=$job_arg"
 (
-    # Gỡ job cũ (có thể đang nằm sai domain user/501) trước khi nạp lại.
-    launchctl bootout system/com.h2phone.proxy-helper >>"$LOG" 2>&1
-    launchctl bootout user/501/com.h2phone.proxy-helper >>"$LOG" 2>&1
-    # Rootless: system + UserName=root. RootHide: user/501, helper setuid.
+    # Chỉ thao tác đúng domain: tránh chờ timeout ở domain không tồn tại.
+    launchctl bootout "$domain/com.h2phone.proxy-helper" >>"$LOG" 2>&1 || true
     launchctl enable "$domain/com.h2phone.proxy-helper" >>"$LOG" 2>&1
-    for step in "bootstrap $domain" "load -w"; do
-        log "thử: launchctl $step $job_arg"
-        launchctl $step "$job_arg" >>"$LOG" 2>&1
-        log "mã thoát $?"
-        if launchctl print "$domain/com.h2phone.proxy-helper" >/dev/null 2>&1; then
-            log "dịch vụ đã có trong domain $domain"
-            launchctl kickstart -k "$domain/com.h2phone.proxy-helper" >>"$LOG" 2>&1
-            launchctl print "$domain/com.h2phone.proxy-helper" >>"$LOG" 2>&1
-            exit 0
-        fi
-    done
-    log "không nạp được dịch vụ vào domain $domain"
+    log "bootstrap proxy helper domain=$domain"
+    launchctl bootstrap "$domain" "$job_arg" >>"$LOG" 2>&1 || true
+    launchctl kickstart -k "$domain/com.h2phone.proxy-helper" >>"$LOG" 2>&1 || true
 ) </dev/null >/dev/null 2>&1
 
-# Điều khiển iOS đã bị loại bỏ. Dừng và xóa daemon còn sót lại từ bản cũ để
-# cổng LAN 29482 không tiếp tục mở sau khi nâng cấp.
-launchctl bootout system/com.h2phone.agent >/dev/null 2>&1 || true
-launchctl bootout user/501/com.h2phone.agent >/dev/null 2>&1 || true
-launchctl unload /basebin/LaunchDaemons/com.h2phone.agent.plist >/dev/null 2>&1 || true
-launchctl unload /var/jb/Library/LaunchDaemons/com.h2phone.agent.plist >/dev/null 2>&1 || true
-rm -f "$prefix/basebin/H2Agent" "$prefix/basebin/LaunchDaemons/com.h2phone.agent.plist"
-rm -f "$prefix/usr/libexec/H2Agent" "$prefix/Library/LaunchDaemons/com.h2phone.agent.plist"
-
-# Tunnel daemon chẩn đoán utun. Bản này chưa thay đổi route.
-launchctl bootout system/com.h2phone.tunnel-daemon >/dev/null 2>&1 || true
-launchctl bootout user/501/com.h2phone.tunnel-daemon >/dev/null 2>&1 || true
+# Tunnel daemon TUN: chỉ gỡ job trong domain thực tế của jailbreak hiện tại.
 if [ "$prefix" = "/var/jb" ]; then
     tunnel_daemon="$prefix/usr/libexec/H2TunnelDaemon"
     tunnel_job="$prefix/Library/LaunchDaemons/com.h2phone.tunnel-daemon.plist"
@@ -106,8 +84,9 @@ if [ -f "$tunnel_daemon" ] && [ -f "$tunnel_job" ]; then
     chown root:wheel "$tunnel_daemon" "$tunnel_job" >/dev/null 2>&1 || true
     chmod 4755 "$tunnel_daemon" >/dev/null 2>&1 || true
     chmod 0644 "$tunnel_job" >/dev/null 2>&1 || true
+    launchctl bootout "$tunnel_domain/com.h2phone.tunnel-daemon" >/dev/null 2>&1 || true
     launchctl enable "$tunnel_domain/com.h2phone.tunnel-daemon" >/dev/null 2>&1 || true
-    launchctl bootstrap "$tunnel_domain" "$tunnel_job_arg" >>"$LOG" 2>&1 || launchctl load -w "$tunnel_job_arg" >>"$LOG" 2>&1 || true
+    launchctl bootstrap "$tunnel_domain" "$tunnel_job_arg" >>"$LOG" 2>&1 || true
     launchctl kickstart -k "$tunnel_domain/com.h2phone.tunnel-daemon" >>"$LOG" 2>&1 || true
     log "tunnel daemon=$tunnel_daemon domain=$tunnel_domain"
 else

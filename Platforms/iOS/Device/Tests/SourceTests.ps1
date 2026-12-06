@@ -100,8 +100,9 @@ if ($rootMakefile -match '(?m)^SUBPROJECTS\s*=.*\bAgent\b') {
 if ($dashboardViews -match 'Điều khiển máy tính|pairingCode|Mã ghép đôi') {
     throw 'The iPhone dashboard must not expose the removed pairing-code UI.'
 }
-Assert-SourceContains $postinst '(?s)bootout\s+system/com\.h2phone\.agent.*?bootout\s+user/501/com\.h2phone\.agent.*?rm\s+-f.*?H2Agent' `
-    'Upgrades must stop and remove the retired H2Agent daemon.'
+if ($postinst -match 'H2Agent|com\.h2phone\.agent|29482') {
+    throw 'The installer must not contain the removed device-control Agent migration.'
+}
 Assert-SourceContains $proxyClient '(?s)RunHelperCommandLine.*?--cli-diag.*?--cli-apply.*?!PreferXPC.*?--cli-restore' `
     'The completed hidden CLI diagnostics and recovery path must remain available behind XPC preference.'
 Assert-SourceContains $proxyHelperMain '(?s)--cli-diag.*?--cli-restore.*?--cli-apply' `
@@ -760,8 +761,13 @@ Assert-SourceContains $tunnelDaemon '(?s)H2RouteForAddress.*?bypassArguments.*?a
     'The TCP phase must bypass the upstream proxy before installing split default routes.'
 Assert-SourceContains $tunnelDaemon '(?s)tun2proxy_stop.*?H2CleanupRoutes' `
     'Stopping the engine must restore routes and close utun.'
-Assert-SourceContains $tunnelDaemon '--dns direct' `
-    'The first live phase must leave DNS direct until TCP routing is verified on-device.'
+Assert-SourceContains $tunnelDaemon '--dns virtual' `
+    'The fail-closed tunnel must virtualize DNS.'
+if ($tunnelDaemon -match '--ipv6-enabled') {
+    throw 'The current proxy mode must keep IPv6 disabled and fail it closed.'
+}
+Assert-SourceContains $tunnelDaemon '(?s)add.*?-inet6.*?::/1.*?8000::/1' `
+    'IPv6 must be routed into the fail-closed tunnel instead of the physical interface.'
 Assert-SourceContains $tunnelMakefile '(?m)^TOOL_NAME\s*=\s*H2TunnelDaemon\s*$' `
     'The root diagnostic daemon must retain its stable executable name.'
 Assert-SourceContains $tunnelMakefile '(?m)^ARCHS\s*=\s*arm64\s*$' `

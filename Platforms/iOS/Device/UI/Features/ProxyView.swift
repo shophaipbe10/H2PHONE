@@ -30,7 +30,7 @@ struct ProxyView: View {
                 } header: {
                     Text("Máy chủ")
                 } footer: {
-                    Label("TUN chuyển TCP toàn thiết bị; giai đoạn này DNS/QUIC chưa được chuyển.", systemImage: "info.circle")
+                    Label("Proxy IPv4 TCP/DNS; IPv6 và UDP/QUIC bị chặn. Không fallback về IP gốc khi đang kết nối.", systemImage: "info.circle")
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(Color(red: 0.10, green: 0.48, blue: 0.25))
                 }
@@ -72,7 +72,14 @@ struct ProxyView: View {
             }
             .navigationTitle("Cấu hình Proxy")
             .navigationBarTitleDisplayMode(.inline)
-            .task { load(); refreshTunnelStatus() }
+            .task {
+                load()
+                refreshTunnelStatus()
+                while !Task.isCancelled {
+                    try? await Task.sleep(nanoseconds: 2_000_000_000)
+                    refreshTunnelStatus()
+                }
+            }
             .onChange(of: applyingTunnel) { _ in isInputFocused = false }
         }
     }

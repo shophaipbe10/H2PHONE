@@ -9,6 +9,7 @@
 #import <spawn.h>
 #import <sys/wait.h>
 #import <arpa/inet.h>
+#import <stdatomic.h>
 #import "H2TunnelDaemonProtocol.h"
 #import "KernelControlShim.h"
 #import "tun2proxy.h"
@@ -23,6 +24,11 @@ static NSString *H2ProxyInterface = nil;
 static NSString *H2RouteExecutable = nil;
 static NSString *H2IfconfigExecutable = nil;
 static BOOL H2EngineRunning = NO;
+static BOOL H2FailedClosed = NO;
+static BOOL H2StopRequested = NO;
+static NSString *H2LastStatusMessage = nil;
+static atomic_bool H2EngineExited;
+static atomic_int H2EngineExitCode;
 static dispatch_queue_t H2TunnelQueue;
 extern char **environ;
 
@@ -229,6 +235,8 @@ static void H2CleanupRoutes(void) {
     if (H2TunnelInterface.length) {
         H2Run(@[route, @"delete", @"-net", @"0.0.0.0/1", @"-interface", H2TunnelInterface], nil);
         H2Run(@[route, @"delete", @"-net", @"128.0.0.0/1", @"-interface", H2TunnelInterface], nil);
+        H2Run(@[route, @"delete", @"-inet6", @"-net", @"::/1", @"-interface", H2TunnelInterface], nil);
+        H2Run(@[route, @"delete", @"-inet6", @"-net", @"8000::/1", @"-interface", H2TunnelInterface], nil);
     }
     if (H2ProxyAddress.length && H2ProxyGateway.length)
         H2Run(@[route, @"delete", @"-host", H2ProxyAddress, H2ProxyGateway], nil);
@@ -286,29 +294,69 @@ static void H2CleanupRoutes(void) {
             ? @[route, @"add", @"-host", host, gateway]
             : @[route, @"add", @"-host", host, @"-interface", upstreamInterface];
         if (!H2RunTraced(@[H2IfconfigExecutable, interface, @"10.8.0.2", @"10.8.0.1", @"netmask", @"255.255.255.255", @"mtu", @"1500", @"up"], trace, &error) ||
+            !H2RunTraced(@[H2IfconfigExecutable, interface, @"inet6", @"fd00::2", @"fd00::1", @"prefixlen", @"128"], trace, &error) ||
             !H2RunTraced(bypassArguments, trace, &error) ||
             !H2RunTraced(@[route, @"add", @"-net", @"0.0.0.0/1", @"-interface", interface], trace, &error) ||
-            !H2RunTraced(@[route, @"add", @"-net", @"128.0.0.0/1", @"-interface", interface], trace, &error)) {
+            !H2RunTraced(@[route, @"add", @"-net", @"128.0.0.0/1", @"-interface", interface], trace, &error) ||
+            !H2RunTraced(@[route, @"add", @"-inet6", @"-net", @"::/1", @"-interface", interface], trace, &error) ||
+            !H2RunTraced(@[route, @"add", @"-inet6", @"-net", @"8000::/1", @"-interface", interface], trace, &error)) {
             H2Trace(trace, NO, @"cấu hình interface/route: %@", error ?: @"không rõ"); H2CleanupRoutes(); reply(NO, H2TraceReply(trace, error ?: @"Không cấu hình được route TUN.")); return;
         }
-        H2Trace(trace, YES, @"đã cấu hình %@ và split-default route", interface);
+        H2Trace(trace, YES, @"đã cấu hình %@ và split-default route IPv4/IPv6", interface);
         NSString *scheme = [type isEqualToString:@"socks5"] ? @"socks5" : @"http";
         NSString *credentials = username.length && password.length ? [NSString stringWithFormat:@"%@:%@@", H2EscapeURLPart(username), H2EscapeURLPart(password)] : @"";
         NSString *proxyURL = [NSString stringWithFormat:@"%@://%@%@:%@", scheme, credentials, host, port];
-        NSString *args = [NSString stringWithFormat:@"tun2proxy --tun-fd %d --close-fd-on-drop false --proxy \"%@\" --dns direct --tcp-mss 1360 --verbosity info", fd, proxyURL];
+        NSString *args = [NSString stringWithFormat:@"tun2proxy --tun-fd %d --close-fd-on-drop false --proxy \"%@\" --dns virtual --tcp-mss 1360 --verbosity info", fd, proxyURL];
         H2EngineRunning = YES;
+        H2FailedClosed = NO;
+        H2StopRequested = NO;
+        H2LastStatusMessage = nil;
+        atomic_store(&H2EngineExited, false);
+        atomic_store(&H2EngineExitCode, 0);
         H2Trace(trace, YES, @"khởi chạy tun2proxy loại %@ (xác thực: %@)", scheme, username.length ? @"có" : @"không");
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
             int result = tun2proxy_run_with_cli_args(args.UTF8String, 1500, true);
-            dispatch_async(H2TunnelQueue, ^{ H2EngineRunning = NO; H2CleanupRoutes(); if (result != 0) NSLog(@"H2TunnelDaemon: tun2proxy stopped %d", result); });
+            atomic_store(&H2EngineExitCode, result);
+            atomic_store(&H2EngineExited, true);
+            dispatch_async(H2TunnelQueue, ^{
+                H2EngineRunning = NO;
+                if (H2StopRequested) {
+                    H2FailedClosed = NO;
+                    H2CleanupRoutes();
+                    H2LastStatusMessage = nil;
+                } else {
+                    H2FailedClosed = YES;
+                    H2LastStatusMessage = [NSString stringWithFormat:@"tun2proxy đã dừng ngoài dự kiến (mã %d). Mạng đang bị chặn để không fallback về IP gốc; hãy nhấn Ngắt kết nối proxy để khôi phục mạng.", result];
+                }
+                H2StopRequested = NO;
+                if (result != 0) NSLog(@"H2TunnelDaemon: tun2proxy stopped %d", result);
+            });
         });
-        reply(YES, H2TraceReply(trace, [NSString stringWithFormat:@"TUN %@ đã chạy TCP qua proxy; DNS/QUIC chưa chuyển.", interface]));
+        usleep(300000);
+        if (atomic_load(&H2EngineExited)) {
+            int result = atomic_load(&H2EngineExitCode);
+            H2StopRequested = YES;
+            H2EngineRunning = NO;
+            H2Trace(trace, NO, @"tun2proxy thoát ngay với mã %d", result);
+            H2CleanupRoutes();
+            reply(NO, H2TraceReply(trace, [NSString stringWithFormat:@"tun2proxy không duy trì được phiên chạy (mã %d).", result]));
+            return;
+        }
+        H2Trace(trace, YES, @"tun2proxy còn hoạt động sau kiểm tra khởi động 300 ms");
+        reply(YES, H2TraceReply(trace, [NSString stringWithFormat:@"TUN %@ đang proxy IPv4 TCP/DNS; IPv6 và UDP/QUIC bị chặn để không fallback IP gốc.", interface]));
     });
 }
 - (void)stopTunnelWithReply:(void (^)(BOOL, NSString *))reply {
-    dispatch_async(H2TunnelQueue, ^{ if (H2EngineRunning) tun2proxy_stop(); H2EngineRunning = NO; H2CleanupRoutes(); reply(YES, @"Đã dừng TUN và khôi phục route."); });
+    dispatch_async(H2TunnelQueue, ^{ H2StopRequested = YES; if (H2EngineRunning) tun2proxy_stop(); H2EngineRunning = NO; H2FailedClosed = NO; H2LastStatusMessage = nil; H2CleanupRoutes(); reply(YES, @"Đã dừng TUN và khôi phục route."); });
 }
-- (void)tunnelStatusWithReply:(void (^)(BOOL, NSString *))reply { dispatch_async(H2TunnelQueue, ^{ reply(H2EngineRunning, H2EngineRunning ? @"TUN TCP đang chạy." : @""); }); }
+- (void)tunnelStatusWithReply:(void (^)(BOOL, NSString *))reply {
+    dispatch_async(H2TunnelQueue, ^{
+        BOOL protected = H2EngineRunning || H2FailedClosed;
+        NSString *message = H2EngineRunning ? @"" : (H2LastStatusMessage ?: @"");
+        if (!H2EngineRunning) H2LastStatusMessage = nil;
+        reply(protected, message);
+    });
+}
 @end
 
 int main(int argc, char *argv[]) {

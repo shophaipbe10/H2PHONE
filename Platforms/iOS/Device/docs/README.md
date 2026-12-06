@@ -7,6 +7,7 @@ This directory contains documentation owned by the jailbreak-side iOS package.
 - [Architecture](architecture.md)
 - [Source layout](source-layout.md)
 - [Build and installation](build-install.md)
+- [Diagnostic logging guidelines](diagnostics-guidelines.md)
 - [Capability matrix](capability-matrix.md)
 - [System Wi-Fi proxy](system-wifi-proxy.md)
 - [Profile change and backup status](change-profile-backup-status.md)

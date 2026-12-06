@@ -53,7 +53,7 @@ static void H2TunnelLogAppend(NSString *line) {
 
 + (void)statusWithCompletion:(void (^)(BOOL, BOOL, NSString * _Nullable))completion {
     [self withOptions:0 operation:^(id<H2TunnelDaemonProtocol> proxy, NSXPCConnection *connection) {
-        [proxy tunnelStatusWithReply:^(BOOL connected, NSString *message) { [connection invalidate]; completion(connected, NO, message); }];
+        [proxy tunnelStatusWithReply:^(BOOL connected, NSString *message) { if (message.length) H2TunnelLogAppend([@"[FAIL] " stringByAppendingString:message]); [connection invalidate]; completion(connected, NO, message); }];
     } failure:^(NSString *message) { completion(NO, NO, message); }];
 }
 

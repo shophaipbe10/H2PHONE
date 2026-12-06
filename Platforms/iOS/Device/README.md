@@ -14,6 +14,8 @@ Native iPhone controller and isolated API test tweak for iPhone XS on iOS 16.1 w
 
 See [docs/capability-matrix.md](docs/capability-matrix.md) for the complete implemented/partial/not-implemented coverage matrix and known limits.
 
+New privileged or jailbreak-dependent features must follow the [diagnostic logging guidelines](docs/diagnostics-guidelines.md): phase-by-phase `INFO/PASS/FAIL` traces, safe redaction, a short UI error, and a copyable technical log.
+
 The tweak changes values returned inside selected apps for `UIDevice.name`, `model`, `systemVersion`, and `identifierForVendor`. It also covers `NSProcessInfo` OS version, `sysctlbyname` model/board/iOS version, `uname` machine, and selected MobileGestalt answers (`HardwareModel`, `ProductType`, `ProductVersion`). Fake OFF and unselected apps call the original methods. No target app is selected by default. It never writes hardware identifiers or system settings. Tagged releases provide separate Sileo packages for standard Dopamine rootless and RootHide.
 
 Profiles include iPhone 13 Pro Max (iOS 17.7), 14 Pro Max (iOS 17.6), 15 Pro Max (iOS 18.0), and 16 Pro Max (iOS 18.1). Each profile returns its matching model identifier through `sysctlbyname("hw.machine")` and `uname` inside selected apps. Fake OFF returns the original API values. These values do not upgrade the actual iOS installation.
@@ -26,7 +28,7 @@ Apps such as AIDA64 may read other APIs or cache results. Selecting an app does 
 
 Version 0.1.10 adds selected-app hooks for IDFA (only when ATT already exposes a nonzero identifier), GPS coordinates (Hanoi), Vietnamese locale/time zone, Viettel carrier fields, LTE radio technology, battery level/state, and selected CoreMotion vectors. Public IP, IMEI, and full web fingerprinting are not spoofed by these hooks.
 
-The Proxy tab now has the first live jailbreak-native root TUN phase. `H2TunnelDaemon` creates `utun`, bypasses the numeric IPv4 upstream proxy, installs two split-default IPv4 routes, and runs the pinned `tun2proxy` userspace TCP/IP engine with HTTP/SOCKS authentication. Disconnect and engine failure remove those routes and close `utun`. DNS and QUIC intentionally remain direct until TCP routing is verified on-device. The completed XPC/SystemConfiguration implementation and hidden CLI remain recovery code.
+The Proxy tab uses a jailbreak-native root TUN. `H2TunnelDaemon` creates `utun`, bypasses the numeric IPv4 upstream proxy, installs split-default IPv4 routes, captures IPv6 into a non-forwarding sink, and runs the pinned `tun2proxy` userspace engine for IPv4 TCP with HTTP/SOCKS authentication and virtual DNS. IPv6 and unsupported UDP/QUIC fail closed instead of leaking through the physical interface. An unexpected engine exit keeps the routes blocked; only an explicit disconnect restores the original network routes. The completed XPC/SystemConfiguration implementation and hidden CLI remain recovery code.
 
 Version 0.1.11 added synthetic primary/secondary IMEI responses for the MobileGestalt API inside selected apps, plus experimental JavaScript language/time-zone/User-Agent and Canvas readout overrides in selected apps' `WKWebView` pages. Earlier v0.1 packages included the H2DEV diagnostic app; it is removed from the v0.3 source and package.
 
