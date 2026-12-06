@@ -129,21 +129,44 @@ static NSString *DisplayName(void) {
     if (!width || !height || width > 4096 || height > 4096) { if (error) *error = @"Kích thước màn hình không hợp lệ."; return nil; }
     size_t rowBytes = SurfaceAlign(SurfaceBytesPerRowKey, width * 4);
     size_t allocation = SurfaceAlign(SurfaceAllocSizeKey, rowBytes * height);
-    NSMutableDictionary *properties = [@{
+    NSDictionary *properties = @{
         (__bridge NSString *)SurfaceWidthKey: @(width),
         (__bridge NSString *)SurfaceHeightKey: @(height),
         (__bridge NSString *)SurfaceBytesPerElementKey: @4,
         (__bridge NSString *)SurfaceBytesPerRowKey: @(rowBytes),
         (__bridge NSString *)SurfacePixelFormatKey: @(0x42475241),
         (__bridge NSString *)SurfaceAllocSizeKey: @(allocation)
-    } mutableCopy];
-    if (SurfaceIsGlobalKey) properties[(__bridge NSString *)SurfaceIsGlobalKey] = @YES;
+    };
     H2IOSurfaceRef surface = SurfaceCreate((__bridge CFDictionaryRef)properties);
+    NSString *surfaceMode = @"standard";
     if (!surface) {
-        NSLog(@"H2Control capture: IOSurfaceCreate failed (%zux%zu row=%zu alloc=%zu)", width, height, rowBytes, allocation);
-        if (error) *error = @"Không tạo được IOSurface bằng key hệ thống.";
+        // Some iOS 16 builds calculate allocation internally more reliably than when
+        // kIOSurfaceAllocSize is supplied by a third-party daemon.
+        NSDictionary *minimal = @{
+            (__bridge NSString *)SurfaceWidthKey: @(width),
+            (__bridge NSString *)SurfaceHeightKey: @(height),
+            (__bridge NSString *)SurfaceBytesPerElementKey: @4,
+            (__bridge NSString *)SurfaceBytesPerRowKey: @(rowBytes),
+            (__bridge NSString *)SurfacePixelFormatKey: @(0x42475241)
+        };
+        surface = SurfaceCreate((__bridge CFDictionaryRef)minimal);
+        surfaceMode = @"minimal";
+    }
+    if (!surface && SurfaceIsGlobalKey) {
+        // Kept as the final compatibility attempt because global surfaces can require
+        // an additional entitlement on newer iOS versions.
+        NSMutableDictionary *global = [properties mutableCopy];
+        global[(__bridge NSString *)SurfaceIsGlobalKey] = @YES;
+        surface = SurfaceCreate((__bridge CFDictionaryRef)global);
+        surfaceMode = @"global";
+    }
+    if (!surface) {
+        NSString *detail = [NSString stringWithFormat:@"IOSurfaceCreate thất bại sau standard/minimal/global (%zux%zu, row=%zu, alloc=%zu).", width, height, rowBytes, allocation];
+        NSLog(@"H2Control capture: %@", detail);
+        if (error) *error = detail;
         return nil;
     }
+    NSLog(@"H2Control capture: IOSurface %@ ok (%zux%zu row=%zu alloc=%zu)", surfaceMode, width, height, rowBytes, allocation);
     RenderDisplay(0, (__bridge CFStringRef)DisplayName(), (void *)surface, 0, 0);
     SurfaceLock(surface, 1, NULL);
     void *bytes = SurfaceBase(surface);
