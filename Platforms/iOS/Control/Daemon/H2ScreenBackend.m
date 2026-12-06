@@ -14,6 +14,7 @@ typedef int32_t (*H2IOSurfaceLockFn)(H2IOSurfaceRef, uint32_t, uint32_t *);
 typedef int32_t (*H2IOSurfaceUnlockFn)(H2IOSurfaceRef, uint32_t, uint32_t *);
 typedef void *(*H2IOSurfaceGetBaseAddressFn)(H2IOSurfaceRef);
 typedef size_t (*H2IOSurfaceGetBytesPerRowFn)(H2IOSurfaceRef);
+typedef size_t (*H2IOSurfaceAlignPropertyFn)(CFStringRef, size_t);
 typedef void (*H2RenderDisplayFn)(mach_port_t, CFStringRef, void *, int32_t, int32_t);
 typedef void *H2HIDClientRef;
 typedef void *H2HIDEventRef;
@@ -23,6 +24,14 @@ static H2IOSurfaceLockFn SurfaceLock;
 static H2IOSurfaceUnlockFn SurfaceUnlock;
 static H2IOSurfaceGetBaseAddressFn SurfaceBase;
 static H2IOSurfaceGetBytesPerRowFn SurfaceRowBytes;
+static H2IOSurfaceAlignPropertyFn SurfaceAlign;
+static CFStringRef SurfaceWidthKey;
+static CFStringRef SurfaceHeightKey;
+static CFStringRef SurfaceBytesPerElementKey;
+static CFStringRef SurfaceBytesPerRowKey;
+static CFStringRef SurfacePixelFormatKey;
+static CFStringRef SurfaceAllocSizeKey;
+static CFStringRef SurfaceIsGlobalKey;
 static H2RenderDisplayFn RenderDisplay;
 static H2HIDClientRef (*HIDCreate)(CFAllocatorRef);
 static void (*HIDDispatch)(H2HIDClientRef, H2HIDEventRef);
@@ -39,6 +48,11 @@ static const uint32_t DigitizerPosition = 4u;
 static const uint32_t DigitizerIdentity = 32u;
 static const uint32_t DisplayIntegratedField = (11u << 16) | 25u;
 static const uint64_t SenderID = 0x8000000817319372ULL;
+
+static CFStringRef SurfaceKey(void *handle, const char *symbol) {
+    CFStringRef *value = handle ? dlsym(handle, symbol) : NULL;
+    return value ? *value : NULL;
+}
 
 static NSString *DisplayName(void) {
     Class displayClass = NSClassFromString(@"CADisplay");
@@ -71,6 +85,14 @@ static NSString *DisplayName(void) {
         SurfaceUnlock = surface ? dlsym(surface, "IOSurfaceUnlock") : NULL;
         SurfaceBase = surface ? dlsym(surface, "IOSurfaceGetBaseAddress") : NULL;
         SurfaceRowBytes = surface ? dlsym(surface, "IOSurfaceGetBytesPerRow") : NULL;
+        SurfaceAlign = surface ? dlsym(surface, "IOSurfaceAlignProperty") : NULL;
+        SurfaceWidthKey = SurfaceKey(surface, "kIOSurfaceWidth");
+        SurfaceHeightKey = SurfaceKey(surface, "kIOSurfaceHeight");
+        SurfaceBytesPerElementKey = SurfaceKey(surface, "kIOSurfaceBytesPerElement");
+        SurfaceBytesPerRowKey = SurfaceKey(surface, "kIOSurfaceBytesPerRow");
+        SurfacePixelFormatKey = SurfaceKey(surface, "kIOSurfacePixelFormat");
+        SurfaceAllocSizeKey = SurfaceKey(surface, "kIOSurfaceAllocSize");
+        SurfaceIsGlobalKey = SurfaceKey(surface, "kIOSurfaceIsGlobal");
         void *quartz = dlopen("/System/Library/Frameworks/QuartzCore.framework/QuartzCore", RTLD_NOW | RTLD_LOCAL);
         RenderDisplay = quartz ? dlsym(quartz, "CARenderServerRenderDisplay") : NULL;
         void *ioKit = dlopen("/System/Library/Frameworks/IOKit.framework/IOKit", RTLD_NOW | RTLD_LOCAL);
@@ -88,7 +110,9 @@ static NSString *DisplayName(void) {
 }
 
 - (BOOL)canCapture {
-    return SurfaceCreate && SurfaceLock && SurfaceUnlock && SurfaceBase && SurfaceRowBytes && RenderDisplay && DisplayName().length;
+    return SurfaceCreate && SurfaceLock && SurfaceUnlock && SurfaceBase && SurfaceRowBytes && SurfaceAlign &&
+        SurfaceWidthKey && SurfaceHeightKey && SurfaceBytesPerElementKey && SurfaceBytesPerRowKey &&
+        SurfacePixelFormatKey && SurfaceAllocSizeKey && RenderDisplay && DisplayName().length;
 }
 
 - (NSDictionary<NSString *,id> *)capabilities {
@@ -103,12 +127,23 @@ static NSString *DisplayName(void) {
     CGRect bounds = UIScreen.mainScreen.nativeBounds;
     size_t width = (size_t)CGRectGetWidth(bounds), height = (size_t)CGRectGetHeight(bounds);
     if (!width || !height || width > 4096 || height > 4096) { if (error) *error = @"Kích thước màn hình không hợp lệ."; return nil; }
-    size_t rowBytes = ((width * 4 + 63) / 64) * 64;
-    NSDictionary *properties = @{ @"IOSurfaceWidth": @(width), @"IOSurfaceHeight": @(height),
-        @"IOSurfaceBytesPerElement": @4, @"IOSurfaceBytesPerRow": @(rowBytes),
-        @"IOSurfacePixelFormat": @(0x42475241), @"IOSurfaceAllocSize": @(rowBytes * height) };
+    size_t rowBytes = SurfaceAlign(SurfaceBytesPerRowKey, width * 4);
+    size_t allocation = SurfaceAlign(SurfaceAllocSizeKey, rowBytes * height);
+    NSMutableDictionary *properties = [@{
+        (__bridge NSString *)SurfaceWidthKey: @(width),
+        (__bridge NSString *)SurfaceHeightKey: @(height),
+        (__bridge NSString *)SurfaceBytesPerElementKey: @4,
+        (__bridge NSString *)SurfaceBytesPerRowKey: @(rowBytes),
+        (__bridge NSString *)SurfacePixelFormatKey: @(0x42475241),
+        (__bridge NSString *)SurfaceAllocSizeKey: @(allocation)
+    } mutableCopy];
+    if (SurfaceIsGlobalKey) properties[(__bridge NSString *)SurfaceIsGlobalKey] = @YES;
     H2IOSurfaceRef surface = SurfaceCreate((__bridge CFDictionaryRef)properties);
-    if (!surface) { if (error) *error = @"Không tạo được IOSurface."; return nil; }
+    if (!surface) {
+        NSLog(@"H2Control capture: IOSurfaceCreate failed (%zux%zu row=%zu alloc=%zu)", width, height, rowBytes, allocation);
+        if (error) *error = @"Không tạo được IOSurface bằng key hệ thống.";
+        return nil;
+    }
     RenderDisplay(0, (__bridge CFStringRef)DisplayName(), (void *)surface, 0, 0);
     SurfaceLock(surface, 1, NULL);
     void *bytes = SurfaceBase(surface);
@@ -123,7 +158,10 @@ static NSString *DisplayName(void) {
     CGColorSpaceRelease(colorSpace);
     SurfaceUnlock(surface, 1, NULL);
     CFRelease(surface);
-    if (!jpeg && error) *error = @"Không mã hóa được ảnh JPEG.";
+    if (!jpeg) {
+        NSLog(@"H2Control capture: JPEG encoding failed (base=%p stride=%zu)", bytes, stride);
+        if (error) *error = @"Không mã hóa được ảnh JPEG.";
+    }
     return jpeg;
 }
 
