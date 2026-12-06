@@ -38,6 +38,7 @@ jobs:
         run: |
           set -euo pipefail
           make all
+          mkdir -p "$GITHUB_WORKSPACE/Platforms/iOS/Control/layout/usr/libexec"
           install -m 0755 .build/icli "$GITHUB_WORKSPACE/Platforms/iOS/Control/layout/usr/libexec/H2ControlWorker"
 
       - name: Build H2Control packages
