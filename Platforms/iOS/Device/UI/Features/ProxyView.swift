@@ -6,6 +6,7 @@ struct ProxyView: View {
     @State private var status: String?
     @State private var loaded = false
     @State private var applyingTunnel = false
+    @State private var disconnectingTunnel = false
     @State private var tunnelConnected = false
     @FocusState private var isInputFocused: Bool
 
@@ -35,7 +36,13 @@ struct ProxyView: View {
                         isInputFocused = false
                         if tunnelConnected { stopTunnel() } else { startTunnel() }
                     } label: {
-                        Text(tunnelConnected ? "Ngắt kết nối proxy" : "Kết nối proxy")
+                        HStack(spacing: 9) {
+                            if applyingTunnel {
+                                ProgressView()
+                                    .controlSize(.small)
+                            }
+                            Text(buttonTitle)
+                        }
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 11)
                             .contentShape(Rectangle())
@@ -68,6 +75,13 @@ struct ProxyView: View {
 
     private var isEndpointValid: Bool {
         parsedEndpoint != nil
+    }
+
+    private var buttonTitle: String {
+        if applyingTunnel {
+            return disconnectingTunnel ? "Đang ngắt kết nối..." : "Đang kết nối..."
+        }
+        return tunnelConnected ? "Ngắt kết nối proxy" : "Kết nối proxy"
     }
 
     private var parsedEndpoint: (host: String, port: String)? {
@@ -117,11 +131,13 @@ struct ProxyView: View {
             return
         }
         applyingTunnel = true
+        disconnectingTunnel = false
         let type = settings.kind.rawValue, host = settings.host, port = settings.port
         let username = settings.username, password = settings.password
         H2TunnelManager.startType(type, host: host, port: port, username: username, password: password) { success, message in
             DispatchQueue.main.async {
                 applyingTunnel = false
+                disconnectingTunnel = false
                 tunnelConnected = success
                 let fullMessage = message ?? "Không thể khởi động TUN proxy."
                 status = success ? nil : (fullMessage.components(separatedBy: "\n").first ?? fullMessage)
@@ -136,9 +152,11 @@ struct ProxyView: View {
         guard !applyingTunnel else { return }
 #if THEOS
         applyingTunnel = true
+        disconnectingTunnel = true
         H2TunnelManager.stop { success, message in
             DispatchQueue.main.async {
                 applyingTunnel = false
+                disconnectingTunnel = false
                 if success {
                     tunnelConnected = false
                     settings.enabled = false
