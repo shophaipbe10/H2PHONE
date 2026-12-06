@@ -13,6 +13,7 @@ NS_ASSUME_NONNULL_BEGIN
 + (void)statusWithCompletion:(void (^)(BOOL connected, BOOL transitioning, NSString * _Nullable message))completion;
 + (NSString *)diagnosticLog;
 + (void)clearDiagnosticLog;
++ (void)appendDiagnosticLog:(NSString *)line;
 @end
 
 NS_ASSUME_NONNULL_END

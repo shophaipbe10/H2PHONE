@@ -2,6 +2,16 @@
 #import "H2TunnelDaemonProtocol.h"
 
 static NSString * const H2TunnelServiceName = @"com.h2phone.tunnel-daemon";
+static NSMutableArray<NSString *> *H2TunnelLog;
+
+static void H2TunnelLogReset(void) { @synchronized (H2TunnelManager.class) { H2TunnelLog = [NSMutableArray array]; } }
+static void H2TunnelLogAppend(NSString *line) {
+    if (!line.length) return;
+    @synchronized (H2TunnelManager.class) {
+        if (!H2TunnelLog) H2TunnelLog = [NSMutableArray array];
+        [H2TunnelLog addObject:line];
+    }
+}
 
 @implementation H2TunnelManager
 
@@ -22,12 +32,16 @@ static NSString * const H2TunnelServiceName = @"com.h2phone.tunnel-daemon";
 }
 
 + (void)startType:(NSString *)type host:(NSString *)host port:(NSString *)port username:(NSString *)username password:(NSString *)password completion:(void (^)(BOOL, NSString * _Nullable))completion {
+    H2TunnelLogAppend([NSString stringWithFormat:@"[INFO] Kết nối %@ %@:%@ (xác thực: %@)", type, host, port, username.length ? @"có" : @"không"]);
+    H2TunnelLogAppend(@"[INFO] XPC: thử domain user");
     [self withOptions:0 operation:^(id<H2TunnelDaemonProtocol> proxy, NSXPCConnection *connection) {
-        [proxy startProxyType:type host:host port:@(port.integerValue) username:username password:password reply:^(BOOL success, NSString *message) { [connection invalidate]; completion(success, message); }];
+        [proxy startProxyType:type host:host port:@(port.integerValue) username:username password:password reply:^(BOOL success, NSString *message) { H2TunnelLogAppend(message); [connection invalidate]; completion(success, message); }];
     } failure:^(NSString *firstError) {
+        H2TunnelLogAppend([@"[FAIL] XPC user: " stringByAppendingString:firstError]);
+        H2TunnelLogAppend(@"[INFO] XPC: thử domain system");
         [self withOptions:NSXPCConnectionPrivileged operation:^(id<H2TunnelDaemonProtocol> proxy, NSXPCConnection *connection) {
-            [proxy startProxyType:type host:host port:@(port.integerValue) username:username password:password reply:^(BOOL success, NSString *message) { [connection invalidate]; completion(success, message); }];
-        } failure:^(NSString *secondError) { completion(NO, secondError.length ? secondError : firstError); }];
+            [proxy startProxyType:type host:host port:@(port.integerValue) username:username password:password reply:^(BOOL success, NSString *message) { H2TunnelLogAppend(message); [connection invalidate]; completion(success, message); }];
+        } failure:^(NSString *secondError) { H2TunnelLogAppend([@"[FAIL] XPC system: " stringByAppendingString:secondError]); completion(NO, secondError.length ? secondError : firstError); }];
     }];
 }
 
@@ -43,7 +57,8 @@ static NSString * const H2TunnelServiceName = @"com.h2phone.tunnel-daemon";
     } failure:^(NSString *message) { completion(NO, NO, message); }];
 }
 
-+ (NSString *)diagnosticLog { return @""; }
-+ (void)clearDiagnosticLog {}
++ (NSString *)diagnosticLog { @synchronized (H2TunnelManager.class) { return H2TunnelLog.count ? [H2TunnelLog componentsJoinedByString:@"\n"] : @""; } }
++ (void)clearDiagnosticLog { H2TunnelLogReset(); }
++ (void)appendDiagnosticLog:(NSString *)line { H2TunnelLogAppend(line); }
 
 @end

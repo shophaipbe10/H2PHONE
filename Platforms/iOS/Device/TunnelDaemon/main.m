@@ -26,6 +26,17 @@ static BOOL H2EngineRunning = NO;
 static dispatch_queue_t H2TunnelQueue;
 extern char **environ;
 
+static void H2Trace(NSMutableArray<NSString *> *trace, BOOL pass, NSString *format, ...) NS_FORMAT_FUNCTION(3, 4);
+static void H2Trace(NSMutableArray<NSString *> *trace, BOOL pass, NSString *format, ...) {
+    va_list args; va_start(args, format);
+    NSString *message = [[NSString alloc] initWithFormat:format arguments:args];
+    va_end(args);
+    [trace addObject:[NSString stringWithFormat:@"[%@] %@", pass ? @"PASS" : @"FAIL", message]];
+}
+static NSString *H2TraceReply(NSArray<NSString *> *trace, NSString *message) {
+    return [NSString stringWithFormat:@"%@\n%@", message ?: @"", [trace componentsJoinedByString:@"\n"]];
+}
+
 typedef struct { uint32_t val[8]; } H2AuditToken;
 @interface NSXPCConnection (H2AuditToken)
 @property (nonatomic, readonly) H2AuditToken auditToken;
@@ -92,6 +103,13 @@ static BOOL H2Run(NSArray<NSString *> *arguments, NSString **errorMessage) {
     if (result == 0 && waitpid(pid, &status, 0) >= 0 && WIFEXITED(status) && WEXITSTATUS(status) == 0) return YES;
     if (errorMessage) *errorMessage = [NSString stringWithFormat:@"Lệnh %@ thất bại (%d/%d).", arguments.firstObject, result, status];
     return NO;
+}
+
+static BOOL H2RunTraced(NSArray<NSString *> *arguments, NSMutableArray<NSString *> *trace, NSString **errorMessage) {
+    BOOL success = H2Run(arguments, errorMessage);
+    NSString *failure = errorMessage ? *errorMessage : nil;
+    H2Trace(trace, success, @"lệnh: %@%@", [arguments componentsJoinedByString:@" "], success ? @"" : [NSString stringWithFormat:@" — %@", failure ?: @"lỗi không rõ"]);
+    return success;
 }
 
 static NSString *H2FindExecutable(NSArray<NSString *> *candidates) {
@@ -204,41 +222,51 @@ static void H2CleanupRoutes(void) {
 }
 - (void)startProxyType:(NSString *)type host:(NSString *)host port:(NSNumber *)port username:(NSString *)username password:(NSString *)password reply:(void (^)(BOOL, NSString *))reply {
     dispatch_async(H2TunnelQueue, ^{
-        if (H2EngineRunning || H2TunnelFD >= 0) { reply(NO, @"TUN đang chạy."); return; }
+        NSMutableArray<NSString *> *trace = [NSMutableArray array];
+        char daemonPath[1024] = {0}; proc_pidpath(getpid(), daemonPath, sizeof(daemonPath));
+        H2Trace(trace, YES, @"daemon uid=%d euid=%d path=%s", getuid(), geteuid(), daemonPath);
+        if (H2EngineRunning || H2TunnelFD >= 0) { H2Trace(trace, NO, @"TUN đã chạy"); reply(NO, H2TraceReply(trace, @"TUN đang chạy.")); return; }
         struct in_addr proxyIP;
-        if (inet_pton(AF_INET, host.UTF8String, &proxyIP) != 1) { reply(NO, @"Giai đoạn TCP đầu tiên yêu cầu upstream là địa chỉ IPv4."); return; }
-        if (port.integerValue < 1 || port.integerValue > 65535) { reply(NO, @"Port proxy không hợp lệ."); return; }
+        if (inet_pton(AF_INET, host.UTF8String, &proxyIP) != 1) { H2Trace(trace, NO, @"upstream không phải IPv4"); reply(NO, H2TraceReply(trace, @"Giai đoạn TCP đầu tiên yêu cầu upstream là địa chỉ IPv4.")); return; }
+        H2Trace(trace, YES, @"upstream IPv4 %@:%@ hợp lệ", host, port);
+        if (port.integerValue < 1 || port.integerValue > 65535) { H2Trace(trace, NO, @"port không hợp lệ"); reply(NO, H2TraceReply(trace, @"Port proxy không hợp lệ.")); return; }
         NSString *gateway = nil; NSString *upstreamInterface = nil; NSString *error = nil;
-        if (!H2RouteForAddress(host, &gateway, &upstreamInterface, &error)) { reply(NO, error); return; }
+        if (!H2RouteForAddress(host, &gateway, &upstreamInterface, &error)) { H2Trace(trace, NO, @"dò route: %@", error); reply(NO, H2TraceReply(trace, error)); return; }
+        H2Trace(trace, YES, @"route=%@ gateway=%@ interface=%@", H2RouteExecutable, gateway ?: @"-", upstreamInterface ?: @"-");
         NSArray<NSString *> *ifconfigCandidates = H2ToolCandidates(@"ifconfig");
         H2IfconfigExecutable = H2FindExecutable(ifconfigCandidates);
         if (!H2IfconfigExecutable.length) {
-            reply(NO, [NSString stringWithFormat:@"Không tìm thấy lệnh ifconfig của gói network-cmds. Hãy cài lại gói H2PHONE để Sileo cài dependency, rồi thử lại. Đã thử: %@", [ifconfigCandidates componentsJoinedByString:@", "]]);
+            error = [NSString stringWithFormat:@"Không tìm thấy lệnh ifconfig của gói network-cmds. Hãy cài lại gói H2PHONE để Sileo cài dependency, rồi thử lại. Đã thử: %@", [ifconfigCandidates componentsJoinedByString:@", "]];
+            H2Trace(trace, NO, @"dò ifconfig: %@", error); reply(NO, H2TraceReply(trace, error));
             return;
         }
+        H2Trace(trace, YES, @"ifconfig=%@", H2IfconfigExecutable);
         int fd = -1; NSString *interface = nil;
-        if (!H2CreateUTUN(&fd, &interface, &error)) { reply(NO, error); return; }
+        if (!H2CreateUTUN(&fd, &interface, &error)) { H2Trace(trace, NO, @"tạo utun: %@", error); reply(NO, H2TraceReply(trace, error)); return; }
+        H2Trace(trace, YES, @"đã tạo %@ fd=%d", interface, fd);
         H2TunnelFD = fd; H2TunnelInterface = interface; H2ProxyAddress = host; H2ProxyGateway = gateway; H2ProxyInterface = gateway.length ? nil : upstreamInterface;
         NSString *route = H2RouteExecutable ?: @"/sbin/route";
         NSArray<NSString *> *bypassArguments = gateway.length
             ? @[route, @"add", @"-host", host, gateway]
             : @[route, @"add", @"-host", host, @"-interface", upstreamInterface];
-        if (!H2Run(@[H2IfconfigExecutable, interface, @"10.8.0.2", @"10.8.0.1", @"netmask", @"255.255.255.255", @"mtu", @"1500", @"up"], &error) ||
-            !H2Run(bypassArguments, &error) ||
-            !H2Run(@[route, @"add", @"-net", @"0.0.0.0/1", @"-interface", interface], &error) ||
-            !H2Run(@[route, @"add", @"-net", @"128.0.0.0/1", @"-interface", interface], &error)) {
-            H2CleanupRoutes(); reply(NO, error ?: @"Không cấu hình được route TUN."); return;
+        if (!H2RunTraced(@[H2IfconfigExecutable, interface, @"10.8.0.2", @"10.8.0.1", @"netmask", @"255.255.255.255", @"mtu", @"1500", @"up"], trace, &error) ||
+            !H2RunTraced(bypassArguments, trace, &error) ||
+            !H2RunTraced(@[route, @"add", @"-net", @"0.0.0.0/1", @"-interface", interface], trace, &error) ||
+            !H2RunTraced(@[route, @"add", @"-net", @"128.0.0.0/1", @"-interface", interface], trace, &error)) {
+            H2Trace(trace, NO, @"cấu hình interface/route: %@", error ?: @"không rõ"); H2CleanupRoutes(); reply(NO, H2TraceReply(trace, error ?: @"Không cấu hình được route TUN.")); return;
         }
+        H2Trace(trace, YES, @"đã cấu hình %@ và split-default route", interface);
         NSString *scheme = [type isEqualToString:@"socks5"] ? @"socks5" : @"http";
         NSString *credentials = username.length && password.length ? [NSString stringWithFormat:@"%@:%@@", H2EscapeURLPart(username), H2EscapeURLPart(password)] : @"";
         NSString *proxyURL = [NSString stringWithFormat:@"%@://%@%@:%@", scheme, credentials, host, port];
         NSString *args = [NSString stringWithFormat:@"tun2proxy --tun-fd %d --close-fd-on-drop false --proxy \"%@\" --dns direct --tcp-mss 1360 --verbosity info", fd, proxyURL];
         H2EngineRunning = YES;
+        H2Trace(trace, YES, @"khởi chạy tun2proxy loại %@ (xác thực: %@)", scheme, username.length ? @"có" : @"không");
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
             int result = tun2proxy_run_with_cli_args(args.UTF8String, 1500, true);
             dispatch_async(H2TunnelQueue, ^{ H2EngineRunning = NO; H2CleanupRoutes(); if (result != 0) NSLog(@"H2TunnelDaemon: tun2proxy stopped %d", result); });
         });
-        reply(YES, [NSString stringWithFormat:@"TUN %@ đã chạy TCP qua proxy; DNS/QUIC chưa chuyển.", interface]);
+        reply(YES, H2TraceReply(trace, [NSString stringWithFormat:@"TUN %@ đã chạy TCP qua proxy; DNS/QUIC chưa chuyển.", interface]));
     });
 }
 - (void)stopTunnelWithReply:(void (^)(BOOL, NSString *))reply {

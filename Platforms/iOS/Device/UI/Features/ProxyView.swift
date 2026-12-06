@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct ProxyView: View {
     @State private var settings = ProxySettings()
@@ -58,6 +59,12 @@ struct ProxyView: View {
                                 .font(.caption.monospaced())
                                 .foregroundStyle(.secondary)
                                 .textSelection(.enabled)
+                            Button {
+                                UIPasteboard.general.string = tunnelLog
+                            } label: {
+                                Label("Sao chép log", systemImage: "doc.on.doc")
+                            }
+                            .font(.subheadline.weight(.medium))
                         }
                     }
                 }
@@ -122,6 +129,8 @@ struct ProxyView: View {
         }
         applyingTunnel = true
         tunnelLog = ""
+        H2TunnelManager.clearDiagnosticLog()
+        H2TunnelManager.appendDiagnosticLog("[PASS] Đã kiểm tra và lưu cấu hình proxy (mật khẩu được ẩn khỏi log)")
         let type = settings.kind.rawValue, host = settings.host, port = settings.port
         let username = settings.username, password = settings.password
         // Remove the legacy Wi-Fi proxy first. Leaving both paths active can create
@@ -129,15 +138,19 @@ struct ProxyView: View {
         DispatchQueue.global(qos: .userInitiated).async {
             var ignoredRestoreFailure: NSString?
             H2SystemWiFiProxyClient.setPreferXPC(true)
-            _ = H2SystemWiFiProxyClient.restoreWithErrorMessage(&ignoredRestoreFailure)
+            let restored = H2SystemWiFiProxyClient.restoreWithErrorMessage(&ignoredRestoreFailure)
+            H2TunnelManager.appendDiagnosticLog(restored
+                ? "[PASS] Đã dọn cấu hình proxy Wi-Fi cũ"
+                : "[INFO] Không dọn được proxy Wi-Fi cũ: \((ignoredRestoreFailure as String?) ?? "không có chi tiết")")
             DispatchQueue.main.async {
                 UserDefaults.standard.set(false, forKey: "h2.systemWiFiProxyApplied")
                 H2TunnelManager.startType(type, host: host, port: port, username: username, password: password) { success, message in
                     DispatchQueue.main.async {
                         applyingTunnel = false
                         tunnelConnected = success
-                        status = success ? nil : (message ?? "Không thể khởi động TUN proxy.")
-                        tunnelLog = ""
+                        let fullMessage = message ?? "Không thể khởi động TUN proxy."
+                        status = success ? nil : (fullMessage.components(separatedBy: "\n").first ?? fullMessage)
+                        tunnelLog = H2TunnelManager.diagnosticLog()
                     }
                 }
             }
