@@ -1,0 +1,37 @@
+diff --git a/Sources/icli/ScreenCommands.swift b/Sources/icli/ScreenCommands.swift
+--- a/Sources/icli/ScreenCommands.swift
++++ b/Sources/icli/ScreenCommands.swift
+@@ -7,7 +7,7 @@ struct Screen: ParsableCommand {
+         abstract: "Touch, pointer, screenshot, OCR",
+         subcommands: [
+             Tap.self, Swipe.self, LongPress.self, DoubleTap.self, Drag.self, Touch.self,
+-            TouchSequence.self, Click.self, Scroll.self, Shot.self, Info.self, OCR.self, Describe.self
++            TouchSequence.self, Click.self, Scroll.self, Shot.self, Stream.self, Info.self, OCR.self, Describe.self
+         ],
+     )
+ }
+@@ -192,6 +192,24 @@ extension Screen {
+         }
+     }
+ 
++    struct Stream: ParsableCommand {
++        static var configuration = CommandConfiguration(
++            abstract: "Continuously capture JPEG frames for a long-running host."
++        )
++        @Option(name: .customLong("output")) var path: String
++        @Option var fps: Double = 10
++        func run() throws {
++            let rate = min(30, max(1, fps))
++            let delay = 1.0 / rate
++            while true {
++                autoreleasepool {
++                    _ = try? takeScreenshot(path: path, nativeResolution: false)
++                }
++                Thread.sleep(forTimeInterval: delay)
++            }
++        }
++    }
++
+     struct Info: ParsableCommand {
+         @OptionGroup var output: OutputOptions
+         func run() {

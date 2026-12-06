@@ -6,6 +6,7 @@
 #import <mach/mach_time.h>
 #import <mach-o/dyld.h>
 #import <math.h>
+#import <signal.h>
 #import <spawn.h>
 #import <sys/wait.h>
 #import <unistd.h>
@@ -23,7 +24,12 @@ static void (*HIDSetSender)(H2HIDEventRef, uint64_t);
 enum { H2Range = 1u, H2Touch = 2u, H2Position = 4u, H2Integrated = (11u << 16) + 25u };
 static const uint64_t H2Sender = 0x8000000817319372ULL;
 
-@interface H2ScreenBackend () { H2HIDClientRef _hidClient; }
+@interface H2ScreenBackend () {
+    H2HIDClientRef _hidClient;
+    pid_t _capturePID;
+    NSLock *_captureLock;
+    NSString *_framePath;
+}
 @end
 
 @implementation H2ScreenBackend
@@ -31,6 +37,8 @@ static const uint64_t H2Sender = 0x8000000817319372ULL;
 
 - (instancetype)init {
     if ((self = [super init])) {
+        _captureLock = [NSLock new];
+        _framePath = [NSTemporaryDirectory() stringByAppendingPathComponent:@"h2control-frame.jpg"];
         void *ioKit = dlopen("/System/Library/Frameworks/IOKit.framework/IOKit", RTLD_NOW);
 #define H2SYM(v, n) v = ioKit ? (typeof(v))dlsym(ioKit, n) : NULL
         H2SYM(HIDCreate, "IOHIDEventSystemClientCreate"); H2SYM(HIDDispatch, "IOHIDEventSystemClientDispatchEvent");
@@ -66,31 +74,38 @@ static NSString *H2WorkerPath(void) {
     (void)quality;
     NSString *worker = H2WorkerPath();
     if (!worker) { if (error) *error = @"Không tìm thấy H2ControlWorker (IcliKit)."; return nil; }
-    NSString *output = [NSTemporaryDirectory() stringByAppendingPathComponent:
-        [NSString stringWithFormat:@"h2control-%@.jpg", NSUUID.UUID.UUIDString]];
-    const char *argv[] = { worker.fileSystemRepresentation, "screen", "shot", "--output",
-        output.fileSystemRepresentation, NULL };
-    pid_t pid = 0;
-    int spawnResult = posix_spawn(&pid, argv[0], NULL, NULL, (char *const *)argv, environ);
-    if (spawnResult != 0) {
-        if (error) *error = [NSString stringWithFormat:@"Không chạy được IcliKit worker (errno %d).", spawnResult];
-        return nil;
-    }
+    [_captureLock lock];
     int status = 0;
-    if (waitpid(pid, &status, 0) < 0) {
-        if (error) *error = @"Không đọc được trạng thái IcliKit worker.";
-        return nil;
+    BOOL running = _capturePID > 0 && waitpid(_capturePID, &status, WNOHANG) == 0;
+    if (!running) {
+        _capturePID = 0;
+        [[NSFileManager defaultManager] removeItemAtPath:_framePath error:nil];
+        const char *argv[] = { worker.fileSystemRepresentation, "screen", "stream", "--output",
+            _framePath.fileSystemRepresentation, "--fps", "10", NULL };
+        int spawnResult = posix_spawn(&_capturePID, argv[0], NULL, NULL, (char *const *)argv, environ);
+        if (spawnResult != 0) {
+            _capturePID = 0;
+            [_captureLock unlock];
+            if (error) *error = [NSString stringWithFormat:@"Không chạy được IcliKit stream worker (errno %d).", spawnResult];
+            return nil;
+        }
     }
-    NSData *jpeg = [NSData dataWithContentsOfFile:output];
-    [[NSFileManager defaultManager] removeItemAtPath:output error:nil];
+    pid_t capturePID = _capturePID;
+    [_captureLock unlock];
+
+    NSData *jpeg = nil;
+    for (NSUInteger attempt = 0; attempt < 50 && !jpeg.length; attempt++) {
+        jpeg = [NSData dataWithContentsOfFile:_framePath];
+        if (!jpeg.length) usleep(50000);
+    }
     const uint8_t *bytes = jpeg.bytes;
     BOOL validJPEG = jpeg.length > 4 && bytes[0] == 0xff && bytes[1] == 0xd8;
-    if (!WIFEXITED(status) || WEXITSTATUS(status) != 0 || !validJPEG) {
-        if (error) {
-            *error = WIFSIGNALED(status)
-                ? [NSString stringWithFormat:@"IcliKit worker bị dừng bởi signal %d; daemon vẫn hoạt động.", WTERMSIG(status)]
-                : [NSString stringWithFormat:@"IcliKit worker không tạo được JPEG (exit %d); daemon vẫn hoạt động.", WIFEXITED(status) ? WEXITSTATUS(status) : -1];
-        }
+    if (!validJPEG) {
+        int workerStatus = 0;
+        pid_t result = waitpid(capturePID, &workerStatus, WNOHANG);
+        if (error) *error = result == 0
+            ? @"IcliKit stream worker đang chạy nhưng chưa tạo được JPEG."
+            : [NSString stringWithFormat:@"IcliKit stream worker đã dừng (status %d); daemon vẫn hoạt động.", workerStatus];
         return nil;
     }
     return jpeg;
@@ -121,5 +136,8 @@ static NSString *H2WorkerPath(void) {
     return [self dispatchX:ex y:ey phase:3];
 }
 
-- (void)dealloc { if (_hidClient) CFRelease((CFTypeRef)_hidClient); }
+- (void)dealloc {
+    if (_capturePID > 0) kill(_capturePID, SIGTERM);
+    if (_hidClient) CFRelease((CFTypeRef)_hidClient);
+}
 @end

@@ -71,7 +71,7 @@ static NSDictionary *JSONBody(NSData *request, NSRange headerEnd) {
         if ([method isEqualToString:@"OPTIONS"]) SendResponse(client, 204, @"text/plain", [NSData data]);
         else if ([method isEqualToString:@"GET"] && [path isEqualToString:@"/health"]) {
             struct utsname info = {0}; uname(&info);
-            SendJSON(client, 200, @{ @"ok": @YES, @"service": @"H2Control", @"version": @"0.2.1",
+            SendJSON(client, 200, @{ @"ok": @YES, @"service": @"H2Control", @"version": @"0.2.3",
                 @"device": NSProcessInfo.processInfo.hostName ?: @"iPhone",
                 @"machine": [NSString stringWithUTF8String:info.machine] ?: @"", @"capabilities": backend.capabilities });
         } else if ([method isEqualToString:@"GET"] && [path isEqualToString:@"/screen.jpg"]) {

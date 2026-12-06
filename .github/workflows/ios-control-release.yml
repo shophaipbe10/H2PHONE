@@ -37,6 +37,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          git apply "$GITHUB_WORKSPACE/Platforms/iOS/Control/Vendor/IcliKit/h2control-stream.patch"
           make all
           mkdir -p "$GITHUB_WORKSPACE/Platforms/iOS/Control/layout/usr/libexec"
           install -m 0755 .build/icli "$GITHUB_WORKSPACE/Platforms/iOS/Control/layout/usr/libexec/H2ControlWorker"
