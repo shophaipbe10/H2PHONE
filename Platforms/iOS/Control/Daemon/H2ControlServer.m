@@ -72,7 +72,7 @@ static NSDictionary *JSONBody(NSData *request, NSRange headerEnd) {
         if ([method isEqualToString:@"OPTIONS"]) SendResponse(client, 204, @"text/plain", [NSData data]);
         else if ([method isEqualToString:@"GET"] && [path isEqualToString:@"/health"]) {
             struct utsname info = {0}; uname(&info);
-            SendJSON(client, 200, @{ @"ok": @YES, @"service": @"H2Control", @"version": @"0.3.1",
+            SendJSON(client, 200, @{ @"ok": @YES, @"service": @"H2Control", @"version": @"0.3.2",
                 @"device": NSProcessInfo.processInfo.hostName ?: @"iPhone",
                 @"machine": [NSString stringWithUTF8String:info.machine] ?: @"", @"capabilities": backend.capabilities });
         } else if ([method isEqualToString:@"GET"] && [path isEqualToString:@"/video"]) {
@@ -89,6 +89,23 @@ static NSDictionary *JSONBody(NSData *request, NSRange headerEnd) {
         } else if ([method isEqualToString:@"POST"] && [path isEqualToString:@"/swipe"]) {
             NSDictionary *body = JSONBody(request, headerEnd); double duration = body[@"duration"] ? [body[@"duration"] doubleValue] : 0.3;
             BOOL ok = [backend swipeFromX:[body[@"startX"] doubleValue] y:[body[@"startY"] doubleValue] toX:[body[@"endX"] doubleValue] y:[body[@"endY"] doubleValue] duration:duration];
+            SendJSON(client, ok ? 200 : 400, @{ @"ok": @(ok) });
+        } else if ([method isEqualToString:@"POST"] && [path isEqualToString:@"/touch/begin"]) {
+            NSDictionary *body = JSONBody(request, headerEnd);
+            BOOL ok = [backend touchBeginAtX:[body[@"x"] doubleValue] y:[body[@"y"] doubleValue] touchID:[body[@"id"] unsignedIntegerValue] ?: 0];
+            SendJSON(client, ok ? 200 : 400, @{ @"ok": @(ok) });
+        } else if ([method isEqualToString:@"POST"] && [path isEqualToString:@"/touch/move"]) {
+            NSDictionary *body = JSONBody(request, headerEnd);
+            BOOL ok = [backend touchMoveToX:[body[@"x"] doubleValue] y:[body[@"y"] doubleValue] touchID:[body[@"id"] unsignedIntegerValue] ?: 0];
+            SendJSON(client, ok ? 200 : 400, @{ @"ok": @(ok) });
+        } else if ([method isEqualToString:@"POST"] && [path isEqualToString:@"/touch/end"]) {
+            NSDictionary *body = JSONBody(request, headerEnd);
+            BOOL ok = [backend touchEndAtX:[body[@"x"] doubleValue] y:[body[@"y"] doubleValue] touchID:[body[@"id"] unsignedIntegerValue] ?: 0];
+            SendJSON(client, ok ? 200 : 400, @{ @"ok": @(ok) });
+        } else if ([method isEqualToString:@"POST"] && [path isEqualToString:@"/multitouch"]) {
+            NSDictionary *body = JSONBody(request, headerEnd);
+            NSArray *points = body[@"points"]; NSUInteger phase = [body[@"phase"] unsignedIntegerValue];
+            BOOL ok = [points isKindOfClass:NSArray.class] && [backend multiTouchWithPoints:points phase:phase];
             SendJSON(client, ok ? 200 : 400, @{ @"ok": @(ok) });
         } else SendJSON(client, 404, @{ @"ok": @NO, @"error": @"Endpoint not found" });
         close(client);

@@ -66,7 +66,11 @@ static NSString *H2Sibling(NSString *name) {
     NSString *reply = [NSString stringWithFormat:@"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: %@\r\n\r\n", accept];
     NSData *replyData = [reply dataUsingEncoding:NSUTF8StringEncoding];
     if (!H2SendAll(client, replyData.bytes, replyData.length) || ![self ensureWorker:error]) return NO;
+
     uint64_t lastSequence = 0;
+    NSUInteger idleFrames = 0;
+    useconds_t pollInterval = 5000; // Start with 5ms (200fps capable)
+
     while (YES) {
         @autoreleasepool {
             NSData *frame = [NSData dataWithContentsOfFile:_framePath options:NSDataReadingMappedIfSafe error:nil];
@@ -74,11 +78,21 @@ static NSString *H2Sibling(NSString *name) {
                 H2VideoFrameHeader header; [frame getBytes:&header length:sizeof(header)];
                 NSUInteger expected = sizeof(header) + header.configurationLength + header.payloadLength;
                 if (header.magic == H2VideoFrameMagic && expected == frame.length && header.sequence != lastSequence) {
-                    lastSequence = header.sequence; if (!H2SendBinary(client, frame)) break;
+                    lastSequence = header.sequence;
+                    if (!H2SendBinary(client, frame)) break;
+
+                    // Frame sent successfully - speed up polling for next frame
+                    idleFrames = 0;
+                    pollInterval = 5000; // Reset to 5ms for low latency
+                } else {
+                    // No new frame - adaptive backoff to reduce CPU usage
+                    idleFrames++;
+                    if (idleFrames > 3 && pollInterval < 16000) pollInterval = 10000; // After 3 misses, go to ~10ms
+                    else if (idleFrames > 10 && pollInterval < 20000) pollInterval = 16000; // After 10 misses, go to ~16ms
                 }
             }
         }
-        usleep(10000);
+        usleep(pollInterval);
     }
     return YES;
 }

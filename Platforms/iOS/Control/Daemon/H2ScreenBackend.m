@@ -125,15 +125,89 @@ static NSString *H2WorkerPath(void) {
 
 - (BOOL)tapAtX:(double)x y:(double)y {
     if (!isfinite(x) || !isfinite(y) || x < 0 || x > 1 || y < 0 || y > 1 || ![self dispatchX:x y:y phase:0]) return NO;
-    usleep(50000); return [self dispatchX:x y:y phase:3];
+    usleep(16000); // Reduced from 50ms to 16ms for more responsive input
+    return [self dispatchX:x y:y phase:3];
+}
+
+static double easeInOutCubic(double t) {
+    return t < 0.5 ? 4.0 * t * t * t : 1.0 - pow(-2.0 * t + 2.0, 3.0) / 2.0;
 }
 
 - (BOOL)swipeFromX:(double)sx y:(double)sy toX:(double)ex y:(double)ey duration:(double)duration {
     if (sx < 0 || sx > 1 || sy < 0 || sy > 1 || ex < 0 || ex > 1 || ey < 0 || ey > 1) return NO;
-    duration = MAX(0.05, MIN(2, duration)); int steps = MAX(2, MIN(60, (int)(duration * 60)));
+    duration = MAX(0.05, MIN(2, duration)); int steps = MAX(2, MIN(120, (int)(duration * 120))); // Increased from 60fps to 120fps
     if (![self dispatchX:sx y:sy phase:0]) return NO;
-    for (int i = 1; i < steps; i++) { double p = (double)i / steps; if (![self dispatchX:sx + (ex-sx)*p y:sy + (ey-sy)*p phase:1]) return NO; usleep((useconds_t)(duration * 1000000 / steps)); }
+    for (int i = 1; i < steps; i++) {
+        double t = (double)i / steps;
+        double easedT = easeInOutCubic(t); // Apply easing for natural movement
+        if (![self dispatchX:sx + (ex-sx)*easedT y:sy + (ey-sy)*easedT phase:1]) return NO;
+        usleep((useconds_t)(duration * 1000000 / steps));
+    }
     return [self dispatchX:ex y:ey phase:3];
+}
+
+- (BOOL)touchBeginAtX:(double)x y:(double)y touchID:(NSUInteger)touchID {
+    if (!isfinite(x) || !isfinite(y) || x < 0 || x > 1 || y < 0 || y > 1 || touchID > 9) return NO;
+    if (!_hidClient) return NO;
+    uint32_t mask = H2Range | H2Touch;
+    uint64_t timestamp = mach_absolute_time();
+    H2HIDEventRef parent = HIDDigitizer(kCFAllocatorDefault, timestamp, 3, 0, 0, mask, 0, 0, 0, 0, 0, 0, YES, YES, 0);
+    if (!parent) return NO;
+    HIDSetInteger(parent, H2Integrated, 1);
+    H2HIDEventRef finger = HIDFinger(kCFAllocatorDefault, timestamp, (uint32_t)touchID, 2, mask, x, y, 0, 0, 0, YES, YES, 0);
+    if (finger) { HIDAppend(parent, finger, 0); CFRelease(finger); }
+    HIDSetSender(parent, H2Sender); HIDDispatch(_hidClient, parent); CFRelease(parent);
+    return YES;
+}
+
+- (BOOL)touchMoveToX:(double)x y:(double)y touchID:(NSUInteger)touchID {
+    if (!isfinite(x) || !isfinite(y) || x < 0 || x > 1 || y < 0 || y > 1 || touchID > 9) return NO;
+    if (!_hidClient) return NO;
+    uint32_t mask = H2Position;
+    uint64_t timestamp = mach_absolute_time();
+    H2HIDEventRef parent = HIDDigitizer(kCFAllocatorDefault, timestamp, 3, 0, 0, mask, 0, 0, 0, 0, 0, 0, YES, YES, 0);
+    if (!parent) return NO;
+    HIDSetInteger(parent, H2Integrated, 1);
+    H2HIDEventRef finger = HIDFinger(kCFAllocatorDefault, timestamp, (uint32_t)touchID, 2, mask, x, y, 0, 0, 0, YES, YES, 0);
+    if (finger) { HIDAppend(parent, finger, 0); CFRelease(finger); }
+    HIDSetSender(parent, H2Sender); HIDDispatch(_hidClient, parent); CFRelease(parent);
+    return YES;
+}
+
+- (BOOL)touchEndAtX:(double)x y:(double)y touchID:(NSUInteger)touchID {
+    if (!isfinite(x) || !isfinite(y) || x < 0 || x > 1 || y < 0 || y > 1 || touchID > 9) return NO;
+    if (!_hidClient) return NO;
+    uint32_t mask = H2Touch;
+    uint64_t timestamp = mach_absolute_time();
+    H2HIDEventRef parent = HIDDigitizer(kCFAllocatorDefault, timestamp, 3, 0, 0, mask, 0, 0, 0, 0, 0, 0, NO, NO, 0);
+    if (!parent) return NO;
+    HIDSetInteger(parent, H2Integrated, 1);
+    H2HIDEventRef finger = HIDFinger(kCFAllocatorDefault, timestamp, (uint32_t)touchID, 2, mask, x, y, 0, 0, 0, NO, NO, 0);
+    if (finger) { HIDAppend(parent, finger, 0); CFRelease(finger); }
+    HIDSetSender(parent, H2Sender); HIDDispatch(_hidClient, parent); CFRelease(parent);
+    return YES;
+}
+
+- (BOOL)multiTouchWithPoints:(NSArray<NSDictionary *> *)points phase:(NSUInteger)phase {
+    if (!_hidClient || points.count == 0 || points.count > 10) return NO;
+    uint32_t mask = phase == 0 ? (H2Range | H2Touch) : phase == 1 ? H2Position : H2Touch;
+    Boolean active = phase != 3;
+    uint64_t timestamp = mach_absolute_time();
+    H2HIDEventRef parent = HIDDigitizer(kCFAllocatorDefault, timestamp, 3, 0, 0, mask, 0, 0, 0, 0, 0, 0, active, active, 0);
+    if (!parent) return NO;
+    HIDSetInteger(parent, H2Integrated, 1);
+
+    for (NSDictionary *point in points) {
+        double x = [point[@"x"] doubleValue];
+        double y = [point[@"y"] doubleValue];
+        NSUInteger touchID = [point[@"id"] unsignedIntegerValue];
+        if (!isfinite(x) || !isfinite(y) || x < 0 || x > 1 || y < 0 || y > 1 || touchID > 9) continue;
+        H2HIDEventRef finger = HIDFinger(kCFAllocatorDefault, timestamp, (uint32_t)touchID, 2, mask, x, y, 0, 0, 0, active, active, 0);
+        if (finger) { HIDAppend(parent, finger, 0); CFRelease(finger); }
+    }
+
+    HIDSetSender(parent, H2Sender); HIDDispatch(_hidClient, parent); CFRelease(parent);
+    return YES;
 }
 
 - (void)dealloc {
