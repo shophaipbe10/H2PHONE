@@ -24,6 +24,7 @@
     <string>IOSurfaceAcceleratorClient</string>
     <string>AppleJPEGDriverUserClient</string>
     <string>IOMobileFramebufferUserClient</string>
+    <string>AppleVideoToolboxParavirtualizationUserClient</string>
     <string>IOHIDLibUserClient</string>
     <string>IOHIDEventServiceFastPathUserClient</string>
 </array>

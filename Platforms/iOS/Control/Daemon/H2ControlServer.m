@@ -1,5 +1,6 @@
 #import "H2ControlServer.h"
 #import "H2ScreenBackend.h"
+#import "H2VideoStream.h"
 #import <arpa/inet.h>
 #import <netinet/in.h>
 #import <signal.h>
@@ -71,9 +72,14 @@ static NSDictionary *JSONBody(NSData *request, NSRange headerEnd) {
         if ([method isEqualToString:@"OPTIONS"]) SendResponse(client, 204, @"text/plain", [NSData data]);
         else if ([method isEqualToString:@"GET"] && [path isEqualToString:@"/health"]) {
             struct utsname info = {0}; uname(&info);
-            SendJSON(client, 200, @{ @"ok": @YES, @"service": @"H2Control", @"version": @"0.2.4",
+            SendJSON(client, 200, @{ @"ok": @YES, @"service": @"H2Control", @"version": @"0.3.0",
                 @"device": NSProcessInfo.processInfo.hostName ?: @"iPhone",
                 @"machine": [NSString stringWithUTF8String:info.machine] ?: @"", @"capabilities": backend.capabilities });
+        } else if ([method isEqualToString:@"GET"] && [path isEqualToString:@"/video"]) {
+            NSString *error = nil;
+            if (![H2VideoStream.shared serveWebSocket:client requestHeaders:head error:&error] && error) NSLog(@"H2Control video: %@", error);
+            close(client);
+            return;
         } else if ([method isEqualToString:@"GET"] && [path isEqualToString:@"/screen.jpg"]) {
             NSString *error = nil; NSData *jpeg = [backend captureJPEGWithQuality:0.58 error:&error];
             if (jpeg) SendResponse(client, 200, @"image/jpeg", jpeg); else SendJSON(client, 400, @{ @"ok": @NO, @"error": error ?: @"Capture failed" });

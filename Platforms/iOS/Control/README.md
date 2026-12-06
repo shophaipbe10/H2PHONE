@@ -8,6 +8,12 @@ commit `bd25a1d08ce951e10ac4ee572f432550525bd353`, so a private capture failure
 cannot terminate the HTTP service. Attribution and the MIT license are kept in
 `THIRD_PARTY_NOTICES.md` and `Vendor/IcliKit/LICENSE`.
 
+Live control uses a separate `H2VideoWorker`: the iPhone framebuffer is copied
+into CoreVideo buffers, encoded as low-latency H.264 by VideoToolbox and sent
+as AVCC frames over `/video` WebSocket. The test UI decodes those frames with
+WebCodecs and draws them directly to a canvas. `/screen.jpg` remains diagnostic
+only and is not used by the live view.
+
 Gói điều khiển iOS độc lập, không được đóng chung với `Platforms/iOS/Device` (H2PHONE backup/proxy).
 
 ## Bản thử nghiệm 0.1

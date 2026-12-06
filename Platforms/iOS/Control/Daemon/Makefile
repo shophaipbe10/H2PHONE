@@ -1,7 +1,7 @@
 include $(THEOS)/makefiles/common.mk
 
 TOOL_NAME = H2ControlDaemon
-H2ControlDaemon_FILES = main.m H2ControlServer.m H2ScreenBackend.m
+H2ControlDaemon_FILES = main.m H2ControlServer.m H2ScreenBackend.m H2VideoStream.m
 H2ControlDaemon_CFLAGS = -fobjc-arc
 H2ControlDaemon_FRAMEWORKS = Foundation
 H2ControlDaemon_LDFLAGS = -Wl,-dead_strip_dylibs
