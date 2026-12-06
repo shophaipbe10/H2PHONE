@@ -11,9 +11,12 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
+
+      - name: Install packaging tools
+        run: brew install ldid xz
 
       - name: Install Theos toolchains
         shell: bash
