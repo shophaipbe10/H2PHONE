@@ -129,6 +129,17 @@ static NSString *DisplayName(void) {
 }
 
 - (NSData *)captureJPEGWithQuality:(CGFloat)quality error:(NSString **)error {
+    if (!NSThread.isMainThread) {
+        __block NSData *result = nil;
+        __block NSString *mainError = nil;
+        dispatch_sync(dispatch_get_main_queue(), ^{
+            NSString *blockError = nil;
+            result = [self captureJPEGWithQuality:quality error:&blockError];
+            mainError = blockError;
+        });
+        if (!result && error) *error = mainError;
+        return result;
+    }
     if (![self canCapture]) { if (error) *error = @"Backend chụp màn hình không khả dụng."; return nil; }
     if (CreateScreenImage) {
         UIImage *screenImage = CreateScreenImage();

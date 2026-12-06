@@ -1,6 +1,6 @@
 Package: com.h2phone.control
 Name: H2Control
-Version: 0.1.6
+Version: 0.1.7
 Architecture: iphoneos-arm64
 Description: Standalone iOS screen and input control service for jailbroken devices
 Maintainer: H2PHONE
