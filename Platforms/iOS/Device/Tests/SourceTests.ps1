@@ -756,8 +756,12 @@ if ($tunnelDaemon -match 'sys/kern_control\.h') {
 }
 Assert-SourceContains $kernelControlShim "CTLIOCGINFO\s+_IOWR\('N',\s*3" `
     'The kernel-control shim must preserve the Darwin CTLIOCGINFO ABI.'
-Assert-SourceContains $tunnelDaemon '(?s)H2CreateUTUN.*?close\(fd\).*?Chưa thay đổi route' `
-    'The first diagnostic release must close utun without changing routes.'
+Assert-SourceContains $tunnelDaemon '(?s)H2DefaultGatewayForAddress.*?route.*?add.*?-host.*?route.*?add.*?0\.0\.0\.0/1.*?128\.0\.0\.0/1' `
+    'The TCP phase must bypass the upstream proxy before installing split default routes.'
+Assert-SourceContains $tunnelDaemon '(?s)tun2proxy_stop.*?H2CleanupRoutes' `
+    'Stopping the engine must restore routes and close utun.'
+Assert-SourceContains $tunnelDaemon '--dns direct' `
+    'The first live phase must leave DNS direct until TCP routing is verified on-device.'
 Assert-SourceContains $tunnelMakefile '(?m)^TOOL_NAME\s*=\s*H2TunnelDaemon\s*$' `
     'The root diagnostic daemon must retain its stable executable name.'
 Assert-SourceContains $tunnelManager 'com\.h2phone\.tunnel-daemon' `

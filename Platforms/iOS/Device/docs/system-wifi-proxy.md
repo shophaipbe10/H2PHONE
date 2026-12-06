@@ -6,9 +6,9 @@ Completed baseline release: `v0.2.47`. The RootHide XPC apply path was confirmed
 
 ## Current visible behavior
 
-- The Proxy screen currently exposes the safe `H2TunnelDaemon` utun diagnostic; it does not yet change the device route or public IP.
-- Before the diagnostic runs, H2PHONE restores any previously applied SystemConfiguration Wi-Fi proxy so the test starts from a known network state.
-- The UI reports the created `utun` interface name and daemon UID/EUID, or the exact kernel/XPC error.
+- The Proxy screen starts `H2TunnelDaemon`, which routes IPv4 TCP through the configured authenticated HTTP/SOCKS proxy.
+- Before TUN starts, H2PHONE restores any previously applied SystemConfiguration Wi-Fi proxy so the engine cannot loop through the legacy proxy path.
+- The first live phase requires a numeric IPv4 upstream, bypasses it before installing split-default routes, and leaves DNS/QUIC direct.
 - The XPC and hidden CLI implementations remain recovery paths but are no longer the visible apply workflow.
 - HTTP/HTTPS and SOCKS5 settings support host, port, and optional username/password. Username and password must either both be present or both be empty.
 
@@ -70,4 +70,4 @@ Proxy credentials are currently stored in the H2 proxy preferences plist as plai
 
 ## TUN verification status
 
-The ad-hoc NetworkExtension approach was removed after `nesessionmanager` rejected the embedded provider before its code ran. The replacement is `H2TunnelDaemon`, a dedicated root XPC service for jailbreak environments. Its first release performs only a safe primitive test: create `utun`, return its interface name plus UID/EUID, close the descriptor, and leave routes untouched. A successful result is not yet a working proxy; it authorizes the next phase of attaching the userspace TCP/IP engine and crash-safe route management.
+The ad-hoc NetworkExtension approach was removed after `nesessionmanager` rejected the embedded provider before its code ran. `H2TunnelDaemon` successfully created and closed `utun5` as root on the target RootHide device. The current phase keeps that descriptor open, attaches pinned `tun2proxy`, and manages split-default IPv4 routes plus an upstream bypass. Stop and engine-exit paths remove routes and close the descriptor. DNS, IPv6, UDP and QUIC coverage remain pending device verification.

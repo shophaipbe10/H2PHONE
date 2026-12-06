@@ -22,12 +22,11 @@ static NSString * const H2TunnelServiceName = @"com.h2phone.tunnel-daemon";
 }
 
 + (void)startType:(NSString *)type host:(NSString *)host port:(NSString *)port username:(NSString *)username password:(NSString *)password completion:(void (^)(BOOL, NSString * _Nullable))completion {
-    (void)type; (void)host; (void)port; (void)username; (void)password;
     [self withOptions:0 operation:^(id<H2TunnelDaemonProtocol> proxy, NSXPCConnection *connection) {
-        [proxy diagnoseUTUNWithReply:^(BOOL success, NSString *message) { [connection invalidate]; completion(success, message); }];
+        [proxy startProxyType:type host:host port:@(port.integerValue) username:username password:password reply:^(BOOL success, NSString *message) { [connection invalidate]; completion(success, message); }];
     } failure:^(NSString *firstError) {
         [self withOptions:NSXPCConnectionPrivileged operation:^(id<H2TunnelDaemonProtocol> proxy, NSXPCConnection *connection) {
-            [proxy diagnoseUTUNWithReply:^(BOOL success, NSString *message) { [connection invalidate]; completion(success, message); }];
+            [proxy startProxyType:type host:host port:@(port.integerValue) username:username password:password reply:^(BOOL success, NSString *message) { [connection invalidate]; completion(success, message); }];
         } failure:^(NSString *secondError) { completion(NO, secondError.length ? secondError : firstError); }];
     }];
 }

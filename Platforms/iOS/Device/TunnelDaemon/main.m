@@ -6,11 +6,22 @@
 #import <unistd.h>
 #import <errno.h>
 #import <string.h>
+#import <spawn.h>
+#import <sys/wait.h>
+#import <arpa/inet.h>
 #import "H2TunnelDaemonProtocol.h"
 #import "KernelControlShim.h"
+#import "tun2proxy.h"
 
 extern int proc_pidpath(int pid, void *buffer, uint32_t size);
 static NSString * const H2TunnelServiceName = @"com.h2phone.tunnel-daemon";
+static int H2TunnelFD = -1;
+static NSString *H2TunnelInterface = nil;
+static NSString *H2ProxyAddress = nil;
+static NSString *H2ProxyGateway = nil;
+static BOOL H2EngineRunning = NO;
+static dispatch_queue_t H2TunnelQueue;
+extern char **environ;
 
 typedef struct { uint32_t val[8]; } H2AuditToken;
 @interface NSXPCConnection (H2AuditToken)
@@ -65,6 +76,49 @@ static BOOL H2CreateUTUN(int *resultFD, NSString **resultName, NSString **errorM
     return YES;
 }
 
+static BOOL H2Run(NSArray<NSString *> *arguments, NSString **errorMessage) {
+    if (!arguments.count) return NO;
+    char **argv = calloc(arguments.count + 1, sizeof(char *));
+    for (NSUInteger index = 0; index < arguments.count; index++) {
+        argv[index] = strdup(arguments[index].UTF8String);
+    }
+    pid_t pid = 0; int status = 0;
+    int result = posix_spawn(&pid, argv[0], NULL, NULL, argv, environ);
+    for (NSUInteger index = 0; index < arguments.count; index++) free(argv[index]);
+    free(argv);
+    if (result == 0 && waitpid(pid, &status, 0) >= 0 && WIFEXITED(status) && WEXITSTATUS(status) == 0) return YES;
+    if (errorMessage) *errorMessage = [NSString stringWithFormat:@"Lệnh %@ thất bại (%d/%d).", arguments.firstObject, result, status];
+    return NO;
+}
+
+static NSString *H2DefaultGatewayForAddress(NSString *address) {
+    NSString *command = [NSString stringWithFormat:@"/sbin/route -n get %@ 2>/dev/null", address];
+    FILE *pipe = popen(command.UTF8String, "r"); if (!pipe) return nil;
+    char line[512]; NSString *gateway = nil;
+    while (fgets(line, sizeof(line), pipe)) {
+        NSString *value = [@(line) stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+        if ([value hasPrefix:@"gateway:"]) { gateway = [[value substringFromIndex:8] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet]; break; }
+    }
+    pclose(pipe); return gateway;
+}
+
+static NSString *H2EscapeURLPart(NSString *value) {
+    NSMutableCharacterSet *allowed = NSCharacterSet.URLUserAllowedCharacterSet.mutableCopy;
+    [allowed removeCharactersInString:@":@/?#[]\"'\\"];
+    return [value stringByAddingPercentEncodingWithAllowedCharacters:allowed] ?: @"";
+}
+
+static void H2CleanupRoutes(void) {
+    if (H2TunnelInterface.length) {
+        H2Run(@[@"/sbin/route", @"delete", @"-net", @"0.0.0.0/1", @"-interface", H2TunnelInterface], nil);
+        H2Run(@[@"/sbin/route", @"delete", @"-net", @"128.0.0.0/1", @"-interface", H2TunnelInterface], nil);
+    }
+    if (H2ProxyAddress.length && H2ProxyGateway.length)
+        H2Run(@[@"/sbin/route", @"delete", @"-host", H2ProxyAddress, H2ProxyGateway], nil);
+    if (H2TunnelFD >= 0) { close(H2TunnelFD); H2TunnelFD = -1; }
+    H2TunnelInterface = nil; H2ProxyAddress = nil; H2ProxyGateway = nil;
+}
+
 @interface H2TunnelDaemon : NSObject <H2TunnelDaemonProtocol, NSXPCListenerDelegate>
 @end
 
@@ -83,12 +137,44 @@ static BOOL H2CreateUTUN(int *resultFD, NSString **resultName, NSString **errorM
     if (fd >= 0) close(fd);
     reply(success, success ? [NSString stringWithFormat:@"Đã tạo và đóng %@ an toàn (uid=%d euid=%d). Chưa thay đổi route.", name, getuid(), geteuid()] : error);
 }
-- (void)stopTunnelWithReply:(void (^)(BOOL, NSString *))reply { reply(YES, @"Không có TUN đang chạy; bản chẩn đoán chưa thay đổi route."); }
-- (void)tunnelStatusWithReply:(void (^)(BOOL, NSString *))reply { reply(NO, @"Sẵn sàng kiểm tra utun; chưa bật proxy toàn thiết bị."); }
+- (void)startProxyType:(NSString *)type host:(NSString *)host port:(NSNumber *)port username:(NSString *)username password:(NSString *)password reply:(void (^)(BOOL, NSString *))reply {
+    dispatch_async(H2TunnelQueue, ^{
+        if (H2EngineRunning || H2TunnelFD >= 0) { reply(NO, @"TUN đang chạy."); return; }
+        struct in_addr proxyIP;
+        if (inet_pton(AF_INET, host.UTF8String, &proxyIP) != 1) { reply(NO, @"Giai đoạn TCP đầu tiên yêu cầu upstream là địa chỉ IPv4."); return; }
+        if (port.integerValue < 1 || port.integerValue > 65535) { reply(NO, @"Port proxy không hợp lệ."); return; }
+        NSString *gateway = H2DefaultGatewayForAddress(host);
+        if (!gateway.length) { reply(NO, @"Không xác định được gateway hiện tại để bypass upstream proxy."); return; }
+        NSString *error = nil; int fd = -1; NSString *interface = nil;
+        if (!H2CreateUTUN(&fd, &interface, &error)) { reply(NO, error); return; }
+        H2TunnelFD = fd; H2TunnelInterface = interface; H2ProxyAddress = host; H2ProxyGateway = gateway;
+        if (!H2Run(@[@"/sbin/ifconfig", interface, @"10.8.0.2", @"10.8.0.1", @"netmask", @"255.255.255.255", @"mtu", @"1500", @"up"], &error) ||
+            !H2Run(@[@"/sbin/route", @"add", @"-host", host, gateway], &error) ||
+            !H2Run(@[@"/sbin/route", @"add", @"-net", @"0.0.0.0/1", @"-interface", interface], &error) ||
+            !H2Run(@[@"/sbin/route", @"add", @"-net", @"128.0.0.0/1", @"-interface", interface], &error)) {
+            H2CleanupRoutes(); reply(NO, error ?: @"Không cấu hình được route TUN."); return;
+        }
+        NSString *scheme = [type isEqualToString:@"socks5"] ? @"socks5" : @"http";
+        NSString *credentials = username.length && password.length ? [NSString stringWithFormat:@"%@:%@@", H2EscapeURLPart(username), H2EscapeURLPart(password)] : @"";
+        NSString *proxyURL = [NSString stringWithFormat:@"%@://%@%@:%@", scheme, credentials, host, port];
+        NSString *args = [NSString stringWithFormat:@"tun2proxy --tun-fd %d --close-fd-on-drop false --proxy \"%@\" --dns direct --tcp-mss 1360 --verbosity info", fd, proxyURL];
+        H2EngineRunning = YES;
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            int result = tun2proxy_run_with_cli_args(args.UTF8String, 1500, true);
+            dispatch_async(H2TunnelQueue, ^{ H2EngineRunning = NO; H2CleanupRoutes(); if (result != 0) NSLog(@"H2TunnelDaemon: tun2proxy stopped %d", result); });
+        });
+        reply(YES, [NSString stringWithFormat:@"TUN %@ đã chạy TCP qua proxy; DNS/QUIC chưa chuyển.", interface]);
+    });
+}
+- (void)stopTunnelWithReply:(void (^)(BOOL, NSString *))reply {
+    dispatch_async(H2TunnelQueue, ^{ if (H2EngineRunning) tun2proxy_stop(); H2EngineRunning = NO; H2CleanupRoutes(); reply(YES, @"Đã dừng TUN và khôi phục route."); });
+}
+- (void)tunnelStatusWithReply:(void (^)(BOOL, NSString *))reply { dispatch_async(H2TunnelQueue, ^{ reply(H2EngineRunning, H2EngineRunning ? @"TUN TCP đang chạy." : @""); }); }
 @end
 
 int main(int argc, char *argv[]) {
     @autoreleasepool {
+        H2TunnelQueue = dispatch_queue_create("com.h2phone.tunnel-daemon.state", DISPATCH_QUEUE_SERIAL);
         if (argc == 2 && strcmp(argv[1], "--diag-utun") == 0) {
             int fd = -1; NSString *name = nil; NSString *error = nil;
             BOOL success = H2CreateUTUN(&fd, &name, &error);

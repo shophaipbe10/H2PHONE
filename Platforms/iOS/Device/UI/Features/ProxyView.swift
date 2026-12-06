@@ -8,7 +8,6 @@ struct ProxyView: View {
     @State private var applyingTunnel = false
     @State private var tunnelConnected = false
     @State private var tunnelLog = ""
-    @State private var diagnosticPassed = false
     @FocusState private var isInputFocused: Bool
 
     var body: some View {
@@ -30,29 +29,29 @@ struct ProxyView: View {
                 } header: {
                     Text("Máy chủ")
                 } footer: {
-                    Label("Bản kiểm tra an toàn: chỉ tạo rồi đóng utun, chưa đổi route hoặc IP.", systemImage: "info.circle")
+                    Label("TUN chuyển TCP toàn thiết bị; giai đoạn này DNS/QUIC chưa được chuyển.", systemImage: "info.circle")
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(Color(red: 0.10, green: 0.48, blue: 0.25))
                 }
                 .disabled(tunnelConnected || applyingTunnel)
 
                 Section {
-                    Button {
+                    Button(role: tunnelConnected ? .destructive : nil) {
                         isInputFocused = false
-                        diagnoseTunnel()
+                        if tunnelConnected { stopTunnel() } else { startTunnel() }
                     } label: {
-                        Text("Kiểm tra TUN")
+                        Text(tunnelConnected ? "Ngắt kết nối proxy" : "Kết nối proxy")
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 11)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.borderless)
-                    .disabled(applyingTunnel)
+                    .disabled(applyingTunnel || (!tunnelConnected && !isEndpointValid))
                     .listRowInsets(EdgeInsets())
                 } footer: {
                     VStack(alignment: .leading, spacing: 6) {
                         if let status {
-                            Text(status).foregroundStyle(diagnosticPassed ? .green : .red)
+                            Text(status).foregroundStyle(.red)
                         }
                         if !tunnelLog.isEmpty {
                             Text(tunnelLog)
@@ -105,9 +104,9 @@ struct ProxyView: View {
         loaded = true
     }
 
-    private func diagnoseTunnel() {
+    private func startTunnel() {
         guard !applyingTunnel else { return }
-        guard let parsedEndpoint else { status = "IP:Port không hợp lệ."; diagnosticPassed = false; return }
+        guard let parsedEndpoint else { status = "IP:Port không hợp lệ."; return }
         settings.host = parsedEndpoint.host
         settings.port = parsedEndpoint.port
         guard settings.username.isEmpty == settings.password.isEmpty else {
@@ -122,7 +121,6 @@ struct ProxyView: View {
             return
         }
         applyingTunnel = true
-        diagnosticPassed = false
         tunnelLog = ""
         let type = settings.kind.rawValue, host = settings.host, port = settings.port
         let username = settings.username, password = settings.password
@@ -137,9 +135,8 @@ struct ProxyView: View {
                 H2TunnelManager.startType(type, host: host, port: port, username: username, password: password) { success, message in
                     DispatchQueue.main.async {
                         applyingTunnel = false
-                        tunnelConnected = false
-                        diagnosticPassed = success
-                        status = message ?? (success ? "Kiểm tra utun thành công." : "Không thể tạo utun.")
+                        tunnelConnected = success
+                        status = success ? nil : (message ?? "Không thể khởi động TUN proxy.")
                         tunnelLog = ""
                     }
                 }
