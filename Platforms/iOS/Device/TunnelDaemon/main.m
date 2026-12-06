@@ -112,6 +112,50 @@ static BOOL H2RunTraced(NSArray<NSString *> *arguments, NSMutableArray<NSString 
     return success;
 }
 
+static BOOL H2RunCapture(NSArray<NSString *> *arguments, NSString **outputMessage, int *exitCode, NSString **errorMessage) {
+    if (!arguments.count) return NO;
+    int fds[2] = {-1, -1};
+    if (pipe(fds) != 0) {
+        if (errorMessage) *errorMessage = [NSString stringWithFormat:@"pipe lỗi errno %d: %s", errno, strerror(errno)];
+        return NO;
+    }
+    char **argv = calloc(arguments.count + 1, sizeof(char *));
+    for (NSUInteger index = 0; index < arguments.count; index++) argv[index] = strdup(arguments[index].UTF8String);
+    posix_spawn_file_actions_t actions;
+    posix_spawn_file_actions_init(&actions);
+    posix_spawn_file_actions_adddup2(&actions, fds[1], STDOUT_FILENO);
+    posix_spawn_file_actions_adddup2(&actions, fds[1], STDERR_FILENO);
+    posix_spawn_file_actions_addclose(&actions, fds[0]);
+    posix_spawn_file_actions_addclose(&actions, fds[1]);
+    pid_t pid = 0;
+    int spawnResult = posix_spawn(&pid, argv[0], &actions, NULL, argv, environ);
+    posix_spawn_file_actions_destroy(&actions);
+    for (NSUInteger index = 0; index < arguments.count; index++) free(argv[index]);
+    free(argv);
+    close(fds[1]);
+    if (spawnResult != 0) {
+        close(fds[0]);
+        if (exitCode) *exitCode = spawnResult;
+        if (errorMessage) *errorMessage = [NSString stringWithFormat:@"posix_spawn %@ lỗi %d: %s", arguments.firstObject, spawnResult, strerror(spawnResult)];
+        return NO;
+    }
+    NSMutableData *data = [NSMutableData data];
+    uint8_t buffer[1024]; ssize_t count = 0;
+    while ((count = read(fds[0], buffer, sizeof(buffer))) > 0 && data.length < 65536) [data appendBytes:buffer length:(NSUInteger)count];
+    close(fds[0]);
+    int status = 0;
+    if (waitpid(pid, &status, 0) < 0) {
+        if (errorMessage) *errorMessage = [NSString stringWithFormat:@"waitpid lỗi errno %d: %s", errno, strerror(errno)];
+        return NO;
+    }
+    NSString *output = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] ?: @"";
+    if (outputMessage) *outputMessage = output;
+    int code = WIFEXITED(status) ? WEXITSTATUS(status) : (WIFSIGNALED(status) ? 128 + WTERMSIG(status) : status);
+    if (exitCode) *exitCode = code;
+    if (code != 0 && errorMessage) *errorMessage = [NSString stringWithFormat:@"%@ thoát mã %d: %@", arguments.firstObject, code, output.length ? output : @"không có output"];
+    return code == 0;
+}
+
 static NSString *H2FindExecutable(NSArray<NSString *> *candidates) {
     for (NSString *path in candidates) {
         if (access(path.fileSystemRepresentation, X_OK) == 0) return path;
@@ -155,30 +199,22 @@ static BOOL H2RouteForAddress(NSString *address, NSString **gateway, NSString **
         return NO;
     }
     H2RouteExecutable = route;
-    NSString *command = [NSString stringWithFormat:@"%@ -n get %@ 2>&1", route, address];
-    FILE *pipe = popen(command.UTF8String, "r");
-    if (!pipe) {
-        if (errorMessage) *errorMessage = [NSString stringWithFormat:@"Không chạy được %@ (errno %d: %s).", route, errno, strerror(errno)];
-        return NO;
-    }
-    char line[512]; NSString *foundGateway = nil; NSString *foundInterface = nil;
-    NSMutableString *output = [NSMutableString string];
-    while (fgets(line, sizeof(line), pipe)) {
-        NSString *raw = @(line);
-        [output appendString:raw];
+    NSString *output = nil; NSString *runError = nil; int exitCode = 0;
+    BOOL ran = H2RunCapture(@[route, @"-n", @"get", address], &output, &exitCode, &runError);
+    NSString *foundGateway = nil; NSString *foundInterface = nil;
+    for (NSString *raw in [output componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet]) {
         NSString *value = [raw stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
         if ([value hasPrefix:@"gateway:"])
             foundGateway = [[value substringFromIndex:8] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
         else if ([value hasPrefix:@"interface:"])
             foundInterface = [[value substringFromIndex:10] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
     }
-    int status = pclose(pipe);
     if (gateway) *gateway = foundGateway;
     if (interface) *interface = foundInterface;
     if (foundGateway.length || foundInterface.length) return YES;
     NSString *detail = [output stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-    if (!detail.length) detail = @"lệnh không trả dữ liệu";
-    if (errorMessage) *errorMessage = [NSString stringWithFormat:@"%@ -n get %@ không trả gateway/interface (status %d): %@", route, address, status, detail];
+    if (!detail.length) detail = runError.length ? runError : @"lệnh không trả dữ liệu";
+    if (errorMessage) *errorMessage = [NSString stringWithFormat:@"%@ -n get %@ không trả gateway/interface (exit %d, spawn %@): %@", route, address, exitCode, ran ? @"ok" : @"fail", detail];
     return NO;
 }
 
