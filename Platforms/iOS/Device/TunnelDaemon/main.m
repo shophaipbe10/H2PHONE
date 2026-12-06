@@ -133,7 +133,7 @@ static BOOL H2RouteForAddress(NSString *address, NSString **gateway, NSString **
     NSArray<NSString *> *candidates = H2ToolCandidates(@"route");
     NSString *route = H2FindExecutable(candidates);
     if (!route.length) {
-        if (errorMessage) *errorMessage = [NSString stringWithFormat:@"Không tìm thấy lệnh route. Đã thử: %@", [candidates componentsJoinedByString:@", "]];
+        if (errorMessage) *errorMessage = [NSString stringWithFormat:@"Không tìm thấy lệnh route của gói network-cmds. Hãy cài lại gói H2PHONE để Sileo cài dependency, rồi thử lại. Đã thử: %@", [candidates componentsJoinedByString:@", "]];
         return NO;
     }
     H2RouteExecutable = route;
@@ -213,7 +213,7 @@ static void H2CleanupRoutes(void) {
         NSArray<NSString *> *ifconfigCandidates = H2ToolCandidates(@"ifconfig");
         H2IfconfigExecutable = H2FindExecutable(ifconfigCandidates);
         if (!H2IfconfigExecutable.length) {
-            reply(NO, [NSString stringWithFormat:@"Không tìm thấy lệnh ifconfig. Đã thử: %@", [ifconfigCandidates componentsJoinedByString:@", "]]);
+            reply(NO, [NSString stringWithFormat:@"Không tìm thấy lệnh ifconfig của gói network-cmds. Hãy cài lại gói H2PHONE để Sileo cài dependency, rồi thử lại. Đã thử: %@", [ifconfigCandidates componentsJoinedByString:@", "]]);
             return;
         }
         int fd = -1; NSString *interface = nil;

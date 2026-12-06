@@ -6,7 +6,7 @@ Description: H2 profile, backup, and system Wi-Fi proxy controller
 Maintainer: H2PHONE
 Author: H2PHONE
 Section: Utilities
-Depends: firmware (>= 16.0), ellekit
+Depends: firmware (>= 16.0), ellekit, network-cmds
 Conflicts: com.h2changer.ios
 Replaces: com.h2changer.ios
 Provides: com.h2changer.ios

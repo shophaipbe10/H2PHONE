@@ -9,6 +9,7 @@ Completed baseline release: `v0.2.47`. The RootHide XPC apply path was confirmed
 - The Proxy screen starts `H2TunnelDaemon`, which routes IPv4 TCP through the configured authenticated HTTP/SOCKS proxy.
 - Before TUN starts, H2PHONE restores any previously applied SystemConfiguration Wi-Fi proxy so the engine cannot loop through the legacy proxy path.
 - The first live phase requires a numeric IPv4 upstream, bypasses it before installing split-default routes, and leaves DNS/QUIC direct.
+- The package depends on `network-cmds` because the root daemon uses its `route` and `ifconfig` tools. RootHide prefixes are discovered dynamically from the daemon executable path.
 - The XPC and hidden CLI implementations remain recovery paths but are no longer the visible apply workflow.
 - HTTP/HTTPS and SOCKS5 settings support host, port, and optional username/password. Username and password must either both be present or both be empty.
 
