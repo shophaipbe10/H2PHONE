@@ -10,7 +10,7 @@ diff --git a/Sources/icli/ScreenCommands.swift b/Sources/icli/ScreenCommands.swi
          ],
      )
  }
-@@ -192,6 +192,24 @@ extension Screen {
+@@ -192,6 +192,22 @@ extension Screen {
          }
      }
  
@@ -24,9 +24,7 @@ diff --git a/Sources/icli/ScreenCommands.swift b/Sources/icli/ScreenCommands.swi
 +            let rate = min(30, max(1, fps))
 +            let delay = 1.0 / rate
 +            while true {
-+                autoreleasepool {
-+                    _ = try? takeScreenshot(path: path, nativeResolution: false)
-+                }
++                _ = try? takeScreenshot(path: path, nativeResolution: false)
 +                Thread.sleep(forTimeInterval: delay)
 +            }
 +        }
