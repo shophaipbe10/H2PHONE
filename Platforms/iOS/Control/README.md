@@ -8,7 +8,13 @@ commit `bd25a1d08ce951e10ac4ee572f432550525bd353`, so a private capture failure
 cannot terminate the HTTP service. Attribution and the MIT license are kept in
 `THIRD_PARTY_NOTICES.md` and `Vendor/IcliKit/LICENSE`.
 
-Live control uses one `H2VideoWorker` per WebSocket session: the iPhone
+Live control prefers WebRTC on the LAN. The daemon captures into a reusable
+CoreVideo pixel-buffer pool and gives frames to native WebRTC, which handles
+low-latency encoding, congestion control and UDP delivery to the browser.
+Signaling uses `POST /webrtc/offer`; no STUN or TURN server is used, so this
+mode is intended for a computer and iPhone on the same LAN.
+
+H.264/WebSocket remains the automatic fallback. It uses one `H2VideoWorker` per WebSocket session: the iPhone
 framebuffer is copied into a reusable CoreVideo pool, encoded as low-latency
 H.264 by VideoToolbox and written directly into a pipe owned by the daemon.
 The daemon forwards each AVCC access unit to `/video` immediately; there is no
@@ -16,7 +22,7 @@ temporary frame file or polling interval. The test UI decodes those frames with
 WebCodecs and draws them directly to a canvas. `/screen.jpg` remains diagnostic
 only and is not used by the live view.
 
-The low-latency profile scales the long edge to at most 1280 pixels, keeps only
+Both live transports scale the long edge to at most 1280 pixels. The fallback keeps only
 one VideoToolbox frame in flight and drops stale decoder frames until the next
 key frame. This deliberately favors current screen state over queued smooth
 playback, which prevents control latency from growing during fast movement.

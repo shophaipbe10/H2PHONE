@@ -25,6 +25,20 @@ jobs:
       - name: Install packaging tools
         run: brew install ldid xz
 
+      - name: Install pinned WebRTC M158
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://github.com/stasel/WebRTC/releases/download/158.0.0/WebRTC-M158.xcframework.zip"
+          curl -L "$url" -o /tmp/webrtc.zip
+          echo "dd26ba28fb9c8dbc82f4be3085e8d112a4e2a4e654e1786a9977a748c24c4912  /tmp/webrtc.zip" | shasum -a 256 -c -
+          unzip -q /tmp/webrtc.zip -d /tmp/webrtc
+          framework="/tmp/webrtc/WebRTC.xcframework/ios-arm64/WebRTC.framework"
+          mkdir -p Platforms/iOS/Control/Vendor/WebRTC Platforms/iOS/Control/layout/usr/libexec/Frameworks
+          cp -R "$framework" Platforms/iOS/Control/Vendor/WebRTC/
+          cp -R "$framework" Platforms/iOS/Control/layout/usr/libexec/Frameworks/
+          ldid -S Platforms/iOS/Control/layout/usr/libexec/Frameworks/WebRTC.framework/WebRTC
+
       - name: Install Theos toolchains
         shell: bash
         run: |

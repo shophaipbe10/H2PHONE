@@ -8,3 +8,12 @@ The H2Control screen capture and input adapter is derived from IcliKit commit
 Copyright (c) 2026 OwnGoal Studio
 
 Licensed under the MIT License. See `Vendor/IcliKit/LICENSE`.
+
+## WebRTC M158
+
+The WebRTC image transport embeds Google WebRTC M158 from the pinned
+`WebRTC-M158.xcframework.zip` distribution.
+
+Copyright (c) 2011, The WebRTC project authors. All rights reserved.
+
+Licensed under the BSD 3-Clause license. See `Vendor/WebRTC/LICENSE`.

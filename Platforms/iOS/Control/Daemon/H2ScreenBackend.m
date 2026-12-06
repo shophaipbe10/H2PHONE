@@ -52,7 +52,7 @@ static const uint64_t H2Sender = 0x8000000817319372ULL;
 
 - (NSDictionary<NSString *,id> *)capabilities {
     BOOL input = _hidClient != NULL;
-    return @{ @"capture": @YES, @"tap": @(input), @"swipe": @(input), @"transport": @"h264-websocket", @"port": @29482 };
+    return @{ @"capture": @YES, @"tap": @(input), @"swipe": @(input), @"transport": @"webrtc+h264-websocket", @"port": @29482 };
 }
 
 static NSString *H2WorkerPath(void) {

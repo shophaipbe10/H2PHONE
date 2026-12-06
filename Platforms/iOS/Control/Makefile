@@ -1,6 +1,6 @@
 export THEOS_PACKAGE_SCHEME = rootless
 export TARGET = iphone:clang:latest:16.0
-export ARCHS = arm64 arm64e
+export ARCHS = arm64
 
 SUBPROJECTS = Daemon VideoWorker
 

@@ -10,9 +10,11 @@ if [ -z "$prefix" ]; then
 fi
 if [ -n "$prefix" ]; then
     mkdir -p "$prefix/basebin/LaunchDaemons"
+    mkdir -p "$prefix/basebin/Frameworks"
     cp -f "$prefix/usr/libexec/H2ControlDaemon" "$prefix/basebin/H2ControlDaemon"
     cp -f "$prefix/usr/libexec/H2ControlWorker" "$prefix/basebin/H2ControlWorker"
     cp -f "$prefix/usr/libexec/H2VideoWorker" "$prefix/basebin/H2VideoWorker"
+    cp -Rf "$prefix/usr/libexec/Frameworks/WebRTC.framework" "$prefix/basebin/Frameworks/WebRTC.framework"
     cp -f "$prefix/usr/share/h2control/com.h2phone.control.roothide.plist" "$prefix/basebin/LaunchDaemons/com.h2phone.control.plist"
     chmod 0755 "$prefix/basebin/H2ControlDaemon"
     chmod 0755 "$prefix/basebin/H2ControlWorker"
