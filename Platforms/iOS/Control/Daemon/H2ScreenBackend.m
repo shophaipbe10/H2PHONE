@@ -69,6 +69,27 @@ static NSString *DisplayName(void) {
     return [name isKindOfClass:NSString.class] ? name : nil;
 }
 
+static CGImageRef CopyImageToCPU(CGImageRef source) {
+    if (!source) return NULL;
+    CGDataProviderRef sourceProvider = CGImageGetDataProvider(source);
+    CFDataRef pixels = sourceProvider ? CGDataProviderCopyData(sourceProvider) : NULL;
+    if (!pixels || CFDataGetLength(pixels) == 0) {
+        if (pixels) CFRelease(pixels);
+        return NULL;
+    }
+    CGDataProviderRef provider = CGDataProviderCreateWithCFData(pixels);
+    CGColorSpaceRef colorSpace = CGImageGetColorSpace(source);
+    CGImageRef copy = provider && colorSpace ? CGImageCreate(
+        CGImageGetWidth(source), CGImageGetHeight(source),
+        CGImageGetBitsPerComponent(source), CGImageGetBitsPerPixel(source),
+        CGImageGetBytesPerRow(source), colorSpace, CGImageGetBitmapInfo(source),
+        provider, CGImageGetDecode(source), CGImageGetShouldInterpolate(source),
+        CGImageGetRenderingIntent(source)) : NULL;
+    if (provider) CGDataProviderRelease(provider);
+    CFRelease(pixels);
+    return copy;
+}
+
 @interface H2ScreenBackend () { H2HIDClientRef _hidClient; }
 @end
 
@@ -153,7 +174,8 @@ static NSString *DisplayName(void) {
                 renderedImage = [context createCGImage:screenImage.CIImage fromRect:screenImage.CIImage.extent];
                 cgImage = renderedImage;
             }
-            NSMutableData *jpeg = cgImage ? [NSMutableData data] : nil;
+            CGImageRef cpuImage = CopyImageToCPU(cgImage);
+            NSMutableData *jpeg = cpuImage ? [NSMutableData data] : nil;
             CGImageDestinationRef destination = jpeg ? CGImageDestinationCreateWithData(
                 (__bridge CFMutableDataRef)jpeg, CFSTR("public.jpeg"), 1, NULL) : NULL;
             if (destination) {
@@ -161,21 +183,23 @@ static NSString *DisplayName(void) {
                     (__bridge NSString *)kCGImageDestinationLossyCompressionQuality:
                         @(MIN(1, MAX(0.2, quality)))
                 };
-                CGImageDestinationAddImage(destination, cgImage, (__bridge CFDictionaryRef)options);
+                CGImageDestinationAddImage(destination, cpuImage, (__bridge CFDictionaryRef)options);
                 if (!CGImageDestinationFinalize(destination)) [jpeg setLength:0];
                 CFRelease(destination);
             }
             if (jpeg.length) {
                 NSLog(@"H2Control capture: UIKit screenshot ok (%zux%zu)",
-                    CGImageGetWidth(cgImage), CGImageGetHeight(cgImage));
+                    CGImageGetWidth(cpuImage), CGImageGetHeight(cpuImage));
+                CGImageRelease(cpuImage);
                 if (renderedImage) CGImageRelease(renderedImage);
                 return jpeg;
             }
             NSString *detail = [NSString stringWithFormat:
-                @"UIKit có ảnh nhưng ImageIO không mã hóa được JPEG (size=%.0fx%.0f scale=%.1f cg=%@ ci=%@).",
+                @"UIKit có ảnh nhưng không sao chép/mã hóa được JPEG (size=%.0fx%.0f scale=%.1f cg=%@ ci=%@ cpu=%@).",
                 screenImage.size.width, screenImage.size.height, screenImage.scale,
                 screenImage.CGImage ? @"yes" : @"no",
-                screenImage.CIImage ? @"yes" : @"no"];
+                screenImage.CIImage ? @"yes" : @"no", cpuImage ? @"yes" : @"no"];
+            if (cpuImage) CGImageRelease(cpuImage);
             if (renderedImage) CGImageRelease(renderedImage);
             NSLog(@"H2Control capture: %@", detail);
             if (error) *error = detail;
