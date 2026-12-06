@@ -19,6 +19,8 @@ static int H2TunnelFD = -1;
 static NSString *H2TunnelInterface = nil;
 static NSString *H2ProxyAddress = nil;
 static NSString *H2ProxyGateway = nil;
+static NSString *H2ProxyInterface = nil;
+static NSString *H2RouteExecutable = nil;
 static BOOL H2EngineRunning = NO;
 static dispatch_queue_t H2TunnelQueue;
 extern char **environ;
@@ -91,15 +93,45 @@ static BOOL H2Run(NSArray<NSString *> *arguments, NSString **errorMessage) {
     return NO;
 }
 
-static NSString *H2DefaultGatewayForAddress(NSString *address) {
-    NSString *command = [NSString stringWithFormat:@"/sbin/route -n get %@ 2>/dev/null", address];
-    FILE *pipe = popen(command.UTF8String, "r"); if (!pipe) return nil;
-    char line[512]; NSString *gateway = nil;
-    while (fgets(line, sizeof(line), pipe)) {
-        NSString *value = [@(line) stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-        if ([value hasPrefix:@"gateway:"]) { gateway = [[value substringFromIndex:8] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet]; break; }
+static NSString *H2FindExecutable(NSArray<NSString *> *candidates) {
+    for (NSString *path in candidates) {
+        if (access(path.fileSystemRepresentation, X_OK) == 0) return path;
     }
-    pclose(pipe); return gateway;
+    return nil;
+}
+
+static BOOL H2RouteForAddress(NSString *address, NSString **gateway, NSString **interface, NSString **errorMessage) {
+    NSString *route = H2FindExecutable(@[@"/sbin/route", @"/usr/sbin/route", @"/var/jb/usr/sbin/route", @"/basebin/route"]);
+    if (!route.length) {
+        if (errorMessage) *errorMessage = @"Không tìm thấy lệnh route tại /sbin, /usr/sbin, /var/jb/usr/sbin hoặc /basebin.";
+        return NO;
+    }
+    H2RouteExecutable = route;
+    NSString *command = [NSString stringWithFormat:@"%@ -n get %@ 2>&1", route, address];
+    FILE *pipe = popen(command.UTF8String, "r");
+    if (!pipe) {
+        if (errorMessage) *errorMessage = [NSString stringWithFormat:@"Không chạy được %@ (errno %d: %s).", route, errno, strerror(errno)];
+        return NO;
+    }
+    char line[512]; NSString *foundGateway = nil; NSString *foundInterface = nil;
+    NSMutableString *output = [NSMutableString string];
+    while (fgets(line, sizeof(line), pipe)) {
+        NSString *raw = @(line);
+        [output appendString:raw];
+        NSString *value = [raw stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+        if ([value hasPrefix:@"gateway:"])
+            foundGateway = [[value substringFromIndex:8] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+        else if ([value hasPrefix:@"interface:"])
+            foundInterface = [[value substringFromIndex:10] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+    }
+    int status = pclose(pipe);
+    if (gateway) *gateway = foundGateway;
+    if (interface) *interface = foundInterface;
+    if (foundGateway.length || foundInterface.length) return YES;
+    NSString *detail = [output stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    if (!detail.length) detail = @"lệnh không trả dữ liệu";
+    if (errorMessage) *errorMessage = [NSString stringWithFormat:@"%@ -n get %@ không trả gateway/interface (status %d): %@", route, address, status, detail];
+    return NO;
 }
 
 static NSString *H2EscapeURLPart(NSString *value) {
@@ -109,14 +141,17 @@ static NSString *H2EscapeURLPart(NSString *value) {
 }
 
 static void H2CleanupRoutes(void) {
+    NSString *route = H2RouteExecutable ?: @"/sbin/route";
     if (H2TunnelInterface.length) {
-        H2Run(@[@"/sbin/route", @"delete", @"-net", @"0.0.0.0/1", @"-interface", H2TunnelInterface], nil);
-        H2Run(@[@"/sbin/route", @"delete", @"-net", @"128.0.0.0/1", @"-interface", H2TunnelInterface], nil);
+        H2Run(@[route, @"delete", @"-net", @"0.0.0.0/1", @"-interface", H2TunnelInterface], nil);
+        H2Run(@[route, @"delete", @"-net", @"128.0.0.0/1", @"-interface", H2TunnelInterface], nil);
     }
     if (H2ProxyAddress.length && H2ProxyGateway.length)
-        H2Run(@[@"/sbin/route", @"delete", @"-host", H2ProxyAddress, H2ProxyGateway], nil);
+        H2Run(@[route, @"delete", @"-host", H2ProxyAddress, H2ProxyGateway], nil);
+    else if (H2ProxyAddress.length && H2ProxyInterface.length)
+        H2Run(@[route, @"delete", @"-host", H2ProxyAddress, @"-interface", H2ProxyInterface], nil);
     if (H2TunnelFD >= 0) { close(H2TunnelFD); H2TunnelFD = -1; }
-    H2TunnelInterface = nil; H2ProxyAddress = nil; H2ProxyGateway = nil;
+    H2TunnelInterface = nil; H2ProxyAddress = nil; H2ProxyGateway = nil; H2ProxyInterface = nil;
 }
 
 @interface H2TunnelDaemon : NSObject <H2TunnelDaemonProtocol, NSXPCListenerDelegate>
@@ -143,15 +178,19 @@ static void H2CleanupRoutes(void) {
         struct in_addr proxyIP;
         if (inet_pton(AF_INET, host.UTF8String, &proxyIP) != 1) { reply(NO, @"Giai đoạn TCP đầu tiên yêu cầu upstream là địa chỉ IPv4."); return; }
         if (port.integerValue < 1 || port.integerValue > 65535) { reply(NO, @"Port proxy không hợp lệ."); return; }
-        NSString *gateway = H2DefaultGatewayForAddress(host);
-        if (!gateway.length) { reply(NO, @"Không xác định được gateway hiện tại để bypass upstream proxy."); return; }
-        NSString *error = nil; int fd = -1; NSString *interface = nil;
+        NSString *gateway = nil; NSString *upstreamInterface = nil; NSString *error = nil;
+        if (!H2RouteForAddress(host, &gateway, &upstreamInterface, &error)) { reply(NO, error); return; }
+        int fd = -1; NSString *interface = nil;
         if (!H2CreateUTUN(&fd, &interface, &error)) { reply(NO, error); return; }
-        H2TunnelFD = fd; H2TunnelInterface = interface; H2ProxyAddress = host; H2ProxyGateway = gateway;
+        H2TunnelFD = fd; H2TunnelInterface = interface; H2ProxyAddress = host; H2ProxyGateway = gateway; H2ProxyInterface = gateway.length ? nil : upstreamInterface;
+        NSString *route = H2RouteExecutable ?: @"/sbin/route";
+        NSArray<NSString *> *bypassArguments = gateway.length
+            ? @[route, @"add", @"-host", host, gateway]
+            : @[route, @"add", @"-host", host, @"-interface", upstreamInterface];
         if (!H2Run(@[@"/sbin/ifconfig", interface, @"10.8.0.2", @"10.8.0.1", @"netmask", @"255.255.255.255", @"mtu", @"1500", @"up"], &error) ||
-            !H2Run(@[@"/sbin/route", @"add", @"-host", host, gateway], &error) ||
-            !H2Run(@[@"/sbin/route", @"add", @"-net", @"0.0.0.0/1", @"-interface", interface], &error) ||
-            !H2Run(@[@"/sbin/route", @"add", @"-net", @"128.0.0.0/1", @"-interface", interface], &error)) {
+            !H2Run(bypassArguments, &error) ||
+            !H2Run(@[route, @"add", @"-net", @"0.0.0.0/1", @"-interface", interface], &error) ||
+            !H2Run(@[route, @"add", @"-net", @"128.0.0.0/1", @"-interface", interface], &error)) {
             H2CleanupRoutes(); reply(NO, error ?: @"Không cấu hình được route TUN."); return;
         }
         NSString *scheme = [type isEqualToString:@"socks5"] ? @"socks5" : @"http";
