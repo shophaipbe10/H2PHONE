@@ -3,6 +3,7 @@
 #import <UIKit/UIKit.h>
 #import <VideoToolbox/VideoToolbox.h>
 #import <mach/mach_time.h>
+#import <stdatomic.h>
 #import <unistd.h>
 
 OBJC_EXTERN UIImage *_UICreateScreenUIImage(void) NS_RETURNS_RETAINED;
@@ -13,9 +14,11 @@ OBJC_EXTERN UIImage *_UICreateScreenUIImage(void) NS_RETURNS_RETAINED;
     NSInteger _fps, _bitrate;
     uint32_t _width, _height;
     VTCompressionSessionRef _session;
+    CVPixelBufferPoolRef _pixelPool;
     uint64_t _sequence;
     NSData *_configuration;
     BOOL _callbackFailed;
+    _Atomic int _inFlight;
 }
 @end
 
@@ -23,7 +26,8 @@ static void H2EncodedFrame(void *refcon, void *source, OSStatus status,
     VTEncodeInfoFlags flags, CMSampleBufferRef sample) {
     (void)source; (void)flags;
     H2VideoEncoder *self = (__bridge H2VideoEncoder *)refcon;
-    if (status != noErr || !sample || !CMSampleBufferDataIsReady(sample)) { self->_callbackFailed = YES; return; }
+    atomic_fetch_sub(&self->_inFlight, 1);
+    if (status != noErr || !sample || !CMSampleBufferDataIsReady(sample)) { return; }
     BOOL key = YES;
     CFArrayRef attachments = CMSampleBufferGetSampleAttachmentsArray(sample, false);
     if (attachments && CFArrayGetCount(attachments)) {
@@ -65,18 +69,24 @@ static void H2EncodedFrame(void *refcon, void *source, OSStatus status,
     if (status != noErr || !_session) { if (error) *error = [NSString stringWithFormat:@"VTCompressionSessionCreate: %d", (int)status]; return NO; }
     VTSessionSetProperty(_session, kVTCompressionPropertyKey_RealTime, kCFBooleanTrue);
     VTSessionSetProperty(_session, kVTCompressionPropertyKey_AllowFrameReordering, kCFBooleanFalse);
+    VTSessionSetProperty(_session, kVTCompressionPropertyKey_MaxFrameDelayCount, (__bridge CFNumberRef)@1);
     VTSessionSetProperty(_session, kVTCompressionPropertyKey_ProfileLevel, kVTProfileLevel_H264_Main_AutoLevel);
     VTSessionSetProperty(_session, kVTCompressionPropertyKey_ExpectedFrameRate, (__bridge CFNumberRef)@(_fps));
     VTSessionSetProperty(_session, kVTCompressionPropertyKey_AverageBitRate, (__bridge CFNumberRef)@(_bitrate));
-    VTSessionSetProperty(_session, kVTCompressionPropertyKey_MaxKeyFrameInterval, (__bridge CFNumberRef)@(_fps * 2));
-    return VTCompressionSessionPrepareToEncodeFrames(_session) == noErr;
+    VTSessionSetProperty(_session, kVTCompressionPropertyKey_MaxKeyFrameInterval, (__bridge CFNumberRef)@(_fps));
+    NSDictionary *poolAttributes = @{
+        (__bridge NSString *)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_32BGRA),
+        (__bridge NSString *)kCVPixelBufferWidthKey: @(width),
+        (__bridge NSString *)kCVPixelBufferHeightKey: @(height),
+        (__bridge NSString *)kCVPixelBufferIOSurfacePropertiesKey: @{}
+    };
+    CVPixelBufferPoolCreate(NULL, NULL, (__bridge CFDictionaryRef)poolAttributes, &_pixelPool);
+    return _pixelPool && VTCompressionSessionPrepareToEncodeFrames(_session) == noErr;
 }
 
 - (CVPixelBufferRef)pixelBufferFromImage:(CGImageRef)image {
-    NSDictionary *attrs = @{ (__bridge NSString *)kCVPixelBufferIOSurfacePropertiesKey: @{} };
     CVPixelBufferRef buffer = NULL;
-    if (CVPixelBufferCreate(NULL, CGImageGetWidth(image), CGImageGetHeight(image), kCVPixelFormatType_32BGRA,
-        (__bridge CFDictionaryRef)attrs, &buffer) != kCVReturnSuccess) return NULL;
+    if (!_pixelPool || CVPixelBufferPoolCreatePixelBuffer(NULL, _pixelPool, &buffer) != kCVReturnSuccess) return NULL;
     CVPixelBufferLockBaseAddress(buffer, 0);
     CGColorSpaceRef color = CGColorSpaceCreateDeviceRGB();
     CGContextRef context = CGBitmapContextCreate(CVPixelBufferGetBaseAddress(buffer), CVPixelBufferGetWidth(buffer),
@@ -89,17 +99,31 @@ static void H2EncodedFrame(void *refcon, void *source, OSStatus status,
 - (BOOL)runWithError:(NSString **)error {
     pid_t originalParent = getppid();
     UIImage *first = _UICreateScreenUIImage();
-    if (!first.CGImage || ![self openForWidth:(int)CGImageGetWidth(first.CGImage) height:(int)CGImageGetHeight(first.CGImage) error:error]) return NO;
+    if (!first.CGImage) return NO;
+    CGFloat sourceWidth = CGImageGetWidth(first.CGImage), sourceHeight = CGImageGetHeight(first.CGImage);
+    CGFloat scale = MIN(1.0, 1280.0 / MAX(sourceWidth, sourceHeight));
+    int outputWidth = MAX(2, ((int)(sourceWidth * scale)) & ~1);
+    int outputHeight = MAX(2, ((int)(sourceHeight * scale)) & ~1);
+    if (![self openForWidth:outputWidth height:outputHeight error:error]) return NO;
     uint64_t index = 0;
     while (!_callbackFailed && getppid() == originalParent) {
         @autoreleasepool {
             CFTimeInterval began = CFAbsoluteTimeGetCurrent(); UIImage *image = _UICreateScreenUIImage();
-            CVPixelBufferRef pixel = image.CGImage ? [self pixelBufferFromImage:image.CGImage] : NULL;
-            if (pixel) { CMTime pts = CMTimeMake((int64_t)index++, (int32_t)_fps); VTCompressionSessionEncodeFrame(_session, pixel, pts, kCMTimeInvalid, NULL, NULL, NULL); CFRelease(pixel); }
+            CVPixelBufferRef pixel = image.CGImage && atomic_load(&_inFlight) == 0 ? [self pixelBufferFromImage:image.CGImage] : NULL;
+            if (pixel) {
+                CMTime pts = CMTimeMake((int64_t)index++, (int32_t)_fps);
+                atomic_fetch_add(&_inFlight, 1);
+                OSStatus submitted = VTCompressionSessionEncodeFrame(_session, pixel, pts, kCMTimeInvalid, NULL, NULL, NULL);
+                if (submitted != noErr) atomic_fetch_sub(&_inFlight, 1);
+                CFRelease(pixel);
+            }
             CFTimeInterval remain = 1.0 / _fps - (CFAbsoluteTimeGetCurrent() - began); if (remain > 0) usleep((useconds_t)(remain * 1000000));
         }
     }
     if (error) *error = @"VideoToolbox callback failed"; return NO;
 }
-- (void)dealloc { if (_session) { VTCompressionSessionCompleteFrames(_session, kCMTimeInvalid); VTCompressionSessionInvalidate(_session); CFRelease(_session); } }
+- (void)dealloc {
+    if (_session) { VTCompressionSessionCompleteFrames(_session, kCMTimeInvalid); VTCompressionSessionInvalidate(_session); CFRelease(_session); }
+    if (_pixelPool) CFRelease(_pixelPool);
+}
 @end

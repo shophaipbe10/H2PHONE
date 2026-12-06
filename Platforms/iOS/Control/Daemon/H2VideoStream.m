@@ -48,7 +48,7 @@ static NSString *H2Sibling(NSString *name) {
     if (!running) {
         _pid = 0; [NSFileManager.defaultManager removeItemAtPath:_framePath error:nil]; NSString *worker = H2Sibling(@"H2VideoWorker");
         if (!worker) { [_lock unlock]; if (error) *error = @"Không tìm thấy H2VideoWorker."; return NO; }
-        const char *argv[] = { worker.fileSystemRepresentation, _framePath.fileSystemRepresentation, "30", "4000000", NULL };
+        const char *argv[] = { worker.fileSystemRepresentation, _framePath.fileSystemRepresentation, "24", "2500000", NULL };
         int result = posix_spawn(&_pid, argv[0], NULL, NULL, (char *const *)argv, environ);
         if (result) { _pid = 0; [_lock unlock]; if (error) *error = [NSString stringWithFormat:@"Không chạy được H2VideoWorker (errno %d).", result]; return NO; }
     }

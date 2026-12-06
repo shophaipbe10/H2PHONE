@@ -14,6 +14,11 @@ as AVCC frames over `/video` WebSocket. The test UI decodes those frames with
 WebCodecs and draws them directly to a canvas. `/screen.jpg` remains diagnostic
 only and is not used by the live view.
 
+The low-latency profile scales the long edge to at most 1280 pixels, keeps only
+one VideoToolbox frame in flight and drops stale decoder frames until the next
+key frame. This deliberately favors current screen state over queued smooth
+playback, which prevents control latency from growing during fast movement.
+
 Gói điều khiển iOS độc lập, không được đóng chung với `Platforms/iOS/Device` (H2PHONE backup/proxy).
 
 ## Bản thử nghiệm 0.1
