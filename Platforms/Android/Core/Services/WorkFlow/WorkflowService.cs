@@ -956,11 +956,16 @@ namespace H2.Android.Core.Services.WorkFlow
                     ? ResolveScheduleRule(config.TriggerRule, schedule)
                     : null;
                 defaultPlan = new(
-                    NormalizeRunType(config.DefaultRunType), BuildQuotaLinks(defaultCodeSet));
+                    NormalizeRunType(config.DefaultRunType), BuildQuotaLinks(defaultCodeSet), defaultCodeSet.Id);
                 foreach (WorkflowCycleRule rule in rules)
                 {
+                    CodeSetConfig ruleCodeSet = string.IsNullOrWhiteSpace(rule.CodeConfigId)
+                        ? defaultCodeSet
+                        : savedConfig.CodeConfigs.FirstOrDefault(item =>
+                            string.Equals(item.Id, rule.CodeConfigId, StringComparison.OrdinalIgnoreCase))
+                            ?? throw new Exception("Không tìm thấy bộ code đã chọn cho rule lượt");
                     LinkQuotaService.ScheduledQuotaPlan plan = new(
-                        NormalizeRunType(rule.RunType), BuildQuotaLinks(defaultCodeSet));
+                        NormalizeRunType(rule.RunType), BuildQuotaLinks(ruleCodeSet), ruleCodeSet.Id);
                     foreach (int rulePosition in ParsePositions(rule.Positions))
                     {
                         if (IsAllCodesRule(rule))
@@ -1001,20 +1006,29 @@ namespace H2.Android.Core.Services.WorkFlow
                 {
                     ProviderConfigModel latestConfig =
                         await _providerConfigService.GetProviderConfigAsync();
-                    CodeSetConfig? latestCodeSet = latestConfig.CodeConfigs.FirstOrDefault(item =>
-                        string.Equals(item.Id, config.CodeConfigId, StringComparison.OrdinalIgnoreCase));
-                    if (latestCodeSet != null)
+                    IReadOnlyCollection<QuotaLinkItem>? LatestLinks(string? codeConfigId)
                     {
-                        IReadOnlyCollection<QuotaLinkItem> latestLinks = BuildQuotaLinks(latestCodeSet);
-                        defaultPlan = defaultPlan with { ConfiguredLinks = latestLinks };
-                        plansByPosition = plansByPosition.ToDictionary(
-                            item => item.Key,
-                            item => item.Value with { ConfiguredLinks = latestLinks });
-                        codePlans = codePlans.ToDictionary(
-                            item => item.Key,
-                            item => item.Value with { ConfiguredLinks = latestLinks.Where(link =>
-                                string.Equals(link.Url?.Trim(), item.Key.Url, StringComparison.OrdinalIgnoreCase)).ToList() });
+                        CodeSetConfig? set = latestConfig.CodeConfigs.FirstOrDefault(item =>
+                            string.Equals(item.Id, codeConfigId, StringComparison.OrdinalIgnoreCase));
+                        return set == null ? null : BuildQuotaLinks(set);
                     }
+                    IReadOnlyCollection<QuotaLinkItem>? latestDefaultLinks = LatestLinks(defaultPlan.CodeConfigId);
+                    if (latestDefaultLinks != null)
+                        defaultPlan = defaultPlan with { ConfiguredLinks = latestDefaultLinks };
+                    plansByPosition = plansByPosition.ToDictionary(item => item.Key, item =>
+                    {
+                        IReadOnlyCollection<QuotaLinkItem>? links = LatestLinks(item.Value.CodeConfigId);
+                        return links == null ? item.Value : item.Value with { ConfiguredLinks = links };
+                    });
+                    codePlans = codePlans.ToDictionary(item => item.Key, item =>
+                    {
+                        IReadOnlyCollection<QuotaLinkItem>? links = LatestLinks(item.Value.CodeConfigId);
+                        return links == null ? item.Value : item.Value with
+                        {
+                            ConfiguredLinks = links.Where(link => string.Equals(
+                                link.Url?.Trim(), item.Key.Url, StringComparison.OrdinalIgnoreCase)).ToList()
+                        };
+                    });
                 }
                 if (_workflowCancellationService.ShouldStopAfterCurrentCycle(deviceId))
                 {

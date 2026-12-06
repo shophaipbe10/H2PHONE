@@ -14,6 +14,7 @@ export type LinkQuotaSavedData = {
 export type LinkQuotaStatistics = {
   url: string
   tag?: string
+  codeConfigId?: string | null
   target: number
   completed: number
   reserved: number

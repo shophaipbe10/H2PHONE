@@ -33,23 +33,35 @@ namespace H2.Server.Controllers
                 }
                 var statistics = await _linkQuotaService.GetDailyStatisticsAsync(date, mode, runType);
                 var config = await _providerConfigService.GetProviderConfigAsync();
-                var preferredSetName = statistics.RunType == "no_reg" ? "NO_REG" : "REG";
-                var codesByValue = config.CodeConfigs
-                    .SelectMany(codeSet => codeSet.Codes.Select(code => new { Code = code, SetName = codeSet.Name }))
-                    .GroupBy(item => item.Code.Value.Trim(), StringComparer.OrdinalIgnoreCase)
-                    .ToDictionary(group => group.Key, group =>
-                    {
-                        var preferred = group.Where(item =>
-                            string.Equals(item.SetName, preferredSetName, StringComparison.OrdinalIgnoreCase)).ToList();
-                        return preferred.Count > 0 ? preferred : group.ToList();
-                    }, StringComparer.OrdinalIgnoreCase);
+                var codeSetsById = config.CodeConfigs.ToDictionary(
+                    item => item.Id, item => item, StringComparer.OrdinalIgnoreCase);
+                var allCodesByValue = config.CodeConfigs
+                    .SelectMany(codeSet => codeSet.Codes)
+                    .GroupBy(code => code.Value.Trim(), StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(group => group.Key, group => group.ToList(), StringComparer.OrdinalIgnoreCase);
+                List<H2.Android.Core.Models.ProviderConfig.CodeSetItem> ResolveCodes(
+                    LinkQuotaService.LinkStatistics link)
+                {
+                    if (!string.IsNullOrWhiteSpace(link.CodeConfigId) &&
+                        codeSetsById.TryGetValue(link.CodeConfigId, out var selectedSet))
+                        return selectedSet.Codes.Where(code => string.Equals(
+                            code.Value.Trim(), link.Url, StringComparison.OrdinalIgnoreCase)).ToList();
+                    return allCodesByValue.GetValueOrDefault(link.Url) ?? [];
+                }
                 var visibleLinks = statistics.Links
-                    .Where(link => !codesByValue.TryGetValue(link.Url, out var codes) || codes.Any(item => item.Code.Enabled))
-                    .Select(link => link with
+                    .Where(link =>
                     {
-                        Tag = codesByValue.TryGetValue(link.Url, out var codes)
-                            ? codes.FirstOrDefault(item => item.Code.Enabled && !string.IsNullOrWhiteSpace(item.Code.Tag))?.Code.Tag
-                            : null
+                        var codes = ResolveCodes(link);
+                        return codes.Count == 0 || codes.Any(code => code.Enabled);
+                    })
+                    .Select(link =>
+                    {
+                        var codes = ResolveCodes(link);
+                        return link with
+                        {
+                            Tag = codes.FirstOrDefault(code => code.Enabled &&
+                                !string.IsNullOrWhiteSpace(code.Tag))?.Tag
+                        };
                     })
                     .ToList();
 

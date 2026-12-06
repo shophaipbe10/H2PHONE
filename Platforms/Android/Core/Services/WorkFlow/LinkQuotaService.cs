@@ -251,6 +251,7 @@ namespace H2.Android.Core.Services.WorkFlow
                         link = new LinkProgress();
                         selectedProgress[url] = link;
                     }
+                    link.CodeConfigId = selectedPlan.CodeConfigId;
                     link.DisplayOrder = configuredOrder++;
                     if (link.Target <= 0 && !link.TargetOverridden)
                         link.Target = Random.Shared.Next(minimumTarget, maximumTarget + 1);
@@ -659,7 +660,7 @@ namespace H2.Android.Core.Services.WorkFlow
                             reserved,
                             Math.Max(0, target - completed - reserved),
                             savedData
-                        );
+                        ) { CodeConfigId = item.Value.CodeConfigId };
                     })
                     .OrderBy(item => progress[item.Url].DisplayOrder ?? int.MaxValue)
                     .ToList();
@@ -728,7 +729,7 @@ namespace H2.Android.Core.Services.WorkFlow
                     reserved,
                     Math.Max(0, target - completed - reserved),
                     []
-                );
+                ) { CodeConfigId = link.CodeConfigId };
             }
             finally { _lock.Release(); }
         }
@@ -826,7 +827,8 @@ namespace H2.Android.Core.Services.WorkFlow
         );
         public sealed record ScheduledQuotaPlan(
             string RunType,
-            IReadOnlyCollection<QuotaLinkItem> ConfiguredLinks
+            IReadOnlyCollection<QuotaLinkItem> ConfiguredLinks,
+            string? CodeConfigId = null
         );
         public sealed record ProgressSnapshot(string Url, int Current, int Target, int ActivityCount);
         public sealed record CompletionProgressSnapshot(
@@ -859,6 +861,7 @@ namespace H2.Android.Core.Services.WorkFlow
         )
         {
             public string? Tag { get; init; }
+            public string? CodeConfigId { get; init; }
         }
         public sealed record SavedDataStatistics(
             string Data,
@@ -889,6 +892,7 @@ namespace H2.Android.Core.Services.WorkFlow
         private sealed class LinkProgress
         {
             public int Target { get; set; }
+            public string? CodeConfigId { get; set; }
             public bool TargetOverridden { get; set; }
             public int? DisplayOrder { get; set; }
             public int CompletedCycles { get; set; }

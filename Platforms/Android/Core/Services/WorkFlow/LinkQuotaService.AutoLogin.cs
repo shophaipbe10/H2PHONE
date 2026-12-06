@@ -11,6 +11,7 @@ namespace H2.Android.Core.Services.WorkFlow
         private sealed class LoginLink
         {
             public int Target { get; set; }
+            public string? CodeConfigId { get; set; }
             public string Tag { get; set; } = string.Empty;
             public string AccountType { get; set; } = "all";
             public int PreparedRuns { get; set; }
@@ -78,12 +79,14 @@ namespace H2.Android.Core.Services.WorkFlow
                         link = new LoginLink
                         {
                             Target = Random.Shared.Next(minimum, maximum + 1),
+                            CodeConfigId = codeSet.Id,
                             Tag = code.Tag,
                             AccountType = accountTypes != null && accountTypes.TryGetValue(url, out string? type)
                                 ? type : "all"
                         };
                         login[url] = link;
                     }
+                    link.CodeConfigId = codeSet.Id;
                     if (accountTypes != null && accountTypes.TryGetValue(url, out string? currentType))
                         link.AccountType = currentType;
                     if (!reg.TryGetValue(url, out LinkProgress? source)) continue;
@@ -182,7 +185,7 @@ namespace H2.Android.Core.Services.WorkFlow
                     }).ToList();
                 return new LinkStatistics(pair.Key, pair.Value.Target, completed, reserved,
                     Math.Max(0, pair.Value.Target - completed - reserved), accounts)
-                { Tag = pair.Value.Tag };
+                { Tag = pair.Value.Tag, CodeConfigId = pair.Value.CodeConfigId };
             }).ToList();
             return new DailyStatistics(date, "login", links.Count, links.Sum(item => item.Target),
                 links.Sum(item => item.Completed), links.Sum(item => item.Reserved),

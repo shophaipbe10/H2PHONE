@@ -56,27 +56,26 @@ export default function LinkQuotaStatisticsPage() {
   const deferredData = useDeferredRenderValue(data)
   const resolvedData = useMemo(() => {
     if (!deferredData || !providerConfig) return undefined
-    const preferredSetName = selectedRunType === 'no_reg' ? 'NO_REG' : selectedRunType === 'login' ? 'AUTO LOGIN' : 'REG'
-    const codesByValue = new Map<string, Array<{ enabled: boolean; tag?: string; setName: string }>>()
+    const codesByValue = new Map<string, Array<{ enabled: boolean; tag?: string; setId: string }>>()
     for (const codeSet of providerConfig.codeConfigs) {
       for (const code of codeSet.codes) {
         const key = code.value.trim().toLowerCase()
-        codesByValue.set(key, [...(codesByValue.get(key) ?? []), { ...code, setName: codeSet.name }])
+        codesByValue.set(key, [...(codesByValue.get(key) ?? []), { ...code, setId: codeSet.id }])
       }
     }
-    const relevantCodes = (url: string) => {
-      const codes = codesByValue.get(url.trim().toLowerCase()) ?? []
-      const preferred = codes.filter((code) => code.setName.toUpperCase() === preferredSetName)
-      return preferred.length ? preferred : codes
+    const relevantCodes = (link: { url: string; codeConfigId?: string | null }) => {
+      const codes = codesByValue.get(link.url.trim().toLowerCase()) ?? []
+      if (!link.codeConfigId) return codes
+      return codes.filter((code) => code.setId.toLowerCase() === link.codeConfigId!.toLowerCase())
     }
     const links = deferredData.links
       .filter((link) => {
-        const codes = relevantCodes(link.url)
+        const codes = relevantCodes(link)
         return !codes.length || codes.some((code) => code.enabled)
       })
       .map((link) => ({
         ...link,
-        tag: relevantCodes(link.url).find((code) => code.enabled && code.tag?.trim())?.tag ?? link.tag,
+        tag: relevantCodes(link).find((code) => code.enabled && code.tag?.trim())?.tag ?? link.tag,
       }))
     return {
       ...deferredData,
