@@ -282,7 +282,7 @@ public sealed class WebProcessService : IDisposable
 
         throw new FileNotFoundException(
             "Không tìm thấy Node.js/npm hợp lệ trong PATH.\n\n" +
-            "Hãy cài lại Node.js rồi mở lại H2."
+            "Hãy cài lại Node.js rồi mở lại H2PHONE."
         );
     }
 

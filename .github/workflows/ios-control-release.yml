@@ -34,10 +34,10 @@ jobs:
           echo "dd26ba28fb9c8dbc82f4be3085e8d112a4e2a4e654e1786a9977a748c24c4912  /tmp/webrtc.zip" | shasum -a 256 -c -
           unzip -q /tmp/webrtc.zip -d /tmp/webrtc
           framework="/tmp/webrtc/WebRTC.xcframework/ios-arm64/WebRTC.framework"
-          mkdir -p Platforms/iOS/Control/Vendor/WebRTC Platforms/iOS/Control/layout/usr/libexec/Frameworks
-          cp -R "$framework" Platforms/iOS/Control/Vendor/WebRTC/
-          cp -R "$framework" Platforms/iOS/Control/layout/usr/libexec/Frameworks/
-          ldid -S Platforms/iOS/Control/layout/usr/libexec/Frameworks/WebRTC.framework/WebRTC
+          mkdir -p DeviceApps/iOS/H2Control/Vendor/WebRTC DeviceApps/iOS/H2Control/layout/usr/libexec/Frameworks
+          cp -R "$framework" DeviceApps/iOS/H2Control/Vendor/WebRTC/
+          cp -R "$framework" DeviceApps/iOS/H2Control/layout/usr/libexec/Frameworks/
+          ldid -S DeviceApps/iOS/H2Control/layout/usr/libexec/Frameworks/WebRTC.framework/WebRTC
 
       - name: Install Theos toolchains
         shell: bash
@@ -51,13 +51,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git apply "$GITHUB_WORKSPACE/Platforms/iOS/Control/Vendor/IcliKit/h2control-stream.patch"
+          git apply "$GITHUB_WORKSPACE/DeviceApps/iOS/H2Control/Vendor/IcliKit/h2control-stream.patch"
           make all
-          mkdir -p "$GITHUB_WORKSPACE/Platforms/iOS/Control/layout/usr/libexec"
-          install -m 0755 .build/icli "$GITHUB_WORKSPACE/Platforms/iOS/Control/layout/usr/libexec/H2ControlWorker"
+          mkdir -p "$GITHUB_WORKSPACE/DeviceApps/iOS/H2Control/layout/usr/libexec"
+          install -m 0755 .build/icli "$GITHUB_WORKSPACE/DeviceApps/iOS/H2Control/layout/usr/libexec/H2ControlWorker"
 
       - name: Build H2Control packages
-        working-directory: Platforms/iOS/Control
+        working-directory: DeviceApps/iOS/H2Control
         shell: bash
         run: |
           set -euo pipefail
@@ -75,11 +75,11 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: H2Control
-          path: Platforms/iOS/Control/release/*.deb
+          path: DeviceApps/iOS/H2Control/release/*.deb
 
       - name: Publish tagged packages
         if: startsWith(github.ref, 'refs/tags/h2control-v')
         env:
           GH_TOKEN: ${{ github.token }}
-        working-directory: Platforms/iOS/Control
+        working-directory: DeviceApps/iOS/H2Control
         run: gh release create "$GITHUB_REF_NAME" release/*.deb --target "$GITHUB_SHA" --title "H2Control $GITHUB_REF_NAME" --generate-notes

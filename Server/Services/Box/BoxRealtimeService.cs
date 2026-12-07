@@ -1,4 +1,4 @@
-using H2.Android.Core.Services.Box;
+using H2.Server.Android.Services.Box;
 using H2.Server.Hubs;
 using Microsoft.AspNetCore.SignalR;
 

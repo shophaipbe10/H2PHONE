@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.SignalR;
-using H2.Android.Core.Enums;
-using H2.Android.Core.Models.Devices;
+using H2.Server.Android.Enums;
+using H2.Server.Android.Models.Devices;
 using H2.Server.Hubs;
 
 namespace H2.Server.Services.Devices

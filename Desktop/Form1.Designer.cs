@@ -38,7 +38,7 @@ namespace H2.Desktop
             ClientSize = new Size(800, 450);
             Icon = (Icon)resources.GetObject("$this.Icon");
             Name = "Form1";
-            Text = "Form1";
+            Text = "H2PHONE";
             ResumeLayout(false);
         }
 

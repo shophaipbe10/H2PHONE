@@ -133,22 +133,22 @@ Web/dist/
 
 Warnings about SignalR pure annotations or large JavaScript chunks are currently non-fatal when the build finishes with `built`.
 
-## Android Core
+## Server and Android backend
 
 Build:
 
 ```powershell
 cd D:\HAIDEV\H2PHONE
-dotnet build .\Platforms\Android\Core\Android.Core.csproj -c Release
+dotnet build .\Server\H2.Server.csproj -c Release
 ```
 
 Output directory:
 
 ```text
-Platforms/Android/Core/bin/Release/net8.0/
+Server/bin/Release/net8.0/
 ```
 
-Android Core is a library used by Server; it is not a standalone application.
+The Android backend is compiled directly into `H2.Server`; it is no longer a separate project.
 
 ## iOS device source checks
 
@@ -157,10 +157,10 @@ These checks run on Windows without compiling the Theos package:
 ```powershell
 cd D:\HAIDEV\H2PHONE
 
-.\Platforms\iOS\Device\Scripts\verify-structure.ps1
-.\Platforms\iOS\Device\Tests\SourceTests.ps1
-.\Platforms\iOS\Device\Tests\DeviceCatalogTests.ps1
-node .\Platforms\iOS\Device\Tests\WebFingerprintScriptTests.mjs
+.\DeviceApps\iOS\H2PHONE\Scripts\verify-structure.ps1
+.\DeviceApps\iOS\H2PHONE\Tests\SourceTests.ps1
+.\DeviceApps\iOS\H2PHONE\Tests\DeviceCatalogTests.ps1
+node .\DeviceApps\iOS\H2PHONE\Tests\WebFingerprintScriptTests.mjs
 ```
 
 Expected results include:
@@ -175,7 +175,7 @@ Expected results include:
 Run in a Theos-compatible environment:
 
 ```bash
-cd Platforms/iOS/Device
+cd DeviceApps/iOS/H2PHONE
 make clean
 make package THEOS_PACKAGE_SCHEME=rootless
 ```
@@ -183,7 +183,7 @@ make package THEOS_PACKAGE_SCHEME=rootless
 The package is written under:
 
 ```text
-Platforms/iOS/Device/packages/
+DeviceApps/iOS/H2PHONE/packages/
 ```
 
 ## iOS RootHide package
@@ -191,7 +191,7 @@ Platforms/iOS/Device/packages/
 Use RootHide Theos:
 
 ```bash
-cd Platforms/iOS/Device
+cd DeviceApps/iOS/H2PHONE
 make clean
 make package THEOS_PACKAGE_SCHEME=roothide
 ```
@@ -235,7 +235,7 @@ cd ..
 For iOS/Theos:
 
 ```bash
-cd Platforms/iOS/Device
+cd DeviceApps/iOS/H2PHONE
 make clean
 make package THEOS_PACKAGE_SCHEME=rootless
 ```

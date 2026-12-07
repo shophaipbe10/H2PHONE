@@ -1,8 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
-using H2.Android.Core.Models.Devices;
-using H2.Android.Core.Requests.Devices;
-using H2.Android.Core.Services.Android;
-using H2.Android.Core.Services.Devices;
+using H2.Server.Android.Models.Devices;
+using H2.Server.Android.Requests.Devices;
+using H2.Server.Android.Services.Adb;
+using H2.Server.Android.Services.Devices;
 using H2.Server.Requests.Devices;
 using H2.Server.Services.Devices;
 
@@ -120,7 +120,7 @@ namespace H2.Server.Controllers
                 await using (FileStream stream = System.IO.File.Create(temporaryApkPath))
                     await file.CopyToAsync(stream, cancellationToken);
 
-                bool installed = await Task.Run(() => ADBService.InstallApk(temporaryApkPath, deviceId), cancellationToken);
+                bool installed = await Task.Run(() => AdbService.InstallApk(temporaryApkPath, deviceId), cancellationToken);
                 if (!installed)
                     return StatusCode(500, new { success = false, message = "ADB không thể cài đặt file APK." });
 

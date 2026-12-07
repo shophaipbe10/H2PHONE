@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -6,13 +6,16 @@
     <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
-    <ApplicationIcon>meo.ico</ApplicationIcon>
+    <ApplicationIcon>H2.ico</ApplicationIcon>
     <AssemblyName>H2.Desktop</AssemblyName>
     <RootNamespace>H2.Desktop</RootNamespace>
+    <Product>H2PHONE</Product>
+    <AssemblyTitle>H2PHONE</AssemblyTitle>
+    <Description>H2PHONE Desktop</Description>
   </PropertyGroup>
 
   <ItemGroup>
-    <Content Include="meo.ico" />
+    <Content Include="H2.ico" />
     <Content Include="meo.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>

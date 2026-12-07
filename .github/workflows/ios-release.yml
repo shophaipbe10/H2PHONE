@@ -28,8 +28,8 @@ jobs:
           git -C "$RUNNER_TEMP/tun2proxy" checkout 71ca63da61426ac5cda782ae5465fb7c146db0e4
           rustup target add aarch64-apple-ios
           cargo build --manifest-path "$RUNNER_TEMP/tun2proxy/Cargo.toml" --release --target aarch64-apple-ios --no-default-features
-          mkdir -p Platforms/iOS/Device/Vendor/Tun2Proxy/lib
-          cp "$RUNNER_TEMP/tun2proxy/target/aarch64-apple-ios/release/libtun2proxy.a" Platforms/iOS/Device/Vendor/Tun2Proxy/lib/libtun2proxy.a
+          mkdir -p DeviceApps/iOS/H2PHONE/Vendor/Tun2Proxy/lib
+          cp "$RUNNER_TEMP/tun2proxy/target/aarch64-apple-ios/release/libtun2proxy.a" DeviceApps/iOS/H2PHONE/Vendor/Tun2Proxy/lib/libtun2proxy.a
 
       - name: Install Theos toolchains
         run: |
@@ -50,7 +50,7 @@ jobs:
           clone_recursive https://github.com/RootHide/theos.git "$GITHUB_WORKSPACE/theos-roothide"
 
       - name: Build rootless and RootHide packages
-        working-directory: Platforms/iOS/Device
+        working-directory: DeviceApps/iOS/H2PHONE
         run: |
           release_version="${GITHUB_REF_NAME#v}"
           sed -i '' -E "s/^Version:.*/Version: ${release_version}/" control
@@ -71,7 +71,7 @@ jobs:
           cp "$release_dir"/*.deb packages/
 
       - name: Publish downloadable iOS packages
-        working-directory: Platforms/iOS/Device
+        working-directory: DeviceApps/iOS/H2PHONE
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "${GITHUB_REF_NAME}" packages/com.h2phone.ios-rootless.deb packages/com.h2phone.ios-roothide.deb --target "${GITHUB_SHA}" --title "H2 ${GITHUB_REF_NAME}" --generate-notes

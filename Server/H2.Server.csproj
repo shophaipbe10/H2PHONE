@@ -4,18 +4,21 @@
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <ApplicationIcon>meo.ico</ApplicationIcon>
+    <ApplicationIcon>H2.ico</ApplicationIcon>
     <AssemblyName>H2.Server</AssemblyName>
     <RootNamespace>H2.Server</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
+    <PackageReference Include="System.Data.SQLite.Core" Version="1.0.119" />
     <PackageReference Include="System.Security.Permissions" Version="10.0.8" />
+    <PackageReference Include="Whisper.net" Version="1.9.1" />
+    <PackageReference Include="Whisper.net.Runtime" Version="1.9.1" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Platforms\Android\Core\Android.Core.csproj" />
+    <EmbeddedResource Include="Android\EmbeddedData\**\*.*" />
   </ItemGroup>
 	<ItemGroup>
 		<None Include="Resources\**\*.*" CopyToOutputDirectory="PreserveNewest" />
@@ -23,7 +26,7 @@
 		<None Include="..\anhnen.jpg" Link="Resources\Wallpapers\anhnen.jpg" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>
 	<ItemGroup>
-	  <Content Include="meo.ico" />
+	  <Content Include="H2.ico" />
 	</ItemGroup>
 
 </Project>

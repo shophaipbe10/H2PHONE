@@ -1,5 +1,5 @@
-using H2.Android.Core.Models.ProviderConfig;
-using H2.Android.Core.Services.ProviderConfig;
+using H2.Server.Android.Models.ProviderConfig;
+using H2.Server.Android.Services.ProviderConfig;
 using Microsoft.AspNetCore.Mvc;
 
 namespace H2.Server.Controllers

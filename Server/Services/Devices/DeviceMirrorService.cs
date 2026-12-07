@@ -7,7 +7,7 @@ using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using H2.Android.Core.Services.Android;
+using H2.Server.Android.Services.Adb;
 
 namespace H2.Server.Services.Devices;
 
@@ -165,7 +165,7 @@ public sealed class DeviceMirrorService
             return RunAdbAsync(serial, ["shell", "input", "text", EscapeInputText(text)], cancellationToken);
         }
 
-        return Task.Run(() => ADBService.TypeUnicodeText(serial, text), cancellationToken);
+        return Task.Run(() => AdbService.TypeUnicodeText(serial, text), cancellationToken);
     }
 
     private static async Task RunDoubleTapAsync(string serial, int x, int y, CancellationToken cancellationToken)

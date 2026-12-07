@@ -1,13 +1,13 @@
-using H2.Android.Core.Enums;
-using H2.Android.Core.Models.Devices;
-using H2.Android.Core.Requests.Devices;
-using H2.Android.Core.Services.Devices;
+using H2.Server.Android.Enums;
+using H2.Server.Android.Models.Devices;
+using H2.Server.Android.Requests.Devices;
+using H2.Server.Android.Services.Devices;
 
 using CoreDeviceChangeService =
-    H2.Android.Core.Services.Devices.DeviceChangeService;
+    H2.Server.Android.Services.Devices.DeviceChangeService;
 
 using CoreDeviceRandomService =
-    H2.Android.Core.Services.Devices.DeviceRandomService;
+    H2.Server.Android.Services.Devices.DeviceRandomService;
 
 namespace H2.Server.Services.Devices
 {

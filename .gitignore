@@ -41,16 +41,16 @@ coverage/
 **/tests/
 **/Tests/
 **/*.Tests.csproj
-!Platforms/Android/Core.Tests/
-!Platforms/Android/Core.Tests/**
-!Platforms/iOS/Device/Tests/
-!Platforms/iOS/Device/Tests/**
-!Platforms/iOS/Core.Tests/
-!Platforms/iOS/Core.Tests/**
+!DeviceApps/iOS/H2PHONE/Tests/
+!DeviceApps/iOS/H2PHONE/Tests/**
+!Server/iOS/tests/
+!Server/iOS/tests/**
 
 # Theos output inside the imported iOS device source
-Platforms/iOS/Device/.theos/
-Platforms/iOS/Device/packages/
+DeviceApps/iOS/H2PHONE/.theos/
+DeviceApps/iOS/H2PHONE/packages/
+DeviceApps/iOS/H2Control/.theos/
+DeviceApps/iOS/H2Control/packages/
 
 .vite/
 .cache/

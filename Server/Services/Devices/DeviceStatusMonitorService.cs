@@ -1,6 +1,6 @@
-using H2.Android.Core.Enums;
-using H2.Android.Core.Models.Devices;
-using H2.Android.Core.Services.Android;
+using H2.Server.Android.Enums;
+using H2.Server.Android.Models.Devices;
+using H2.Server.Android.Services.Adb;
 
 namespace H2.Server.Services.Devices
 {
@@ -32,8 +32,8 @@ namespace H2.Server.Services.Devices
             {
                 try
                 {
-                    List<DeviceModel> currentDevices = ADBService.GetCurrentDevices();
-                    if (ADBService.TryHasUnauthorizedDevice(out bool hasUnauthorized) &&
+                    List<DeviceModel> currentDevices = AdbService.GetCurrentDevices();
+                    if (AdbService.TryHasUnauthorizedDevice(out bool hasUnauthorized) &&
                         _unauthorizedRecoveryPolicy.Observe(hasUnauthorized))
                     {
                         _logger.LogWarning(

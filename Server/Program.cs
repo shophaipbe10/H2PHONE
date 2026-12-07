@@ -1,29 +1,30 @@
-using H2.Android.Core.Database;
-using H2.Android.Core.Models.RandomInfo;
-using H2.Android.Core.Services.Notifications;
-using H2.Android.Core.Services.WorkFlow;
+using H2.Server.Android.Database;
+using H2.Server.Android.Models.RandomInfo;
+using H2.Server.Android.Services.Notifications;
+using H2.Server.Android.Services.Workflow;
 using H2.Server.Hubs;
-using H2.Android.Core.Services.ProviderConfig;
+using H2.Server.Android.Services.ProviderConfig;
 using H2.Server.Services.Devices;
-using H2.Server.Services.WorkFlow;
-using H2.Android.Core.Services.Network;
-using H2.Android.Core.Services.Box;
-using H2.Android.Core.Services.Proxy;
-using H2.Android.Core.Services.Android;
+using H2.Server.Services.Workflow;
+using H2.Server.Android.Services.Network;
+using H2.Server.Android.Services.Box;
+using H2.Server.Android.Services.Proxy;
+using H2.Server.Android.Services.Adb;
+using H2.Server.Android.Services.RandomInfo;
 
-using CoreProviderConfigService = H2.Android.Core.Services.ProviderConfig.ProviderConfigService;
-using CoreProviderConfigSqliteService = H2.Android.Core.Services.ProviderConfig.ProviderConfigSqliteService;
-using CoreDeviceChangeService = H2.Android.Core.Services.Devices.DeviceChangeService;
-using CoreDeviceCommandService = H2.Android.Core.Services.Devices.DeviceCommandService;
-using CoreDeviceConfigService = H2.Android.Core.Services.Devices.DeviceConfigService;
-using CoreDeviceListService = H2.Android.Core.Services.Devices.DeviceListService;
-using CoreLocalDeviceService = H2.Android.Core.Services.Devices.LocalDeviceService;
-using CoreDevicePropertyService = H2.Android.Core.Services.Devices.DevicePropertyService;
-using CoreDeviceRandomService = H2.Android.Core.Services.Devices.DeviceRandomService;
-using CoreDeviceSqliteService = H2.Android.Core.Services.Devices.DeviceSqliteService;
-using CoreWorkflowEngineService = H2.Android.Core.Services.WorkFlow.WorkflowService;
-using CoreWorkflowSqliteService = H2.Android.Core.Services.WorkFlow.WorkflowSqliteService;
-using CoreAppStoragePathService = H2.Android.Core.Services.Files.AppStoragePathService;
+using CoreProviderConfigService = H2.Server.Android.Services.ProviderConfig.ProviderConfigService;
+using CoreProviderConfigSqliteService = H2.Server.Android.Services.ProviderConfig.ProviderConfigSqliteService;
+using CoreDeviceChangeService = H2.Server.Android.Services.Devices.DeviceChangeService;
+using CoreDeviceCommandService = H2.Server.Android.Services.Devices.DeviceCommandService;
+using CoreDeviceConfigService = H2.Server.Android.Services.Devices.DeviceConfigService;
+using CoreDeviceListService = H2.Server.Android.Services.Devices.DeviceListService;
+using CoreLocalDeviceService = H2.Server.Android.Services.Devices.LocalDeviceService;
+using CoreDevicePropertyService = H2.Server.Android.Services.Devices.DevicePropertyService;
+using CoreDeviceRandomService = H2.Server.Android.Services.Devices.DeviceRandomService;
+using CoreDeviceSqliteService = H2.Server.Android.Services.Devices.DeviceSqliteService;
+using CoreWorkflowEngineService = H2.Server.Android.Services.Workflow.WorkflowService;
+using CoreWorkflowSqliteService = H2.Server.Android.Services.Workflow.WorkflowSqliteService;
+using CoreAppStoragePathService = H2.Server.Android.Services.Files.AppStoragePathService;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -43,7 +44,7 @@ builder.Services.AddSwaggerGen();
 
 builder.Services.AddSingleton<CoreAppStoragePathService>();
 builder.Services.AddSingleton<CoreDeviceSqliteService>();
-builder.Services.AddSingleton<PhoneDataOffline>();
+builder.Services.AddSingleton<OfflinePhoneDataService>();
 builder.Services.AddSingleton<CoreDevicePropertyService>();
 builder.Services.AddSingleton<CoreDeviceConfigService>();
 builder.Services.AddSingleton<CoreLocalDeviceService>();
@@ -65,7 +66,7 @@ builder.Services.AddHostedService<DeviceStatusMonitorService>();
 
 builder.Services.AddSingleton<CoreProviderConfigSqliteService>();
 builder.Services.AddSingleton<CoreProviderConfigService>();
-builder.Services.AddSingleton<H2.Android.Core.Services.ProviderConfig.ProviderBalanceService>();
+builder.Services.AddSingleton<H2.Server.Android.Services.ProviderConfig.ProviderBalanceService>();
 
 
 // ================================
@@ -114,7 +115,7 @@ builder.Services.AddSingleton<WorkflowNodeExecutor>();
 builder.Services.AddSingleton<CoreWorkflowSqliteService>();
 builder.Services.AddSingleton<CoreWorkflowEngineService>();
 builder.Services.AddSingleton<WorkflowLogService>();
-builder.Services.AddSingleton<WorkFlowManagerService>();
+builder.Services.AddSingleton<WorkflowManagerService>();
 
 
 // ================================
@@ -145,7 +146,7 @@ var app = builder.Build();
 // - workflow
 // - config
 // - proxy_device_configs
-H2PhoneDBInitializer.Initialize();
+H2PhoneDatabaseInitializer.Initialize();
 
 if (app.Environment.IsDevelopment())
 {

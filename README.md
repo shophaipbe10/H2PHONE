@@ -1,19 +1,20 @@
 # H2PHONE
 
-H2PHONE is a multi-platform device-management monorepo. It contains the desktop host, HTTP/realtime server, web interface, Android control core, and the jailbreak-side iOS application.
+H2PHONE is a multi-platform device-management monorepo. It contains the desktop host, HTTP/realtime server, web interface, Android device integration, an imported Python iOS mirror/control implementation, and optional jailbreak-side iOS applications.
 
 ## Repository map
 
 ```text
 H2PHONE/
 ├── Desktop/                  Windows desktop host and local process launcher
-├── Server/                   ASP.NET Core API, SignalR hubs, and orchestration
+├── Server/                   ASP.NET Core API, orchestration, and device backends
+│   ├── Android/              Android/ADB implementation compiled into H2.Server
+│   └── iOS/                  Standalone Python AirPlay/WDA implementation for the PC
 ├── Web/                      React web interface
-├── Platforms/
-│   ├── Android/
-│   │   └── Core/             Android domain and device-control implementation
+├── DeviceApps/
 │   └── iOS/
-│       └── Device/           Native jailbreak-side iOS package
+│       ├── H2PHONE/          Native jailbreak-side backup/fake/proxy package
+│       └── H2Control/        Optional jailbreak-side control daemon
 ├── docs/                     Cross-platform architecture and historical decisions
 ├── .github/workflows/        CI and release workflows
 └── H2.slnx                  .NET solution
@@ -25,19 +26,21 @@ H2PHONE/
 Web ───────────────┐
                    ▼
 Desktop ───────► Server
-                   └──► Android Core ──► ADB / Appium / scrcpy ──► Android devices
+                   ├──► Android ──► ADB / Appium / scrcpy ──► Android devices
+Server/iOS (standalone for now) ──► AirPlay / WDA ──► iPhones
 ```
 
 - `Web` is the operator interface and calls `Server`.
 - `Desktop` starts and supervises the local Server/Web processes.
 - `Server` owns APIs, realtime state, orchestration, and platform selection.
-- `Platforms/iOS/Device` runs on the jailbroken device. It is not a .NET Core project.
+- `Server/iOS` currently preserves the imported standalone Python implementation. An adapter/API between it and `H2.Server` has not been implemented yet.
+- `DeviceApps/iOS/H2PHONE` runs on the jailbroken device. It is not a .NET Core project.
 
 ## Naming conventions
 
 - Product name: `H2PHONE`.
 - .NET assemblies and namespaces: `H2.*`.
-- Platform project: `H2.Android.Core`.
+- Android namespaces: `H2.Server.Android.*`; Android code is compiled into `H2.Server`.
 - Physical folders use short responsibility names such as `Core`, `Device`, `App`, `UI`, and `ProxyHelper`.
 - iOS source filenames and internal symbols use responsibility names without a redundant product prefix.
 - Compatibility identifiers remain `com.h2phone.*` so package upgrades, preferences, XPC services, and existing installations continue to work.
@@ -46,7 +49,7 @@ Desktop ───────► Server
 ## iOS device package
 
 ```text
-Platforms/iOS/Device/
+DeviceApps/iOS/H2PHONE/
 ├── App/                       Native H2PHONE application and bridges
 ├── UI/                        SwiftUI screens, state, models, and services
 ├── ProxyHelper/               Privileged Wi-Fi proxy helper
@@ -95,13 +98,13 @@ npm run build
 ### iOS device source checks
 
 ```powershell
-.\Platforms\iOS\Device\Scripts\verify-structure.ps1
-.\Platforms\iOS\Device\Tests\SourceTests.ps1
-.\Platforms\iOS\Device\Tests\DeviceCatalogTests.ps1
-node .\Platforms\iOS\Device\Tests\WebFingerprintScriptTests.mjs
+.\DeviceApps\iOS\H2PHONE\Scripts\verify-structure.ps1
+.\DeviceApps\iOS\H2PHONE\Tests\SourceTests.ps1
+.\DeviceApps\iOS\H2PHONE\Tests\DeviceCatalogTests.ps1
+node .\DeviceApps\iOS\H2PHONE\Tests\WebFingerprintScriptTests.mjs
 ```
 
-The jailbreak package itself is built with Theos through the iOS release workflow. See [Platforms/iOS/Device/docs/build-install.md](Platforms/iOS/Device/docs/build-install.md).
+The jailbreak package itself is built with Theos through the iOS release workflow. See [DeviceApps/iOS/H2PHONE/docs/build-install.md](DeviceApps/iOS/H2PHONE/docs/build-install.md).
 
 ## Compatibility rules
 

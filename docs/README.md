@@ -5,10 +5,10 @@ This directory owns documentation that applies to the whole H2PHONE monorepo.
 ## Current documentation
 
 - [Repository overview](../README.md): active architecture, repository structure, naming conventions, and build commands.
-- [Platforms](../Platforms/README.md): platform-layer responsibilities.
-- [Android platform](../Platforms/Android/README.md): Android project boundary.
-- [iOS platform](../Platforms/iOS/README.md): host-side and device-side iOS boundary.
-- [iOS device documentation](../Platforms/iOS/Device/docs/README.md): native app, tweak, helper, packaging, and operational notes.
+- [Android backend](../Server/Android/README.md): Android code compiled into H2.Server.
+- [iOS PC service](../Server/iOS/README.md): Python AirPlay and WDA service.
+- [iOS device applications](../DeviceApps/iOS/README.md): native packages installed on jailbroken devices.
+- [iOS device documentation](../DeviceApps/iOS/H2PHONE/docs/README.md): native app, tweak, helper, packaging, and operational notes.
 
 ## Historical records
 

@@ -292,7 +292,7 @@ public partial class Form1 : Form
 
             MessageBox.Show(
                 exception.Message,
-                "Không thể khởi động H2",
+                "Không thể khởi động H2PHONE",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error
             );

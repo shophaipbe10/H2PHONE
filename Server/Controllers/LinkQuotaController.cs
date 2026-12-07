@@ -1,5 +1,5 @@
-using H2.Android.Core.Services.WorkFlow;
-using H2.Android.Core.Services.ProviderConfig;
+using H2.Server.Android.Services.Workflow;
+using H2.Server.Android.Services.ProviderConfig;
 using Microsoft.AspNetCore.Mvc;
 
 namespace H2.Server.Controllers
@@ -39,7 +39,7 @@ namespace H2.Server.Controllers
                     .SelectMany(codeSet => codeSet.Codes)
                     .GroupBy(code => code.Value.Trim(), StringComparer.OrdinalIgnoreCase)
                     .ToDictionary(group => group.Key, group => group.ToList(), StringComparer.OrdinalIgnoreCase);
-                List<H2.Android.Core.Models.ProviderConfig.CodeSetItem> ResolveCodes(
+                List<H2.Server.Android.Models.ProviderConfig.CodeSetItem> ResolveCodes(
                     LinkQuotaService.LinkStatistics link)
                 {
                     if (!string.IsNullOrWhiteSpace(link.CodeConfigId) &&
