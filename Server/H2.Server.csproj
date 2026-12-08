@@ -25,7 +25,6 @@
 	<ItemGroup>
 		<None Include="Resources\**\*.*" CopyToOutputDirectory="PreserveNewest" />
 		<None Include="Database\**\*.*" CopyToOutputDirectory="PreserveNewest" />
-		<None Include="..\anhnen.jpg" Link="Resources\Wallpapers\anhnen.jpg" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>
 	<ItemGroup>
 	  <Content Include="H2.ico" />

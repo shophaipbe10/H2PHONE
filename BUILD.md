@@ -101,13 +101,13 @@ Output directory:
 Server/bin/Release/net8.0/
 ```
 
-The build copies `anhnen.jpg` into:
+The build copies `Server/Resources/Wallpapers/anhnen.jpg` into:
 
 ```text
 Server/bin/Release/net8.0/Resources/Wallpapers/anhnen.jpg
 ```
 
-To change the default Android wallpaper, replace the root `anhnen.jpg` while keeping the same filename, then rebuild Server.
+To change the default Android wallpaper, replace `Server/Resources/Wallpapers/anhnen.jpg` while keeping the same filename, then rebuild Server.
 
 ## Web
 
