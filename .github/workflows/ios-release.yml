@@ -20,12 +20,23 @@ jobs:
 
       - name: Build pinned tun2proxy engine for iOS
         run: |
+          tun2proxy_commit="71ca63da61426ac5cda782ae5465fb7c146db0e4"
+          tun2proxy_ready=0
           for attempt in 1 2 3; do
             rm -rf "$RUNNER_TEMP/tun2proxy"
-            if GIT_TERMINAL_PROMPT=0 git -c credential.helper= -c http.version=HTTP/1.1 clone https://github.com/tun2proxy/tun2proxy.git "$RUNNER_TEMP/tun2proxy"; then break; fi
+            git init "$RUNNER_TEMP/tun2proxy"
+            git -C "$RUNNER_TEMP/tun2proxy" remote add origin https://github.com/tun2proxy/tun2proxy.git
+            if GIT_TERMINAL_PROMPT=0 git -c credential.helper= -c http.version=HTTP/1.1 \
+              -C "$RUNNER_TEMP/tun2proxy" fetch --depth 1 origin "$tun2proxy_commit" &&
+              git -C "$RUNNER_TEMP/tun2proxy" checkout --detach FETCH_HEAD &&
+              git -C "$RUNNER_TEMP/tun2proxy" cat-file -e "$tun2proxy_commit^{tree}"; then
+              tun2proxy_ready=1
+              break
+            fi
+            echo "Fetch/checkout attempt $attempt failed for tun2proxy commit $tun2proxy_commit" >&2
             sleep $((attempt * 5))
           done
-          git -C "$RUNNER_TEMP/tun2proxy" checkout 71ca63da61426ac5cda782ae5465fb7c146db0e4
+          test "$tun2proxy_ready" = 1
           rustup target add aarch64-apple-ios
           cargo build --manifest-path "$RUNNER_TEMP/tun2proxy/Cargo.toml" --release --target aarch64-apple-ios --no-default-features
           mkdir -p DeviceApps/iOS/H2PHONE/Vendor/Tun2Proxy/lib
