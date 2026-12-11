@@ -756,6 +756,10 @@ Assert-SourceContains $tunnelDaemon '--dns virtual' `
 if ($tunnelDaemon -match '--ipv6-enabled') {
     throw 'The current proxy mode must keep IPv6 disabled and fail it closed.'
 }
+Assert-SourceContains $tunnelDaemon 'ServerAddresses.*?1\.1\.1\.1' `
+    'The tunnel must force the active Wi-Fi resolver onto IPv4 so uncached domains reach virtual DNS.'
+Assert-SourceContains $tunnelDaemon '(?s)H2CleanupRoutes.*?H2RestoreIPv4DNS' `
+    'Disconnecting the tunnel must restore the original Wi-Fi DNS configuration.'
 Assert-SourceContains $tunnelDaemon '(?s)add.*?-inet6.*?::/1.*?8000::/1' `
     'IPv6 must be routed into the fail-closed tunnel instead of the physical interface.'
 Assert-SourceContains $tunnelMakefile '(?m)^TOOL_NAME\s*=\s*H2TunnelDaemon\s*$' `

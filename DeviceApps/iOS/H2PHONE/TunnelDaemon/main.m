@@ -10,8 +10,10 @@
 #import <sys/wait.h>
 #import <arpa/inet.h>
 #import <stdatomic.h>
+#import <sys/stat.h>
 #import "H2TunnelDaemonProtocol.h"
 #import "KernelControlShim.h"
+#import "H2SystemConfigurationShim.h"
 #import "tun2proxy.h"
 
 extern int proc_pidpath(int pid, void *buffer, uint32_t size);
@@ -31,6 +33,10 @@ static atomic_bool H2EngineExited;
 static atomic_int H2EngineExitCode;
 static dispatch_queue_t H2TunnelQueue;
 extern char **environ;
+
+static NSString *H2DNSStatePath(void) {
+    return @"/var/mobile/Library/Preferences/com.h2phone.tunnel-dns.plist";
+}
 
 static void H2Trace(NSMutableArray<NSString *> *trace, BOOL pass, NSString *format, ...) NS_FORMAT_FUNCTION(3, 4);
 static void H2Trace(NSMutableArray<NSString *> *trace, BOOL pass, NSString *format, ...) {
@@ -231,6 +237,129 @@ static NSString *H2EscapeURLPart(NSString *value) {
     return [value stringByAddingPercentEncodingWithAllowedCharacters:allowed] ?: @"";
 }
 
+static NSDictionary *H2NetworkServices(SCPreferencesRef preferences) {
+    NSDictionary *value = (__bridge NSDictionary *)SCPreferencesGetValue(preferences, kSCPrefNetworkServices);
+    return [value isKindOfClass:NSDictionary.class] ? value : nil;
+}
+
+static NSDictionary *H2NetworkEntity(NSDictionary *services, NSString *serviceID, CFStringRef entity) {
+    if (![services isKindOfClass:NSDictionary.class] || ![serviceID isKindOfClass:NSString.class] || !entity) return nil;
+    NSDictionary *service = [services[serviceID] isKindOfClass:NSDictionary.class] ? services[serviceID] : nil;
+    NSDictionary *value = service[(__bridge NSString *)entity];
+    return [value isKindOfClass:NSDictionary.class] ? value : nil;
+}
+
+static BOOL H2IsWiFiService(NSDictionary *services, NSString *serviceID) {
+    NSDictionary *interface = H2NetworkEntity(services, serviceID, kSCEntNetInterface);
+    return [interface[@"Type"] isEqualToString:@"IEEE80211"] ||
+           [interface[@"Hardware"] isEqualToString:@"AirPort"] ||
+           [interface[@"DeviceName"] isEqualToString:@"en0"];
+}
+
+static NSString *H2WiFiServiceID(SCPreferencesRef preferences, NSDictionary *services) {
+    CFPropertyListRef currentSet = SCPreferencesGetValue(preferences, kSCPrefCurrentSet);
+    if (currentSet && CFGetTypeID(currentSet) == CFStringGetTypeID()) {
+        NSDictionary *set = (__bridge NSDictionary *)SCPreferencesPathGetValue(preferences, (CFStringRef)currentSet);
+        NSDictionary *network = [set[@"Network"] isKindOfClass:NSDictionary.class] ? set[@"Network"] : nil;
+        NSDictionary *setServices = [network[(__bridge NSString *)kSCCompService] isKindOfClass:NSDictionary.class]
+            ? network[(__bridge NSString *)kSCCompService] : nil;
+        for (NSString *serviceID in setServices) if (H2IsWiFiService(services, serviceID)) return serviceID;
+    }
+    for (NSString *serviceID in services) if (H2IsWiFiService(services, serviceID)) return serviceID;
+    return nil;
+}
+
+static BOOL H2CommitNetworkServices(SCPreferencesRef preferences, NSDictionary *services, NSString **errorMessage) {
+    if (!SCPreferencesSetValue(preferences, kSCPrefNetworkServices, (__bridge CFDictionaryRef)services) ||
+        !SCPreferencesCommitChanges(preferences) || !SCPreferencesApplyChanges(preferences)) {
+        if (errorMessage) *errorMessage = @"Không thể áp dụng DNS IPv4 cho Wi-Fi hiện tại.";
+        return NO;
+    }
+    return YES;
+}
+
+static BOOL H2WriteDNSState(NSDictionary *state, NSString **errorMessage) {
+    NSString *path = H2DNSStatePath();
+    if (![NSFileManager.defaultManager createDirectoryAtPath:path.stringByDeletingLastPathComponent
+                                 withIntermediateDirectories:YES attributes:@{NSFilePosixPermissions:@0700} error:nil]) {
+        if (errorMessage) *errorMessage = @"Không tạo được vùng lưu trạng thái DNS.";
+        return NO;
+    }
+    NSData *data = [NSPropertyListSerialization dataWithPropertyList:state format:NSPropertyListBinaryFormat_v1_0 options:0 error:nil];
+    if (!data || ![data writeToFile:path options:NSDataWritingAtomic error:nil]) {
+        if (errorMessage) *errorMessage = @"Không lưu được DNS gốc để khôi phục an toàn.";
+        return NO;
+    }
+    chmod(path.fileSystemRepresentation, 0600);
+    return YES;
+}
+
+static BOOL H2RestoreIPv4DNS(NSString **errorMessage) {
+    NSString *path = H2DNSStatePath();
+    NSDictionary *state = [NSDictionary dictionaryWithContentsOfFile:path];
+    if (![state isKindOfClass:NSDictionary.class]) {
+        BOOL missing = ![NSFileManager.defaultManager fileExistsAtPath:path];
+        if (!missing && errorMessage) *errorMessage = @"File trạng thái DNS bị lỗi; không ghi đè cấu hình mạng.";
+        return missing;
+    }
+    SCPreferencesRef preferences = SCPreferencesCreate(NULL, CFSTR("com.h2phone.tunnel-dns.restore"), NULL);
+    if (!preferences || !SCPreferencesLock(preferences, FALSE)) {
+        if (preferences) CFRelease(preferences);
+        if (errorMessage) *errorMessage = @"Cấu hình mạng đang bận; chưa khôi phục được DNS gốc.";
+        return NO;
+    }
+    NSDictionary *services = H2NetworkServices(preferences);
+    NSString *serviceID = [state[@"serviceID"] isKindOfClass:NSString.class] ? state[@"serviceID"] : nil;
+    NSDictionary *current = H2NetworkEntity(services, serviceID, kSCEntNetDNS);
+    NSDictionary *applied = [state[@"applied"] isKindOfClass:NSDictionary.class] ? state[@"applied"] : nil;
+    BOOL success = YES;
+    if (services && serviceID && [current isEqualToDictionary:applied]) {
+        NSMutableDictionary *updatedServices = [services mutableCopy];
+        NSMutableDictionary *service = [updatedServices[serviceID] mutableCopy];
+        if ([state[@"hadOriginal"] boolValue]) service[(__bridge NSString *)kSCEntNetDNS] = state[@"original"];
+        else [service removeObjectForKey:(__bridge NSString *)kSCEntNetDNS];
+        updatedServices[serviceID] = service;
+        success = H2CommitNetworkServices(preferences, updatedServices, errorMessage);
+    }
+    if (success) [NSFileManager.defaultManager removeItemAtPath:path error:nil];
+    SCPreferencesUnlock(preferences);
+    CFRelease(preferences);
+    return success;
+}
+
+static BOOL H2ApplyIPv4DNS(NSMutableArray<NSString *> *trace, NSString **errorMessage) {
+    if ([NSFileManager.defaultManager fileExistsAtPath:H2DNSStatePath()] && !H2RestoreIPv4DNS(errorMessage)) return NO;
+    SCPreferencesRef preferences = SCPreferencesCreate(NULL, CFSTR("com.h2phone.tunnel-dns.apply"), NULL);
+    if (!preferences || !SCPreferencesLock(preferences, FALSE)) {
+        if (preferences) CFRelease(preferences);
+        if (errorMessage) *errorMessage = @"Cấu hình mạng đang bận; không thể chuyển DNS sang IPv4.";
+        return NO;
+    }
+    NSDictionary *services = H2NetworkServices(preferences);
+    NSString *serviceID = H2WiFiServiceID(preferences, services);
+    NSDictionary *original = H2NetworkEntity(services, serviceID, kSCEntNetDNS);
+    if (!services || !serviceID) {
+        SCPreferencesUnlock(preferences); CFRelease(preferences);
+        if (errorMessage) *errorMessage = @"Không tìm thấy dịch vụ Wi-Fi hiện tại để cấu hình DNS IPv4.";
+        return NO;
+    }
+    NSMutableDictionary *applied = original ? [original mutableCopy] : [NSMutableDictionary dictionary];
+    applied[@"ServerAddresses"] = @[@"1.1.1.1"];
+    NSDictionary *state = @{ @"serviceID":serviceID, @"hadOriginal":@(original != nil), @"original":original ?: @{}, @"applied":applied };
+    if (!H2WriteDNSState(state, errorMessage)) {
+        SCPreferencesUnlock(preferences); CFRelease(preferences); return NO;
+    }
+    NSMutableDictionary *updatedServices = [services mutableCopy];
+    NSMutableDictionary *service = [updatedServices[serviceID] mutableCopy];
+    service[(__bridge NSString *)kSCEntNetDNS] = applied;
+    updatedServices[serviceID] = service;
+    BOOL success = H2CommitNetworkServices(preferences, updatedServices, errorMessage);
+    if (!success) [NSFileManager.defaultManager removeItemAtPath:H2DNSStatePath() error:nil];
+    SCPreferencesUnlock(preferences); CFRelease(preferences);
+    H2Trace(trace, success, @"DNS Wi-Fi dùng resolver IPv4 qua TUN");
+    return success;
+}
+
 static void H2CleanupRoutes(void) {
     NSString *route = H2RouteExecutable ?: @"/sbin/route";
     if (H2TunnelInterface.length) {
@@ -244,6 +373,7 @@ static void H2CleanupRoutes(void) {
     else if (H2ProxyAddress.length && H2ProxyInterface.length)
         H2Run(@[route, @"delete", @"-host", H2ProxyAddress, @"-interface", H2ProxyInterface], nil);
     if (H2TunnelFD >= 0) { close(H2TunnelFD); H2TunnelFD = -1; }
+    H2RestoreIPv4DNS(nil);
     H2TunnelInterface = nil; H2ProxyAddress = nil; H2ProxyGateway = nil; H2ProxyInterface = nil;
 }
 
@@ -304,6 +434,10 @@ static void H2CleanupRoutes(void) {
             H2Trace(trace, NO, @"cấu hình interface/route: %@", error ?: @"không rõ"); H2CleanupRoutes(); reply(NO, H2TraceReply(trace, error ?: @"Không cấu hình được route TUN.")); return;
         }
         H2Trace(trace, YES, @"đã cấu hình %@ và split-default route IPv4/IPv6", interface);
+        if (!H2ApplyIPv4DNS(trace, &error)) {
+            H2Trace(trace, NO, @"cấu hình DNS IPv4: %@", error ?: @"không rõ");
+            H2CleanupRoutes(); reply(NO, H2TraceReply(trace, error ?: @"Không cấu hình được DNS IPv4.")); return;
+        }
         NSString *scheme = [type isEqualToString:@"socks5"] ? @"socks5" : @"http";
         NSString *credentials = username.length && password.length ? [NSString stringWithFormat:@"%@:%@@", H2EscapeURLPart(username), H2EscapeURLPart(password)] : @"";
         NSString *proxyURL = [NSString stringWithFormat:@"%@://%@%@:%@", scheme, credentials, host, port];
@@ -362,6 +496,7 @@ static void H2CleanupRoutes(void) {
 
 int main(int argc, char *argv[]) {
     @autoreleasepool {
+        H2RestoreIPv4DNS(nil);
         H2TunnelQueue = dispatch_queue_create("com.h2phone.tunnel-daemon.state", DISPATCH_QUEUE_SERIAL);
         if (argc == 2 && strcmp(argv[1], "--diag-utun") == 0) {
             int fd = -1; NSString *name = nil; NSString *error = nil;

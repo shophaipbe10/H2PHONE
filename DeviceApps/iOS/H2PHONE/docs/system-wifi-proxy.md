@@ -7,11 +7,11 @@ H2PHONE ships one active proxy implementation: app-to-`H2TunnelDaemon` XPC plus 
 1. The Proxy screen validates and stores the endpoint and optional credentials.
 2. `H2TunnelManager` connects to `com.h2phone.tunnel-daemon`.
 3. The root daemon discovers the current upstream IPv4 route and installs a host bypass for the proxy server.
-4. The daemon creates and configures utun, installs split-default IPv4 routes, and captures IPv6 into the non-forwarding tunnel.
-5. `tun2proxy` handles IPv4 TCP and virtual DNS through the authenticated HTTP or SOCKS5 upstream.
+4. The daemon creates and configures utun, installs split-default IPv4 routes, captures IPv6 into the non-forwarding tunnel, and temporarily points the active Wi-Fi service at an IPv4 DNS resolver.
+5. `tun2proxy` handles IPv4 TCP and virtual DNS through the authenticated HTTP or SOCKS5 upstream. The resolver address is intercepted by virtual DNS; DNS does not fall back to the physical interface.
 6. IPv6 and unsupported UDP/QUIC fail closed instead of using the physical IP.
 
-An unexpected engine exit keeps the fail-closed routes installed. Only an explicit disconnect removes the routes and restores ordinary networking.
+An unexpected engine exit keeps the fail-closed routes installed. An explicit disconnect removes the routes and restores the original Wi-Fi DNS configuration. A daemon restart also restores a saved DNS configuration before accepting new sessions.
 
 ## Packaging
 
