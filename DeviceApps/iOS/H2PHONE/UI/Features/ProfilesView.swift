@@ -86,8 +86,7 @@ struct ProfilesView: View {
                 }
                 Text(profile.createdAt.h2Text).font(.caption).foregroundStyle(.secondary)
                 Text("\(profile.model) • iOS \(profile.ios) • \(profile.carrier)").font(.caption)
-                Label("Backup: \(profile.backupCount) app • \(profile.backupBytes?.h2Size ?? "Chưa xác định")", systemImage: "externaldrive.fill")
-                    .font(.caption).foregroundStyle(Palette.blue)
+                ProfileBackupSummary(profile: profile)
             }
             Spacer(minLength: 0)
         }

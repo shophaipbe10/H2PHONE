@@ -82,6 +82,7 @@ struct DashboardView: View {
                                         Text(profile.name).font(.headline)
                                         Text(profile.createdAt.h2Text).font(.caption).foregroundStyle(.secondary)
                                         Text("\(profile.model) • iOS \(profile.ios)").font(.caption)
+                                        ProfileBackupSummary(profile: profile)
                                     }
                                     Spacer(minLength: 4)
                                 }

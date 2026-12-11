@@ -8,6 +8,7 @@ H2PHONE_SWIFT_FILES = \
     ../UI/Components/H2BrandIcon.swift \
     ../UI/Components/H2Card.swift \
     ../UI/Components/PhoneGlyph.swift \
+    ../UI/Components/ProfileBackupSummary.swift \
     ../UI/Components/StatusBadge.swift \
     ../UI/Core/DesignSystem.swift \
     ../UI/Core/DisplayFormatters.swift \

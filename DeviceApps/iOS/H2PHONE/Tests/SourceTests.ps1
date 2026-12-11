@@ -758,6 +758,10 @@ if ($tunnelDaemon -match '--ipv6-enabled') {
 }
 Assert-SourceContains $tunnelDaemon 'ServerAddresses.*?1\.1\.1\.1' `
     'The tunnel must force the active Wi-Fi resolver onto IPv4 so uncached domains reach virtual DNS.'
+Assert-SourceContains $tunnelDaemon '(?s)H2DNSResponseContainsVirtualIPv4.*?0xC6120000U.*?H2WaitForVirtualDNS' `
+    'Connect must wait until a random DNS query returns an address from the virtual IPv4 pool.'
+Assert-SourceContains $tunnelDaemon '(?s)!H2WaitForVirtualDNS.*?tun2proxy_stop.*?H2CleanupRoutes.*?reply\(NO' `
+    'A DNS readiness failure must stop the engine and restore networking instead of reporting connected.'
 Assert-SourceContains $tunnelDaemon '(?s)H2CleanupRoutes.*?H2RestoreIPv4DNS' `
     'Disconnecting the tunnel must restore the original Wi-Fi DNS configuration.'
 Assert-SourceContains $tunnelDaemon '(?s)add.*?-inet6.*?::/1.*?8000::/1' `

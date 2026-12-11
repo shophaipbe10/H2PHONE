@@ -1,6 +1,6 @@
 Package: com.h2phone.ios
 Name: H2PHONE
-Version: 0.4.38
+Version: 0.4.39
 Architecture: iphoneos-arm64
 Description: H2 profile, backup, and full-device TUN proxy controller
 Maintainer: H2PHONE

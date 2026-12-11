@@ -360,6 +360,100 @@ static BOOL H2ApplyIPv4DNS(NSMutableArray<NSString *> *trace, NSString **errorMe
     return success;
 }
 
+static BOOL H2SkipDNSName(const uint8_t *packet, size_t length, size_t *offset) {
+    while (*offset < length) {
+        uint8_t labelLength = packet[*offset];
+        if ((labelLength & 0xC0) == 0xC0) {
+            if (*offset + 2 > length) return NO;
+            *offset += 2;
+            return YES;
+        }
+        (*offset)++;
+        if (labelLength == 0) return YES;
+        if (labelLength > 63 || *offset + labelLength > length) return NO;
+        *offset += labelLength;
+    }
+    return NO;
+}
+
+static BOOL H2DNSResponseContainsVirtualIPv4(const uint8_t *packet, size_t length, uint16_t transactionID) {
+    if (length < 12) return NO;
+    uint16_t responseID = 0, flags = 0, questionCount = 0, answerCount = 0;
+    memcpy(&responseID, packet, 2);
+    memcpy(&flags, packet + 2, 2);
+    memcpy(&questionCount, packet + 4, 2);
+    memcpy(&answerCount, packet + 6, 2);
+    if (ntohs(responseID) != transactionID || (ntohs(flags) & 0x800F) != 0x8000 || ntohs(answerCount) == 0) return NO;
+    size_t offset = 12;
+    for (uint16_t index = 0; index < ntohs(questionCount); index++) {
+        if (!H2SkipDNSName(packet, length, &offset) || offset + 4 > length) return NO;
+        offset += 4;
+    }
+    for (uint16_t index = 0; index < ntohs(answerCount); index++) {
+        if (!H2SkipDNSName(packet, length, &offset) || offset + 10 > length) return NO;
+        uint16_t type = 0, recordClass = 0, dataLength = 0;
+        memcpy(&type, packet + offset, 2);
+        memcpy(&recordClass, packet + offset + 2, 2);
+        memcpy(&dataLength, packet + offset + 8, 2);
+        offset += 10;
+        dataLength = ntohs(dataLength);
+        if (offset + dataLength > length) return NO;
+        if (ntohs(type) == 1 && ntohs(recordClass) == 1 && dataLength == 4) {
+            uint32_t address = 0;
+            memcpy(&address, packet + offset, 4);
+            if ((ntohl(address) & 0xFFFE0000U) == 0xC6120000U) return YES;
+        }
+        offset += dataLength;
+    }
+    return NO;
+}
+
+static BOOL H2ProbeVirtualDNS(void) {
+    uint16_t transactionID = arc4random_uniform(UINT16_MAX);
+    NSString *hostname = [NSString stringWithFormat:@"h2-ready-%@.com", NSUUID.UUID.UUIDString.lowercaseString];
+    NSMutableData *query = [NSMutableData data];
+    uint16_t header[] = {htons(transactionID), htons(0x0100), htons(1), 0, 0, 0};
+    [query appendBytes:header length:sizeof(header)];
+    for (NSString *label in [hostname componentsSeparatedByString:@"."]) {
+        NSData *encoded = [label dataUsingEncoding:NSUTF8StringEncoding];
+        if (encoded.length == 0 || encoded.length > 63) return NO;
+        uint8_t labelLength = (uint8_t)encoded.length;
+        [query appendBytes:&labelLength length:1];
+        [query appendData:encoded];
+    }
+    const uint8_t suffix[] = {0, 0, 1, 0, 1};
+    [query appendBytes:suffix length:sizeof(suffix)];
+
+    int fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if (fd < 0) return NO;
+    struct timeval timeout = {.tv_sec = 0, .tv_usec = 250000};
+    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
+    setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));
+    struct sockaddr_in resolver = {0};
+    resolver.sin_len = sizeof(resolver);
+    resolver.sin_family = AF_INET;
+    resolver.sin_port = htons(53);
+    inet_pton(AF_INET, "1.1.1.1", &resolver.sin_addr);
+    ssize_t sent = sendto(fd, query.bytes, query.length, 0, (struct sockaddr *)&resolver, sizeof(resolver));
+    uint8_t response[4096];
+    ssize_t received = sent == (ssize_t)query.length ? recv(fd, response, sizeof(response), 0) : -1;
+    close(fd);
+    return received > 0 && H2DNSResponseContainsVirtualIPv4(response, (size_t)received, transactionID);
+}
+
+static BOOL H2WaitForVirtualDNS(NSMutableArray<NSString *> *trace, NSString **errorMessage) {
+    for (NSUInteger attempt = 1; attempt <= 12; attempt++) {
+        if (atomic_load(&H2EngineExited)) break;
+        if (H2ProbeVirtualDNS()) {
+            H2Trace(trace, YES, @"virtual DNS sẵn sàng sau lần thử %lu", (unsigned long)attempt);
+            return YES;
+        }
+        usleep(100000);
+    }
+    if (errorMessage) *errorMessage = @"DNS qua TUN chưa sẵn sàng sau thời gian chờ; đã hủy kết nối để không fallback IP gốc.";
+    return NO;
+}
+
 static void H2CleanupRoutes(void) {
     NSString *route = H2RouteExecutable ?: @"/sbin/route";
     if (H2TunnelInterface.length) {
@@ -467,7 +561,7 @@ static void H2CleanupRoutes(void) {
                 if (result != 0) NSLog(@"H2TunnelDaemon: tun2proxy stopped %d", result);
             });
         });
-        usleep(300000);
+        usleep(100000);
         if (atomic_load(&H2EngineExited)) {
             int result = atomic_load(&H2EngineExitCode);
             H2StopRequested = YES;
@@ -477,7 +571,15 @@ static void H2CleanupRoutes(void) {
             reply(NO, H2TraceReply(trace, [NSString stringWithFormat:@"tun2proxy không duy trì được phiên chạy (mã %d).", result]));
             return;
         }
-        H2Trace(trace, YES, @"tun2proxy còn hoạt động sau kiểm tra khởi động 300 ms");
+        if (!H2WaitForVirtualDNS(trace, &error)) {
+            H2StopRequested = YES;
+            tun2proxy_stop();
+            H2EngineRunning = NO;
+            H2Trace(trace, NO, @"kiểm tra DNS: %@", error);
+            H2CleanupRoutes();
+            reply(NO, H2TraceReply(trace, error));
+            return;
+        }
         reply(YES, H2TraceReply(trace, [NSString stringWithFormat:@"TUN %@ đang proxy IPv4 TCP/DNS; IPv6 và UDP/QUIC bị chặn để không fallback IP gốc.", interface]));
     });
 }

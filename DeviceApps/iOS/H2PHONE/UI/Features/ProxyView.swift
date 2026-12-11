@@ -41,8 +41,10 @@ struct ProxyView: View {
                                 if applyingTunnel {
                                     ProgressView()
                                         .controlSize(.small)
+                                        .accessibilityLabel(disconnectingTunnel ? "Đang ngắt kết nối proxy" : "Đang kết nối proxy")
+                                } else {
+                                    Text(buttonTitle)
                                 }
-                                Text(buttonTitle)
                             }
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 11)
@@ -102,9 +104,6 @@ struct ProxyView: View {
     }
 
     private var buttonTitle: String {
-        if applyingTunnel {
-            return disconnectingTunnel ? "Đang ngắt kết nối..." : "Đang kết nối..."
-        }
         return tunnelConnected ? "Ngắt kết nối proxy" : "Kết nối proxy"
     }
 
