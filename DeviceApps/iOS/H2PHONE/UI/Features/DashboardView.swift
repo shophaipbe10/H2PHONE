@@ -36,6 +36,17 @@ struct DashboardView: View {
                         EmptyState(title: "Chưa có Profile", symbol: "iphone")
                     }
 
+                    H2Card {
+                        HStack(spacing: 12) {
+                            Image(systemName: "person.text.rectangle.fill").foregroundStyle(Palette.blue)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Đang có \(store.profiles.count) profile").font(.subheadline.bold())
+                                Text("Tổng số profile đã lưu").font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                        }
+                    }
+
                     Button { tab = 3 } label: {
                         H2Card {
                             HStack(spacing: 12) {
