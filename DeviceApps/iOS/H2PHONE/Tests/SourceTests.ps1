@@ -774,6 +774,8 @@ Assert-SourceContains $tunnelMakefile '(?m)^TOOL_NAME\s*=\s*H2TunnelDaemon\s*$' 
     'The root diagnostic daemon must retain its stable executable name.'
 Assert-SourceContains $tunnelMakefile '(?m)^ARCHS\s*=\s*arm64\s*$' `
     'The daemon must stay arm64 because the pinned Rust static library has no arm64e slice.'
+Assert-SourceContains $tunnelMakefile '(?m)^H2TunnelDaemon_LDFLAGS\s*=\s*-Wl,-force_load,\$\(THEOS_PROJECT_DIR\)/Vendor/Tun2Proxy/lib/libtun2proxy\.a' `
+    'The daemon must force-load every Rust object required by the tun2proxy static archive.'
 Assert-SourceContains $tunnelManager 'com\.h2phone\.tunnel-daemon' `
     'The app must contact the root TUN daemon through its dedicated Mach service.'
 Assert-SourceContains $releaseWorkflow 'https://github\.com/theos/theos\.git' `
