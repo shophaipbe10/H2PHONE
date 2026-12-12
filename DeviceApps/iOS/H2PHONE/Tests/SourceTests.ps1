@@ -782,6 +782,8 @@ Assert-SourceContains $releaseWorkflow 'https://github\.com/theos/theos\.git' `
     'The release workflow must retain the official Theos checkout for rootless builds.'
 Assert-SourceContains $releaseWorkflow 'https://github\.com/(?:RootHide|roothide)/theos\.git' `
     'The release workflow must use RootHide Theos for RootHide builds.'
+Assert-SourceContains $releaseWorkflow 'cargo\s+add\s+--manifest-path\s+"\$RUNNER_TEMP/tun2proxy/Cargo\.toml"\s+critical-section@1\.2\.0\s+--features\s+std' `
+    'The iOS tun2proxy build must provide the std critical-section implementation required by once_cell.'
 Assert-SourceContains $releaseWorkflow 'THEOS_PACKAGE_SCHEME=rootless' `
     'The rootless build must select the rootless package scheme explicitly.'
 Assert-SourceContains $releaseWorkflow 'THEOS_PACKAGE_SCHEME=roothide' `

@@ -38,6 +38,7 @@ jobs:
           done
           test "$tun2proxy_ready" = 1
           rustup target add aarch64-apple-ios
+          cargo add --manifest-path "$RUNNER_TEMP/tun2proxy/Cargo.toml" critical-section@1.2.0 --features std
           cargo build --manifest-path "$RUNNER_TEMP/tun2proxy/Cargo.toml" --release --target aarch64-apple-ios --no-default-features
           mkdir -p DeviceApps/iOS/H2PHONE/Vendor/Tun2Proxy/lib
           cp "$RUNNER_TEMP/tun2proxy/target/aarch64-apple-ios/release/libtun2proxy.a" DeviceApps/iOS/H2PHONE/Vendor/Tun2Proxy/lib/libtun2proxy.a
