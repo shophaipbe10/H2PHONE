@@ -7,14 +7,16 @@ struct RootView: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            DashboardView(tab: $tab, rollbackTarget: $rollbackTarget)
+            DashboardView(tab: $tab)
                 .tabItem { Label("Home", systemImage: "house.fill") }.tag(0)
-            AppsView()
-                .tabItem { Label("Apps", systemImage: "square.grid.2x2.fill") }.tag(1)
             ProxyView()
-                .tabItem { Label("Proxy", systemImage: "network") }.tag(2)
+                .tabItem { Label("Proxy", systemImage: "network") }.tag(1)
+            NavigationStack { ProfilesView(rollbackTarget: $rollbackTarget) }
+                .tabItem { Label("Profile", systemImage: "person.text.rectangle.fill") }.tag(2)
+            AppsView()
+                .tabItem { Label("Apps", systemImage: "square.grid.2x2.fill") }.tag(3)
             NavigationStack { ProfileSettingsView() }
-                .tabItem { Label("Settings", systemImage: "slider.horizontal.3") }.tag(3)
+                .tabItem { Label("Settings", systemImage: "slider.horizontal.3") }.tag(4)
         }
         .tint(Palette.blue)
         .task { await store.discoverIfNeeded() }

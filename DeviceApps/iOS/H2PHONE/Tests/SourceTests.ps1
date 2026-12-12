@@ -104,6 +104,10 @@ if ($proxyView -match 'H2SystemWiFiProxyClient|restoreWithErrorMessage') {
 }
 Assert-SourceContains $proxyView '\.disabled\(tunnelConnected\s*\|\|\s*applyingTunnel\)' `
     'Connected or in-flight TUN settings must be read-only until disconnect completes.'
+Assert-SourceContains $proxyView 'foregroundStyle\(isClearEnabled\s*\?\s*Color\.red\s*:\s*Color\.secondary\)' `
+    'Clear must use the destructive color only while actionable and a neutral color while disabled.'
+Assert-SourceContains $proxyView '(?s)\.disabled\(!isClearEnabled\).*?private\s+var\s+isClearEnabled:\s*Bool\s*\{.*?hasStoredContent\s*&&\s*!applyingTunnel\s*&&\s*!tunnelConnected' `
+    'Clear enabled state must include content and exclude connected or in-flight TUN states.'
 
 Assert-SourceContains $fingerprint 'NSJSONSerialization\s+dataWithJSONObject' `
     'Fingerprint User-Agent must be encoded with NSJSONSerialization.'
@@ -258,10 +262,8 @@ if ($profilesViewBody -match 'H2Card|\.shadow\s*\(') {
 }
 Assert-SourceContains $profilesViewBody '(?s)\.padding\(16\).*?\.background\(Color\.white.*?RoundedRectangle.*?\.overlay.*?profile\.id\s*==\s*store\.activeID' `
     'Profile history rows must use one lightweight solid surface and active-state border.'
-Assert-SourceContains $dashboardViews '(?s)let\s+recent\s*=.*?ForEach\(Array\(recent\)\).*?H2Card.*?contentShape\(RoundedRectangle\(cornerRadius:\s*18\)\).*?onTapGesture\s*\{\s*rollbackTarget\s*=\s*profile' `
-    'Recent profile cards must open rollback confirmation when the card is tapped.'
-if ($dashboardViews -match 'arrow\.uturn\.backward\.circle\.fill') {
-    throw 'Recent profile cards must not show a redundant rollback icon.'
+if ($dashboardViews -match 'Profile gần đây|Chưa có profile gần đây|showProfiles') {
+    throw 'The dashboard must not duplicate profile history now that Profile has a dedicated tab.'
 }
 Assert-SourceContains $profileSettingsModel 'struct\s+ProfileGenerationSettings:\s*Codable,\s*Equatable' `
     'Profile generation settings must be persistable and value-comparable.'
@@ -330,8 +332,10 @@ Assert-SourceContains $swiftStore '(?s)@Published\s+var\s+generationSettings:\s*
     'H2Store must publish and automatically persist generation settings.'
 Assert-SourceContains $phoneMakefile '(?s)ProfileSettingsView\.swift.*?ProfileGenerationSettings\.swift.*?ProfileSettingsService\.swift' `
     'The Theos application must compile every Profile settings source file.'
-Assert-SourceContains $dashboardViews '(?s)TabView.*?house\.fill.*?AppsView\(\).*?square\.grid\.2x2\.fill.*?ProfileSettingsView\(\).*?slider\.horizontal\.3' `
-    'RootView must expose Điều khiển, APP, and Setting as three persistent tabs.'
+Assert-SourceContains $dashboardViews '(?s)TabView.*?house\.fill.*?ProxyView\(\).*?network.*?ProfilesView\(rollbackTarget:\s*\$rollbackTarget\).*?person\.text\.rectangle\.fill.*?AppsView\(\).*?square\.grid\.2x2\.fill.*?ProfileSettingsView\(\).*?slider\.horizontal\.3' `
+    'RootView must expose Home, Apps, Profile, Proxy, and Settings as persistent tabs.'
+Assert-SourceContains $dashboardViews '(?s)Button\s*\{\s*tab\s*=\s*3\s*\}.*?Đang áp dụng cho' `
+    'The dashboard app summary must open the Apps tab after tab reordering.'
 if ($dashboardViews -match 'showProfileSettings|gearshape\.fill|showTargetApps') {
     throw 'Primary APP and Setting navigation must not remain hidden behind dashboard state or toolbar buttons.'
 }
@@ -601,8 +605,8 @@ Assert-SourceContains $profilesViewBody '(?s)ForEach\(filtered\).*?Button\s*\{\s
     'Profile restore and deletion must use separate buttons so scrolling cannot trigger competing alerts.'
 Assert-SourceContains $profilesViewBody '(?s)navigationTitle\(.*?\).*?navigationBarTitleDisplayMode\(\.inline\).*?searchable\(\s*text:\s*\$query,\s*placement:\s*\.navigationBarDrawer\(displayMode:\s*\.always\)' `
     'Profile history must reserve a stable navigation row for search instead of overlapping the title during transition.'
-Assert-SourceContains $dashboardViews '(?s)showProfiles.*?navigationDestination\(isPresented:\s*\$showProfiles\).*?ProfilesView' `
-    'Full profile history must remain reachable from the control tab.'
+Assert-SourceContains $dashboardViews '(?s)NavigationStack\s*\{\s*ProfilesView\(rollbackTarget:\s*\$rollbackTarget\)\s*\}.*?tabItem\s*\{\s*Label\("Profile"' `
+    'Full profile history must remain reachable from its dedicated tab.'
 Assert-SourceContains $dashboardViews '(?s)struct\s+RootView:\s*View.*?TabView\(selection:\s*\$tab\).*?\.task\s*\{\s*await\s+store\.discoverIfNeeded\(\)\s*\}' `
     'RootView must discover installed apps on first launch so the dashboard selection summary is populated.'
 if ($targetAppViews -match 'navigationBarLeading.*?dismiss\(\)') {

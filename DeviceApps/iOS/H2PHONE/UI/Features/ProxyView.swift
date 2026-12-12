@@ -62,13 +62,13 @@ struct ProxyView: View {
                                 Image(systemName: "trash")
                                 Text("Clear")
                             }
-                                .foregroundStyle(hasStoredContent ? Color.red : Color.secondary)
+                                .foregroundStyle(isClearEnabled ? Color.red : Color.secondary)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 11)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.borderless)
-                        .disabled(applyingTunnel || tunnelConnected || !hasStoredContent)
+                        .disabled(!isClearEnabled)
                     }
                     .frame(maxWidth: .infinity)
                     .listRowInsets(EdgeInsets())
@@ -101,6 +101,10 @@ struct ProxyView: View {
 
     private var hasStoredContent: Bool {
         !endpoint.isEmpty || !settings.username.isEmpty || !settings.password.isEmpty
+    }
+
+    private var isClearEnabled: Bool {
+        hasStoredContent && !applyingTunnel && !tunnelConnected
     }
 
     private var buttonTitle: String {
