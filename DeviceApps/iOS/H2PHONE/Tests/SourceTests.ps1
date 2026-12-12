@@ -616,8 +616,11 @@ Assert-SourceContains $dashboardViews '(?s)struct\s+DashboardView.*?NavigationSt
     'The dashboard must use a compact centered navigation header.'
 Assert-SourceContains $dashboardViews '(?s)ToolbarItem\s*\(placement:\s*\.principal\).*?H2BrandIcon\(\).*?frame\(width:\s*28,\s*height:\s*28\).*?Text\("H2PHONE"\)' `
     'The dashboard header must show the small cat icon beside H2.'
-Assert-SourceContains $dashboardViews '(?s)H2Card\s*\{.*?Text\("Đang có \\\(store\.profiles\.count\) profile"\).*?Text\("Tổng số profile đã lưu"\)' `
+Assert-SourceContains $dashboardViews 'Text\("Đang có \\\(store\.profiles\.count\) profile"\)\.font\(\.subheadline\.bold\(\)\)' `
     'The dashboard must show the saved profile count in a static summary section.'
+if ($dashboardViews -match 'Tổng số profile đã lưu') {
+    throw 'The dashboard profile count must stay on one line without a redundant subtitle.'
+}
 if ($dashboardViews -match 'Button\s*\{\s*tab\s*=\s*2\s*\}') {
     throw 'The dashboard profile count must remain informational instead of acting as tab navigation.'
 }
