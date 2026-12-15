@@ -6,22 +6,7 @@ struct ProfileSettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                localizationCard
                 Text("Thông tin sẽ random").font(.title3.bold())
-                ForEach(ProfileCapabilityGroup.allCases.filter { $0 != .locale }) { group in
-                    H2Card {
-                        DisclosureGroup {
-                            VStack(spacing: 0) {
-                                ForEach(ProfileRandomField.allCases.filter { $0.group == group }) { field in
-                                    capabilityRow(field)
-                                    if field.id != ProfileRandomField.allCases.filter({ $0.group == group }).last?.id { Divider() }
-                                }
-                            }.padding(.top, 8)
-                        } label: {
-                            Text(group.rawValue).font(.headline)
-                        }
-                    }
-                }
                 H2Card {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Khoảng thiết bị").font(.headline)
@@ -46,6 +31,24 @@ struct ProfileSettingsView: View {
                     .font(.caption).foregroundStyle(Palette.blue).padding(14)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Palette.pale, in: RoundedRectangle(cornerRadius: 14))
+                ForEach(ProfileCapabilityGroup.allCases) { group in
+                    if group == .locale {
+                        localizationCard
+                    } else {
+                        H2Card {
+                            DisclosureGroup {
+                                VStack(spacing: 0) {
+                                    ForEach(ProfileRandomField.allCases.filter { $0.group == group }) { field in
+                                        capabilityRow(field)
+                                        if field.id != ProfileRandomField.allCases.filter({ $0.group == group }).last?.id { Divider() }
+                                    }
+                                }.padding(.top, 8)
+                            } label: {
+                                Text(group.rawValue).font(.headline)
+                            }
+                        }
+                    }
+                }
                 Text("Tự động lưu thay đổi").font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity)
             }.padding(16)
         }
@@ -69,7 +72,7 @@ struct ProfileSettingsView: View {
                         .fixedSize(horizontal: true, vertical: false)
                         .padding(.trailing, 2)
                 }
-                Text("Ví dụ: \(field.example)")
+                Text("Ví dụ: \(regionalExample(field) ?? field.example)")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -100,6 +103,17 @@ struct ProfileSettingsView: View {
             .padding(.vertical, 9)
         }
     }
+    private func regionalExample(_ field: ProfileRandomField) -> String? {
+        guard let preset = (store.generationSettings.localization ?? ProfileLocalization()).countryPreset else { return nil }
+        let network = preset.network
+        switch field {
+        case .carrier: return "\(network.carrier) - \(network.mcc)/\(network.mnc) - \(preset.country)"
+        case .wifi: return "\(network.ssid)-A1B2C3"
+        case .location: return "\(preset.location.city) · \(preset.location.latitude), \(preset.location.longitude)"
+        default: return nil
+        }
+    }
+
     private var localizationCard: some View {
         let value = store.generationSettings.localization ?? ProfileLocalization()
         let presets = ProfileLocalization.presets

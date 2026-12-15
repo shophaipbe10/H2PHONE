@@ -62,6 +62,30 @@ struct GeneratedDeviceProfile: Codable, Equatable, Hashable, Sendable {
         ]
     }
 
+    func activationPayload(_ selection: ProfileLocalization?) -> [String: Any] {
+        var payload = propertyList
+        guard let selection,
+              let preset = selection.countryPreset,
+              let region = preset.locale.split(separator: "-").last else { return payload }
+        // Manual mode allows a formatting locale independent of the preferred language.
+        let formatLanguage = selection.locale.split(separator: "-").first.map(String.init) ?? selection.language
+        payload["country"] = region.lowercased()
+        payload["latitude"] = preset.location.latitude
+        payload["longitude"] = preset.location.longitude
+        payload["carrier"] = preset.network.carrier
+        payload["mcc"] = preset.network.mcc
+        payload["mnc"] = preset.network.mnc
+        let suffix = uuid.replacingOccurrences(of: "-", with: "").prefix(6)
+        payload["ssid"] = "\(preset.network.ssid)-\(suffix)"
+        // Keep the locally administered address stable across restores.
+        let regionHex = region.utf8.map { String(format: "%02X", $0) }.joined()
+        payload["bssid"] = Self.bssid(from: regionHex + String(suffix))
+        payload["locale"] = "\(formatLanguage)_\(region)"
+        payload["preferredLanguage"] = "\(selection.language)-\(region)"
+        payload["timeZone"] = selection.zone
+        return payload
+    }
+
     private static func bssid(from uuid: String) -> String {
         let hex = uuid.replacingOccurrences(of: "-", with: "")
         let pairs = stride(from: 0, to: min(hex.count, 10), by: 2).map { offset -> String in

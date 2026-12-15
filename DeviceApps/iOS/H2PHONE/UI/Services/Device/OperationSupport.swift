@@ -33,7 +33,7 @@ enum DeviceProfileActivator {
             }
         } else {
             guard let generated = profile.generatedProfile else { throw DeviceServiceError.missingProfileConfiguration }
-            guard H2ProfileActivationService.activateProfile(generated.propertyList, enabledApps: profile.enabledAppIDs, failureMessage: &failure) else {
+            guard H2ProfileActivationService.activateProfile(generated.activationPayload(profile.localization), enabledApps: profile.enabledAppIDs, failureMessage: &failure) else {
                 throw DeviceServiceError.nativeFailure((failure as String?) ?? "Không thể áp dụng Device Profile.")
             }
         }

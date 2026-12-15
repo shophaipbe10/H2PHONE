@@ -140,27 +140,32 @@ enum ProfileRandomField: String, Codable, CaseIterable, Identifiable {
 struct ProfileLocalization: Codable, Hashable, Sendable {
     struct Preset {
         let country, language, locale, zone, format, currency: String
-        init(_ country: String, _ language: String, _ locale: String, _ zone: String, _ format: String, _ currency: String) {
+        let location: (city: String, latitude: Double, longitude: Double)
+        let network: (carrier: String, mcc: String, mnc: String, ssid: String)
+        init(_ country: String, _ language: String, _ locale: String, _ zone: String, _ format: String, _ currency: String, network: (String, String, String, String), location: (String, Double, Double)) {
             self.country = country
             self.language = language
             self.locale = locale
             self.zone = zone
             self.format = format
             self.currency = currency
+            self.network = network
+            self.location = location
         }
     }
 
     static let presets = [
-        Preset("Việt Nam", "vi", "vi-VN", "Asia/Ho_Chi_Minh", "dd/MM/yyyy HH:mm", "VND"),
-        Preset("Hoa Kỳ", "en", "en-US", "America/New_York", "MM/dd/yyyy h:mm a", "USD"),
-        Preset("Anh", "en", "en-GB", "Europe/London", "dd/MM/yyyy HH:mm", "GBP"),
-        Preset("Nhật Bản", "ja", "ja-JP", "Asia/Tokyo", "yyyy/MM/dd HH:mm", "JPY"),
-        Preset("Hàn Quốc", "ko", "ko-KR", "Asia/Seoul", "yyyy.MM.dd HH:mm", "KRW"),
-        Preset("Thái Lan", "th", "th-TH", "Asia/Bangkok", "dd/MM/yyyy HH:mm", "THB"),
-        Preset("Pháp", "fr", "fr-FR", "Europe/Paris", "dd/MM/yyyy HH:mm", "EUR"),
-        Preset("Đức", "de", "de-DE", "Europe/Berlin", "dd.MM.yyyy HH:mm", "EUR")
+        Preset("Việt Nam", "vi", "vi-VN", "Asia/Ho_Chi_Minh", "dd/MM/yyyy HH:mm", "VND", network: ("Viettel", "452", "04", "Viettel"), location: ("Hà Nội", 21.0285, 105.8542)),
+        Preset("Hoa Kỳ", "en", "en-US", "America/New_York", "MM/dd/yyyy h:mm a", "USD", network: ("T-Mobile", "310", "260", "TMobileHome"), location: ("New York", 40.7128, -74.0060)),
+        Preset("Anh", "en", "en-GB", "Europe/London", "dd/MM/yyyy HH:mm", "GBP", network: ("Vodafone", "234", "15", "VodafoneUK"), location: ("London", 51.5074, -0.1278)),
+        Preset("Nhật Bản", "ja", "ja-JP", "Asia/Tokyo", "yyyy/MM/dd HH:mm", "JPY", network: ("NTT DOCOMO", "440", "10", "docomo"), location: ("Tokyo", 35.6812, 139.7671)),
+        Preset("Hàn Quốc", "ko", "ko-KR", "Asia/Seoul", "yyyy.MM.dd HH:mm", "KRW", network: ("SK Telecom", "450", "05", "SK_WiFi"), location: ("Seoul", 37.5665, 126.9780)),
+        Preset("Thái Lan", "th", "th-TH", "Asia/Bangkok", "dd/MM/yyyy HH:mm", "THB", network: ("AIS", "520", "01", "AIS_Fibre"), location: ("Bangkok", 13.7563, 100.5018)),
+        Preset("Pháp", "fr", "fr-FR", "Europe/Paris", "dd/MM/yyyy HH:mm", "EUR", network: ("Orange", "208", "01", "Livebox"), location: ("Paris", 48.8566, 2.3522)),
+        Preset("Đức", "de", "de-DE", "Europe/Berlin", "dd.MM.yyyy HH:mm", "EUR", network: ("Telekom", "262", "01", "Speedport"), location: ("Berlin", 52.5200, 13.4050))
     ]
     var automatic = true
+    var countryPreset: Preset? { Self.presets.first { $0.country == country } }
     var country, language, locale, zone, format, currency: String
 
     init(_ preset: Preset = ProfileLocalization.presets[0]) {

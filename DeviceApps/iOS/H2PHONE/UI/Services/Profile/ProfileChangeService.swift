@@ -10,6 +10,7 @@ struct ProfileChangeService {
     func run(name: String, currentProfile: DeviceProfile, apps: [TargetApp], settings: ProfileGenerationSettings, progress: @escaping DeviceOperationProgress) async throws -> DeviceChangeResult {
 #if THEOS
         let generated = try generator.generate(settings: settings)
+        let localization = settings.localization ?? ProfileLocalization()
         let enabledApps = apps.filter(\.fakeInfo).map(\.id)
         let profileID = UUID()
         let transaction = ProfileBackupTransaction(apps: apps, enabled: true, progress: progress)
@@ -19,7 +20,7 @@ struct ProfileChangeService {
                 let records = try transaction.backupAndClean()
                 transaction.relay.report("Đang áp dụng profile mới…")
                 var failure: NSString?
-                guard H2ProfileActivationService.activateProfile(generated.propertyList, enabledApps: enabledApps, failureMessage: &failure) else {
+                guard H2ProfileActivationService.activateProfile(generated.activationPayload(localization), enabledApps: enabledApps, failureMessage: &failure) else {
                     throw DeviceServiceError.nativeFailure((failure as String?) ?? "Không thể áp dụng Device Profile.")
                 }
                 try transaction.finish(departingProfileID: currentProfile.id)
@@ -32,14 +33,15 @@ struct ProfileChangeService {
         }.value
 
         let digits = name.components(separatedBy: CharacterSet.decimalDigits.inverted).joined()
+        let payload = generated.activationPayload(localization)
         let profile = DeviceProfile(
             id: profileID,
             number: Int(digits) ?? 0,
             createdAt: Date(),
             model: generated.marketingName,
             ios: generated.iosVersion,
-            carrier: generated.propertyList["carrier"] as? String ?? "",
-            region: generated.propertyList["country"] as? String ?? "",
+            carrier: payload["carrier"] as? String ?? "",
+            region: payload["country"] as? String ?? "",
             uptime: nil,
             backedUpApps: [],
             isOriginal: false,

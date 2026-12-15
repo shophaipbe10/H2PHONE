@@ -329,7 +329,60 @@ static void RefreshTrackedWebViews(void) {
 }
 %end
 
+static __thread BOOL ReadingLocalization;
+static NSString *LocalizationValue(NSString *key) {
+    if (ReadingConfig || ReadingLocalization) return nil;
+    ReadingLocalization = YES;
+    @try {
+        return ProfileString(EnabledProfile(), key);
+    } @finally {
+        ReadingLocalization = NO;
+    }
+}
+
+static NSArray<NSString *> *ProfileLanguages(void) {
+    NSString *language = LocalizationValue(@"preferredLanguage");
+    return language ? @[language] : nil;
+}
+
+static NSLocale *ProfileLocale(void) {
+    NSString *identifier = LocalizationValue(@"locale");
+    return identifier ? [[NSLocale alloc] initWithLocaleIdentifier:identifier] : nil;
+}
+
+%hook NSLocale
++ (NSLocale *)currentLocale {
+    return ProfileLocale() ?: %orig;
+}
++ (NSLocale *)autoupdatingCurrentLocale {
+    return ProfileLocale() ?: %orig;
+}
++ (NSArray *)preferredLanguages {
+    return ProfileLanguages() ?: %orig;
+}
+%end
+
+%hook NSTimeZone
++ (NSTimeZone *)systemTimeZone {
+    NSString *zone = LocalizationValue(@"timeZone");
+    if (zone) return [NSTimeZone timeZoneWithName:zone] ?: %orig;
+    return %orig;
+}
++ (NSTimeZone *)defaultTimeZone {
+    NSString *zone = LocalizationValue(@"timeZone");
+    if (zone) return [NSTimeZone timeZoneWithName:zone] ?: %orig;
+    return %orig;
+}
+%end
+
 %hook NSBundle
+- (NSArray *)preferredLocalizations {
+    NSArray *languages = ProfileLanguages();
+    if (languages && self == NSBundle.mainBundle) {
+        return [NSBundle preferredLocalizationsFromArray:self.localizations forPreferences:languages];
+    }
+    return %orig;
+}
 - (id)objectForInfoDictionaryKey:(NSString *)key {
     if ([self.bundlePath isEqualToString:@"/System/Library/CoreServices/SystemVersion.bundle"]) {
         NSDictionary *profile = EnabledProfile();
@@ -420,11 +473,22 @@ static NSDictionary *FilesystemProfile(void) {
 %end
 
 %hook NSUserDefaults
+- (NSArray *)arrayForKey:(NSString *)key {
+    if ([key isEqualToString:@"AppleLanguages"]) return ProfileLanguages() ?: %orig;
+    return %orig;
+}
+- (NSArray *)stringArrayForKey:(NSString *)key {
+    if ([key isEqualToString:@"AppleLanguages"]) return ProfileLanguages() ?: %orig;
+    return %orig;
+}
 - (NSString *)stringForKey:(NSString *)key {
+    if ([key isEqualToString:@"AppleLocale"]) return LocalizationValue(@"locale") ?: %orig;
     if (IsUserAgentKey(key) && FakeEnabled()) return WebUserAgentForProfile(Profile());
     return %orig;
 }
 - (id)objectForKey:(NSString *)key {
+    if ([key isEqualToString:@"AppleLocale"]) return LocalizationValue(@"locale") ?: %orig;
+    if ([key isEqualToString:@"AppleLanguages"]) return ProfileLanguages() ?: %orig;
     if (IsUserAgentKey(key) && FakeEnabled()) return WebUserAgentForProfile(Profile());
     return %orig;
 }

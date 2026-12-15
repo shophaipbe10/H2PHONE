@@ -89,7 +89,7 @@ struct ProfilesView: View {
                     Text("\(local.country) · \(local.language) · \(local.locale) · \(local.currency) · \(local.zone)")
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                Text("\(profile.model) • iOS \(profile.ios) • \(profile.carrier)").font(.caption)
+                Text("\(profile.model) • iOS \(profile.ios) • \(profile.displayCarrier)").font(.caption)
                 ProfileBackupSummary(profile: profile)
             }
             Spacer(minLength: 0)

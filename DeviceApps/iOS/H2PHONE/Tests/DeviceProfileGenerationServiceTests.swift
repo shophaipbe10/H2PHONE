@@ -21,6 +21,34 @@ enum DeviceProfileGenerationServiceTests {
         precondition(generated.memoryBytes == 2 * 1_073_741_824)
         precondition(generated.diskTotalBytes == 32 * 1_073_741_824)
         precondition(generated.propertyList["model"] as? String == "iPhone9,1")
+        var japan = ProfileLocalization(ProfileLocalization.presets.first { $0.locale == "ja-JP" }!)
+        let payload = generated.activationPayload(japan)
+        precondition(payload["country"] as? String == "jp")
+        precondition(payload["locale"] as? String == "ja_JP")
+        precondition(payload["preferredLanguage"] as? String == "ja-JP")
+        precondition(payload["timeZone"] as? String == "Asia/Tokyo")
+        japan.automatic = false
+        japan.language = "en"
+        precondition(generated.activationPayload(japan)["preferredLanguage"] as? String == "en-JP")
+        precondition(generated.activationPayload(nil)["locale"] == nil)
+        let manual = generated.activationPayload(japan)
+        precondition(manual["latitude"] as? Double == 35.6812)
+        precondition(manual["longitude"] as? Double == 139.7671)
+        precondition(manual["carrier"] as? String == "NTT DOCOMO")
+        precondition(manual["mcc"] as? String == "440" && manual["mnc"] as? String == "10")
+        precondition(manual["ssid"] as? String == payload["ssid"] as? String)
+        precondition(manual["bssid"] as? String == payload["bssid"] as? String)
+        var addresses = Set<String>()
+        for preset in ProfileLocalization.presets {
+            let network = generated.activationPayload(ProfileLocalization(preset))
+            precondition(network["latitude"] as? Double == preset.location.latitude)
+            precondition(network["longitude"] as? Double == preset.location.longitude)
+            precondition(network["carrier"] as? String == preset.network.carrier)
+            precondition((network["ssid"] as? String)?.hasPrefix(preset.network.ssid + "-") == true)
+            let address = network["bssid"] as! String
+            precondition(address.hasPrefix("02:") && address.count == 17)
+            precondition(addresses.insert(address).inserted)
+        }
 
         settings.iosMinimumIndex = ProfileGenerationSettings.iosOptions.firstIndex(of: "18.0")!
         settings.iosMaximumIndex = settings.iosMinimumIndex
@@ -31,6 +59,6 @@ enum DeviceProfileGenerationServiceTests {
             // Expected: no config should be produced for an impossible range.
         }
 
-        print("Device profile generator tests passed: 7 assertions.")
+        print("Device profile generator tests passed.")
     }
 }

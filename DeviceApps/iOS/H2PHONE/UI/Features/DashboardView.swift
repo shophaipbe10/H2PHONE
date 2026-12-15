@@ -23,8 +23,8 @@ struct DashboardView: View {
                                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
                                     metric("iphone", profile.model, "Model")
                                     metric("info.circle", "iOS \(profile.ios)", "iOS")
-                                    metric("antenna.radiowaves.left.and.right", profile.carrier, "Nhà mạng")
-                                    metric("location", profile.region, "Vùng / IP")
+                                    metric("antenna.radiowaves.left.and.right", profile.displayCarrier, "Nhà mạng")
+                                    metric("location", profile.displayRegion, "Vùng")
                                 }
                                 if let uptime = profile.uptime {
                                     Label("Uptime: \(uptime)", systemImage: "clock").font(.caption).foregroundStyle(.secondary)

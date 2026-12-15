@@ -807,4 +807,7 @@ Assert-SourceContains $releaseWorkflow '(?s)gh release create.*packages/com\.h2p
 Assert-SourceContains $buildDocs '(?s)1\. Update the package version in `control`\..*2\. Commit and push source changes to `develop`\.' `
     'Release instructions must commit the updated package version before tagging.'
 
-Write-Output 'Source tests passed: 186 assertions.'
+Assert-SourceContains $swiftDeviceService 'activateProfile\(generated\.activationPayload\(localization\)' 'New profiles must apply localization.'
+Assert-SourceContains $swiftDeviceService 'activateProfile\(generated\.activationPayload\(profile\.localization\)' 'Restored profiles must apply saved localization.'
+Assert-SourceContains $tweak '(?s)%hook NSLocale.*?currentLocale.*?preferredLanguages.*?%hook NSTimeZone' 'Expose profile locale, languages and time zone.'
+Write-Output 'Source tests passed: 189 assertions.'

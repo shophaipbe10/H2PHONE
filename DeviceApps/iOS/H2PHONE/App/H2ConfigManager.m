@@ -61,7 +61,7 @@ static NSString *GeneratedProfileValidationIssue(id value) {
             }
         }
     }
-    NSArray<NSString *> *optionalStrings = @[@"modelNumber", @"uuid", @"idfa", @"imei", @"imei2", @"ssid", @"bssid", @"carrier", @"mcc", @"mnc", @"country", @"webglVendor", @"webglRenderer"];
+    NSArray<NSString *> *optionalStrings = @[@"modelNumber", @"uuid", @"idfa", @"imei", @"imei2", @"ssid", @"bssid", @"carrier", @"mcc", @"mnc", @"country", @"locale", @"preferredLanguage", @"timeZone", @"webglVendor", @"webglRenderer"];
     for (NSString *key in optionalStrings) {
         id item = profile[key];
         if (item && ![item isKindOfClass:NSString.class]) {
