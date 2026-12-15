@@ -9,6 +9,7 @@
 #import <spawn.h>
 #import <sys/wait.h>
 #import <arpa/inet.h>
+#import <netdb.h>
 #import <stdatomic.h>
 #import <sys/stat.h>
 #import "H2TunnelDaemonProtocol.h"
@@ -202,6 +203,26 @@ static NSArray<NSString *> *H2ToolCandidates(NSString *name) {
             [paths addObject:[[prefix stringByAppendingPathComponent:directory] stringByAppendingPathComponent:name]];
     }
     return paths;
+}
+
+// Resolve before changing routes or DNS. Pin the same address for the route and engine.
+static NSString *H2ProxyIPv4(NSString *host) {
+    if (!host.length || host.length > 253) return nil;
+    struct in_addr address;
+    if (inet_pton(AF_INET, host.UTF8String, &address) != 1) {
+        NSCharacterSet *invalid = [[NSCharacterSet characterSetWithCharactersInString:
+            @"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-"] invertedSet];
+        if ([host rangeOfCharacterFromSet:invalid].location != NSNotFound ||
+            [host rangeOfCharacterFromSet:NSCharacterSet.letterCharacterSet].location == NSNotFound) return nil;
+        struct addrinfo hints = {0}, *results = NULL;
+        hints.ai_family = AF_INET;
+        hints.ai_socktype = SOCK_STREAM;
+        if (getaddrinfo(host.UTF8String, NULL, &hints, &results) != 0 || !results) return nil;
+        address = ((struct sockaddr_in *)results->ai_addr)->sin_addr;
+        freeaddrinfo(results);
+    }
+    char ip[INET_ADDRSTRLEN];
+    return inet_ntop(AF_INET, &address, ip, sizeof(ip)) ? [NSString stringWithUTF8String:ip] : nil;
 }
 
 static BOOL H2RouteForAddress(NSString *address, NSString **gateway, NSString **interface, NSString **errorMessage) {
@@ -489,16 +510,19 @@ static void H2CleanupRoutes(void) {
     if (fd >= 0) close(fd);
     reply(success, success ? [NSString stringWithFormat:@"Đã tạo và đóng %@ an toàn (uid=%d euid=%d). Chưa thay đổi route.", name, getuid(), geteuid()] : error);
 }
-- (void)startProxyType:(NSString *)type host:(NSString *)host port:(NSNumber *)port username:(NSString *)username password:(NSString *)password reply:(void (^)(BOOL, NSString *))reply {
+- (void)startProxyType:(NSString *)type host:(NSString *)configuredHost port:(NSNumber *)port username:(NSString *)username password:(NSString *)password reply:(void (^)(BOOL, NSString *))reply {
     dispatch_async(H2TunnelQueue, ^{
         NSMutableArray<NSString *> *trace = [NSMutableArray array];
         char daemonPath[1024] = {0}; proc_pidpath(getpid(), daemonPath, sizeof(daemonPath));
         H2Trace(trace, YES, @"daemon uid=%d euid=%d path=%s", getuid(), geteuid(), daemonPath);
         if (H2EngineRunning || H2TunnelFD >= 0) { H2Trace(trace, NO, @"TUN đã chạy"); reply(NO, H2TraceReply(trace, @"TUN đang chạy.")); return; }
-        struct in_addr proxyIP;
-        if (inet_pton(AF_INET, host.UTF8String, &proxyIP) != 1) { H2Trace(trace, NO, @"upstream không phải IPv4"); reply(NO, H2TraceReply(trace, @"Giai đoạn TCP đầu tiên yêu cầu upstream là địa chỉ IPv4.")); return; }
-        H2Trace(trace, YES, @"upstream IPv4 %@:%@ hợp lệ", host, port);
         if (port.integerValue < 1 || port.integerValue > 65535) { H2Trace(trace, NO, @"port không hợp lệ"); reply(NO, H2TraceReply(trace, @"Port proxy không hợp lệ.")); return; }
+        NSString *host = H2ProxyIPv4(configuredHost);
+        if (!host) {
+            reply(NO, H2TraceReply(trace, @"Không tìm được IPv4 cho máy chủ proxy. Kiểm tra tên miền hoặc địa chỉ IPv4 và kết nối mạng."));
+            return;
+        }
+        H2Trace(trace, YES, @"Proxy %@ → %@:%@", configuredHost, host, port);
         NSString *gateway = nil; NSString *upstreamInterface = nil; NSString *error = nil;
         if (!H2RouteForAddress(host, &gateway, &upstreamInterface, &error)) { H2Trace(trace, NO, @"dò route: %@", error); reply(NO, H2TraceReply(trace, error)); return; }
         H2Trace(trace, YES, @"route=%@ gateway=%@ interface=%@", H2RouteExecutable, gateway ?: @"-", upstreamInterface ?: @"-");

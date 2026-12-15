@@ -810,4 +810,7 @@ Assert-SourceContains $buildDocs '(?s)1\. Update the package version in `control
 Assert-SourceContains $swiftDeviceService 'activateProfile\(generated\.activationPayload\(localization\)' 'New profiles must apply localization.'
 Assert-SourceContains $swiftDeviceService 'activateProfile\(generated\.activationPayload\(profile\.localization\)' 'Restored profiles must apply saved localization.'
 Assert-SourceContains $tweak '(?s)%hook NSLocale.*?currentLocale.*?preferredLanguages.*?%hook NSTimeZone' 'Expose profile locale, languages and time zone.'
-Write-Output 'Source tests passed: 189 assertions.'
+Assert-SourceContains $proxyView '(?s)settings\.host = parsedEndpoint\.host.*?saveConfiguration\(settings\.propertyList.*?host = settings\.host.*?startType\(type, host: host' 'Persist the configured hostname and pass it to each connection.'
+Assert-SourceContains $tunnelDaemon '(?s)H2ProxyIPv4\(NSString \*host\).*?inet_pton\(AF_INET.*?ai_family = AF_INET.*?getaddrinfo\(host\.UTF8String.*?freeaddrinfo\(results\).*?inet_ntop\(AF_INET' 'Resolve proxy names to IPv4 and retain numeric input support.'
+Assert-SourceContains $tunnelDaemon '(?s)NSString \*host = H2ProxyIPv4\(configuredHost\).*?if \(!host\).*?return;.*?H2RouteForAddress\(host,.*?H2ProxyAddress = host;.*?@"-host", host.*?proxyURL = .*?credentials, host, port' 'Use one resolved IPv4 for routing, cleanup and the proxy engine.'
+Write-Output 'Source tests passed: 192 assertions.'

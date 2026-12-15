@@ -17,7 +17,7 @@ struct ProxyView: View {
                     Picker("Loại", selection: $settings.kind) {
                         ForEach(ProxyKind.allCases) { Text($0.title).tag($0) }
                     }
-                    TextField("IP:Port", text: $endpoint)
+                    TextField("Tên miền:cổng hoặc IPv4:cổng", text: $endpoint)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .keyboardType(.URL)
@@ -113,19 +113,15 @@ struct ProxyView: View {
 
     private var parsedEndpoint: (host: String, port: String)? {
         let value = endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
-        let host: String
-        let port: String
-        if value.hasPrefix("["), let closing = value.firstIndex(of: "]") {
-            let separator = value.index(after: closing)
-            guard separator < value.endIndex, value[separator] == ":" else { return nil }
-            host = String(value[value.index(after: value.startIndex)..<closing])
-            port = String(value[value.index(after: separator)...])
-        } else {
-            guard let separator = value.lastIndex(of: ":") else { return nil }
-            host = String(value[..<separator]).trimmingCharacters(in: .whitespacesAndNewlines)
-            port = String(value[value.index(after: separator)...]).trimmingCharacters(in: .whitespacesAndNewlines)
-        }
-        guard !host.isEmpty, (1...65535).contains(Int(port) ?? 0) else { return nil }
+        guard let separator = value.lastIndex(of: ":") else { return nil }
+        let host = value[..<separator].trimmingCharacters(in: .whitespacesAndNewlines)
+        let port = value[value.index(after: separator)...].trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (1...253).contains(host.utf8.count),
+              host.split(separator: ".", omittingEmptySubsequences: false).allSatisfy({ label in
+                  (1...63).contains(label.count) && label.first != "-" && label.last != "-" &&
+                  label.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }
+              }),
+              (1...65535).contains(Int(port) ?? 0) else { return nil }
         return (host, port)
     }
 
@@ -143,7 +139,7 @@ struct ProxyView: View {
 
     private func startTunnel() {
         guard !applyingTunnel else { return }
-        guard let parsedEndpoint else { status = "IP:Port không hợp lệ."; return }
+        guard let parsedEndpoint else { status = "Nhập tên miền hoặc IPv4 kèm cổng, ví dụ proxy.example.com:8080."; return }
         settings.host = parsedEndpoint.host
         settings.port = parsedEndpoint.port
         guard settings.username.isEmpty == settings.password.isEmpty else {
