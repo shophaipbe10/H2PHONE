@@ -21,6 +21,8 @@ struct DeviceProfile: Codable, Identifiable, Hashable, Sendable {
     let isOriginal: Bool
     let generatedProfile: GeneratedDeviceProfile?
     let enabledAppIDs: [String]
+    var localization: ProfileLocalization?
+    var creationText: String { localization?.dateText(createdAt) ?? createdAt.h2Text }
 
     init(id: UUID, number: Int, createdAt: Date, model: String, ios: String, carrier: String, region: String, uptime: String?, backedUpApps: [ProfileAppBackup], isOriginal: Bool, generatedProfile: GeneratedDeviceProfile? = nil, enabledAppIDs: [String] = []) {
         self.id = id

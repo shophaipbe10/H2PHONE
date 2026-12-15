@@ -6,8 +6,9 @@ struct ProfileSettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                localizationCard
                 Text("Thông tin sẽ random").font(.title3.bold())
-                ForEach(ProfileCapabilityGroup.allCases) { group in
+                ForEach(ProfileCapabilityGroup.allCases.filter { $0 != .locale }) { group in
                     H2Card {
                         DisclosureGroup {
                             VStack(spacing: 0) {
@@ -99,6 +100,67 @@ struct ProfileSettingsView: View {
             .padding(.vertical, 9)
         }
     }
+    private var localizationCard: some View {
+        let value = store.generationSettings.localization ?? ProfileLocalization()
+        let presets = ProfileLocalization.presets
+        let names = Locale(identifier: "vi_VN")
+        let binding = Binding<ProfileLocalization>(
+            get: { store.generationSettings.localization ?? ProfileLocalization() },
+            set: { selection in
+                var settings = store.generationSettings
+                settings.localization = selection
+                store.updateGenerationSettings(settings)
+            }
+        )
+        return H2Card {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Quốc gia & ngôn ngữ").font(.headline)
+                Picker("Chế độ", selection: Binding(get: { value.automatic }, set: { automatic in
+                    if automatic, let preset = presets.first(where: { $0.country == value.country }) {
+                        binding.wrappedValue = ProfileLocalization(preset)
+                    } else {
+                        binding.automatic.wrappedValue = automatic
+                    }
+                })) {
+                    Text("Theo quốc gia").tag(true)
+                    Text("Thủ công").tag(false)
+                }.pickerStyle(.segmented)
+                Picker("Quốc gia/Vùng", selection: Binding(get: { value.country }, set: { country in
+                    if value.automatic, let preset = presets.first(where: { $0.country == country }) {
+                        binding.wrappedValue = ProfileLocalization(preset)
+                    } else {
+                        binding.country.wrappedValue = country
+                    }
+                })) {
+                    ForEach(presets, id: \.country) { Text($0.country).tag($0.country) }
+                }
+                Group {
+                    Picker("Ngôn ngữ", selection: binding.language) {
+                        ForEach(Set(presets.map(\.language)).sorted(), id: \.self) { code in
+                            Text(names.localizedString(forLanguageCode: code) ?? code).tag(code)
+                        }
+                    }
+                    Picker("Locale", selection: binding.locale) {
+                        ForEach(presets, id: \.locale) { Text($0.locale).tag($0.locale) }
+                    }
+                    Picker("Ngày giờ", selection: binding.format) {
+                        ForEach(Set(presets.map(\.format)).sorted(), id: \.self) { Text($0).tag($0) }
+                    }
+                    Picker("Tiền tệ", selection: binding.currency) {
+                        ForEach(Set(presets.map(\.currency)).sorted(), id: \.self) { Text($0).tag($0) }
+                    }
+                }.disabled(value.automatic)
+                Picker("Múi giờ", selection: binding.zone) {
+                    ForEach(TimeZone.knownTimeZoneIdentifiers, id: \.self) { Text($0).tag($0) }
+                }
+                Text(value.dateText(Date()) + " · " + (12345.67).formatted(.currency(code: value.currency).locale(Locale(identifier: value.locale))))
+                    .font(.subheadline)
+                Text("Lưu cùng Profile mới trong H2PHONE. Không đổi cài đặt iOS hoặc ứng dụng khác.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }.pickerStyle(.menu)
+        }
+    }
+
     private func fixedFieldStatus(_ field: ProfileRandomField) -> String {
         switch field {
         case .webScreen: return "Theo Profile"

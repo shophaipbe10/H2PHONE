@@ -491,31 +491,6 @@ static NSDictionary *FilesystemProfile(void) {
 - (CLLocationDirection)course { if (!FakeEnabled()) return %orig; return -1.0; }
 %end
 
-%hook NSLocale
-+ (NSLocale *)currentLocale {
-    if (!FakeEnabled()) return %orig;
-    return [NSLocale localeWithLocaleIdentifier:@"vi_VN"];
-}
-+ (NSLocale *)autoupdatingCurrentLocale {
-    if (!FakeEnabled()) return %orig;
-    return [NSLocale localeWithLocaleIdentifier:@"vi_VN"];
-}
-+ (NSArray<NSString *> *)preferredLanguages {
-    if (!FakeEnabled()) return %orig;
-    return @[@"vi-VN", @"en-US"];
-}
-%end
-
-%hook NSTimeZone
-+ (NSTimeZone *)localTimeZone {
-    if (!FakeEnabled()) return %orig;
-    return [NSTimeZone timeZoneWithName:@"Asia/Ho_Chi_Minh"];
-}
-+ (NSTimeZone *)systemTimeZone {
-    if (!FakeEnabled()) return %orig;
-    return [NSTimeZone timeZoneWithName:@"Asia/Ho_Chi_Minh"];
-}
-%end
 
 %hook CTCarrier
 - (NSString *)carrierName {

@@ -84,7 +84,11 @@ struct ProfilesView: View {
                     if profile.id == store.activeID { StatusBadge(text: "Đang dùng") }
                     if profile.isOriginal { Text("Máy gốc").font(.caption.bold()).foregroundStyle(Palette.blue) }
                 }
-                Text(profile.createdAt.h2Text).font(.caption).foregroundStyle(.secondary)
+                Text(profile.creationText).font(.caption).foregroundStyle(.secondary)
+                if let local = profile.localization {
+                    Text("\(local.country) · \(local.language) · \(local.locale) · \(local.currency) · \(local.zone)")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 Text("\(profile.model) • iOS \(profile.ios) • \(profile.carrier)").font(.caption)
                 ProfileBackupSummary(profile: profile)
             }

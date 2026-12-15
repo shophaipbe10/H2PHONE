@@ -133,10 +133,56 @@ enum ProfileRandomField: String, Codable, CaseIterable, Identifiable {
         case .mediaDevices: return "1 camera - 1 microphone"
         }
     }
-    static let defaultEnabled: Set<ProfileRandomField> = [.deviceModel, .iosVersion, .carrier, .location, .locale, .preferredLanguages, .timeZone]
+    static let defaultEnabled = Set(allCases.filter(\.isConfigurable))
+        .union([.locale, .preferredLanguages, .timeZone])
+}
+
+struct ProfileLocalization: Codable, Hashable, Sendable {
+    struct Preset {
+        let country, language, locale, zone, format, currency: String
+        init(_ country: String, _ language: String, _ locale: String, _ zone: String, _ format: String, _ currency: String) {
+            self.country = country
+            self.language = language
+            self.locale = locale
+            self.zone = zone
+            self.format = format
+            self.currency = currency
+        }
+    }
+
+    static let presets = [
+        Preset("Việt Nam", "vi", "vi-VN", "Asia/Ho_Chi_Minh", "dd/MM/yyyy HH:mm", "VND"),
+        Preset("Hoa Kỳ", "en", "en-US", "America/New_York", "MM/dd/yyyy h:mm a", "USD"),
+        Preset("Anh", "en", "en-GB", "Europe/London", "dd/MM/yyyy HH:mm", "GBP"),
+        Preset("Nhật Bản", "ja", "ja-JP", "Asia/Tokyo", "yyyy/MM/dd HH:mm", "JPY"),
+        Preset("Hàn Quốc", "ko", "ko-KR", "Asia/Seoul", "yyyy.MM.dd HH:mm", "KRW"),
+        Preset("Thái Lan", "th", "th-TH", "Asia/Bangkok", "dd/MM/yyyy HH:mm", "THB"),
+        Preset("Pháp", "fr", "fr-FR", "Europe/Paris", "dd/MM/yyyy HH:mm", "EUR"),
+        Preset("Đức", "de", "de-DE", "Europe/Berlin", "dd.MM.yyyy HH:mm", "EUR")
+    ]
+    var automatic = true
+    var country, language, locale, zone, format, currency: String
+
+    init(_ preset: Preset = ProfileLocalization.presets[0]) {
+        country = preset.country
+        language = preset.language
+        locale = preset.locale
+        zone = preset.zone
+        format = preset.format
+        currency = preset.currency
+    }
+
+    func dateText(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: locale)
+        formatter.timeZone = TimeZone(identifier: zone)
+        formatter.dateFormat = format
+        return formatter.string(from: date)
+    }
 }
 
 struct ProfileGenerationSettings: Codable, Equatable {
+    var localization: ProfileLocalization?
     static let legacyModelOptions = [
         "iPhone XS", "iPhone XS Max", "iPhone 11", "iPhone 11 Pro", "iPhone 11 Pro Max",
         "iPhone 12", "iPhone 12 Pro", "iPhone 12 Pro Max", "iPhone 13", "iPhone 13 Pro",
@@ -177,8 +223,8 @@ struct ProfileGenerationSettings: Codable, Equatable {
 
     var randomizeModel = true
     var randomizeIOS = true
-    var randomizeCarrier = false
-    var randomizeRegion = false
+    var randomizeCarrier = true
+    var randomizeRegion = true
     var randomizeLocaleAndTimeZone = true
     var modelMinimumIndex = 0
     var modelMaximumIndex = ProfileGenerationSettings.modelOptions.count - 1

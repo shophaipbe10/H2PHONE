@@ -50,7 +50,11 @@ function contextWithNavigator() {
 const profile = { screenWidth: 430, screenHeight: 932, screenScale: 3, cores: 6, maxTouchPoints: 5, webglVendor: 'Apple Inc.', webglRenderer: 'Apple GPU' };
 const specialUA = `Mozilla/'quote'\\slash\u2028line\u2029end __SEED__ __UA_JSON__ __PROFILE_JSON__ __H2_PAYLOAD__`;
 const firstContext = contextWithNavigator();
+const nativeOffset = firstContext.Date.prototype.getTimezoneOffset;
+const nativeOptions = firstContext.Intl.DateTimeFormat.prototype.resolvedOptions;
 vm.runInContext(buildScript(specialUA, profile, 511), firstContext);
+assert.equal(firstContext.Date.prototype.getTimezoneOffset, nativeOffset);
+assert.equal(firstContext.Intl.DateTimeFormat.prototype.resolvedOptions, nativeOptions);
 assert.equal(firstContext.navigator.userAgent, specialUA, 'special-character UA must round-trip');
 assert.equal(firstContext.window.__h2phoneFingerprint.seed, 255, 'seed must be masked to one byte');
 assert.equal(firstContext.navigator.vendor, 'original', 'navigator vendor must remain WebKit-native');

@@ -16,7 +16,7 @@ struct DashboardView: View {
                                     PhoneGlyph()
                                     VStack(alignment: .leading, spacing: 5) {
                                         HStack { Text(profile.name).font(.title2.bold()); StatusBadge(text: "Đang dùng") }
-                                        Text("Tạo: \(profile.createdAt.h2Text)").font(.subheadline).foregroundStyle(.secondary)
+                                        Text("Tạo: \(profile.creationText)").font(.subheadline).foregroundStyle(.secondary)
                                     }
                                     Spacer(minLength: 0)
                                 }

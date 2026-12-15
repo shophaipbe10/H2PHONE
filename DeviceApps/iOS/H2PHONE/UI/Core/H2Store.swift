@@ -146,6 +146,7 @@ final class H2Store: ObservableObject {
             return false
         }
         do {
+            let localization = generationSettings.localization ?? ProfileLocalization()
             let result = try await deviceService.change(
                 to: name,
                 currentProfile: currentProfile,
@@ -156,7 +157,9 @@ final class H2Store: ObservableObject {
             if let index = profiles.firstIndex(where: { $0.id == currentProfile.id }) {
                 profiles[index].backedUpApps = result.departedProfileBackups
             }
-            profiles.insert(result.profile, at: 0)
+            var created = result.profile
+            created.localization = localization
+            profiles.insert(created, at: 0)
             activeID = result.profile.id
             persistHistory()
             operation = .success("Đã áp dụng \(result.profile.name)")
@@ -187,6 +190,9 @@ final class H2Store: ObservableObject {
                 profiles[index].backedUpApps = backups
             }
             activeID = profile.id
+            var restoredSettings = generationSettings
+            restoredSettings.localization = profile.localization
+            updateGenerationSettings(restoredSettings)
             persistHistory()
             operation = .success("Đã khôi phục \(profile.name)")
             return true
@@ -255,6 +261,7 @@ final class H2Store: ObservableObject {
             generatedProfile: active.generatedProfile,
             enabledAppIDs: apps.filter(\.fakeInfo).map(\.id).sorted()
         )
+        profiles[profileIndex].localization = active.localization
         persistHistory()
     }
 
