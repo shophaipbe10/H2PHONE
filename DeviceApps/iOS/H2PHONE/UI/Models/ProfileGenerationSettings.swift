@@ -159,8 +159,13 @@ struct ProfileLocalization: Codable, Hashable, Sendable {
         Preset("Hoa Kỳ", "en", "en-US", "America/New_York", "MM/dd/yyyy h:mm a", "USD", network: ("T-Mobile", "310", "260", "TMobileHome"), location: ("New York", 40.7128, -74.0060)),
         Preset("Anh", "en", "en-GB", "Europe/London", "dd/MM/yyyy HH:mm", "GBP", network: ("Vodafone", "234", "15", "VodafoneUK"), location: ("London", 51.5074, -0.1278)),
         Preset("Nhật Bản", "ja", "ja-JP", "Asia/Tokyo", "yyyy/MM/dd HH:mm", "JPY", network: ("NTT DOCOMO", "440", "10", "docomo"), location: ("Tokyo", 35.6812, 139.7671)),
+        Preset("Singapore", "en", "en-SG", "Asia/Singapore", "dd/MM/yyyy h:mm a", "SGD", network: ("Singtel", "525", "01", "Singtel"), location: ("Singapore", 1.2903, 103.8519)),
         Preset("Hàn Quốc", "ko", "ko-KR", "Asia/Seoul", "yyyy.MM.dd HH:mm", "KRW", network: ("SK Telecom", "450", "05", "SK_WiFi"), location: ("Seoul", 37.5665, 126.9780)),
+        Preset("Đài Loan", "zh-Hant", "zh-Hant-TW", "Asia/Taipei", "yyyy/MM/dd HH:mm", "TWD", network: ("Chunghwa Telecom", "466", "92", "HiNet"), location: ("Đài Bắc", 25.0330, 121.5654)),
+        Preset("Hồng Kông", "zh-Hant", "zh-Hant-HK", "Asia/Hong_Kong", "dd/MM/yyyy HH:mm", "HKD", network: ("SmarTone", "454", "06", "SmarTone"), location: ("Hồng Kông", 22.3193, 114.1694)),
         Preset("Thái Lan", "th", "th-TH", "Asia/Bangkok", "dd/MM/yyyy HH:mm", "THB", network: ("AIS", "520", "01", "AIS_Fibre"), location: ("Bangkok", 13.7563, 100.5018)),
+        Preset("UAE (Dubai)", "ar", "ar-AE", "Asia/Dubai", "dd/MM/yyyy h:mm a", "AED", network: ("Etisalat", "424", "02", "eLife"), location: ("Dubai", 25.2048, 55.2708)),
+        Preset("Ả Rập Xê Út", "ar", "ar-SA", "Asia/Riyadh", "dd/MM/yyyy h:mm a", "SAR", network: ("stc", "420", "01", "STC"), location: ("Riyadh", 24.7136, 46.6753)),
         Preset("Pháp", "fr", "fr-FR", "Europe/Paris", "dd/MM/yyyy HH:mm", "EUR", network: ("Orange", "208", "01", "Livebox"), location: ("Paris", 48.8566, 2.3522)),
         Preset("Đức", "de", "de-DE", "Europe/Berlin", "dd.MM.yyyy HH:mm", "EUR", network: ("Telekom", "262", "01", "Speedport"), location: ("Berlin", 52.5200, 13.4050))
     ]

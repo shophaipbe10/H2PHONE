@@ -127,51 +127,54 @@ struct ProfileSettingsView: View {
             }
         )
         return H2Card {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Quốc gia & ngôn ngữ").font(.headline)
-                Picker("Chế độ", selection: Binding(get: { value.automatic }, set: { automatic in
-                    if automatic, let preset = presets.first(where: { $0.country == value.country }) {
-                        binding.wrappedValue = ProfileLocalization(preset)
-                    } else {
-                        binding.automatic.wrappedValue = automatic
-                    }
-                })) {
-                    Text("Theo quốc gia").tag(true)
-                    Text("Thủ công").tag(false)
-                }.pickerStyle(.segmented)
-                Picker("Quốc gia/Vùng", selection: Binding(get: { value.country }, set: { country in
-                    if value.automatic, let preset = presets.first(where: { $0.country == country }) {
-                        binding.wrappedValue = ProfileLocalization(preset)
-                    } else {
-                        binding.country.wrappedValue = country
-                    }
-                })) {
-                    ForEach(presets, id: \.country) { Text($0.country).tag($0.country) }
-                }
-                Group {
-                    Picker("Ngôn ngữ", selection: binding.language) {
-                        ForEach(Set(presets.map(\.language)).sorted(), id: \.self) { code in
-                            Text(names.localizedString(forLanguageCode: code) ?? code).tag(code)
+            DisclosureGroup {
+                VStack(alignment: .leading, spacing: 10) {
+                    Picker("Chế độ", selection: Binding(get: { value.automatic }, set: { automatic in
+                        if automatic, let preset = presets.first(where: { $0.country == value.country }) {
+                            binding.wrappedValue = ProfileLocalization(preset)
+                        } else {
+                            binding.automatic.wrappedValue = automatic
                         }
+                    })) {
+                        Text("Theo quốc gia").tag(true)
+                        Text("Thủ công").tag(false)
+                    }.pickerStyle(.segmented)
+                    Picker("Quốc gia/Vùng", selection: Binding(get: { value.country }, set: { country in
+                        if value.automatic, let preset = presets.first(where: { $0.country == country }) {
+                            binding.wrappedValue = ProfileLocalization(preset)
+                        } else {
+                            binding.country.wrappedValue = country
+                        }
+                    })) {
+                        ForEach(presets, id: \.country) { Text($0.country).tag($0.country) }
                     }
-                    Picker("Locale", selection: binding.locale) {
-                        ForEach(presets, id: \.locale) { Text($0.locale).tag($0.locale) }
+                    Group {
+                        Picker("Ngôn ngữ", selection: binding.language) {
+                            ForEach(Set(presets.map(\.language)).sorted(), id: \.self) { code in
+                                Text(names.localizedString(forIdentifier: code) ?? code).tag(code)
+                            }
+                        }
+                        Picker("Locale", selection: binding.locale) {
+                            ForEach(presets, id: \.locale) { Text($0.locale).tag($0.locale) }
+                        }
+                        Picker("Ngày giờ", selection: binding.format) {
+                            ForEach(Set(presets.map(\.format)).sorted(), id: \.self) { Text($0).tag($0) }
+                        }
+                        Picker("Tiền tệ", selection: binding.currency) {
+                            ForEach(Set(presets.map(\.currency)).sorted(), id: \.self) { Text($0).tag($0) }
+                        }
+                    }.disabled(value.automatic)
+                    Picker("Múi giờ", selection: binding.zone) {
+                        ForEach(TimeZone.knownTimeZoneIdentifiers, id: \.self) { Text($0).tag($0) }
                     }
-                    Picker("Ngày giờ", selection: binding.format) {
-                        ForEach(Set(presets.map(\.format)).sorted(), id: \.self) { Text($0).tag($0) }
-                    }
-                    Picker("Tiền tệ", selection: binding.currency) {
-                        ForEach(Set(presets.map(\.currency)).sorted(), id: \.self) { Text($0).tag($0) }
-                    }
-                }.disabled(value.automatic)
-                Picker("Múi giờ", selection: binding.zone) {
-                    ForEach(TimeZone.knownTimeZoneIdentifiers, id: \.self) { Text($0).tag($0) }
-                }
-                Text(value.dateText(Date()) + " · " + (12345.67).formatted(.currency(code: value.currency).locale(Locale(identifier: value.locale))))
-                    .font(.subheadline)
-                Text("Lưu cùng Profile mới trong H2PHONE. Không đổi cài đặt iOS hoặc ứng dụng khác.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }.pickerStyle(.menu)
+                    Text(value.dateText(Date()) + " · " + (12345.67).formatted(.currency(code: value.currency).locale(Locale(identifier: value.locale))))
+                        .font(.subheadline)
+                    Text("Lưu cùng Profile mới trong H2PHONE. Không đổi cài đặt iOS hoặc ứng dụng khác.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }.pickerStyle(.menu).padding(.top, 8)
+            } label: {
+                Text("Quốc gia & ngôn ngữ").font(.headline)
+            }
         }
     }
 

@@ -68,7 +68,7 @@ struct GeneratedDeviceProfile: Codable, Equatable, Hashable, Sendable {
               let preset = selection.countryPreset,
               let region = preset.locale.split(separator: "-").last else { return payload }
         // Manual mode allows a formatting locale independent of the preferred language.
-        let formatLanguage = selection.locale.split(separator: "-").first.map(String.init) ?? selection.language
+        let formatLanguage = selection.locale.split(separator: "-").dropLast().joined(separator: "_")
         payload["country"] = region.lowercased()
         payload["latitude"] = preset.location.latitude
         payload["longitude"] = preset.location.longitude

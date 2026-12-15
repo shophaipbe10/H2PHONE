@@ -39,8 +39,13 @@ enum DeviceProfileGenerationServiceTests {
         precondition(manual["ssid"] as? String == payload["ssid"] as? String)
         precondition(manual["bssid"] as? String == payload["bssid"] as? String)
         var addresses = Set<String>()
+        let requested = Set(["ja-JP", "en-SG", "ko-KR", "zh-Hant-TW", "zh-Hant-HK", "ar-AE", "ar-SA"])
+        precondition(requested.isSubset(of: Set(ProfileLocalization.presets.map(\.locale))))
         for preset in ProfileLocalization.presets {
             let network = generated.activationPayload(ProfileLocalization(preset))
+            precondition(network["preferredLanguage"] as? String == preset.locale)
+            precondition(network["locale"] as? String == preset.locale.replacingOccurrences(of: "-", with: "_"))
+            precondition(TimeZone(identifier: preset.zone) != nil)
             precondition(network["latitude"] as? Double == preset.location.latitude)
             precondition(network["longitude"] as? Double == preset.location.longitude)
             precondition(network["carrier"] as? String == preset.network.carrier)
