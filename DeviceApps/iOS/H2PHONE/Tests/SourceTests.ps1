@@ -813,4 +813,11 @@ Assert-SourceContains $tweak '(?s)%hook NSLocale.*?currentLocale.*?preferredLang
 Assert-SourceContains $proxyView '(?s)settings\.host = parsedEndpoint\.host.*?saveConfiguration\(settings\.propertyList.*?host = settings\.host.*?startType\(type, host: host' 'Persist the configured hostname and pass it to each connection.'
 Assert-SourceContains $tunnelDaemon '(?s)H2ProxyIPv4\(NSString \*host\).*?inet_pton\(AF_INET.*?ai_family = AF_INET.*?getaddrinfo\(host\.UTF8String.*?freeaddrinfo\(results\).*?inet_ntop\(AF_INET' 'Resolve proxy names to IPv4 and retain numeric input support.'
 Assert-SourceContains $tunnelDaemon '(?s)NSString \*host = H2ProxyIPv4\(configuredHost\).*?if \(!host\).*?return;.*?H2RouteForAddress\(host,.*?H2ProxyAddress = host;.*?@"-host", host.*?proxyURL = .*?credentials, host, port' 'Use one resolved IPv4 for routing, cleanup and the proxy engine.'
-Write-Output 'Source tests passed: 192 assertions.'
+$applyRegion = [regex]::Match($swiftStore, '(?s)func applyActiveLocalization\(\).*?(?=\n    func )').Value
+Assert-SourceContains $profileSettingsView '(?s)Button\("Áp dụng cho profile hiện tại"\).*?store\.applyActiveLocalization\(\)' 'Provide a separate action to apply the selected region.'
+Assert-SourceContains $applyRegion '(?s)activeID.*?!profiles\[index\]\.isOriginal.*?var updated = previous.*?updated\.localization = selection' 'Only edit a copy of the active generated profile.'
+Assert-SourceContains $applyRegion '(?s)try DeviceProfileActivator.activate\(updated\).*?profiles\[index\] = updated.*?persistHistory\(\).*?catch.*?activate\(previous\)' 'Persist after activation and restore the previous configuration on failure.'
+if ($applyRegion -match 'backupAndClean|deviceService\.(change|restore)|profiles\.insert|UUID\(') {
+    throw 'Editing the active region must not create profiles or replace application data.'
+}
+Write-Output 'Source tests passed: 196 assertions.'

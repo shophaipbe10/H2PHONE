@@ -14,8 +14,8 @@ struct DeviceProfile: Codable, Identifiable, Hashable, Sendable {
     let createdAt: Date
     let model: String
     let ios: String
-    let carrier: String
-    let region: String
+    var carrier: String
+    var region: String
     let uptime: String?
     var backedUpApps: [ProfileAppBackup]
     let isOriginal: Bool

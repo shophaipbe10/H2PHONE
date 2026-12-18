@@ -92,6 +92,34 @@ final class H2Store: ObservableObject {
         settingsService.save(normalized)
     }
 
+    func applyActiveLocalization() {
+        guard operation == .idle, updatingFakeInfoIDs.isEmpty,
+              let index = profiles.firstIndex(where: { $0.id == activeID }),
+              !profiles[index].isOriginal, let generated = profiles[index].generatedProfile else { return }
+        let previous = profiles[index]
+        let selection = generationSettings.localization ?? ProfileLocalization()
+        guard let preset = selection.countryPreset, previous.localization != selection else { return }
+        var updated = previous
+        updated.localization = selection
+        updated.carrier = preset.network.carrier
+        updated.region = generated.activationPayload(selection)["country"] as? String ?? previous.region
+        do {
+            try DeviceProfileActivator.activate(updated)
+            profiles[index] = updated
+            persistHistory()
+            operation = .success("Đã áp dụng vùng \(selection.country) cho \(updated.name). Mở lại ứng dụng nếu chưa thấy thay đổi.")
+        } catch {
+            // Native activation may have written the configuration before runtime publication failed.
+            let message = H2Message.from(error)
+            do {
+                try DeviceProfileActivator.activate(previous)
+                operation = .error(message)
+            } catch {
+                operation = .error("\(message) Không thể áp dụng lại vùng cũ. \(H2Message.from(error))")
+            }
+        }
+    }
+
     func discover() async {
         guard !isDiscoveringApps else { return }
         isDiscoveringApps = true

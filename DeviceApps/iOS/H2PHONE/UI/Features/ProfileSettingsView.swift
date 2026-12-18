@@ -169,8 +169,22 @@ struct ProfileSettingsView: View {
                     }
                     Text(value.dateText(Date()) + " · " + (12345.67).formatted(.currency(code: value.currency).locale(Locale(identifier: value.locale))))
                         .font(.subheadline)
-                    Text("Lưu cùng Profile mới trong H2PHONE. Không đổi cài đặt iOS hoặc ứng dụng khác.")
-                        .font(.caption).foregroundStyle(.secondary)
+                    if let active = store.active, !active.isOriginal, active.generatedProfile != nil {
+                        Divider()
+                        Text("\(active.name) · Vùng hiện tại: \(active.displayRegion)")
+                            .font(.caption).foregroundStyle(.secondary)
+                        Button("Áp dụng cho profile hiện tại") {
+                            store.applyActiveLocalization()
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(active.localization == value || value.countryPreset == nil ||
+                                  store.operation != .idle || !store.updatingFakeInfoIDs.isEmpty)
+                        Text("Giữ nguyên dữ liệu ứng dụng. Vùng đã chọn cũng sẽ dùng cho profile mới.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        Text("Lựa chọn này sẽ dùng cho profile mới. Profile gốc giữ nguyên cài đặt iOS.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                 }.pickerStyle(.menu).padding(.top, 8)
             } label: {
                 Text("Quốc gia & ngôn ngữ").font(.headline)
