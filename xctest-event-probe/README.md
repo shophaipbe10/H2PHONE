@@ -1,6 +1,18 @@
 # XCTest Event Synthesis — feasibility probe
 
-Prototype nhỏ, độc lập với `native-engine-lab` và `realtime-lab`. **Chỉ có source, chưa build Xcode/chạy trên iPhone.** Không chứa HID/CoreDevice touch, WDA server, ReplayKit, video decoder hay dispatch nhiều máy. Không nhận diện đây là giải pháp realtime trước khi có kết quả từ app nhận touch.
+Prototype nhỏ, độc lập với `native-engine-lab` và `realtime-lab`. **Đã build hai IPA unsigned trên GitHub Actions; chưa chạy thử trên iPhone bởi agent.** Không chứa HID/CoreDevice touch, WDA server, ReplayKit, video decoder hay dispatch nhiều máy. Không nhận diện đây là giải pháp realtime trước khi có kết quả từ app nhận touch.
+
+## Chạy trên Windows sau khi cài IPA
+
+1. Cài **cả H2EventProbe và H2EventProbeRunner đã ký**, mở khóa iPhone, Trust và bật Developer Mode. Đóng phần mềm điều khiển/chiếu USB cũ.
+2. Mở `run-xctest-event-probe.bat` ở thư mục gốc H2iOS. Bản hiện tại mở GUI, không còn dấu `probe>`.
+3. Bấm **Tìm iPhone**, chọn **một máy**, bấm **Kết nối**. Helper Rust tìm runner qua `CFBundleExecutable`, khởi động test plan bằng idevice và mở proxy USB port tự chọn. Không gửi touch trong bước tìm/kết nối.
+4. Khi runner sẵn sàng: bấm **Mở app test**. Nếu công cụ ký đã đổi bundle ID và nút này báo lỗi, mở H2 Event Probe trực tiếp trên iPhone rồi dùng **Đọc contact**.
+5. **Xóa số đếm → Mẫu chuẩn** để kiểm tra baseline trước. Sau đó xóa số đếm và kéo/đổi hướng trong bảng tọa độ trên PC; đọc bộ đếm **Touch thật** và nhìn màn hình iPhone.
+
+GUI chỉ gửi contact khi bạn kéo, hoặc gesture baseline khi bạn bấm Mẫu chuẩn. Bảng tọa độ không phải video màn hình iPhone. Helper không mở Universal HID/Indigo, không cài driver hoặc IPA. Sau lỗi synthesis phải dừng/restart runner, không tự retry gesture. Client dòng lệnh cũ vẫn có tại `probe_client.py` nếu cần các bước kiểm chứng rời.
+
+Build helper Windows: `powershell -ExecutionPolicy Bypass -File xctest-event-probe/build-windows.ps1`. Build không launch hay test điện thoại. Log host: `xctest-event-probe/dist/probe-host.log`; request/response của GUI: `gui-*.jsonl` trong cùng thư mục. Đóng GUI yêu cầu dừng host/runner do host sở hữu; một runner đã chạy từ trước được dùng lại, không coi là runner do helper sở hữu.
 
 ## Điều đã tìm được
 
@@ -50,16 +62,16 @@ cd xctest-event-probe/ios
 bash build.sh
 ```
 
-Cần XcodeGen và Xcode. `build.sh` chỉ build-for-testing và export hai IPA unsigned; không chạy test/install. Người dùng cần ký app và runner, bật Developer Mode, dùng developer services/DDI tương thích. Windows hiện tại không có Xcode; chưa có IPA đã build cho prototype này.
+Cần XcodeGen và Xcode. `build.sh` chỉ build-for-testing và export hai IPA unsigned; không chạy test/install. Người dùng cần ký app và runner, bật Developer Mode, dùng developer services/DDI tương thích. Build đã thành công trên [GitHub Actions run 52175130052](https://github.com/shophaipbe10/H2PHONE/actions/runs/52175130052).
 
-Có workflow thủ công `.github/workflows/xctest-event-probe.yml` để build trên macOS của GitHub. Chưa push hoặc dispatch workflow trong lần làm này.
+Có workflow `.github/workflows/xctest-event-probe.yml` để build trên macOS của GitHub, nhánh `codex/realtime-lab` trong repo `shophaipbe10/H2PHONE`.
 
 ## Người dùng chạy trên một iPhone
 
 1. Đóng phần mềm đang điều khiển điện thoại. Ký/cài app và runner; khởi động test plan qua Xcode hoặc launcher XCTest trên Windows. Bundle app mặc định `dev.h2phone.eventprobe`; runner thường `dev.h2phone.eventprobe.runner.xctrunner`. Nếu đổi identifier khi ký, phải sửa target bundle trong ProbeRunner.swift tương ứng.
 2. `go-ios runwda` có thể launch một runner tùy biến qua `--bundleid`, `--testrunnerbundleid`, `--xctestconfig`; đây chỉ là tên lệnh launcher, không có WDA HTTP server trong prototype. Các giá trị phải lấy từ Info.plist và tên `.xctest` đã build, không dùng WDA mặc định. iOS 17+ có thể cần tunnel theo phiên bản launcher. Không tự chạy lệnh này trong session phát triển.
 3. Forward port runner qua USB, ví dụ `ios --udid=<UDID> forward 12016 12016`. Không cần forward port 12017 vì runner truy cập receiver ngay trên iPhone.
-4. Trên Windows: `python xctest-event-probe/probe_client.py`. Client chỉ gửi lệnh khi người dùng nhập; không gọi điện thoại ngay lúc mở.
+4. Nếu dùng client dòng lệnh thủ công: `python xctest-event-probe/probe_client.py`. GUI hiện tại đã tự làm bước launch/forward ở trên; không mở thêm một launcher khác vào cùng máy. Đây là prototype một máy; chưa có kéo đồng bộ nhiều máy như native-engine.
 5. `caps` → `prepare` → `reset` → `baseline`. Sau đó `reset`, nhập `down 0.5 0.65`, chờ ngắn, `observe`, `move 0.5 0.4`, `move 0.5 0.7`, `up`, `observe`. Nếu watchdog quá 3 giây thì phải bắt đầu lại contact. Dùng `mode retained-suffix` trước DOWN để so biến thể thứ hai. Không chạy hai mode chồng contact.
 
 Logs request/receiver response nằm trong `xctest-event-probe/dist/probe-*.jsonl`. Chưa có số liệu thực nghiệm mới và chưa tuyên bố hỗ trợ Live Touch.
