@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>H2 Realtime Lab</title><link rel="stylesheet" href="/style.css"><script type="module" src="/app.js"></script></head>
+<body><header><div><small>H2PHONE · USB LAB</small><h1>Màn hình & điều khiển đồng bộ</h1></div><span id="connection" class="pill">Đang kết nối…</span></header>
+<main><section class="toolbar"><div><button id="select-all">Chọn máy sẵn sàng</button><button id="clear">Bỏ chọn</button><button id="release" class="danger">Nhả tất cả</button></div><label><input type="checkbox" id="live"> Bật thử kéo XCTest</label></section>
+<p class="notice">Video: ReplayKit / H.264. Kéo XCTest là thử nghiệm giữ contact qua nhiều request; phản hồi RPC chưa chứng minh touch đã tác động lên màn hình. Chọn nhiều máy rồi thao tác trên một màn hình.</p>
+<p id="error" role="alert"></p><div id="devices" class="grid"></div><section id="empty"><h2>Đang tìm iPhone qua USB</h2><p>Cắm cáp, mở khóa và Trust máy tính. Cài H2 Lab + runner đã ký. Mở H2 Lab trên iPhone và bắt đầu Screen Broadcast.</p></section></main>
+<template id="phone"><article class="phone"><div class="phone-head"><label><input type="checkbox" class="select"><strong></strong></label><span class="pill video-state"></span></div><div class="screen"><canvas tabindex="0"></canvas><div class="placeholder">Chờ Screen Broadcast</div></div><div class="detail"><p class="control-state"></p><p class="video-message"></p><small class="metrics"></small></div></article></template>
+</body></html>

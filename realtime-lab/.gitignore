@@ -1,0 +1,7 @@
+/target/
+/dist/
+/ios/build/
+/ios/*.xcodeproj/
+/ios/.xcodegen/
+/ios/DerivedData/
+.DS_Store

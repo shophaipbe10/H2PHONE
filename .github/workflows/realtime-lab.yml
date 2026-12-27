@@ -1,0 +1,40 @@
+name: H2 Realtime Lab - EXE and unsigned IPAs
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/realtime-lab]
+    paths:
+      - 'realtime-lab/**'
+      - '.github/workflows/realtime-lab.yml'
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: realtime-lab
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --locked
+      - run: ./build.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: H2RealtimeLab-Windows
+          path: |
+            realtime-lab/run.bat
+            realtime-lab/dist/
+  ios:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: realtime-lab/ios
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: bash build-unsigned.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: H2RealtimeLab-unsigned-IPAs
+          path: realtime-lab/ios/build/export/*.ipa

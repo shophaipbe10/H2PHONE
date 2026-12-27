@@ -1,0 +1,71 @@
+name: H2Lab
+options:
+  bundleIdPrefix: dev.h2phone
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+targets:
+  H2Lab:
+    type: application
+    platform: iOS
+    sources: [App]
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: H2 Lab
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.h2phone.lab
+        GENERATE_INFOPLIST_FILE: NO
+    dependencies:
+      - target: H2LabBroadcast
+  H2LabBroadcast:
+    type: app-extension
+    platform: iOS
+    sources: [Broadcast]
+    info:
+      path: Broadcast/Info.plist
+      properties:
+        CFBundleDisplayName: H2 Lab Screen
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.broadcast-services-upload
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SampleHandler
+          RPBroadcastProcessMode: RPBroadcastProcessModeSampleBuffer
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.h2phone.lab.Broadcast
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+  H2LabRunner:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Runner]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.h2phone.lab.Runner
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: H2Lab
+        SWIFT_OBJC_BRIDGING_HEADER: Runner/Bridge.h
+    dependencies:
+      - target: H2Lab
+schemes:
+  H2Lab:
+    build:
+      targets:
+        H2Lab: all
+        H2LabRunner: [test]
+    test:
+      targets: [H2LabRunner]
+      gatherCoverageData: false
+    archive:
+      config: Release
