@@ -1,0 +1,52 @@
+name: H2EventProbe
+options:
+  deploymentTarget:
+    iOS: '16.0'
+settings:
+  base:
+    SWIFT_VERSION: '5.0'
+    TARGETED_DEVICE_FAMILY: '1,2'
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: '0.1.0'
+    CURRENT_PROJECT_VERSION: '1'
+targets:
+  H2EventProbe:
+    type: application
+    platform: iOS
+    sources: [App, Shared]
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: H2 Event Probe
+        UILaunchScreen: {}
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.h2phone.eventprobe
+  H2EventProbeRunner:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Runner, Shared]
+    info:
+      path: Runner/Info.plist
+      properties:
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.h2phone.eventprobe.runner
+        GENERATE_INFOPLIST_FILE: NO
+        TEST_TARGET_NAME: H2EventProbe
+        SWIFT_OBJC_BRIDGING_HEADER: Runner/Bridge.h
+    dependencies:
+      - target: H2EventProbe
+schemes:
+  H2EventProbe:
+    build:
+      targets:
+        H2EventProbe: all
+        H2EventProbeRunner: [test]
+    test:
+      targets: [H2EventProbeRunner]

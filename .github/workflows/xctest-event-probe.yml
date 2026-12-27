@@ -1,0 +1,29 @@
+name: Build XCTest event probe (no device tests)
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/realtime-lab]
+    paths:
+      - 'xctest-event-probe/**'
+      - '.github/workflows/xctest-event-probe.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: command -v xcodegen || brew install xcodegen
+      - name: Build unsigned feasibility probe
+        run: bash xctest-event-probe/ios/build.sh
+      - name: Upload unsigned apps and build metadata
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: H2EventProbe-unsigned
+          if-no-files-found: warn
+          path: |
+            xctest-event-probe/ios/build/export/*.ipa
+            xctest-event-probe/ios/build/DerivedData/Build/Products/*.xctestrun
