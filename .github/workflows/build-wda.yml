@@ -1,0 +1,44 @@
+name: Build H2iOS WDA
+
+on:
+  push:
+    paths:
+      - 'backend/wda/**'
+      - '.github/workflows/build-wda.yml'
+  workflow_dispatch:
+    inputs:
+      bundle_id:
+        description: 'Base bundle ID; do not append .xctrunner'
+        default: 'com.haivippow.h2ios.WebDriverAgentRunner'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  unsigned-ipa:
+    if: github.repository_owner == 'shophaipbe10'
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      H2IOS_WDA_BUNDLE: ${{ inputs.bundle_id || 'com.haivippow.h2ios.WebDriverAgentRunner' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check source and packaging
+        run: |
+          python3 backend/wda/build.py --check
+          python3 -m unittest discover -s backend/wda/tests -v
+      - name: Build unsigned iPhone IPA
+        run: python3 backend/wda/build.py --unsigned --bundle-id "$H2IOS_WDA_BUNDLE"
+      - name: Upload IPA and provenance
+        uses: actions/upload-artifact@v4
+        with:
+          name: H2iOS-WDA-unsigned
+          path: |
+            backend/wda/out/H2iOS-WDA-unsigned.ipa
+            backend/wda/out/build-manifest.json
+          if-no-files-found: error
+          retention-days: 14

@@ -1,0 +1,11 @@
+{
+  "repository": "https://github.com/appium/WebDriverAgent",
+  "tag": "v16.15.3",
+  "commit": "02cb92f0e93c8b021443bcbb8eeb80932c113220",
+  "license": "WebDriverAgent/LICENSE",
+  "modified": [
+    "WebDriverAgent.xcodeproj/project.pbxproj",
+    "WebDriverAgentLib/Commands/FBSessionCommands.m",
+    "WebDriverAgentRunner/UITestingUITests.m"
+  ]
+}
